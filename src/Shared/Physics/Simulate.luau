@@ -152,6 +152,15 @@ function Simulate.step(sim: Sim, count: number): boolean
 	for _, pocket in pockets do
 		edgeReach = math.max(edgeReach, pocket.radius)
 	end
+	-- A corner pocket's lid (Geometry.lid) cuts across the corner at 45°, from jaw to jaw, CornerPocketMouth/√2 along
+	-- each rail. Its middle is the part deepest onto the felt, CornerPocketMouth/(2√2) in from both edges, and a ball
+	-- touching it there has its center another radius/√2 in. A side pocket's lid lies on the edge, so radius covers it.
+	for index in blocked do
+		local pocket = pockets[index]
+		if pocket and pocket.x ~= 0 then
+			edgeReach = math.max(edgeReach, (pocket.radius + radius) / math.sqrt(2))
+		end
+	end
 
 	-- A hit between balls `a` and `b` (`a` sorts first) in the sub-step of length `h` ending at `time`, if they overlap
 	-- and are closing
