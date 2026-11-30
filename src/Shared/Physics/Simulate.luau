@@ -214,6 +214,68 @@ function Simulate.step(sim: Sim, count: number): boolean
 		end
 	end
 
+	-- Whether `ball` touched `rail` in the sub-step of length `h`: how long ago it touched (-1 if it didn't), the rail's
+	-- normal at that moment and the speed into it. The closest point is clamped to the rail's ends, so the ends are round
+	-- and work as the pockets' jaws. At an end, the time is found exactly along the ball's path this sub-step, which also
+	-- catches a graze that's already leaving, or that came and went within the sub-step.
+	local function touch(ball: Ball, rail: Geometry.Rail, h: number): (number, number, number, number)
+		local ex, ey = rail.bx - rail.ax, rail.by - rail.ay
+		local along = math.clamp(((ball.x - rail.ax) * ex + (ball.y - rail.ay) * ey) / (ex * ex + ey * ey), 0, 1)
+		local dx, dy = ball.x - (rail.ax + ex * along), ball.y - (rail.ay + ey * along)
+		local distSq = dx * dx + dy * dy
+		if distSq == 0 then
+			return -1, 0, 0, 0
+		end
+		if distSq >= radius * radius then
+			-- Clear of it now, but a jaw may have been grazed on the way: moving away from it, and the path back over this
+			-- sub-step comes within a radius of it
+			local vSq = ball.vx * ball.vx + ball.vy * ball.vy
+			local qv = dx * ball.vx + dy * ball.vy
+			if along > 0 and along < 1 or qv <= 0 then
+				return -1, 0, 0, 0
+			end
+			local reach = qv * qv - vSq * (distSq - radius * radius)
+			if reach <= 0 then
+				return -1, 0, 0, 0
+			end
+			local back = (qv + math.sqrt(reach)) / vSq
+			if back > h then
+				return -1, 0, 0, 0
+			end
+			local tx, ty = dx - ball.vx * back, dy - ball.vy * back
+			local len = math.sqrt(tx * tx + ty * ty)
+			local nx, ny = tx / len, ty / len
+			return back, nx, ny, -(ball.vx * nx + ball.vy * ny)
+		end
+		if along > 0 and along < 1 then
+			local dist = math.sqrt(distSq)
+			local nx, ny = dx / dist, dy / dist
+			local into = -(ball.vx * nx + ball.vy * ny)
+			if into <= 0 then
+				return -1, 0, 0, 0
+			end
+			return math.min((radius - dist) / into, h), nx, ny, into
+		end
+		local vSq = ball.vx * ball.vx + ball.vy * ball.vy
+		local qv = dx * ball.vx + dy * ball.vy
+		local back = (qv + math.sqrt(qv * qv + vSq * (radius * radius - distSq))) / vSq
+		if back > h then
+			-- Already touching when the sub-step began: only if it's still moving in, from where it is
+			if qv >= 0 then
+				return -1, 0, 0, 0
+			end
+			back = h
+		end
+		local tx, ty = dx - ball.vx * back, dy - ball.vy * back
+		local len = math.sqrt(tx * tx + ty * ty)
+		local nx, ny = tx / len, ty / len
+		local into = -(ball.vx * nx + ball.vy * ny)
+		if into <= 0 then
+			return -1, 0, 0, 0
+		end
+		return back, nx, ny, into
+	end
+
 	for _ = 1, count do
 		if sim.done then
 			break
@@ -320,42 +382,39 @@ function Simulate.step(sim: Sim, count: number): boolean
 					end
 				end
 				-- Only a pocket's opening lets a ball's center past the edge of the felt, so that drops it too. A blocked
-				-- pocket's lid keeps balls out.
+				-- pocket's lid keeps balls out. How long ago it went in: when its center crossed into the pocket's circle,
+				-- or, past the edge only, just now. -1 is not in.
 				local pocketRadius = pockets[nearest].radius
-				if
-					(nearestSq < pocketRadius * pocketRadius and not blocked[nearest])
-					or math.abs(ball.x) > halfLength
-					or math.abs(ball.y) > halfWidth
-				then
-					ball.pocket = nearest
-					table.insert(events, {
-						time = time,
-						kind = "pocket",
-						id = ball.id,
-						speed = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy),
-					})
-					ball.vx, ball.vy = 0, 0
-					continue
+				local inAgo = -1
+				local vSq = ball.vx * ball.vx + ball.vy * ball.vy
+				if nearestSq < pocketRadius * pocketRadius and not blocked[nearest] then
+					local qv = (ball.x - pockets[nearest].x) * ball.vx + (ball.y - pockets[nearest].y) * ball.vy
+					inAgo =
+						math.min((qv + math.sqrt(qv * qv + vSq * (pocketRadius * pocketRadius - nearestSq))) / vSq, h)
+				elseif math.abs(ball.x) > halfLength or math.abs(ball.y) > halfWidth then
+					inAgo = 0
+				end
+				if inAgo >= 0 then
+					-- A jaw it touched before going in turns it away first, so the pocket waits for the rails below if one
+					-- was touched earlier in this sub-step. Exact ties drop it, as the aim indicator does.
+					local railAgo = -1
+					for _, rail in rails do
+						railAgo = math.max(railAgo, (touch(ball, rail, h)))
+					end
+					if railAgo <= inAgo then
+						ball.pocket = nearest
+						table.insert(events, { time = time, kind = "pocket", id = ball.id, speed = math.sqrt(vSq) })
+						ball.vx, ball.vy = 0, 0
+						continue
+					end
 				end
 
 				for _, rail in rails do
-					-- The closest point is clamped to the rail's ends, so the ends work as the pockets' jaws
-					local ex, ey = rail.bx - rail.ax, rail.by - rail.ay
-					local along =
-						math.clamp(((ball.x - rail.ax) * ex + (ball.y - rail.ay) * ey) / (ex * ex + ey * ey), 0, 1)
-					local dx, dy = ball.x - (rail.ax + ex * along), ball.y - (rail.ay + ey * along)
-					local distSq = dx * dx + dy * dy
-					if distSq >= radius * radius or distSq == 0 then
-						continue
-					end
-					local dist = math.sqrt(distSq)
-					local nx, ny = dx / dist, dy / dist
-					local into = -(ball.vx * nx + ball.vy * ny)
-					if into <= 0 then
+					local back, nx, ny, into = touch(ball, rail, h)
+					if back < 0 then
 						continue
 					end
 					-- Bounce from the point where it touched the rail, so bank shots come off true
-					local back = math.min((radius - dist) / into, h)
 					table.insert(events, { time = time, kind = "rail", id = ball.id, speed = into })
 					ball.x -= ball.vx * back
 					ball.y -= ball.vy * back
@@ -363,6 +422,32 @@ function Simulate.step(sim: Sim, count: number): boolean
 					ball.vy = (ball.vy + 2 * into * ny) * physics.RailBounce
 					ball.x += ball.vx * back
 					ball.y += ball.vy * back
+				end
+
+				-- Turned away by a jaw first: it still drops if it's in a pocket after the bounce
+				if inAgo >= 0 then
+					nearest, nearestSq = 1, math.huge
+					for index, pocket in pockets do
+						local px, py = ball.x - pocket.x, ball.y - pocket.y
+						if px * px + py * py < nearestSq then
+							nearest, nearestSq = index, px * px + py * py
+						end
+					end
+					pocketRadius = pockets[nearest].radius
+					if
+						(nearestSq < pocketRadius * pocketRadius and not blocked[nearest])
+						or math.abs(ball.x) > halfLength
+						or math.abs(ball.y) > halfWidth
+					then
+						ball.pocket = nearest
+						table.insert(events, {
+							time = time,
+							kind = "pocket",
+							id = ball.id,
+							speed = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy),
+						})
+						ball.vx, ball.vy = 0, 0
+					end
 				end
 			end
 

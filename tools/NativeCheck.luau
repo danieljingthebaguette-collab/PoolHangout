@@ -4,8 +4,9 @@
 -- Simulate.luau runs native on servers and Android but as bytecode everywhere else, so results must match exactly:
 -- after changing the physics, run this in Lune (lune run tools/NativeCheck), then the same body on a Studio server
 -- with a Server execute_luau (requiring the modules from ReplicatedStorage.Shared), and compare the fingerprints.
--- 2026-11-29, hits within a sub-step in contact order: 1590552256 over 434,492 steps in both Lune and native on a
--- Studio server. The 2026-11-17 value below doesn't reproduce: that day's unchanged code gives 1495418499 over
+-- 2026-11-29, a jaw touched before a pocket's capture turns the ball away: 829713278 over 434,499 steps in both Lune
+-- and native on a Studio server. Before that, hits within a sub-step in contact order: 1590552256 over 434,492.
+-- The 2026-11-17 value below doesn't reproduce: that day's unchanged code gives 1495418499 over
 -- 435,701 steps in both. (2026-11-17, with the item shots: 1579840315; 2026-11-12, breaks and shots only:
 -- 1716332278 over 295,933 steps.)
 local Config = require("../src/Shared/Config")
