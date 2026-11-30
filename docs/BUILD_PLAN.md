@@ -31,6 +31,7 @@ This file started as a copy of my "Pool! Build Plan" doc and is now the working 
   - Not yet checked by me that a slider change reaches both the server and the shooter's screen (part 4 of my physics check). Claude's playtest confirmed it for the pocket sliders
   - Seen once, on 2026-11-14: when my shot clock ran out in the middle of a pull, two aim lines (the white one after the hit and the yellow one) stayed on screen near a pocket while Coach aimed. Cause not found; the Fable pass's step 4d finds and fixes it
   - The sunk-ball tray may not fit the 15th ball in a small window: the art director's count from a 1100 × 580 capture, not checked. Step 4a checks it when it redraws the tray
+  - Maintenance (found 2026-11-29): `tools/BuildTable.luau` opens an undo recording and only finishes it after every table builds. TableBuilder now raises an error after rolling a failed build back, so a failure ends the script with the recording still open and a newly made table model unrecorded. Fix: run the loop in `pcall`, finish the recording with `Cancel` on failure and `Commit` on success, then rethrow
 
 ## Rules that protect quality
 
