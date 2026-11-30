@@ -82,9 +82,10 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 	local BODY_BOTTOM = FELT_TOP - 0.9
 	-- How far corner plates reach onto the felt, so the plate's inner corner sits on the pocket's edge
 	local INSET = CORNER_MOUTH / (2 * math.sqrt(2))
-	-- Side pocket holes, a touch wider than the mouth so the cushions' jaws stay where the physics puts them, and how
-	-- far past the felt's edge they center
-	local SIDE_HOLE_RADIUS, SIDE_HOLE_OUT = SIDE_MOUTH / 2 + 0.05, 0.1
+	-- Side pocket holes: centered this far past the felt's edge, and just wide enough to pass through the physics'
+	-- jaw pins (SIDE_MOUTH / 2 along the edge), so each cushion's nose ends exactly at its pin at every mouth size
+	local SIDE_HOLE_OUT = 0.1
+	local SIDE_HOLE_RADIUS = math.sqrt((SIDE_MOUTH / 2) ^ 2 + SIDE_HOLE_OUT ^ 2)
 
 	local function world(x: number, y: number, z: number): Vector3
 		return Vector3.new(CENTER_X + x, y, CENTER_Z + z)
@@ -286,7 +287,9 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 		end
 	end
 
-	-- Corner plates: one merged matte black part each, rounded on the outside, from where the rails end to the edge
+	-- Corner plates: one merged matte black part each, rounded on the outside, from where the rails end to the edge.
+	-- Each has a round notch the pocket's size cut down to the felt, over the black pocket disc: no ball that's still
+	-- in play reaches into the plate farther than that from the corner, so balls never show sunk into a plate.
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
 			local roundX, roundZ = sx * (OUT_X - PLATE_RADIUS), sz * (OUT_Z - PLATE_RADIUS)
@@ -307,6 +310,11 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 					disc("P", PLATE_RADIUS, RAIL_BOTTOM, PLATE_TOP, roundX, roundZ, BLACK),
 				},
 				false
+			)
+			plate = csg(
+				plate,
+				{ disc("P", CORNER_MOUTH / 2, FELT_TOP, PLATE_TOP + 0.1, sx * L / 2, sz * W / 2, BLACK) },
+				true
 			)
 			plate.CastShadow = false
 			add(plate)
