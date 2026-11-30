@@ -2,6 +2,9 @@
 
 Item-based 8-ball pool on Roblox, 1v1 and 2v2. Controls and physics match the feel of 8 Ball Duels; the look is inspired by Illegal Soccer (warm lodge, matte hand-painted). Solo project by Daniel, built with Claude Code. PC only for now. Launch target: Friday, Dec 18, 2026.
 
+## Who approves what
+On 2026-11-30 Daniel delegated routine technical work to Shubhan, his collaborator: Shubhan can OK technical changes and their plans (3+ files included), run and confirm playtests, save the place, and approve commits and pushes. Daniel still decides major gameplay, visual design, ability balancing and publishing. Below, "Daniel's OK" for technical work means Daniel's or Shubhan's.
+
 ## Read first (only what the task needs)
 | Task | Read |
 |---|---|
@@ -37,12 +40,12 @@ Script Sync mirrors src/Server → ServerScriptService/Server, src/Client → St
 - Two entry scripts only: src/Server/Main.server.luau and src/Client/Main.local.luau. Everything else is a ModuleScript they start.
 - Every tuning number lives in src/Shared/Config.luau. UI is built in code. Every color, font, UI size and effect timing lives in src/Shared/Theme.luau, never hard-coded. Gameplay numbers stay in Config: table and ball sizes, the shot's feel, and every timer the server runs.
 - `--!strict` and typed parameters in every file; `task.wait`/`task.spawn`/`task.delay`, never `wait`/`spawn`/`delay`; every connection and timer is cleaned up when its game or player ends.
-- Only scripts and folders sync. Parts, models and lighting live only in the place file, which isn't in git, so after changing the place remind Daniel to save it (Cmd+S).
+- Only scripts and folders sync. Parts, models and lighting live only in the place file, which isn't in git, so after changing the place remind Daniel or Shubhan to save it (Cmd+S).
 - Never put attributes or tags on scripts: Script Sync skips those scripts.
 - Never "Sync to…" from a Studio folder that's empty while its folder on disk has files. If sync breaks, commit first and ask.
 
 ## How to work
-1. For changes touching 3 or more files, plan first and wait for Daniel's OK.
+1. For changes touching 3 or more files, plan first and wait for an OK from Daniel or Shubhan (see Who approves what).
 2. Build one step at a time, and test after each step.
 3. Edit code in the repo, never with Studio's script tools; Script Sync carries it into Studio.
 4. When a choice is Daniel's (design, look, feel), recommend one option with a one-line reason. Don't decide silently. Don't re-propose anything on GAME_SPEC's "Decided against" list.
@@ -59,12 +62,13 @@ Script Sync mirrors src/Server → ServerScriptService/Server, src/Client → St
 - A playtest started before Script Sync picks up an edit runs the old code: restart it and check the change is live.
 - Multiplayer changes need a 2-player playtest. If you can't run it, give Daniel the steps (Test ▾ → Server & Clients → 2 players → Play, then End Session) and say exactly what to check.
 - Visual changes get an art-director review. Put its top 3 fixes in your report.
-- Table rebuilds: run tools/BuildTable.luau, then remind Daniel to save the place.
+- Table rebuilds: run tools/BuildTable.luau, then remind Daniel or Shubhan to save the place.
 - If Studio isn't open or is still in Play mode, stop, tell Daniel the exact step, and wait for "Go".
 - Scripts can't set Lighting.Technology; ask Daniel to set it in Properties.
 
 ## Commits
-- Commit only after tests pass and Daniel confirms the playtest; that OK counts as the go-ahead to commit. One commit per task.
+- Commit only after tests pass and Daniel or Shubhan confirms the playtest; that OK counts as the go-ahead to commit. One commit per task.
+- Push only when Daniel or Shubhan asks.
 
 ## End every task with this report (under 15 lines)
 - Changed: what, and which files
