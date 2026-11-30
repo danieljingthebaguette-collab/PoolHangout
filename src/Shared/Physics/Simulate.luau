@@ -1,8 +1,8 @@
 --!strict
 --!native
 -- Ball physics in table space (see ARCHITECTURE.md). The server and every client must get exactly the
--- same shot from the same inputs, so keep it deterministic: fixed time step, balls in id order, and no
--- randomness, clock reads or trig.
+-- same shot from the same inputs, so keep it deterministic: fixed time step, balls in id order with hits in
+-- the order they happen, and no randomness, clock reads or trig.
 
 local Config = require("../Config")
 local Geometry = require("./Geometry")
@@ -153,6 +153,67 @@ function Simulate.step(sim: Sim, count: number): boolean
 		edgeReach = math.max(edgeReach, pocket.radius)
 	end
 
+	-- A hit between balls `a` and `b` (`a` sorts first) in the sub-step of length `h` ending at `time`, if they overlap
+	-- and are closing
+	local function collide(a: Ball, b: Ball, h: number, time: number)
+		local aFrozen, bFrozen = frozen[a.id], frozen[b.id]
+		if a.pocket or b.pocket or (a.vx == 0 and a.vy == 0 and b.vx == 0 and b.vy == 0) or (aFrozen and bFrozen) then
+			return
+		end
+		local dx, dy = b.x - a.x, b.y - a.y
+		local distSq = dx * dx + dy * dy
+		local wx, wy = a.vx - b.vx, a.vy - b.vy
+		local closing = dx * wx + dy * wy
+		if distSq >= diameterSq or closing <= 0 then
+			return
+		end
+
+		-- Wind both balls back to the moment they touched. Resolving the hit where they already overlap would send
+		-- the object ball several degrees off line on fast cut shots.
+		local wSq = wx * wx + wy * wy
+		local back = math.min((math.sqrt(closing * closing + wSq * (diameterSq - distSq)) - closing) / wSq, h)
+		a.x -= a.vx * back
+		a.y -= a.vy * back
+		b.x -= b.vx * back
+		b.y -= b.vy * back
+
+		dx, dy = b.x - a.x, b.y - a.y
+		local dist = math.sqrt(dx * dx + dy * dy)
+		local nx, ny = dx / dist, dy / dist
+		local aInto, bInto = a.vx * nx + a.vy * ny, -(b.vx * nx + b.vy * ny)
+		local push = hitShare * (aInto + bInto)
+		table.insert(events, { time = time, kind = "ball", id = a.id, speed = aInto + bInto })
+		-- The cue ball sorts first, so in any hit it's `a`
+		if a.id == 0 and not sim.firstHit then
+			sim.firstHit = b.id
+		end
+		if aFrozen or bFrozen then
+			-- A frozen ball is a wall: the other bounces off it like a rail, at the angle it came in
+			local other = if aFrozen then b else a
+			local mx, my = if aFrozen then nx else -nx, if aFrozen then ny else -ny
+			local into = -(other.vx * mx + other.vy * my)
+			other.vx = (other.vx + 2 * into * mx) * physics.RailBounce
+			other.vy = (other.vy + 2 * into * my) * physics.RailBounce
+		else
+			-- A ball rolling into the hit keeps Follow of the speed the hit takes away, like natural roll.
+			-- Every moving ball counts as rolling, even one that was only just hit.
+			local pushA = if aInto > 0 then push * (1 - physics.Follow) else push
+			local pushB = if bInto > 0 then push * (1 - physics.Follow) else push
+			a.vx -= pushA * nx
+			a.vy -= pushA * ny
+			b.vx += pushB * nx
+			b.vy += pushB * ny
+		end
+
+		a.x += a.vx * back
+		a.y += a.vy * back
+		b.x += b.vx * back
+		b.y += b.vy * back
+		if a.id == 0 and sim.firstHit == b.id and not sim.blast and sim.effects.blast then
+			blast(sim, b, time)
+		end
+	end
+
 	for _ = 1, count do
 		if sim.done then
 			break
@@ -175,14 +236,24 @@ function Simulate.step(sim: Sim, count: number): boolean
 				ball.y += ball.vy * h
 			end
 
+			-- Ball hits. First, which pairs overlap and are closing after this move, and how long ago each touched.
+			-- Usually none, so the hit pass is skipped, or one, which the pass in id order handles. When two or more
+			-- touched in the same sub-step, they go in the order they touched, so the cue ball hits the ball it really
+			-- reached first, for the rules too, and not just the one with the lower id. Exact ties go in id order.
+			local touching = 0
+			local firstI, firstJ, firstAgo = 0, 0, 0
+			local ordered: { { number } }? = nil
 			for i, a in balls do
 				if a.pocket then
 					continue
 				end
 				for j = i + 1, #balls do
 					local b = balls[j]
-					local aFrozen, bFrozen = frozen[a.id], frozen[b.id]
-					if b.pocket or (a.vx == 0 and a.vy == 0 and b.vx == 0 and b.vy == 0) or (aFrozen and bFrozen) then
+					if
+						b.pocket
+						or (a.vx == 0 and a.vy == 0 and b.vx == 0 and b.vy == 0)
+						or (frozen[a.id] and frozen[b.id])
+					then
 						continue
 					end
 					local dx, dy = b.x - a.x, b.y - a.y
@@ -192,51 +263,43 @@ function Simulate.step(sim: Sim, count: number): boolean
 					if distSq >= diameterSq or closing <= 0 then
 						continue
 					end
-
-					-- Wind both balls back to the moment they touched. Resolving the hit where they already
-					-- overlap would send the object ball several degrees off line on fast cut shots.
 					local wSq = wx * wx + wy * wy
-					local back =
+					local ago =
 						math.min((math.sqrt(closing * closing + wSq * (diameterSq - distSq)) - closing) / wSq, h)
-					a.x -= a.vx * back
-					a.y -= a.vy * back
-					b.x -= b.vx * back
-					b.y -= b.vy * back
-
-					dx, dy = b.x - a.x, b.y - a.y
-					local dist = math.sqrt(dx * dx + dy * dy)
-					local nx, ny = dx / dist, dy / dist
-					local aInto, bInto = a.vx * nx + a.vy * ny, -(b.vx * nx + b.vy * ny)
-					local push = hitShare * (aInto + bInto)
-					table.insert(events, { time = time, kind = "ball", id = a.id, speed = aInto + bInto })
-					-- The cue ball sorts first, so in any hit it's `a`
-					if a.id == 0 and not sim.firstHit then
-						sim.firstHit = b.id
-					end
-					if aFrozen or bFrozen then
-						-- A frozen ball is a wall: the other bounces off it like a rail, at the angle it came in
-						local other = if aFrozen then b else a
-						local mx, my = if aFrozen then nx else -nx, if aFrozen then ny else -ny
-						local into = -(other.vx * mx + other.vy * my)
-						other.vx = (other.vx + 2 * into * mx) * physics.RailBounce
-						other.vy = (other.vy + 2 * into * my) * physics.RailBounce
+					touching += 1
+					if touching == 1 then
+						firstI, firstJ, firstAgo = i, j, ago
 					else
-						-- A ball rolling into the hit keeps Follow of the speed the hit takes away, like natural roll.
-						-- Every moving ball counts as rolling, even one that was only just hit.
-						local pushA = if aInto > 0 then push * (1 - physics.Follow) else push
-						local pushB = if bInto > 0 then push * (1 - physics.Follow) else push
-						a.vx -= pushA * nx
-						a.vy -= pushA * ny
-						b.vx += pushB * nx
-						b.vy += pushB * ny
+						if not ordered then
+							ordered = { { firstAgo, firstI, firstJ } }
+						end
+						table.insert(ordered :: { { number } }, { ago, i, j })
 					end
-
-					a.x += a.vx * back
-					a.y += a.vy * back
-					b.x += b.vx * back
-					b.y += b.vy * back
-					if a.id == 0 and sim.firstHit == b.id and not sim.blast and sim.effects.blast then
-						blast(sim, b, time)
+				end
+			end
+			if ordered then
+				-- The longest ago first, then by id
+				table.sort(ordered, function(p: { number }, q: { number }): boolean
+					if p[1] ~= q[1] then
+						return p[1] > q[1]
+					elseif p[2] ~= q[2] then
+						return p[2] < q[2]
+					end
+					return p[3] < q[3]
+				end)
+				for _, pair in ordered do
+					collide(balls[pair[2]], balls[pair[3]], h, time)
+				end
+			end
+			-- The pass in id order: the one hit, and any hit the ones before set off this sub-step, like a ball driven
+			-- into its neighbour
+			if touching > 0 then
+				for i, a in balls do
+					if a.pocket then
+						continue
+					end
+					for j = i + 1, #balls do
+						collide(a, balls[j], h, time)
 					end
 				end
 			end
