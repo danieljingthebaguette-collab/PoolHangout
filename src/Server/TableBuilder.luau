@@ -55,28 +55,20 @@ local function part(
 	return item
 end
 
--- Unions or subtracts, keeping the first part's name, color and material
-local function csg(first: BasePart, others: { BasePart }, subtract: boolean): BasePart
-	first.Parent = workspace
-	for _, other in others do
-		other.Parent = workspace
+local function destroy(instance: Instance?)
+	if instance then
+		pcall(function()
+			instance:Destroy()
+		end)
 	end
-	local result = if subtract then first:SubtractAsync(others) else first:UnionAsync(others)
-	result.Name = first.Name
-	result.Anchored = true
-	result.UsePartColor = true
-	result.Color = first.Color
-	result.Material = first.Material
-	first:Destroy()
-	for _, other in others do
-		other:Destroy()
-	end
-	return result
 end
 
 -- Rebuilds the table around its Felt, where the Felt sits now. Returns how many parts it built.
 function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams): number
 	local felt = tableModel:FindFirstChild("Felt") :: BasePart
+	assert(felt and felt:IsA("BasePart"), "table is missing its Felt part")
+	local staging = Instance.new("Model")
+	staging.Name = "TableBuildStage"
 
 	-- Where the playing surface sits: its center on the floor plan, and its top's height. Kept from the current Felt.
 	local CENTER_X, CENTER_Z = felt.Position.X, felt.Position.Z
@@ -133,7 +125,36 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 	local built: { BasePart } = {}
 	local function add(item: BasePart): BasePart
 		table.insert(built, item)
+		item.Parent = staging
 		return item
+	end
+	-- Legacy BasePart CSG requires Workspace-parented inputs. Keep each operation protected and clean every
+	-- operand regardless of outcome; the replacement parts remain staged and the existing table is untouched.
+	local function csg(first: BasePart, others: { BasePart }, subtract: boolean): BasePart
+		local result: any = nil
+		local ok, problem = pcall(function()
+			first.Parent = workspace
+			for _, other in others do
+				other.Parent = workspace
+			end
+			result = if subtract then first:SubtractAsync(others) else first:UnionAsync(others)
+			local output = result
+			output.Name = first.Name
+			output.Anchored = true
+			output.UsePartColor = true
+			output.Color = first.Color
+			output.Material = first.Material
+		end)
+		destroy(first)
+		for _, other in others do
+			destroy(other)
+		end
+		if not ok then
+			destroy(result)
+			destroy(staging)
+			error(problem, 0)
+		end
+		return result :: BasePart
 	end
 
 	-- A cushion with its nose from A to B on the felt's edge, `out` pointing away from the felt. Each end's back runs
@@ -360,21 +381,88 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 		marker.CastShadow = false
 		marker.Parent = seats
 	end
+	seats.Parent = staging
 
-	local keep = { Felt = true, Balls = true }
-	for _, child in tableModel:GetChildren() do
-		if (not keep[child.Name] and child:IsA("BasePart")) or child.Name == "Seats" or child.Name == "Platforms" then
-			child:Destroy()
+	local expectedCounts: { [string]: number } = {
+		Cushion = 6,
+		Rail = 4,
+		CornerPlate = 4,
+		Pocket = 6,
+		SidePocket = 2,
+		Diamond = 18,
+		Body = 1,
+		Leg = 4,
+	}
+	local counts: { [string]: number } = {}
+	for _, item in built do
+		counts[item.Name] = (counts[item.Name] or 0) + 1
+	end
+	for name, expected in expectedCounts do
+		if counts[name] ~= expected then
+			destroy(staging)
+			error(`incomplete table stage: expected {expected} {name} parts, got {counts[name] or 0}`, 0)
 		end
 	end
-	for _, item in built do
-		item.Parent = tableModel
+	local requiredSeats: { string } = if tableModel:GetAttribute("Mode") == "2v2"
+		then { "A1", "B1", "A2", "B2" }
+		else { "A1", "B1" }
+	for _, name in requiredSeats do
+		local marker = seats:FindFirstChild(name)
+		if not (marker and marker:IsA("BasePart")) then
+			destroy(staging)
+			error(`incomplete table stage: missing seat {name}`, 0)
+		end
 	end
-	seats.Parent = tableModel
-	felt.Size = Vector3.new(L, FELT_THICKNESS, W)
-	felt.Position = world(0, FELT_TOP - FELT_THICKNESS / 2, 0)
-	felt.Color = FELT_COLOR
-	felt.Material = MATTE
+
+	local keep = { Felt = true, Balls = true }
+	local oldChildren: { Instance } = {}
+	for _, child in tableModel:GetChildren() do
+		if (not keep[child.Name] and child:IsA("BasePart")) or child.Name == "Seats" or child.Name == "Platforms" then
+			table.insert(oldChildren, child)
+		end
+	end
+	local previousFelt = { size = felt.Size, position = felt.Position, color = felt.Color, material = felt.Material }
+	local backup = Instance.new("Model")
+	local installed: { Instance } = {}
+	local ok, problem = pcall(function()
+		for _, item in staging:GetChildren() do
+			item.Parent = tableModel
+			table.insert(installed, item)
+		end
+		felt.Size = Vector3.new(L, FELT_THICKNESS, W)
+		felt.Position = world(0, FELT_TOP - FELT_THICKNESS / 2, 0)
+		felt.Color = FELT_COLOR
+		felt.Material = MATTE
+		for _, child in oldChildren do
+			child.Parent = backup
+		end
+	end)
+	if not ok then
+		for _, child in oldChildren do
+			if child.Parent == backup then
+				pcall(function()
+					child.Parent = tableModel
+				end)
+			end
+		end
+		for _, item in installed do
+			destroy(item)
+		end
+		pcall(function()
+			felt.Size = previousFelt.size
+			felt.Position = previousFelt.position
+			felt.Color = previousFelt.color
+			felt.Material = previousFelt.material
+		end)
+		destroy(backup)
+		destroy(staging)
+		error(problem, 0)
+	end
+	for _, child in backup:GetChildren() do
+		destroy(child)
+	end
+	destroy(backup)
+	destroy(staging)
 	return #built
 end
 

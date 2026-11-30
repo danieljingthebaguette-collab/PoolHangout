@@ -75,6 +75,42 @@ local function cutShot(cut: number, runUp: number): ({ Simulate.Ball }, number, 
 end
 
 return function(test, check)
+	test("table rail and pocket boundaries match Config", function()
+		local halfLength, halfWidth = LENGTH / 2, WIDTH / 2
+		local cornerGap = Config.Table.CornerPocketMouth / math.sqrt(2)
+		local sideGap = Config.Table.SidePocketMouth / 2
+		local expectedRails = {
+			{ -halfLength + cornerGap, -halfWidth, -sideGap, -halfWidth },
+			{ sideGap, -halfWidth, halfLength - cornerGap, -halfWidth },
+			{ -halfLength + cornerGap, halfWidth, -sideGap, halfWidth },
+			{ sideGap, halfWidth, halfLength - cornerGap, halfWidth },
+			{ -halfLength, -halfWidth + cornerGap, -halfLength, halfWidth - cornerGap },
+			{ halfLength, -halfWidth + cornerGap, halfLength, halfWidth - cornerGap },
+		}
+		check.equal(#layout.rails, #expectedRails)
+		for index, expected in expectedRails do
+			local rail = layout.rails[index]
+			check.near(rail.ax, expected[1], 1e-9, `rail {index} ax`)
+			check.near(rail.ay, expected[2], 1e-9, `rail {index} ay`)
+			check.near(rail.bx, expected[3], 1e-9, `rail {index} bx`)
+			check.near(rail.by, expected[4], 1e-9, `rail {index} by`)
+		end
+		check.equal(#layout.pockets, 6)
+		for index, expected in {
+			{ -halfLength, -halfWidth, Config.Table.CornerPocketMouth / 2 },
+			{ 0, -halfWidth, sideGap },
+			{ halfLength, -halfWidth, Config.Table.CornerPocketMouth / 2 },
+			{ -halfLength, halfWidth, Config.Table.CornerPocketMouth / 2 },
+			{ 0, halfWidth, sideGap },
+			{ halfLength, halfWidth, Config.Table.CornerPocketMouth / 2 },
+		} do
+			local pocket = layout.pockets[index]
+			check.near(pocket.x, expected[1], 1e-9, `pocket {index} x`)
+			check.near(pocket.y, expected[2], 1e-9, `pocket {index} y`)
+			check.near(pocket.radius, expected[3], 1e-9, `pocket {index} radius`)
+		end
+	end)
+
 	test("a ball rolls straight and stops where the rolling slowdown says", function()
 		local sim = Simulate.run({ ball(0, layout.headLineX, 0) }, shotRolling(1, 0, LENGTH / 2))
 		check.near(sim.balls[1].x, layout.headLineX + LENGTH / 2, RADIUS / 10, "x")
