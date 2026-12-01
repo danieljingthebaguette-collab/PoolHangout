@@ -1,23 +1,41 @@
 #!/bin/bash
-# Stop hook: if any .luau file in src/ or tests/ changed since the last check, run selene, the Luau type check and the
-# Lune tests. Quiet on pass. On a failure it exits 2, so Claude sees the errors and keeps working on them.
-cd "$CLAUDE_PROJECT_DIR" || exit 0
+# Stop hook: if any .luau file in src/ or tests/, or anything that decides how they're checked, changed since the last
+# full pass, run selene, the Luau type check and the Lune tests. Quiet on pass. On a failure, or when a check can't
+# run, it exits 2, so Claude sees why and keeps working on it.
+# Runs from $CLAUDE_PROJECT_DIR, or else the repo this script lives in; it fails loudly rather than check nothing, and
+# only a run where every check ran and passed is remembered.
+fail() {
+	printf '%s\n' "$1" >&2
+	exit 2
+}
+root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)}"
+cd "$root" 2>/dev/null && [ -d src ] && [ -d tests ] ||
+	fail "check.sh: no project at \"$root\" (set CLAUDE_PROJECT_DIR); nothing was checked."
+for tool in selene luau-lsp lune shasum; do
+	command -v "$tool" >/dev/null 2>&1 || fail "check.sh: $tool isn't installed or isn't on PATH; nothing was checked."
+done
+
+# What a pass covers: the code and tests, the checkers' settings and versions, and this script
 stamp="${TMPDIR:-/tmp}/poolhangout-checked"
-now=$(find src tests -name '*.luau' -type f -print0 | sort -z | xargs -0 shasum | shasum)
+version=$(luau-lsp --version 2>/dev/null) && [ -n "$version" ] || fail "check.sh: luau-lsp --version failed; nothing was checked."
+now=$( {
+	find src tests -name '*.luau' -type f -print0 | sort -z | xargs -0 shasum
+	shasum selene.toml stylua.toml rokit.toml tools/Sourcemap.luau .claude/hooks/check.sh 2>&1
+	echo "luau-lsp $version"
+} | shasum)
 [ "$now" = "$(cat "$stamp" 2>/dev/null)" ] && exit 0
-echo "$now" >"$stamp"
-out=$(selene src 2>&1) || { printf 'selene src failed:\n%s\n' "$out" >&2; exit 2; }
+out=$(selene src 2>&1) || fail "$(printf 'selene src failed:\n%s' "$out")"
 
 # The type check needs Roblox's type definitions for this luau-lsp version (downloaded once, not in git) and a
-# sourcemap of the scripts (tools/Sourcemap.luau). Offline with no definitions yet, it's skipped.
-version=$(luau-lsp --version)
+# sourcemap of the scripts (tools/Sourcemap.luau). Without the definitions it can't run, and that isn't a pass.
 defs=".luau-lsp/globalTypes-$version.d.luau"
 [ -f "$defs" ] || curl -fsSL --create-dirs -o "$defs" \
 	"https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/$version/scripts/globalTypes.d.luau"
-if [ -f "$defs" ]; then
-	out=$(lune run tools/Sourcemap 2>&1 && luau-lsp analyze --sourcemap sourcemap.json --definitions "@roblox=$defs" src 2>&1) ||
-		{ printf 'luau-lsp type check failed:\n%s\n' "$(grep -v '^\[' <<<"$out" | awk '!seen[$0]++')" >&2; exit 2; }
-fi
+[ -s "$defs" ] || fail "check.sh: no Roblox type definitions for luau-lsp $version (offline?): the type check didn't run, so this isn't a pass."
+out=$(lune run tools/Sourcemap 2>&1 && luau-lsp analyze --sourcemap sourcemap.json --definitions "@roblox=$defs" src 2>&1) ||
+	fail "$(printf 'luau-lsp type check failed:\n%s' "$(grep -v '^\[' <<<"$out" | awk '!seen[$0]++')")"
 
-out=$(lune run tests/run 2>&1) || { printf 'lune run tests/run failed:\n%s\n' "$out" >&2; exit 2; }
+out=$(lune run tests/run 2>&1) || fail "$(printf 'lune run tests/run failed:\n%s' "$out")"
+# Only a full pass is remembered, so a failed or partial check runs again next time
+echo "$now" >"$stamp"
 exit 0
