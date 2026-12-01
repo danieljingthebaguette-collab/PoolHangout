@@ -11,18 +11,22 @@ fail() {
 root="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)}"
 cd "$root" 2>/dev/null && [ -d src ] && [ -d tests ] ||
 	fail "check.sh: no project at \"$root\" (set CLAUDE_PROJECT_DIR); nothing was checked."
-for tool in selene luau-lsp lune shasum; do
+for tool in selene luau-lsp lune; do
 	command -v "$tool" >/dev/null 2>&1 || fail "check.sh: $tool isn't installed or isn't on PATH; nothing was checked."
 done
+
+# A hash tool: shasum is only under core_perl in Git Bash, so fall back to sha1sum or sha256sum
+hash=$(command -v shasum || command -v sha1sum || command -v sha256sum) ||
+	fail "check.sh: no shasum, sha1sum or sha256sum on PATH; nothing was checked."
 
 # What a pass covers: the code and tests, the checkers' settings and versions, and this script
 stamp="${TMPDIR:-/tmp}/poolhangout-checked"
 version=$(luau-lsp --version 2>/dev/null) && [ -n "$version" ] || fail "check.sh: luau-lsp --version failed; nothing was checked."
 now=$( {
-	find src tests -name '*.luau' -type f -print0 | sort -z | xargs -0 shasum
-	shasum selene.toml stylua.toml rokit.toml tools/Sourcemap.luau .claude/hooks/check.sh 2>&1
+	find src tests -name '*.luau' -type f -print0 | sort -z | xargs -0 "$hash"
+	"$hash" selene.toml stylua.toml rokit.toml tools/Sourcemap.luau .claude/hooks/check.sh 2>&1
 	echo "luau-lsp $version"
-} | shasum)
+} | "$hash")
 [ "$now" = "$(cat "$stamp" 2>/dev/null)" ] && exit 0
 out=$(selene src 2>&1) || fail "$(printf 'selene src failed:\n%s' "$out")"
 
