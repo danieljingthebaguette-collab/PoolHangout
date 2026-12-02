@@ -372,7 +372,12 @@ end
 
 -- Draws the bar from a TurnStarted message: this player's side on the left and the other side on the right, or side A
 -- on the left for anyone watching. With no game on, only this player's own card shows.
-function TopBar.show(shooter: Seat.Seat?, seats: { Seat.Seat }?, groups: { [string]: string }?, downIds: { number }?)
+function TopBar.show(
+	shooter: Seat.Seat?,
+	seats: { Seat.Seat | false }?,
+	groups: { [string]: string }?,
+	downIds: { number }?
+)
 	local me = Players.LocalPlayer
 	if not seats then
 		cardSides = nil
@@ -382,12 +387,16 @@ function TopBar.show(shooter: Seat.Seat?, seats: { Seat.Seat }?, groups: { [stri
 		showStrips(nil)
 		return
 	end
-	-- Seats go A1, B1, A2, B2. A 2v2 player who left shows as the teammate playing for them, so only once.
+	-- Seats go A1, B1, A2, B2. A 2v2 player who left shows as the teammate playing for them, so only once; a seat
+	-- waiting for someone to take it (false) shows nobody.
 	local sides: { [string]: { Seat.Seat } } = { A = {}, B = {} }
-	for i, player in seats do
+	for i, entry in seats do
 		local side = sides[if i % 2 == 1 then "A" else "B"]
-		if not table.find(side, player) then
-			table.insert(side, player)
+		if entry ~= false then
+			local player = entry :: Seat.Seat
+			if not table.find(side, player) then
+				table.insert(side, player)
+			end
 		end
 	end
 	local seat = table.find(seats, me)

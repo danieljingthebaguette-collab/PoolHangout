@@ -247,7 +247,12 @@ Leaving means leaving the server, disconnecting, or 2 timeouts in a row. Walking
 | Everyone leaves | The table resets |
 
 - **The Leave button mid-game** asks "Leave and lose this game?" (Yes / No). Yes in 1v1 means the other side wins at once, shown like a win on the 8: "Player2 wins: Player1 left". In 2v2 it asks "Leave? Your teammate plays on alone.": Yes leaves the teammate to play on alone, shooting every time the team is up, and the other team wins once both have left.
-- Until Phase 4 builds the rows above, leaving the server mid-game just ends the game, with no winner.
+- A seat that opens shows on the prompt as "Take seat", and everyone at the table sees "Player2 left. Anyone can take their seat: press E at the table." While the game waits on it, the clock box counts down the wait with "Waiting for a player" under it.
+- While the game waits for someone to take a seat, the shot clock stops; whoever then plays that seat, the taker or a 2v2 teammate after the 15 seconds, gets a fresh 45 seconds and keeps any ball in hand *(default)*.
+- In 2v2 an open seat can be taken until the game ends, even after the teammate starts playing for it; the taker plays from the seat's next turn *(default)*.
+- A player who takes over is moved once to the seat's spot, facing the table, like at a game's start. They get the seat's team, group, turn, items and bar; their end-screen stats start fresh, and the leaver's row is dropped *(default)*.
+- A seat left with the Leave button can't be taken: Leave is a choice to give up.
+- Shubhan chose the three *(default)* rules above on 2026-11-30, where the spec didn't say.
 
 ## Later list (after launch, roughly in this order)
 

@@ -4,14 +4,15 @@
 -- Leave button leaves, calls off a start, or leaves a game (see Match.leave). Once every seat is taken, everyone at the
 -- table sees "Starting...", and after the countdown each player is moved once to their seat's spot, facing the table,
 -- and the game starts. Players walk freely the whole time. When a game is decided its end screen shows, then the same
--- players play again if they all pressed Rematch, or the table re-racks and opens. It also ends, with no winner, when
--- one of its players leaves the server, unless they had already pressed Leave. Roblox's own name tags are off for
+-- players play again if they all pressed Rematch, or the table re-racks and opens. A player who leaves the server
+-- mid-game frees their seat: the prompt reads "Take seat", and the first player free to join who presses it takes over
+-- that seat (Match.takeSeat), moved to its spot; once nobody's left the table resets. Roblox's own name tags are off for
 -- everyone joined to or playing at a table, and for Coach, since they'd float over the felt; the Turn card names the
 -- shooter instead.
 -- Testing alone (Config.Debug): with Coach on, Coach, the bot, takes every other seat of a table a tester joins while
 -- alone in the server (in 2v2, a teammate and both opponents); otherwise, in Studio with SoloTables, one player is
 -- enough and takes every turn.
--- ponytail: no sign or takeovers yet. Phase 4 adds them, with the table's states and its reset.
+-- ponytail: no sign yet. Phase 4 adds it, with the table's states.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,8 +43,7 @@ end
 
 local function inGame(player: Player): boolean
 	for _, match in matches do
-		local seat = table.find(match.seats, player)
-		if seat and not match.left[seat] then
+		if Match.isPlaying(match, player) then
 			return true
 		end
 	end
@@ -102,15 +102,19 @@ local function rack(tableModel: Model)
 	Balls.rack(tableModel, EightBall.rack(Geometry.build(PhysicsTestAccess.params().Table), pick))
 end
 
--- The prompt's words: how many have joined. It hides while nobody can join, during the countdown and the game. The
--- client shows "Waiting for players" instead to a player who has joined.
+-- The prompt's words: how many have joined. It hides while nobody can join, during the countdown and the game, except
+-- while a game has a free seat, when it reads "Take seat". The client shows "Waiting for players" instead to a player
+-- who has joined.
 local function updatePrompt(tableModel: Model)
 	local prompt = prompts[tableModel]
 	local lobby = lobbies[tableModel]
 	local match = matches[tableModel]
 	local count = `{if match then #match.seats else #lobby.joined}/{seatCount(tableModel)}`
-	prompt.Enabled = not (match or lobby.countdown)
-	if match then
+	local freeSeat = match ~= nil and Match.hasFreeSeat(match)
+	prompt.Enabled = freeSeat or not (match or lobby.countdown)
+	if freeSeat then
+		prompt.ActionText, prompt.ObjectText = "Take seat", "A player left"
+	elseif match then
 		prompt.ActionText, prompt.ObjectText = `{count} joined`, ""
 	elseif lobby.countdown then
 		prompt.ActionText, prompt.ObjectText = "Starting…", `{count} joined`
@@ -191,18 +195,36 @@ local function startMatch(tableModel: Model, players: { Seat.Seat })
 		end
 	end
 	local match: Match.Match
+	local hooks: Match.Hooks = {
+		changed = function()
+			if matches[tableModel] == match then
+				updatePrompt(tableModel)
+			end
+		end,
+		-- Pressed Leave, or ran out of time too often: off the table, so their name tag comes back
+		offTable = function(player: Player)
+			showNameTag(player, true)
+		end,
+		-- Nobody's left playing: the table resets
+		reset = function()
+			if matches[tableModel] == match then
+				endGame(tableModel, match)
+			end
+		end,
+	}
 	match = Match.new(tableModel, players, pick, function(rematch: boolean)
-		-- A player who left while the end screen showed has already ended this game
+		-- A game ended meanwhile (everyone left) is already over
 		if matches[tableModel] ~= match then
 			return
 		end
 		if rematch then
 			Match.destroy(match)
-			startMatch(tableModel, players)
+			-- The same seats, with whoever took one over in it
+			startMatch(tableModel, table.clone(match.seats))
 		else
 			endGame(tableModel, match)
 		end
-	end)
+	end, hooks)
 	matches[tableModel] = match
 	updatePrompt(tableModel)
 end
@@ -288,6 +310,20 @@ local function makePrompt(tableModel: Model)
 	prompt.Triggered:Connect(function(player: Player)
 		local inUse = matches[tableModel] ~= nil
 		local busy = inGame(player) or isWaiting(player)
+		-- A game on with a free seat: "Take seat" puts this player in it, moved once to its spot
+		local match = matches[tableModel]
+		if match then
+			local seat = if busy then nil else Match.takeSeat(match, player)
+			local marker = seat and seatMarker(tableModel, seat)
+			if marker then
+				moveToSeat(player, marker, tableModel:FindFirstChild("Felt") :: BasePart)
+			end
+			if seat then
+				showNameTag(player, false)
+			end
+			updatePrompt(tableModel)
+			return
+		end
 		local joined, token = TableFlow.join(lobby, player, seatCount(tableModel), needed(tableModel), inUse, busy)
 		if not joined then
 			return
@@ -360,11 +396,9 @@ function TableService.start()
 			respawn:Disconnect()
 			respawns[player] = nil
 		end
-		for tableModel, match in matches do
-			local seat = table.find(match.seats, player)
-			if seat and not match.left[seat] then
-				endGame(tableModel, match)
-			end
+		-- Mid-game their seat opens for someone to take (Match.disconnect), and once nobody's left the table resets
+		for _, match in table.clone(matches) do
+			Match.disconnect(match, player)
 		end
 		unjoin(player)
 	end)
@@ -387,15 +421,9 @@ function TableService.start()
 	end)
 
 	Remotes.LeaveTable.OnServerEvent:Connect(function(player: Player)
-		for _, match in matches do
-			local seat = table.find(match.seats, player)
-			if seat then
-				Match.leave(match, player)
-				-- Off the table now, even while a 2v2 teammate plays on
-				if match.left[seat] then
-					showNameTag(player, true)
-				end
-			end
+		-- Off the table now, even while a 2v2 teammate plays on (Match brings their name tag back)
+		for _, match in table.clone(matches) do
+			Match.leave(match, player)
 		end
 		unjoin(player)
 	end)

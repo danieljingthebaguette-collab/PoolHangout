@@ -33,7 +33,8 @@ How the code fits together. Follow it. If something here is wrong or gets in the
 | `Shared/SaveData.luau` | The record's shape, defaults, `cleanSettings` and `migrate`: pure, tested in Lune |
 | `Server/TableService.luau` | Finds tables, runs their Join prompts, countdowns and signs, moves players to their seats, starts and resets games, and hides Roblox's name tags for everyone joined or playing, and Coach |
 | `Server/Balls.luau` | Each table's ball parts (copies of the sphere mesh, each wearing its texture), where its balls rest, a fresh rack turned so each ball shows a number up, and playing a shot on them: simulate in slices, `ShotStarted`, wait out the replay. Games and the test mode both shoot through it |
-| `Server/Match.luau` | One game: seats, turn order, shot clock, ball in hand, items (through `Items.luau`), takeovers, end-screen data |
+| `Server/Match.luau` | One game: seats, turn order, shot clock, ball in hand, items (through `Items.luau`), leaving and takeovers (every way of leaving goes through its `vacate` and `Shared/Rules/Leaving.luau`), end-screen data |
+| `Shared/Rules/Leaving.luau` | GAME_SPEC's leaving rules, pure: each seat "in", "left" (Leave), "open" (left the server or timed out too often, takeable, the game waits on its turn) or "gone" (wait over, still takeable), who shoots for a seat, when that decides the game or resets the table, the seat a taker gets, timeouts in a row. Tested in `tests/leaving.spec.luau` |
 | `Shared/BallSync.luau` | Which ball messages a screen applies: only numbers newer than the last it applied at that table, so an old replay never draws over a newer rack. Tested in `tests/ballsync.spec.luau` |
 | `Server/StatsService.luau` | Lifetime stats. The only module that touches DataStores |
 | `Server/PhysicsTest.luau` | Physics test mode on Table1 (Studio, or the owner in a published server): rack and test shots while no game is on, and the sliders |

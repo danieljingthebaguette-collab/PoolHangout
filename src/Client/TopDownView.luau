@@ -193,7 +193,11 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		else
 			local offset = camera.CFrame.Position - focus()
 			saved = {
-				cameraType = camera.CameraType,
+				-- The normal camera is never Scriptable: if another table's view still holds the camera as this one opens,
+				-- coming back must hand it to Roblox's camera, not leave it frozen where the view left it
+				cameraType = if camera.CameraType == Enum.CameraType.Scriptable
+					then Enum.CameraType.Custom
+					else camera.CameraType,
 				look = camera.CFrame.LookVector,
 				distance = offset.Magnitude,
 				fieldOfView = camera.FieldOfView,

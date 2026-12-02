@@ -81,18 +81,22 @@ local SCALED = {
 local function callouts(
 	model: Model,
 	shooter: Instance?,
-	seats: { Instance }?,
+	seats: { Instance | false }?,
 	seat: number?,
 	onEight: boolean,
 	groups: { [string]: string }?,
-	down: { number }?
+	down: { number }?,
+	waiting: boolean
 )
-	local gameOn = seats ~= nil and shooter ~= nil
+	-- A game waiting for someone to take a seat is still on
+	local gameOn = seats ~= nil and (shooter ~= nil or waiting)
 	local open = next(groups or {}) == nil
-	if gameOn and not lastGameOn and open and #(down or {}) == 0 and Banner.atTable(model) then
+	if gameOn and shooter and not lastGameOn and open and #(down or {}) == 0 and Banner.atTable(model) then
 		local names = {}
-		for _, other in seats :: { Instance } do
-			table.insert(names, Seat.name(other :: any))
+		for _, other in seats :: { Instance | false } do
+			if other then
+				table.insert(names, Seat.name(other :: any))
+			end
 		end
 		Banner.whoBreaks(names, Seat.name(shooter :: any))
 	end
@@ -308,27 +312,29 @@ function Hud.start(tableModel: Model)
 			model: Model?,
 			shooter: Player?,
 			_: boolean?,
-			seats: { Player }?,
+			seats: { Player | false }?,
 			onEight: boolean?,
 			groups: { [string]: string }?,
 			down: { number }?,
-			clockEndsAt: number?
+			clockEndsAt: number?,
+			waitingUntil: number?
 		)
 			if model ~= current then
 				return
 			end
 			TopBar.show(shooter, seats, groups, down)
 			local seat = seats and table.find(seats, player)
-			-- Whose turn it is, under the clock
+			-- Whose turn it is, under the clock. While a seat waits for someone to take it, the clock counts down that wait.
 			local shooterSeat = if seats and shooter then table.find(seats, shooter) else nil
-			local whose = if not shooter
-				then nil
+			local whose = if waitingUntil
+				then "Waiting for a player"
+				elseif not shooter then nil
 				elseif shooter == player then "Your turn"
 				elseif seat and shooterSeat and seat % 2 == shooterSeat % 2 then "Teammate's turn"
 				elseif seat then "Opponent's turn"
 				else `{Seat.name(shooter)}'s turn`
-			ShotClock.show(if shooter then clockEndsAt else nil, whose)
-			callouts(model :: Model, shooter, seats :: any, seat, onEight == true, groups, down)
+			ShotClock.show(if shooter then clockEndsAt else waitingUntil, whose)
+			callouts(model :: Model, shooter, seats :: any, seat, onEight == true, groups, down, waitingUntil ~= nil)
 			-- Your turn starting: your balls pulse once, so you can see which they are
 			mySeat = seat
 			if shooter == player and lastShooter ~= player and seat then
@@ -339,10 +345,10 @@ function Hud.start(tableModel: Model)
 			-- In a game still being played, and in 2v2 with a teammate still in: seats alternate sides, and a teammate
 			-- who left shows as this player
 			local teammate = false
-			for i, other in (seats or {}) :: { Player } do
-				teammate = teammate or (seat ~= nil and other ~= player and i % 2 == seat % 2)
+			for i, other in (seats or {}) :: { Player | false } do
+				teammate = teammate or (seat ~= nil and other and other ~= player and i % 2 == seat % 2)
 			end
-			LeaveButton.update(seat ~= nil and shooter ~= nil, teammate)
+			LeaveButton.update(seat ~= nil and (shooter ~= nil or waitingUntil ~= nil), teammate)
 		end
 	)
 

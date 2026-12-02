@@ -760,7 +760,17 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	ContextActionService:SetTitle(VIEW_ACTION, "View")
 
 	lasting[#lasting + 1] = Remotes.TurnStarted.OnClientEvent:Connect(
-		function(model: Model?, shooter: Player?, inHand: boolean?, seats: { Player }?, callPocket: boolean?)
+		function(
+			model: Model?,
+			shooter: Player?,
+			inHand: boolean?,
+			seats: { Player | false }?,
+			callPocket: boolean?,
+			_groups: unknown,
+			_down: unknown,
+			_clockEndsAt: unknown,
+			waitingUntil: number?
+		)
 			if model ~= tableModel then
 				return
 			end
@@ -778,13 +788,14 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			local wasMine = turn ~= nil and turn.mine
 			local wasOver = turn ~= nil and turn.over
 			local seated = table.find(seats or {}, Players.LocalPlayer) ~= nil
-			-- Seats with no shooter: the game is over and its result is showing, so nobody shoots
+			-- Seats with no shooter: the game is over and its result is showing, so nobody shoots; or, with a time to wait
+			-- until, it waits for someone to take a seat and goes on after
 			turn = if seats
 				then {
 					mine = shooter == Players.LocalPlayer,
 					seated = seated,
 					seat = table.find(seats, Players.LocalPlayer),
-					over = shooter == nil,
+					over = shooter == nil and waitingUntil == nil,
 				}
 				else nil
 			if seats and seated and not wasSeated then

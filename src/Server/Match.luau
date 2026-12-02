@@ -7,7 +7,9 @@
 -- Each turn has a shot clock: running out is a foul. A seat can hold Coach, the bot (Seat.luau), which plays its turns
 -- here with ShotPicker's shots, through the same checks as a player's. Each seat's item bar fills as turns start and
 -- balls drop (Items.luau), and every screen hears about it through ItemsChanged.
--- ponytail: no takeovers, or removal after 2 timeouts in a row, until Phase 4's leaving rules.
+-- Leaving (GAME_SPEC): a player who leaves the server frees their seat for anyone to take; on its turn the game waits OpenSpotWaitSeconds for a taker, then a 2v2
+-- teammate plays for it, or in 1v1 the other player wins. Leave is a choice to give up: that seat stays empty. Every
+-- way of leaving goes through `vacate` and Shared/Rules/Leaving.luau, which decides who shoots and who wins.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +19,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local EightBall = require(ReplicatedStorage.Shared.Rules.EightBall)
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Leaving = require(ReplicatedStorage.Shared.Rules.Leaving)
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Seat = require(ReplicatedStorage.Shared.Seat)
@@ -31,12 +34,22 @@ export type Match = {
 	tableModel: Model,
 	-- In turn order: A1, B1, then A2 and B2 on a 2v2 table
 	seats: { Seat.Seat },
-	-- The seat whose turn it is, and who shoots for it: its own player, or their teammate once they've left
+	-- The seat whose turn it is, and who shoots for it: its own player, or their teammate once they've left. Nil while
+	-- the game waits for someone to take that seat (`waiting`).
 	turnSeat: number,
-	shooter: Seat.Seat,
-	-- The seats of 2v2 players who pressed Leave while a teammate played on. They keep their seat, so the sides stay
-	-- put.
-	left: { [number]: boolean },
+	shooter: Seat.Seat?,
+	-- Each seat's state (Leaving.State): "in", "left" after Leave, "open" while it waits for a taker, "gone" after
+	-- that. A player who left keeps their place in `seats` until someone takes it, so the sides stay put.
+	states: { [number]: Leaving.State },
+	-- Each open seat's wait: a token, so a wait ended by a takeover does nothing when its timer fires, and when it ends
+	-- in the server's time
+	windows: { [number]: {} },
+	closesAt: { [number]: number },
+	-- The game is waiting for a taker on this turn, and whether the turn, once someone plays it, is a new one (bar points)
+	waiting: boolean,
+	pendingFresh: boolean,
+	-- TableService's part: the seats changed (the prompt), a player is off the table (name tag), nobody's left (reset)
+	hooks: Hooks,
 	-- Whether the shooter may place the cue ball anywhere before their next shot, after a foul
 	ballInHand: boolean,
 	-- When the turn's shot clock runs out, in the server's time, and a token for it while it runs: a timer that finds
@@ -70,6 +83,12 @@ export type Match = {
 	onEnd: (rematch: boolean) -> (),
 }
 
+export type Hooks = {
+	changed: () -> (),
+	offTable: (player: Player) -> (),
+	reset: () -> (),
+}
+
 local Match = {}
 
 -- Coach's aim error, and the items bars give
@@ -98,10 +117,14 @@ local function log(match: Match, message: string)
 	end
 end
 
--- Whether a player is in this game and hasn't pressed Leave
+-- Whether a player holds a seat in this game and is still playing it
 local function playing(match: Match, player: Seat.Seat): boolean
 	local seat = table.find(match.seats, player)
-	return seat ~= nil and not match.left[seat]
+	return seat ~= nil and match.states[seat] == "in"
+end
+
+function Match.isPlaying(match: Match, player: Seat.Seat): boolean
+	return playing(match, player)
 end
 
 -- A1 and A2 are side A, B1 and B2 side B. In Studio solo you're A.
@@ -109,18 +132,43 @@ local function sideOf(match: Match, player: Seat.Seat): EightBall.Side
 	return TableFlow.sideOf(table.find(match.seats, player) :: number)
 end
 
--- Who shoots for a seat: its own player, or once they've left, their teammate
-local function shooterFor(match: Match, seat: number): Seat.Seat
-	return match.seats[TableFlow.shooterSeat(seat, match.left, #match.seats)]
+-- Who shoots for a seat: its own player, or once they've left, their teammate. Nil while the game waits for a taker.
+local function shooterFor(match: Match, seat: number): Seat.Seat?
+	local shooting = Leaving.shooterSeat(seat, match.states, #match.seats)
+	return if shooting then match.seats[shooting] else nil
 end
 
--- The seats as every screen sees them: a player who left shows as the teammate playing for them
-local function seatsShown(match: Match): { Seat.Seat }
-	local shown = {}
+-- The seats as every screen sees them: a player who left shows as the teammate playing for them, and a seat nobody
+-- plays for as false (a player who left the server can't be sent)
+local function seatsShown(match: Match): { Seat.Seat | false }
+	local shown: { Seat.Seat | false } = {}
 	for seat in match.seats do
-		shown[seat] = shooterFor(match, seat)
+		local occupant = if match.states[seat] == "in" then match.seats[seat] else nil
+		local teammate = if match.states[seat] ~= "open" then shooterFor(match, seat) else nil
+		shown[seat] = occupant or teammate or false
 	end
 	return shown
+end
+
+-- The seat the game is waiting on, while it waits: the turn's seat if it's free, or its side's open seat
+local function waitingSeat(match: Match): number?
+	if not match.waiting then
+		return nil
+	end
+	if match.states[match.turnSeat] == "open" then
+		return match.turnSeat
+	end
+	for seat = 1, #match.seats do
+		if seat % 2 == match.turnSeat % 2 and match.states[seat] == "open" then
+			return seat
+		end
+	end
+	return nil
+end
+
+-- A name for whoever plays a seat now, or its last player while it's free
+local function seatName(match: Match, seat: number): string
+	return Seat.name(shooterFor(match, seat) or match.seats[seat])
 end
 
 -- The ids of the balls down, for every screen's top bar
@@ -134,11 +182,13 @@ local function ballsDown(match: Match): { number }
 	return down
 end
 
--- TurnStarted's values for the game as it stands. Once it's over, nobody shoots while its result shows.
+-- TurnStarted's values for the game as it stands. Once it's over, nobody shoots while its result shows. While it waits
+-- for someone to take a seat there's no shooter either, and the last value says until when it waits.
 local function turnMessage(match: Match): ...any
 	local shooter = if match.ended then nil else match.shooter
 	local callPocket = shooter ~= nil
 		and EightBall.groupCleared(match.groups, sideOf(match, shooter), Balls.get(match.tableModel))
+	local waitedOn = if match.ended then nil else waitingSeat(match)
 	return match.tableModel,
 		shooter,
 		shooter ~= nil and match.ballInHand,
@@ -146,7 +196,8 @@ local function turnMessage(match: Match): ...any
 		callPocket,
 		match.groups,
 		ballsDown(match),
-		if shooter then match.clockEndsAt else nil
+		if shooter then match.clockEndsAt else nil,
+		if waitedOn then match.closesAt[waitedOn] else nil
 end
 
 -- Tells every screen, or one, about each seat's bar and slots, with the pops earned since the last time, and the
@@ -171,19 +222,20 @@ local function turnEnds(match: Match, seat: number)
 end
 
 local startTurn: (Match, boolean) -> ()
+local vacate: (Match, number, Leaving.State, string?) -> ()
 
 -- The shot clock ran out: a foul, so the turn passes with ball in hand, or on the break the next player breaks
 local function timeOut(match: Match)
-	if match.ended then
+	local shooter = match.shooter
+	if match.ended or not shooter then
 		return
 	end
-	log(match, `{match.shooter.Name} ran out of time`)
-	EightBall.countTimeout(match.stats[match.shooter])
+	log(match, `{shooter.Name} ran out of time`)
+	EightBall.countTimeout(match.stats[shooter])
 	turnEnds(match, match.turnSeat)
 	local wasBreak = match.isBreak
 	match.turnSeat, match.ballInHand = TableFlow.afterTimeout(match.turnSeat, #match.seats, match.isBreak)
-	match.shooter = shooterFor(match, match.turnSeat)
-	local name = Seat.name(match.shooter)
+	local name = seatName(match, match.turnSeat)
 	local text = if wasBreak then `Time's up. {name} breaks.` else `Time's up. {name} has ball in hand.`
 	Remotes.Banner:FireAllClients(match.tableModel, text, Config.Timers.FoulBannerSeconds)
 	startTurn(match, true)
@@ -289,7 +341,7 @@ end
 -- cue ball where it'll go), swings its aim onto its shot over AimSeconds, draws the cue back over PullSeconds, then
 -- shoots through the same checks as a player's shot. A turn that's over by then (the game ended) stops it.
 local function botTurn(match: Match, clock: {})
-	local bot = match.shooter
+	local bot = match.shooter :: Seat.Seat
 	local float = function(): number
 		return random:NextNumber()
 	end
@@ -349,6 +401,22 @@ end
 -- Starts a shot's clock and tells every screen. `fresh` when a new turn starts, a new player's visit to the table,
 -- rather than a shot the same player keeps: its seat's bar gets TurnPoints.
 function startTurn(match: Match, fresh: boolean)
+	match.shooter = shooterFor(match, match.turnSeat)
+	if not match.shooter then
+		-- Nobody may play this seat yet: wait for someone to take it (or its wait to end). Its clock stops, and the turn
+		-- starts, with its bar points if it's a new one, once someone plays it.
+		match.waiting = true
+		match.pendingFresh = match.pendingFresh or fresh
+		match.clock = nil
+		match.tableModel:SetAttribute("BreakNext", match.isBreak)
+		log(match, `waiting for someone to take seat {TableFlow.SEAT_NAMES[match.turnSeat]}`)
+		Remotes.TurnStarted:FireAllClients(turnMessage(match))
+		sendItems(match)
+		seatCoaches(match)
+		return
+	end
+	fresh = fresh or (match.waiting and match.pendingFresh)
+	match.waiting, match.pendingFresh = false, false
 	local pop = if fresh then Items.add(match.items, match.turnSeat, Config.Items.TurnPoints, roll) else nil
 	if pop then
 		table.insert(match.pops, pop)
@@ -367,7 +435,7 @@ function startTurn(match: Match, fresh: boolean)
 	Remotes.TurnStarted:FireAllClients(turnMessage(match))
 	sendItems(match)
 	seatCoaches(match)
-	if Seat.isBot(match.shooter) then
+	if Seat.isBot(match.shooter :: Seat.Seat) then
 		botTurn(match, clock)
 	end
 end
@@ -416,9 +484,10 @@ end
 -- The game is decided, and nobody's turn is on. Its players see the end screen; anyone else gets a banner.
 local function finish(match: Match, winner: EightBall.Side, why: string)
 	match.ended = true
+	-- The winners still in the game
 	local names = {}
-	for _, player in match.seats do
-		if sideOf(match, player) == winner then
+	for seat, player in match.seats do
+		if TableFlow.sideOf(seat) == winner and match.states[seat] == "in" then
 			table.insert(names, Seat.name(player))
 		end
 	end
@@ -431,8 +500,13 @@ local function finish(match: Match, winner: EightBall.Side, why: string)
 	-- Items and bars are cleared at the end of a game
 	Remotes.ItemsChanged:FireAllClients(match.tableModel, nil)
 	seatCoaches(match)
+	-- A row for each seat's player still in the server (one who left the server can't be sent), so a player who took
+	-- a seat over has their own row and the leaver's is dropped
 	local rows = {}
 	for seat, player in match.seats do
+		if player.Parent == nil then
+			continue
+		end
 		local stats = match.stats[player]
 		table.insert(rows, {
 			player = player,
@@ -444,8 +518,8 @@ local function finish(match: Match, winner: EightBall.Side, why: string)
 			fouls = stats.fouls,
 		})
 	end
-	-- A rematch needs every player, so not after someone pressed Leave
-	local canRematch = next(match.left) == nil
+	-- A rematch needs every seat held by its player, so not after someone pressed Leave or a seat stayed empty
+	local canRematch = Leaving.allIn(match.states, #match.seats)
 	local closesAt = workspace:GetServerTimeNow() + Config.Timers.EndScreenSeconds
 	for _, player in Players:GetPlayers() do
 		if playing(match, player) then
@@ -539,7 +613,8 @@ function shoot(
 		log(match, `{player.Name} keeps the turn`)
 	end
 	-- The same seat or the next, with ball in hand after a foul: where the cue ball stopped, or back on the head line
-	-- if it went in. A shooter who left mid-shot hands it to their teammate.
+	-- if it went in. A shooter who left mid-shot hands it to their teammate, or the game waits for someone to take
+	-- their seat (startTurn).
 	local balls = sim.balls
 	local shotSeat = match.turnSeat
 	match.turnSeat, match.ballInHand =
@@ -548,9 +623,8 @@ function shoot(
 	if fresh then
 		turnEnds(match, shotSeat)
 	end
-	match.shooter = shooterFor(match, match.turnSeat)
 	if not outcome.keepsTurn and not outcome.winner then
-		log(match, `turn passes to {match.shooter.Name}`)
+		log(match, `turn passes to {seatName(match, match.turnSeat)}`)
 	end
 	if outcome.respotEight then
 		log(match, "the 8 goes back on the foot spot")
@@ -563,7 +637,7 @@ function shoot(
 		finish(match, outcome.winner, REASON_TEXT[outcome.reason])
 		return
 	elseif outcome.foul then
-		local text = `Foul: {FOUL_TEXT[outcome.foul]}. {Seat.name(match.shooter)} has ball in hand.`
+		local text = `Foul: {FOUL_TEXT[outcome.foul]}. {seatName(match, match.turnSeat)} has ball in hand.`
 		Remotes.Banner:FireAllClients(tableModel, text, Config.Timers.FoulBannerSeconds)
 	end
 	-- A pot of theirs off a rail or across the table: "Nice shot!" over its pocket
@@ -632,22 +706,34 @@ end
 
 -- Racks the table and starts a game, with a random player breaking. `pick(n)` returns a random whole number from 1
 -- to n. `onEnd` is called once a finished game's end screen closes, with whether every player pressed Rematch; it isn't
--- called for Match.destroy.
+-- called for Match.destroy. `hooks` tell TableService when the seats change, a player is off the table, or nobody is
+-- left (the table resets).
 function Match.new(
 	tableModel: Model,
 	seats: { Seat.Seat },
 	pick: (number) -> number,
-	onEnd: (rematch: boolean) -> ()
+	onEnd: (rematch: boolean) -> (),
+	hooks: Hooks
 ): Match
 	local params = PhysicsTestAccess.params()
 	Balls.rack(tableModel, EightBall.rack(Geometry.build(params.Table), pick))
 	local breaker = pick(#seats)
+	local states: { [number]: Leaving.State } = {}
+	for seat in seats do
+		states[seat] = "in"
+	end
 	local match: Match = {
 		tableModel = tableModel,
-		seats = seats,
+		-- Its own list, so a takeover changes this game's seats and nothing else's
+		seats = table.clone(seats),
 		turnSeat = breaker,
 		shooter = seats[breaker],
-		left = {},
+		states = states,
+		windows = {},
+		closesAt = {},
+		waiting = false,
+		pendingFresh = false,
+		hooks = hooks,
 		-- The break is from the middle of the head line, where the rack put the cue ball
 		ballInHand = false,
 		clockEndsAt = 0,
@@ -686,35 +772,148 @@ function Match.new(
 	for _, player in seats do
 		table.insert(names, player.Name)
 	end
-	log(match, `game started: {table.concat(names, ", ")}. {match.shooter.Name} breaks.`)
+	log(match, `game started: {table.concat(names, ", ")}. {seats[breaker].Name} breaks.`)
 	-- The break is the breaker's first turn
 	startTurn(match, true)
 	return match
 end
 
--- A player pressed Leave mid-game. A teammate still playing carries on alone and takes their turns; with nobody left
--- on their side, the other side wins.
-function Match.leave(match: Match, player: Player)
-	local seat = table.find(match.seats, player) :: number
-	if match.ended or match.left[seat] then
+-- Whether the seats decide the game now (Leaving.verdict): a side's win, or nobody left, which resets the table.
+-- Returns true once the game is over.
+local function decide(match: Match, why: string): boolean
+	local human: { [number]: boolean } = {}
+	for seat, occupant in match.seats do
+		human[seat] = not Seat.isBot(occupant)
+	end
+	local verdict = Leaving.verdict(match.states, #match.seats, human)
+	if verdict == "reset" then
+		log(match, "nobody is left, so the table resets")
+		match.hooks.reset()
+		return true
+	elseif verdict then
+		finish(match, verdict :: EightBall.Side, why)
+		match.hooks.changed()
+		return true
+	end
+	return false
+end
+
+-- An open seat's wait ran out with nobody taking it: it's gone. In 1v1 the other player wins; in 2v2 the teammate plays
+-- for it (it can still be taken), or with the whole side gone the other side wins.
+local function expire(match: Match, seat: number, token: {})
+	if match.ended or match.windows[seat] ~= token then
 		return
 	end
-	match.left[seat] = true
-	local teammate = TableFlow.teammateIn(seat, match.left, #match.seats)
+	match.windows[seat], match.closesAt[seat] = nil, nil
+	match.states[seat] = "gone"
+	local name = Seat.name(match.seats[seat])
+	log(match, `nobody took {name}'s seat`)
+	if decide(match, `{name} left`) then
+		return
+	end
+	local teammate = shooterFor(match, seat)
 	if teammate then
-		log(match, `{player.Name} left; {match.seats[teammate].Name} plays on alone`)
-		if match.shooter == player and not Balls.isRolling(match.tableModel) then
-			-- Their turn, with the balls still: the teammate shoots now, and every screen drops the leaver
-			match.shooter = shooterFor(match, match.turnSeat)
-			startTurn(match, false)
-		else
-			-- Every other screen drops them at the next turn. A shot of theirs still rolling hands the turn on
-			-- when it's done.
-			Remotes.TurnStarted:FireClient(player, match.tableModel, nil, false)
-		end
+		Remotes.Banner:FireAllClients(
+			match.tableModel,
+			`{Seat.name(teammate)} plays on alone.`,
+			Config.Timers.NoticeSeconds
+		)
+	end
+	if match.waiting then
+		startTurn(match, false)
+	end
+	match.hooks.changed()
+end
+
+-- A player stops playing their seat: "left" when they pressed Leave (they give up and the seat stays empty), "open"
+-- when they left the server (anyone may take it, within OpenSpotWaitSeconds before a
+-- 2v2 teammate plays for it). `notice`, if any, goes on the banner. Then the seats may decide the game, and on their
+-- turn with the balls still, the turn starts again: the teammate shoots, or the game waits for a taker.
+function vacate(match: Match, seat: number, state: Leaving.State, notice: string?)
+	local player = match.seats[seat]
+	if match.ended or match.states[seat] ~= "in" then
 		return
 	end
-	finish(match, TableFlow.otherSide(TableFlow.sideOf(seat)), `{Seat.name(player)} left`)
+	match.states[seat] = state
+	if state == "open" then
+		local token = {}
+		match.windows[seat] = token
+		match.closesAt[seat] = workspace:GetServerTimeNow() + Config.Timers.OpenSpotWaitSeconds
+		task.delay(Config.Timers.OpenSpotWaitSeconds, expire, match, seat, token)
+	end
+	if player:IsA("Player") and player.Parent then
+		-- Off the table on their own screen now; everyone else's drops them at the next turn
+		Remotes.TurnStarted:FireClient(player, match.tableModel, nil, false)
+		match.hooks.offTable(player)
+	end
+	if notice then
+		Remotes.Banner:FireAllClients(match.tableModel, notice, Config.Timers.FoulBannerSeconds)
+	end
+	if decide(match, `{Seat.name(player)} left`) then
+		return
+	end
+	if match.shooter == player and not Balls.isRolling(match.tableModel) then
+		startTurn(match, false)
+	end
+	match.hooks.changed()
+end
+
+-- A player pressed Leave mid-game: they give up. A teammate still playing carries on alone and takes their turns;
+-- with nobody left on their side, the other side wins.
+function Match.leave(match: Match, player: Player)
+	local seat = table.find(match.seats, player)
+	if seat then
+		log(match, `{player.Name} pressed Leave`)
+		vacate(match, seat, "left", nil)
+	end
+end
+
+-- A player left the server mid-game: their seat opens for anyone to take. A shot of theirs still rolling counts.
+function Match.disconnect(match: Match, player: Player)
+	local seat = table.find(match.seats, player)
+	if seat and match.states[seat] == "in" then
+		log(match, `{player.Name} left the server; seat {TableFlow.SEAT_NAMES[seat]} is open`)
+		vacate(match, seat, "open", `{Seat.name(player)} left. Anyone can take their seat: press E at the table.`)
+	end
+end
+
+-- Whether someone could take a seat in this game now
+function Match.hasFreeSeat(match: Match): boolean
+	return not match.ended and Leaving.seatToTake(match.states, #match.seats, nil) ~= nil
+end
+
+-- A player pressed "Take seat": they get the seat the game waits on, or the first free one, with its team, group,
+-- turn, items and bar; their own stats start fresh. Returns the seat, or nil. Who may take one is TableService's
+-- check (not in another game or waiting at a table); a player who left this game can't come back to it.
+function Match.takeSeat(match: Match, player: Player): number?
+	if match.ended or table.find(match.seats, player) then
+		return nil
+	end
+	local seat = Leaving.seatToTake(match.states, #match.seats, waitingSeat(match))
+	if not seat then
+		return nil
+	end
+	local before = match.seats[seat]
+	match.seats[seat] = player
+	match.states[seat] = "in"
+	match.windows[seat], match.closesAt[seat] = nil, nil
+	match.stats[player] = EightBall.newStats()
+	log(match, `{player.Name} takes {before.Name}'s seat {TableFlow.SEAT_NAMES[seat]}`)
+	Remotes.Banner:FireAllClients(
+		match.tableModel,
+		`{Seat.name(player)} took {Seat.name(before)}'s seat.`,
+		Config.Timers.NoticeSeconds
+	)
+	if match.waiting then
+		-- The game was waiting: the turn starts now, with a fresh clock
+		startTurn(match, false)
+	else
+		-- Mid-turn: their screen hears the game now, everyone else's with the next turn. A seat a teammate was playing
+		-- for this turn stays theirs until it ends.
+		Match.showTo(match, player)
+	end
+	match.hooks.changed()
+	return seat
 end
 
 -- An answer on the end screen, from a player still in the game: Rematch (true) or Back to lobby (false), once each.
@@ -734,7 +933,7 @@ function Match.vote(match: Match, player: Seat.Seat, rematch: unknown)
 	for who, answer in match.votes do
 		table.insert(answers, { player = who, rematch = answer })
 	end
-	local everyone = next(match.left) == nil
+	local everyone = Leaving.allIn(match.states, #match.seats)
 	for _, other in match.seats do
 		everyone = everyone and match.votes[other] == true
 		if playing(match, other) and other:IsA("Player") then
