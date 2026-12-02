@@ -163,8 +163,8 @@ function PhysicsTest.start()
 				cue.x, cue.y = EightBall.freeSpot(balls, Geometry.build(params.Table).headLineX, params.Table)
 				scratched = balls
 			end
+			-- Every screen hears the result (ShotResolved) from here
 			Balls.place(tableModel, balls)
-			Remotes.ShotResolved:FireAllClients(tableModel, balls)
 			announce()
 		end
 	)

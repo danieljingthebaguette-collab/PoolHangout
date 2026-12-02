@@ -555,8 +555,8 @@ function shoot(
 	if outcome.respotEight then
 		log(match, "the 8 goes back on the foot spot")
 	end
+	-- Every screen hears the result (ShotResolved) from here
 	Balls.place(tableModel, balls)
-	Remotes.ShotResolved:FireAllClients(tableModel, balls)
 	if match.ended then
 		return
 	elseif outcome.winner and outcome.reason then

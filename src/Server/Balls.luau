@@ -21,6 +21,15 @@ local parts: { [Model]: { [number]: BasePart } } = {}
 local resting: { [Model]: { Simulate.Ball } } = {}
 -- Tables with a shot from its start until its balls are placed at rest again
 local rolling: { [Model]: boolean } = {}
+-- Each table's last message number. Every ShotStarted and every placement sent to the screens takes the next one, so a
+-- screen can tell a newer message from an older one (Shared/BallSync.luau) and an old replay can't draw over a rack.
+local serials: { [Model]: number } = {}
+
+local function nextSerial(tableModel: Model): number
+	local serial = (serials[tableModel] or 0) + 1
+	serials[tableModel] = serial
+	return serial
+end
 
 -- The balls' sphere mesh (Theme.BallMesh), made by the first Balls.create; each ball is a copy. False once it has
 -- failed to load, so balls are plain sphere parts instead.
@@ -91,8 +100,9 @@ function Balls.isRolling(tableModel: Model): boolean
 	return rolling[tableModel] == true
 end
 
--- Puts the balls at rest at these spots, hiding the pocketed ones. This ends the shot that was rolling, if any.
-function Balls.place(tableModel: Model, balls: { Simulate.Ball })
+-- Puts the balls at rest at these spots on the server's parts, hiding the pocketed ones, without telling the screens.
+-- This ends the shot that was rolling, if any.
+local function setResting(tableModel: Model, balls: { Simulate.Ball })
 	resting[tableModel] = balls
 	rolling[tableModel] = nil
 	local felt = tableModel:FindFirstChild("Felt") :: BasePart
@@ -103,18 +113,32 @@ function Balls.place(tableModel: Model, balls: { Simulate.Ball })
 	end
 end
 
+-- Puts the balls at rest at these spots and tells every screen, with the table's next message number (ShotResolved).
+-- Screens draw from this message, never from the parts' replicated positions, which a replay running there would
+-- draw over. This ends the shot that was rolling, if any.
+function Balls.place(tableModel: Model, balls: { Simulate.Ball })
+	setResting(tableModel, balls)
+	Remotes.ShotResolved:FireAllClients(tableModel, balls, nextSerial(tableModel))
+end
+
 -- Puts a fresh rack on the table, like Balls.place, with each numbered ball turned so one of its numbers faces
 -- straight up, spun at random around the vertical, so the rack shows its numbers before the break. Only the parts
--- turn: the physics never sees a ball's turn.
+-- turn: the physics never sees a ball's turn. The screens get each ball's spin, so they show the same rack.
 function Balls.rack(tableModel: Model, balls: { Simulate.Ball })
-	Balls.place(tableModel, balls)
+	setResting(tableModel, balls)
+	-- Each numbered ball's spin round the vertical, by id + 1 (the cue ball's, first, stays unturned)
+	local spins: { number } = { 0 }
+	for id = 1, 15 do
+		spins[id + 1] = random:NextNumber(0, 2 * math.pi)
+	end
 	for _, ball in balls do
 		if ball.id ~= 0 then
 			local part = parts[tableModel][ball.id]
 			-- The number circles sit on the ball's X axis, which a quarter turn round Z points up
-			part.CFrame *= CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0) * CFrame.Angles(0, 0, math.pi / 2)
+			part.CFrame *= CFrame.Angles(0, spins[ball.id + 1], 0) * CFrame.Angles(0, 0, math.pi / 2)
 		end
 	end
+	Remotes.ShotResolved:FireAllClients(tableModel, balls, nextSerial(tableModel), spins)
 end
 
 -- Puts the cue ball where a client placed it, the one position the server takes from a client. False, changing
@@ -137,7 +161,9 @@ function Balls.placeCue(
 	for i, ball in balls do
 		placed[i] = if ball.id == 0 then { id = 0, x = cueX :: number, y = cueY :: number, vx = 0, vy = 0 } else ball
 	end
-	Balls.place(tableModel, placed)
+	-- The shot follows at once and its ShotStarted carries this spot, so the screens hear nothing now (a placement
+	-- message here would stop the shooter's own early start of the shot)
+	setResting(tableModel, placed)
 	return true
 end
 
@@ -156,7 +182,7 @@ function Balls.shoot(
 	local sent = table.clone(shot)
 	sent.speed = Simulate.speed(shot, params)
 	local sim = Simulate.start(start, sent, params, effects)
-	Remotes.ShotStarted:FireAllClients(tableModel, start, sent, params, effects or {})
+	Remotes.ShotStarted:FireAllClients(tableModel, start, sent, params, effects or {}, nextSerial(tableModel))
 	local startedAt = workspace:GetServerTimeNow()
 	while not Simulate.step(sim, Config.Shot.ServerStepsPerFrame) do
 		task.wait()

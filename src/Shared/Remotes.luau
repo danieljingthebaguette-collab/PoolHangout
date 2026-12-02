@@ -92,10 +92,13 @@ return {
 	-- for each bar's "+4", and the effects on the table now (Simulate.Effects: lists of frozen ball ids, blocked pocket
 	-- ids and oil spots { x, y } in table space, and blast). No bars: no game is on, so no bars, slots or effects show.
 	ItemsChanged = remote("ItemsChanged"),
-	-- server → clients: (table model, starting balls, shot, physics params, effects) to replay, the shot carrying the cue
-	-- ball's starting speed the server worked out, and effects being what items change about the shot (Simulate.Effects)
+	-- server → clients: (table model, starting balls, shot, physics params, effects, serial) to replay, the shot carrying
+	-- the cue ball's starting speed the server worked out, effects being what items change about the shot
+	-- (Simulate.Effects), and serial the table's next message number (Shared/BallSync.luau)
 	ShotStarted = remote("ShotStarted"),
-	-- server → clients: (table model, final balls)
+	-- server → clients: (table model, balls at rest, serial, spins?), a shot's result or a fresh rack, with the table's
+	-- next message number; a rack adds each ball's spin round the vertical, by id + 1, so screens show its numbers the
+	-- same way. Screens apply it only if its number is newer than the last they applied there.
 	ShotResolved = remote("ShotResolved"),
 	-- server → clients: (table model, pocket id), the shooter's pot off a rail or across the table, for "Nice shot!"
 	-- over that pocket

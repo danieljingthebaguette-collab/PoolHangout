@@ -34,6 +34,7 @@ How the code fits together. Follow it. If something here is wrong or gets in the
 | `Server/TableService.luau` | Finds tables, runs their Join prompts, countdowns and signs, moves players to their seats, starts and resets games, and hides Roblox's name tags for everyone joined or playing, and Coach |
 | `Server/Balls.luau` | Each table's ball parts (copies of the sphere mesh, each wearing its texture), where its balls rest, a fresh rack turned so each ball shows a number up, and playing a shot on them: simulate in slices, `ShotStarted`, wait out the replay. Games and the test mode both shoot through it |
 | `Server/Match.luau` | One game: seats, turn order, shot clock, ball in hand, items (through `Items.luau`), takeovers, end-screen data |
+| `Shared/BallSync.luau` | Which ball messages a screen applies: only numbers newer than the last it applied at that table, so an old replay never draws over a newer rack. Tested in `tests/ballsync.spec.luau` |
 | `Server/StatsService.luau` | Lifetime stats. The only module that touches DataStores |
 | `Server/PhysicsTest.luau` | Physics test mode on Table1 (Studio, or the owner in a published server): rack and test shots while no game is on, and the sliders |
 | `Server/TableBuilder.luau` | Builds a greybox table's cushions, rails, plates, pockets, body and legs around its `Felt`, from table params. `tools/BuildTable.luau` runs it in edit mode from Config; the test mode runs it live when a pocket slider moves |
@@ -231,8 +232,8 @@ Workspace
 | `ItemsChanged` | server → clients | Each seat's item bar in turn order: its points and its slots (an item name, or false when empty), the `{ seat, points }` pops earned since the last message, and the effects on the table (`Items.effects`: frozen ball ids, blocked pocket ids, oil spots). Sent after each `TurnStarted` and whenever slots change; none when the game ends, which clears them |
 | `ItemUsed` | server → clients | The seat, the item and its checked target, for the big name and the effect |
 | `ItemRefused` | server → the shooter | The slot and why its target was turned down, in words for the player (from `Items.use`), shown on that slot's row |
-| `ShotStarted` | server → clients | Start balls, shot (with the cue ball's starting speed the server worked out), item effects and physics params to replay |
-| `ShotResolved` | server → clients | Final balls |
+| `ShotStarted` | server → clients | Start balls, shot (with the cue ball's starting speed the server worked out), item effects, physics params to replay, and the table's next message number |
+| `ShotResolved` | server → clients | Balls at rest (a shot's result or a fresh rack, with each ball's spin for a rack) and the table's next message number; a screen applies only numbers newer than the last it applied (`Shared/BallSync.luau`) |
 | `NiceShot` | server → clients | (table, pocket id): the shooter's pot off a rail or across the table (`TableFlow.niceShot`) |
 | `Banner` | server → clients | A message for everyone at the table and how many seconds to show it: a foul and who has ball in hand, or until the end screen, who won and why |
 | `GameOver` | server → clients | To each player still in a decided game: who won and why, the winning side, each seat's stats, whether a rematch is possible, and when the end screen closes |

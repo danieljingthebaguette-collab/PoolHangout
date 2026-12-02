@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BallSync = require(ReplicatedStorage.Shared.BallSync)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
@@ -27,8 +28,8 @@ type Replay = {
 	-- Balls sinking into a pocket, by id: how far through the drop, where it started and the pocket's middle
 	drops: { [number]: { t: number, x: number, y: number, pocketX: number, pocketY: number } },
 	-- Set while this screen started the shot itself and the server's copy hasn't arrived: the balls to put back,
-	-- and when to give up on the server
-	predicted: { balls: { Simulate.Ball }, giveUpAt: number }?,
+	-- when to give up on the server, and the table's last applied message number when it started
+	predicted: { balls: { Simulate.Ball }, giveUpAt: number, serial: number? }?,
 }
 
 local TableView = {}
@@ -38,6 +39,9 @@ local TableView = {}
 local SINKING = 0.99
 
 local replays: { [Model]: Replay } = {}
+-- Each table's last server message number this screen applied (ShotStarted or a placement), so an older one, or a
+-- replay of an older shot, never draws over a newer rack (Shared/BallSync.luau)
+local applied: { [Model]: number } = {}
 -- Tables with a shot from start until the server sends its result: no new shot can start there
 local busy: { [Model]: boolean } = {}
 -- Each ball part's rotation relative to the felt, so it keeps its spin between replays
@@ -220,9 +224,12 @@ local function render(dt: number)
 		local over = advance(replay, dt)
 		local predicted = replay.predicted
 		if predicted and os.clock() > predicted.giveUpAt then
-			-- The server never started this shot, so it didn't happen: put the balls back
-			for _, ball in predicted.balls do
-				show(replay.view, ball, replay.sim.params.Table.BallRadius)
+			-- The server never started this shot, so it didn't happen: put the balls back, unless the server has placed
+			-- them since (a rack), which stays
+			if BallSync.mayRestorePrediction(predicted.serial, applied[tableModel]) then
+				for _, ball in predicted.balls do
+					show(replay.view, ball, replay.sim.params.Table.BallRadius)
+				end
 			end
 			replays[tableModel] = nil
 			busy[tableModel] = nil
@@ -267,7 +274,8 @@ function TableView.predict(tableModel: Model, shot: Simulate.Shot, params: Simul
 		end
 	end
 	local replay = newReplay(view, Simulate.start(balls, shot, params, effects))
-	replay.predicted = { balls = balls, giveUpAt = os.clock() + Config.Shot.PredictTimeoutSeconds }
+	replay.predicted =
+		{ balls = balls, giveUpAt = os.clock() + Config.Shot.PredictTimeoutSeconds, serial = applied[tableModel] }
 	play(tableModel, replay)
 end
 
@@ -415,12 +423,14 @@ function TableView.start()
 			balls: { Simulate.Ball },
 			shot: Simulate.Shot,
 			params: Simulate.Params,
-			effects: Simulate.Effects?
+			effects: Simulate.Effects?,
+			serial: number?
 		)
 			local view = findView(tableModel)
-			if not (tableModel and view) then
+			if not (tableModel and view) or not BallSync.newer(applied[tableModel], serial) then
 				return
 			end
+			applied[tableModel] = serial :: number
 			local sim = Simulate.start(balls, shot, params, effects)
 			local current = replays[tableModel]
 			if current and current.predicted then
@@ -436,18 +446,31 @@ function TableView.start()
 		end
 	)
 
-	Remotes.ShotResolved.OnClientEvent:Connect(function(tableModel: Model?, balls: { Simulate.Ball })
-		local view = findView(tableModel)
-		if not (tableModel and view) then
-			return
+	Remotes.ShotResolved.OnClientEvent:Connect(
+		function(tableModel: Model?, balls: { Simulate.Ball }, serial: number?, rackSpins: { number }?)
+			local view = findView(tableModel)
+			if not (tableModel and view) or not BallSync.newer(applied[tableModel], serial) then
+				return
+			end
+			applied[tableModel] = serial :: number
+			-- Normally the replay has already finished. If this screen fell behind, or the table was reset while a shot
+			-- rolled, stop it here: nothing older draws after this.
+			replays[tableModel] = nil
+			busy[tableModel] = nil
+			if rackSpins then
+				-- A fresh rack: each numbered ball turned the server's way, one number up
+				for id, part in view.parts do
+					local spin = rackSpins[id + 1]
+					spins[part] = if id == 0 or type(spin) ~= "number"
+						then CFrame.identity
+						else CFrame.Angles(0, spin, 0) * CFrame.Angles(0, 0, math.pi / 2)
+				end
+			end
+			for _, ball in balls do
+				show(view, ball, Config.Table.BallRadius)
+			end
 		end
-		-- Normally the replay has already finished. If this screen fell behind, stop it here.
-		replays[tableModel] = nil
-		busy[tableModel] = nil
-		for _, ball in balls do
-			show(view, ball, Config.Table.BallRadius)
-		end
-	end)
+	)
 end
 
 return TableView
