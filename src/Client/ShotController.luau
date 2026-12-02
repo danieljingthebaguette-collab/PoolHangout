@@ -798,6 +798,12 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 					over = shooter == nil and waitingUntil == nil,
 				}
 				else nil
+			-- No longer your turn (your clock ran out, or you're off the table): whatever you were doing with the cue
+			-- stops here, so a pull let go of later fires nothing and starts no shot on this screen
+			if wasMine and not (turn and turn.mine) then
+				pulling, strike, drag, picking, refusal = nil, nil, nil, nil, nil
+				pull, locked = 0, false
+			end
 			if seats and seated and not wasSeated then
 				view.faceTable(table.find(seats, Players.LocalPlayer) :: number)
 			end

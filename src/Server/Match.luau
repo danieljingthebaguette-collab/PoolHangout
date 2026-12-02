@@ -7,7 +7,8 @@
 -- Each turn has a shot clock: running out is a foul. A seat can hold Coach, the bot (Seat.luau), which plays its turns
 -- here with ShotPicker's shots, through the same checks as a player's. Each seat's item bar fills as turns start and
 -- balls drop (Items.luau), and every screen hears about it through ItemsChanged.
--- Leaving (GAME_SPEC): a player who leaves the server frees their seat for anyone to take; on its turn the game waits OpenSpotWaitSeconds for a taker, then a 2v2
+-- Leaving (GAME_SPEC): a player who leaves the server, or runs out of time Config.Shot.TimeoutsToRemove turns in a row,
+-- frees their seat for anyone to take; on its turn the game waits OpenSpotWaitSeconds for a taker, then a 2v2
 -- teammate plays for it, or in 1v1 the other player wins. Leave is a choice to give up: that seat stays empty. Every
 -- way of leaving goes through `vacate` and Shared/Rules/Leaving.luau, which decides who shoots and who wins.
 
@@ -48,6 +49,8 @@ export type Match = {
 	-- The game is waiting for a taker on this turn, and whether the turn, once someone plays it, is a new one (bar points)
 	waiting: boolean,
 	pendingFresh: boolean,
+	-- Each player's shot-clock timeouts in a row, cleared when they shoot
+	timeoutsInRow: { [Seat.Seat]: number },
 	-- TableService's part: the seats changed (the prompt), a player is off the table (name tag), nobody's left (reset)
 	hooks: Hooks,
 	-- Whether the shooter may place the cue ball anywhere before their next shot, after a foul
@@ -224,7 +227,9 @@ end
 local startTurn: (Match, boolean) -> ()
 local vacate: (Match, number, Leaving.State, string?) -> ()
 
--- The shot clock ran out: a foul, so the turn passes with ball in hand, or on the break the next player breaks
+-- The shot clock ran out: a foul, so the turn passes with ball in hand, or on the break the next player breaks. The
+-- shooter's Config.Shot.TimeoutsToRemove-th timeout in a row removes them from the game, the same as leaving: their
+-- seat opens for anyone to take.
 local function timeOut(match: Match)
 	local shooter = match.shooter
 	if match.ended or not shooter then
@@ -235,9 +240,25 @@ local function timeOut(match: Match)
 	turnEnds(match, match.turnSeat)
 	local wasBreak = match.isBreak
 	match.turnSeat, match.ballInHand = TableFlow.afterTimeout(match.turnSeat, #match.seats, match.isBreak)
+	local inRow, removed = Leaving.afterTimeout(match.timeoutsInRow[shooter], Config.Shot.TimeoutsToRemove)
+	match.timeoutsInRow[shooter] = inRow
+	local ownSeat = table.find(match.seats, shooter)
+	removed = removed and not Seat.isBot(shooter) and ownSeat ~= nil and match.states[ownSeat :: number] == "in"
 	local name = seatName(match, match.turnSeat)
-	local text = if wasBreak then `Time's up. {name} breaks.` else `Time's up. {name} has ball in hand.`
+	local next = if wasBreak then `{name} breaks.` else `{name} has ball in hand.`
+	local text = if removed
+		then `Time's up {inRow} times in a row: {Seat.name(shooter)} is out of the game. {next}`
+		else `Time's up. {next}`
 	Remotes.Banner:FireAllClients(match.tableModel, text, Config.Timers.FoulBannerSeconds)
+	if removed then
+		log(match, `{shooter.Name} is removed after {inRow} timeouts in a row`)
+		-- No banner of its own: this one says it. Their turn is already over, so only the startTurn below runs.
+		match.shooter = nil
+		vacate(match, ownSeat :: number, "open", nil)
+		if match.ended then
+			return
+		end
+	end
 	startTurn(match, true)
 end
 
@@ -579,9 +600,10 @@ function shoot(
 		return
 	end
 
-	-- The shot goes, so the clock stops
+	-- The shot goes, so the clock stops, and the shooter's run of timeouts is over
 	match.clock = nil
 	match.ballInHand = false
+	match.timeoutsInRow[player] = nil
 	local called = request.calledPocket
 	local shot: Simulate.Shot =
 		{ dirX = request.dirX, dirY = request.dirY, power = request.power, isBreak = match.isBreak }
@@ -733,6 +755,7 @@ function Match.new(
 		closesAt = {},
 		waiting = false,
 		pendingFresh = false,
+		timeoutsInRow = {},
 		hooks = hooks,
 		-- The break is from the middle of the head line, where the rack put the cue ball
 		ballInHand = false,
@@ -826,7 +849,7 @@ local function expire(match: Match, seat: number, token: {})
 end
 
 -- A player stops playing their seat: "left" when they pressed Leave (they give up and the seat stays empty), "open"
--- when they left the server (anyone may take it, within OpenSpotWaitSeconds before a
+-- when they left the server or ran out of time too often (anyone may take it, within OpenSpotWaitSeconds before a
 -- 2v2 teammate plays for it). `notice`, if any, goes on the banner. Then the seats may decide the game, and on their
 -- turn with the balls still, the turn starts again: the teammate shoots, or the game waits for a taker.
 function vacate(match: Match, seat: number, state: Leaving.State, notice: string?)
@@ -835,6 +858,7 @@ function vacate(match: Match, seat: number, state: Leaving.State, notice: string
 		return
 	end
 	match.states[seat] = state
+	match.timeoutsInRow[player] = nil
 	if state == "open" then
 		local token = {}
 		match.windows[seat] = token

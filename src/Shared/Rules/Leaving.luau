@@ -96,6 +96,12 @@ function Leaving.seatToTake(states: { [number]: State }, count: number, waitingO
 	return nil
 end
 
+-- A player's shot clock ran out: their timeouts in a row so far, and whether that removes them
+function Leaving.afterTimeout(inRow: number?, limit: number): (number, boolean)
+	local count = (inRow or 0) + 1
+	return count, count >= limit
+end
+
 -- Whether every seat is still held by its own player, which a rematch needs
 function Leaving.allIn(states: { [number]: State }, count: number): boolean
 	for seat = 1, count do
