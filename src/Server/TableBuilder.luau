@@ -9,6 +9,7 @@
 -- sliders. Yields.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
 
@@ -430,8 +431,9 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 		end
 	end
 	local previousFelt = { size = felt.Size, position = felt.Position, color = felt.Color, material = felt.Material }
-	local backup = Instance.new("Model")
 	local installed: { Instance } = {}
+	-- The old parts stay where they are until the new ones are in (nothing yields in between, so nobody sees both),
+	-- and are retired below
 	local ok, problem = pcall(function()
 		for _, item in staging:GetChildren() do
 			item.Parent = tableModel
@@ -441,18 +443,8 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 		felt.Position = world(0, FELT_TOP - FELT_THICKNESS / 2, 0)
 		felt.Color = FELT_COLOR
 		felt.Material = MATTE
-		for _, child in oldChildren do
-			child.Parent = backup
-		end
 	end)
 	if not ok then
-		for _, child in oldChildren do
-			if child.Parent == backup then
-				pcall(function()
-					child.Parent = tableModel
-				end)
-			end
-		end
 		for _, item in installed do
 			destroy(item)
 		end
@@ -462,14 +454,19 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 			felt.Color = previousFelt.color
 			felt.Material = previousFelt.material
 		end)
-		destroy(backup)
 		destroy(staging)
 		error(problem, 0)
 	end
-	for _, child in backup:GetChildren() do
-		destroy(child)
+	-- In edit mode the old parts only leave the place, so Studio's undo can put them back: Destroy locks a part's
+	-- parent, which undo can't restore. In a running game (the test mode's live rebuilds) they're destroyed.
+	local editing = not RunService:IsRunning()
+	for _, child in oldChildren do
+		if editing then
+			child.Parent = nil
+		else
+			destroy(child)
+		end
 	end
-	destroy(backup)
 	destroy(staging)
 	return #built
 end

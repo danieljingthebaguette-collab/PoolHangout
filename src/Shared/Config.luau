@@ -146,11 +146,38 @@ local Config = {
 	Join = {
 		PromptHeight = 3, -- studs above the felt's top: the "Join table" prompt over each table's centre
 		PromptDistance = 12, -- studs: how close a player must be to use it
-		BannerDistance = 25, -- studs from a table's centre within which players see its banners, like "Starting..."
+		-- Studs from a table's centre within which players see its banners, like "Starting...": everyone at the table
+		-- and around its rails, but not the players at the next table (provisional, 2026-11-30; was 25)
+		BannerDistance = 14,
 		-- The table a screen's shot controls and HUD follow, when this player isn't playing at or joined to one: the
 		-- nearest, checked this often, and only once another is this many studs nearer than the one followed now
 		ActiveTableCheckSeconds = 0.5,
 		ActiveTableMargin = 2,
+	},
+
+	-- The lodge: where the tables stand, and the room around them (Shared/TableLayout works it out; tools/BuildArena
+	-- and tools/BuildTable build it). Tables stand on a grid of PitchX × PitchZ studs, never rotated: columns along x,
+	-- rows on both sides of the central aisle at z = 0. Built of the Capacity spots are the first Built: two rows of
+	-- three today, with the rest kept free for later wings.
+	Lodge = {
+		PitchX = 30, -- studs between table centres along a row
+		PitchZ = 26, -- studs between rows' centres; the central aisle runs between the first two
+		FirstColumnX = -30, -- the first column's centre
+		Columns = 5, -- columns the grid can grow to
+		Rows = 6, -- rows the grid can grow to, alternating south and north of the aisle
+		Capacity = 30,
+		Built = 6,
+		FeltCentreY = 2.3, -- the felt's centre height, so its top is 2.4 above the floor's top
+		FloorTop = 0.1,
+		StanceRoom = 4, -- studs a shooter can stand past a table's rails, behind a ball at the end rail
+		Walkway = 6, -- clear studs between the outermost tables' reach and the walls
+		WallHeight = 16, -- open ceiling until the top-down camera's clearance is measured
+		WallThickness = 1,
+		SpawnDepth = 24, -- the entrance and spawn area at the west end, before the tables
+		EntranceWidth = 12, -- the openings into the spawn area and on into the tables, both on the aisle
+		DividerHeight = 3, -- the low wall between the spawn area and the tables
+		AisleWidth = 6, -- the runner along the central aisle
+		LampHeight = 7, -- studs above the felt's top: the lamps over the tables
 	},
 
 	Timers = {
