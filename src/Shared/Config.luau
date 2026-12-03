@@ -141,12 +141,12 @@ local Config = {
 		SeatPitch = 25,
 		EaseSeconds = 0.6, -- how long the camera takes to ease into or out of the top-down view, or between its heights
 		WatchingHeight = 1.25, -- while it isn't your turn, the top-down view sits this many times higher
-		-- The shot camera (prototype, 2026-12-03): what the top-down view shows while the balls roll. "classic" stays
-		-- straight above; "cinematic" eases down to a lower angle from your side and follows the moving balls, then eases
-		-- back up when they stop; "reduced" eases to one fixed, angled view of the whole table with no following, for
-		-- less motion. Presentation only. A player's ShotCameraMode attribute, if set, picks for that screen (testing).
+		-- The shot camera: what the top-down view shows while the balls roll. "classic" stays straight above;
+		-- "cinematic" eases down to a lower angle from your side and follows the moving balls, then eases back up when
+		-- they stop; "reduced" eases to one fixed, angled view of the whole table with no following, for less motion.
+		-- Presentation only. Each player picks on the settings page (default Settings.ShotCamera); testers can also
+		-- step through the modes with K (PhysicsTestPanel), which changes the same setting.
 		Shot = {
-			Mode = "classic",
 			Pitch = 55, -- degrees down from level while following
 			ReducedPitch = 62, -- degrees down for "reduced"
 			FieldOfView = 40, -- degrees, top to bottom
@@ -267,6 +267,9 @@ local Config = {
 		ControlHints = true,
 		UiScale = 1,
 		ShowStats = false, -- frame rate and ping, bottom left
+		-- The shot camera players start with: "classic", "cinematic" or "reduced" (TopDownView). Classic until Shubhan
+		-- and Daniel finish reviewing the cinematic look
+		ShotCamera = "classic",
 		UiScaleMin = 0.8,
 		UiScaleMax = 1.25,
 		UiScaleStep = 0.05, -- 10 steps from min to max
@@ -288,9 +291,6 @@ local Config = {
 		-- solo play. Like the test mode, it also works in published servers for the owner while PhysicsTestLive is on.
 		Coach = true,
 		LogShots = true,
-		-- The shot camera's mode in Studio only, for reviewing it (Config.Camera.Shot.Mode stays what players get). nil
-		-- uses Mode. Testers cycle cinematic, reduced and classic with K, or the test panel's camera button.
-		ShotCameraMode = "cinematic" :: string?,
 		PhysicsTest = true, -- R racks Table1, the shot controls work on it, sliders tune the physics live
 		-- Also runs the physics test mode in published servers, for the place's owner only. Off before launch.
 		PhysicsTestLive = true,

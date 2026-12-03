@@ -76,7 +76,9 @@ local function save(player: Player, entry: Entry)
 	local ok, problem = try(function()
 		return dataStore:UpdateAsync(key(player), function(old: unknown)
 			local merged = SaveData.migrate(old)
-			merged.settings = settings
+			-- Settings a newer server added stay, so an update rolling out doesn't lose them
+			local stored = if type(old) == "table" then (old :: any).settings else nil
+			merged.settings = SaveData.keepUnknown(stored, settings)
 			return merged
 		end)
 	end)

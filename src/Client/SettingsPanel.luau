@@ -1,6 +1,6 @@
 --!strict
 -- The settings page: the gear bottom-left of the top-down view opens it, and so does the lobby's Settings button (V).
--- Music and sound volume, camera glide, screen shake, control hints, UI scale and show stats, each applied at once and
+-- Music and sound volume, camera glide, the shot camera, screen shake, control hints, UI scale and show stats, each applied at once and
 -- saved (Settings). A note says so when this session's changes can't be saved.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,6 +50,46 @@ local function toggleRow(text: string, field: string, parent: Instance, order: n
 	end
 	button.Activated:Connect(function()
 		Settings.set(field, not (Settings.get() :: any)[field])
+	end)
+	show()
+	return show
+end
+
+-- A row with the setting's name and a button showing its choice; pressing it moves to the next one. Returns a function
+-- that shows its value.
+local function choiceRow(
+	text: string,
+	field: string,
+	parent: Instance,
+	order: number,
+	choices: { { value: string, label: string } }
+): () -> ()
+	local row = Instance.new("Frame")
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, 0, 0, Theme.Ui.ButtonHeight)
+	row.BackgroundTransparency = 1
+	row.Parent = parent
+	local name = Ui.label(text, row)
+	name.Size = UDim2.fromScale(1, 1)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	local button = Ui.accentButton("", Theme.Colors.Button, row)
+	button.AnchorPoint = Vector2.new(1, 0.5)
+	button.Position = UDim2.fromScale(1, 0.5)
+	button.Size = UDim2.new(0, Theme.Ui.ChoiceWidth, 1, -Theme.Ui.Padding / 2)
+	local function index(): number
+		local now = (Settings.get() :: any)[field]
+		for i, choice in choices do
+			if choice.value == now then
+				return i
+			end
+		end
+		return 1
+	end
+	local function show()
+		button.Text = choices[index()].label
+	end
+	button.Activated:Connect(function()
+		Settings.set(field, choices[index() % #choices + 1].value)
 	end)
 	show()
 	return show
@@ -115,25 +155,30 @@ function SettingsPanel.build(gui: ScreenGui, playerGui: Instance)
 	local s = Config.Settings
 	section("Sound", list, 1)
 	section("Camera", list, 4)
-	section("Screen", list, 6)
+	section("Screen", list, 7)
 	local shows = {
 		sliderRow("music", list, 2, volume, percent("Music")),
 		sliderRow("sound", list, 3, volume, percent("Sound")),
 		toggleRow("Camera glide", "cameraGlide", list, 5),
-		toggleRow("Screen shake", "screenShake", list, 7),
-		toggleRow("Control hints", "controlHints", list, 8),
+		choiceRow("Shot camera", "shotCamera", list, 6, {
+			{ value = "cinematic", label = "Cinematic" },
+			{ value = "classic", label = "Classic" },
+			{ value = "reduced", label = "Reduced motion" },
+		}),
+		toggleRow("Screen shake", "screenShake", list, 8),
+		toggleRow("Control hints", "controlHints", list, 9),
 		sliderRow(
 			"uiScale",
 			list,
-			9,
+			10,
 			{ min = s.UiScaleMin, max = s.UiScaleMax, step = s.UiScaleStep },
 			percent("UI scale")
 		),
-		toggleRow("Show stats", "showStats", list, 10),
+		toggleRow("Show stats", "showStats", list, 11),
 	}
 	-- Only while changes can't be saved
 	local note = Ui.label("Your saved settings couldn't load, so changes last this session only.", list)
-	note.LayoutOrder = 11
+	note.LayoutOrder = 12
 	note.Size = UDim2.fromScale(1, 0)
 	note.AutomaticSize = Enum.AutomaticSize.Y
 	note.TextWrapped = true

@@ -102,6 +102,7 @@ local Theme = {
 		SettingsSendSeconds = 1, -- a settings change goes to the server this long after, so a slider's drag is one message
 		SettingsWidth = 460, -- the settings page...
 		ToggleWidth = 70, -- ...its On/Off buttons
+		ChoiceWidth = 150, -- ...and its buttons that step through choices, like "Reduced motion"
 		SettingsSectionTextSize = 14, -- ...and its section names
 		PanelScreenShare = 0.92, -- a panel in the middle of the screen shrinks to fit this share of its height
 		ShopWidth = 680, -- the mock shop...

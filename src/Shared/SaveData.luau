@@ -19,7 +19,14 @@ export type Settings = {
 	controlHints: boolean,
 	uiScale: number,
 	showStats: boolean,
+	-- What the top-down view shows while the balls roll: "cinematic", "classic" or "reduced" (TopDownView)
+	shotCamera: string,
 }
+
+SaveData.SHOT_CAMERA_MODES = { "cinematic", "classic", "reduced" }
+
+-- At most this many settings fields a newer server added, kept by an older one when it saves (keepUnknown)
+local MAX_KEPT_FIELDS = 32
 
 export type Record = { version: number, settings: Settings }
 
@@ -33,6 +40,7 @@ function SaveData.defaultSettings(): Settings
 		controlHints = s.ControlHints,
 		uiScale = s.UiScale,
 		showStats = s.ShowStats,
+		shotCamera = s.ShotCamera,
 	}
 end
 
@@ -77,7 +85,31 @@ function SaveData.cleanSettings(raw: unknown): Settings
 		controlHints = flag(input.controlHints, default.controlHints),
 		uiScale = scale,
 		showStats = flag(input.showStats, default.showStats),
+		shotCamera = if type(input.shotCamera) == "string"
+				and table.find(SaveData.SHOT_CAMERA_MODES, input.shotCamera :: string)
+			then input.shotCamera :: string
+			else default.shotCamera,
 	}
+end
+
+-- The settings to save: `settings` (this server's, already clean), plus any fields the stored record has that this
+-- version doesn't know, from a newer server, so a player who visits an older server during an update doesn't lose
+-- them. Only plain values, and at most MAX_KEPT_FIELDS of them. Never used on what a client sends.
+function SaveData.keepUnknown(stored: unknown, settings: Settings): Settings
+	if type(stored) ~= "table" then
+		return settings
+	end
+	local known = SaveData.defaultSettings() :: any
+	local merged = table.clone(settings) :: any
+	local kept = 0
+	for field, value in stored :: { [any]: any } do
+		local plain = type(value) == "string" or type(value) == "boolean" or isNumber(value)
+		if type(field) == "string" and known[field] == nil and plain and kept < MAX_KEPT_FIELDS then
+			merged[field] = value
+			kept += 1
+		end
+	end
+	return merged
 end
 
 -- A record as loaded, nothing for a new player, turned into today's version. Fields this version doesn't know are

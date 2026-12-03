@@ -90,6 +90,7 @@ local function apply()
 	TableView.setVolume(current.sound)
 	musicGroup().Volume = current.music
 	TopDownView.setGlide(current.cameraGlide)
+	TopDownView.setShotMode(current.shotCamera)
 	Hints.setEnabled(current.controlHints)
 	UiScale.set(current.uiScale)
 	showStats(current.showStats)

@@ -41,4 +41,51 @@ return function(test, check)
 		check.equal(record.coins, 40, "unknown fields are kept")
 		check.equal((SaveData.migrate({ version = 99 }) :: any).version, 99, "a newer record keeps its version")
 	end)
+
+	test("the shot camera setting: old records get the default, only the three modes are kept", function()
+		local old = SaveData.migrate({ version = 1, settings = { music = 0.3, cameraGlide = false } })
+		check.equal(old.settings.shotCamera, Config.Settings.ShotCamera, "a record saved before it existed")
+		check.equal(old.settings.music, 0.3, "the rest is untouched")
+		check.equal(old.settings.cameraGlide, false)
+		for _, mode in SaveData.SHOT_CAMERA_MODES do
+			check.equal(SaveData.cleanSettings({ shotCamera = mode }).shotCamera, mode, mode)
+		end
+		check.equal(
+			SaveData.cleanSettings({ shotCamera = "fly" }).shotCamera,
+			Config.Settings.ShotCamera,
+			"unknown mode"
+		)
+		check.equal(SaveData.cleanSettings({ shotCamera = 3 }).shotCamera, Config.Settings.ShotCamera, "not a string")
+	end)
+
+	test("saving keeps settings a newer server added, but never what a client sends", function()
+		local mine = SaveData.cleanSettings({ music = 0.4, shotCamera = "reduced" })
+		local stored = { music = 0.9, shotCamera = "cinematic", futureToggle = true, futureLevel = 3, futureName = "x" }
+		local saved = SaveData.keepUnknown(stored, mine) :: any
+		check.equal(saved.music, 0.4, "this server's value wins for a field it knows")
+		check.equal(saved.shotCamera, "reduced")
+		check.equal(saved.futureToggle, true, "a newer server's field survives")
+		check.equal(saved.futureLevel, 3)
+		check.equal(saved.futureName, "x")
+		local nested = SaveData.keepUnknown({ blob = { 1, 2, 3 }, bad = 0 / 0 }, mine) :: any
+		check.equal(nested.blob, nil, "only plain values")
+		check.equal(nested.bad, nil, "no NaN")
+		local many = {}
+		for i = 1, 100 do
+			many["f" .. i] = i
+		end
+		local count = 0
+		for field in SaveData.keepUnknown(many, mine) :: any do
+			if string.sub(field, 1, 1) == "f" and tonumber(string.sub(field, 2)) then
+				count += 1
+			end
+		end
+		check.truthy(count <= 32, "capped")
+		check.equal(
+			(SaveData.cleanSettings({ futureToggle = true }) :: any).futureToggle,
+			nil,
+			"a client can't add fields"
+		)
+		check.equal(SaveData.keepUnknown(nil, mine), mine, "nothing stored")
+	end)
 end

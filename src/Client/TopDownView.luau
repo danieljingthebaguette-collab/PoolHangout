@@ -31,18 +31,12 @@ local function isMode(value: unknown): boolean
 	return value == "classic" or value == "cinematic" or value == "reduced"
 end
 
--- The shot camera's mode for this screen: the player's ShotCameraMode attribute when it names one (a tester's K), then
--- in Studio Config.Debug.ShotCameraMode, else Config.Camera.Shot.Mode, what players get
+-- This player's shot camera setting (Settings: the settings page, or a tester's K; saved)
+local chosenMode: string = Config.Settings.ShotCamera
+
+-- The shot camera's mode for this screen
 local function shotMode(): string
-	local chosen = Players.LocalPlayer:GetAttribute("ShotCameraMode")
-	if isMode(chosen) then
-		return chosen :: string
-	end
-	local studio = Config.Debug.ShotCameraMode
-	if RunService:IsStudio() and isMode(studio) then
-		return studio :: string
-	end
-	return Config.Camera.Shot.Mode
+	return if isMode(chosenMode) then chosenMode else Config.Settings.ShotCamera
 end
 
 local TopDownView = {}
@@ -50,6 +44,11 @@ local TopDownView = {}
 -- For the test panel: the shot camera's mode in use now
 function TopDownView.shotMode(): string
 	return shotMode()
+end
+
+-- The settings page's Shot camera choice
+function TopDownView.setShotMode(mode: string)
+	chosenMode = mode
 end
 
 -- Views made so far, so each binds its camera update under its own name: a view made as another goes never unbinds the
@@ -361,9 +360,11 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 				rayParams.FilterDescendantsInstances = candidates
 				local origin = workspace.CurrentCamera.CFrame.Position
 				local radius = Config.Table.BallRadius
+				-- The frame's middle and every ball still on the table, moving or not: a hat over a ball at rest hides
+				-- part of the table too (seen with real avatars, 2026-12-03)
 				local targets = { TableSpace.toWorld(felt, state.frame.x, state.frame.y, 0).Position }
 				for _, track in state.tracker.balls do
-					if track.moving and track.shown then
+					if track.shown then
 						table.insert(targets, TableSpace.toWorld(felt, track.x, track.y, radius).Position)
 					end
 				end
