@@ -43,6 +43,7 @@ Script Sync mirrors src/Server → ServerScriptService/Server, src/Client → St
 - Only scripts and folders sync. Parts, models and lighting live only in the place file, which isn't in git, so after changing the place remind Daniel or Shubhan to save it (Cmd+S).
 - Never put attributes or tags on scripts: Script Sync skips those scripts.
 - Never "Sync to…" from a Studio folder that's empty while its folder on disk has files. If sync breaks, commit first and ask.
+- Studio opens with the scripts last saved to the cloud, which can be older than disk. Follow docs/ARCHITECTURE.md "Script Sync and the place": snapshot before restarting Studio (`bash tools/Snapshot.sh`), resolve a paused sync with Keep Disk version, and check Studio against disk with tools/SyncStudio.luau + `lune run tools/SyncCheck` before playtesting or committing.
 
 ## How to work
 1. For changes touching 3 or more files, plan first and wait for an OK from Daniel or Shubhan (see Who approves what).

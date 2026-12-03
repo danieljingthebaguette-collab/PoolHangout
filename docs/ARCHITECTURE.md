@@ -216,6 +216,17 @@ Workspace
 - Ball parts, the Join prompts, signs, the Turn arrow and all UI are made by code at runtime. Don't build them in the place.
 - At startup, TableService warns in the output about anything missing or mismatched.
 
+## Script Sync and the place (verified 2026-12-02)
+
+The disk (`src/`, in git) is the source of truth for code. The place is a Team Create place saved in the cloud, and every save, by anyone, stores that Studio's copy of every script in it. Studio opens with those saved copies, so a save from a session whose scripts weren't current (another collaborator's Studio, an auto-save before sync caught up) brings old code back on the next open. Script Sync then sees Studio and disk differ and pauses with a red mark on the folder ("Local file does not match the version in Roblox Studio"). It changes nothing either way until someone chooses, and choosing the Studio version writes the old scripts over `src/`. That is how `src/` was overwritten twice on 2026-11-30.
+
+- **Before closing, restarting or reopening Studio:** `bash tools/Snapshot.sh`. It copies `src/`, `tests/`, the uncommitted diff and HEAD to `../PoolHangout-Validation/snapshots/` with checksums, and keeps the newest 20.
+- **After every open:** look for the red mark on Server, Client or Shared. To resolve it, right-click the folder → Script Sync → Resume Sync. In the dialog, open the **Disk version** tab, read the list, then press **Keep Disk version**. Never press Keep Studio version unless Studio holds work that isn't on disk. Never "Sync to…" from a Studio folder.
+- **Before playtesting or committing:** run `tools/SyncStudio.luau` in Studio (through the MCP's execute_luau), save its output to a file, then run `lune run tools/SyncCheck <file>`. It must print `problems 0`: no script missing, extra, duplicated, nested, of the wrong type or with different source. A connected sync icon isn't proof that it's syncing. Then `bash tools/Snapshot.sh --verify` confirms `src/` hasn't changed since the snapshot.
+- **After resolving:** save the place (File → Save to Roblox), so the cloud copy matches disk and the next open has nothing to resolve.
+- **Collaborators:** anyone else who saves the place should have the same Script Sync connected to an up-to-date checkout, or not edit scripts in Studio. Otherwise their save restores whatever scripts their Studio has.
+- Sync's mappings: Studio's Server, Client and Shared folders connect to `src/Server`, `src/Client` and `src/Shared`. "Sync with Directory" makes a folder named after the instance, so choose `src`, never `src/Shared`. SyncCheck reports any nested `Server`, `Client` or `Shared` folder on disk.
+
 ## Remotes (starting list; `Remotes.luau` is the source of truth)
 
 | Remote | Direction | Carries |
