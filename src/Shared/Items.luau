@@ -274,9 +274,12 @@ function Items.use(
 ): (Item?, Target?, string?)
 	local index = wholeIn(slot, 1, Config.Items.Slots)
 	local bar = state.bars[seat]
-	local item = if index and bar and not state.used and bar.slots[index] then bar.slots[index] :: Item else nil
+	local item = if index and bar and bar.slots[index] then bar.slots[index] :: Item else nil
 	if not (index and item) or (item == "powerShot" and state.powerShot) then
 		return nil, nil, nil
+	elseif state.used then
+		-- Normally the screen stops this; it can't know when a shot carries on from a player who left
+		return nil, nil, "One ability per shot"
 	end
 	local side: EightBall.Side = TableFlow.sideOf(seat)
 	local kind = Items.TARGETS[item]

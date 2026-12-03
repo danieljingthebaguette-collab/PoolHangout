@@ -850,6 +850,8 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			if model == tableModel then
 				bars = newBars
 				tableEffects = effects or {}
+				-- The server's word on this shot's Blast Ball, which stays on when a shot carries on with someone else
+				blastShot = tableEffects.blast == true
 				-- A lid came down on the pocket called for the 8: call the nearest open one
 				if calling and isBlocked(calling.pocket) then
 					calling.pocket, calling.clicked = pocketNearEight(), false

@@ -46,9 +46,11 @@ export type Match = {
 	-- in the server's time
 	windows: { [number]: {} },
 	closesAt: { [number]: number },
-	-- The game is waiting for a taker on this turn, and whether the turn, once someone plays it, is a new one (bar points)
+	-- The game is waiting for a taker on this turn, whether the turn, once someone plays it, is a new one (bar points),
+	-- and whether it carries on a shot already under way (its item use and Blast Ball stay as they were)
 	waiting: boolean,
 	pendingFresh: boolean,
+	pendingSameShot: boolean,
 	-- Each player's shot-clock timeouts in a row, cleared when they shoot
 	timeoutsInRow: { [Seat.Seat]: number },
 	-- TableService's part: the seats changed (the prompt), a player is off the table (name tag), nobody's left (reset)
@@ -224,7 +226,7 @@ local function turnEnds(match: Match, seat: number)
 	end
 end
 
-local startTurn: (Match, boolean) -> ()
+local startTurn: (Match, boolean, boolean?) -> ()
 local vacate: (Match, number, Leaving.State, string?) -> ()
 
 -- The shot clock ran out: a foul, so the turn passes with ball in hand, or on the break the next player breaks. The
@@ -420,14 +422,16 @@ local function botTurn(match: Match, clock: {})
 end
 
 -- Starts a shot's clock and tells every screen. `fresh` when a new turn starts, a new player's visit to the table,
--- rather than a shot the same player keeps: its seat's bar gets TurnPoints.
-function startTurn(match: Match, fresh: boolean)
+-- rather than a shot the same player keeps: its seat's bar gets TurnPoints. `sameShot` when the shot under way carries
+-- on with someone else (its shooter left): it isn't a new shot, so an item used on it stays used, Blast Ball included.
+function startTurn(match: Match, fresh: boolean, sameShot: boolean?)
 	match.shooter = shooterFor(match, match.turnSeat)
 	if not match.shooter then
 		-- Nobody may play this seat yet: wait for someone to take it (or its wait to end). Its clock stops, and the turn
 		-- starts, with its bar points if it's a new one, once someone plays it.
 		match.waiting = true
 		match.pendingFresh = match.pendingFresh or fresh
+		match.pendingSameShot = (match.pendingSameShot or sameShot == true) and not match.pendingFresh
 		match.clock = nil
 		match.tableModel:SetAttribute("BreakNext", match.isBreak)
 		log(match, `waiting for someone to take seat {TableFlow.SEAT_NAMES[match.turnSeat]}`)
@@ -437,12 +441,15 @@ function startTurn(match: Match, fresh: boolean)
 		return
 	end
 	fresh = fresh or (match.waiting and match.pendingFresh)
-	match.waiting, match.pendingFresh = false, false
+	sameShot = not fresh and (sameShot == true or (match.waiting and match.pendingSameShot))
+	match.waiting, match.pendingFresh, match.pendingSameShot = false, false, false
 	local pop = if fresh then Items.add(match.items, match.turnSeat, Config.Items.TurnPoints, roll) else nil
 	if pop then
 		table.insert(match.pops, pop)
 	end
-	Items.newShot(match.items, match.turnSeat, fresh)
+	if not sameShot then
+		Items.newShot(match.items, match.turnSeat, fresh)
+	end
 	-- Tells the shooter's screen to start the shot at break power before the server's copy arrives. Display only.
 	match.tableModel:SetAttribute("BreakNext", match.isBreak)
 	local clock = {}
@@ -755,6 +762,7 @@ function Match.new(
 		closesAt = {},
 		waiting = false,
 		pendingFresh = false,
+		pendingSameShot = false,
 		timeoutsInRow = {},
 		hooks = hooks,
 		-- The break is from the middle of the head line, where the rack put the cue ball
@@ -877,7 +885,8 @@ function vacate(match: Match, seat: number, state: Leaving.State, notice: string
 		return
 	end
 	if match.shooter == player and not Balls.isRolling(match.tableModel) then
-		startTurn(match, false)
+		-- Their shot carries on with whoever plays the seat now, or once someone takes it
+		startTurn(match, false, true)
 	end
 	match.hooks.changed()
 end
