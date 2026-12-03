@@ -2,8 +2,14 @@
 -- The top-down view's camera: fixed straight above the table, framed so the whole table fits between the HUD around it,
 -- with its length across the screen and the long side farthest from you at the top: from your seat, or if you have
 -- none, from where you stand as the view opens. It stays that way while the view is on, so it never swirls as your
--- character moves. Close in on your turn, and a little farther out when it isn't, so you can tell at a glance. Every change eases over Config.Camera.EaseSeconds: into the view, between close and far, and back out to
--- your normal camera behind your character, which then takes over again. ShotController decides when.
+-- character moves. Close in on your turn, and a little farther out when it isn't, so you can tell at a glance. Every
+-- change eases over Config.Camera.EaseSeconds: into the view, between close and far, and back out to your normal camera
+-- behind your character, which then takes over again. ShotController decides when.
+--
+-- While a shot runs on this table (TableView.isBusy: from the cue's strike until the server's result), the shot camera
+-- (Config.Camera.Shot) can take over inside the view: "cinematic" eases down to a lower angle from your side and follows
+-- the moving balls (Shared/ShotCamera.luau), "reduced" eases to one fixed angled view of the whole table, and "classic"
+-- stays above. It never turns, only pans and zooms smoothly, and eases back above once the shot is over. Display only.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,11 +17,23 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local ShotCamera = require(ReplicatedStorage.Shared.ShotCamera)
+local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Hints = require(script.Parent.Hints)
 local ItemSlots = require(script.Parent.ItemSlots)
+local TableView = require(script.Parent.TableView)
 local TopBar = require(script.Parent.TopBar)
 local UiScale = require(script.Parent.UiScale)
+
+-- The shot camera's mode for this screen: the player's ShotCameraMode attribute when it names one, else Config's
+local function shotMode(): string
+	local chosen = Players.LocalPlayer:GetAttribute("ShotCameraMode")
+	if chosen == "classic" or chosen == "cinematic" or chosen == "reduced" then
+		return chosen
+	end
+	return Config.Camera.Shot.Mode
+end
 
 local TopDownView = {}
 
@@ -61,8 +79,26 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 	local flipped = false
 	-- An ease under way: where it started, where it's headed (worked out each frame, since the character or the screen
 	-- can move meanwhile), how far through, and what to do when it ends
-	local easing: { from: CFrame, fromFov: number, target: () -> (CFrame, number), t: number, done: (() -> ())? }? = nil
+	local easing: {
+		from: CFrame,
+		fromFov: number,
+		target: () -> (CFrame, number),
+		t: number,
+		seconds: number,
+		done: (() -> ())?,
+	}? =
+		nil
 	local bound = false
+	-- The shot camera while a shot runs here and the view is on: its mode, what it follows, whether it frames the whole
+	-- table (the break, or "reduced"), and the frame it shows now, eased towards the action
+	local shot: {
+		mode: string,
+		tracker: ShotCamera.Tracker,
+		wide: boolean,
+		frame: ShotCamera.Frame,
+		distance: number,
+	}? =
+		nil
 
 	-- Screen space, in pixels, the view keeps clear around the table for the HUD: the meter (and on phones the Lock
 	-- button) on the left, the sunk-ball tray on the right, the top bar's cards and their item strips above, and the
@@ -128,11 +164,133 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		return CFrame.lookAt(at - look * state.distance, at), state.fieldOfView
 	end
 
+	-- The balls as this screen draws them, in table space, for the shot camera
+	local function drawnBalls(): { ShotCamera.Ball }
+		local balls: { ShotCamera.Ball } = {}
+		local folder = tableModel:FindFirstChild("Balls")
+		if folder then
+			for _, part in folder:GetChildren() do
+				local id = tonumber(string.match(part.Name, "^Ball(%d+)$"))
+				if id and part:IsA("BasePart") then
+					local x, y = TableSpace.toTable(felt, part.Position)
+					table.insert(balls, { id = id, x = x, y = y, shown = part.Transparency < 1 })
+				end
+			end
+		end
+		return balls
+	end
+
+	-- A fresh rack: every object ball showing and packed into the triangle, so the shot about to roll is a break
+	local function isRack(balls: { ShotCamera.Ball }): boolean
+		local minX, maxX, minY, maxY, count = math.huge, -math.huge, math.huge, -math.huge, 0
+		for _, ball in balls do
+			if ball.id ~= 0 and ball.shown then
+				count += 1
+				minX, maxX = math.min(minX, ball.x), math.max(maxX, ball.x)
+				minY, maxY = math.min(minY, ball.y), math.max(maxY, ball.y)
+			end
+		end
+		-- Five rows of balls each way, with a little room
+		local span = Config.Table.BallRadius * 2 * 5.5
+		return count == 15 and maxX - minX < span and maxY - minY < span
+	end
+
+	-- The shot camera's view of its frame: from your side of the table (the top-down view's bottom edge), looking down
+	-- across it at a fixed heading, so it never swirls
+	local function shotFraming(): (CFrame, number)
+		local state = shot :: any
+		local settings = Config.Camera.Shot
+		local pitch = math.rad(if state.mode == "reduced" then settings.ReducedPitch else settings.Pitch)
+		local middle = TableSpace.toWorld(felt, state.frame.x, state.frame.y, 0).Position
+		local forward = if flipped then -felt.CFrame.LookVector else felt.CFrame.LookVector
+		local look = forward * math.cos(pitch) - Vector3.yAxis * math.sin(pitch)
+		local position = middle - look * state.distance
+		-- Never down among the rails: at least MinHeight above the felt
+		local lowest = felt.Position.Y + felt.Size.Y / 2 + settings.MinHeight
+		if position.Y < lowest then
+			position = Vector3.new(position.X, lowest, position.Z)
+		end
+		return CFrame.lookAt(position, middle), settings.FieldOfView
+	end
+
+	-- Whatever the view shows now: the shot camera while a shot runs, else straight above
+	local function viewFraming(): (CFrame, number)
+		if shot then
+			return shotFraming()
+		end
+		return framing()
+	end
+
+	local function shotDistance(frame: ShotCamera.Frame, mode: string): number
+		local settings = Config.Camera.Shot
+		local viewport = workspace.CurrentCamera.ViewportSize
+		local tanHalfHeight = math.tan(math.rad(settings.FieldOfView / 2))
+		local pitch = math.rad(if mode == "reduced" then settings.ReducedPitch else settings.Pitch)
+		return ShotCamera.distance(
+			frame,
+			pitch,
+			tanHalfHeight * viewport.X / viewport.Y,
+			tanHalfHeight,
+			settings.MinDistance,
+			settings.MaxDistance
+		)
+	end
+
+	local easeTo: (target: () -> (CFrame, number), seconds: number?, done: (() -> ())?) -> ()
+
+	-- Starts, follows and ends the shot camera with this table's shots, while the view is on
+	local function updateShot(dt: number)
+		local busy = TableView.isBusy(tableModel)
+		local settings = Config.Camera.Shot
+		local halfX, halfY = Config.Table.Length / 2, Config.Table.Width / 2
+		local state = shot
+		if not state then
+			local mode = shotMode()
+			if not (busy and saved and mode ~= "classic") then
+				return
+			end
+			local balls = drawnBalls()
+			local tracker = ShotCamera.newTracker()
+			ShotCamera.observe(tracker, balls, 0, settings)
+			local wide = mode == "reduced" or (settings.BreakWide and isRack(balls))
+			local frame = ShotCamera.target(tracker, settings, halfX, halfY, wide)
+			shot = { mode = mode, tracker = tracker, wide = wide, frame = frame, distance = shotDistance(frame, mode) }
+			easeTo(viewFraming, settings.EnterSeconds)
+			return
+		end
+		if not busy then
+			-- The shot's over: back up above the table
+			shot = nil
+			easeTo(framing, settings.ReturnSeconds)
+			return
+		end
+		ShotCamera.observe(state.tracker, drawnBalls(), dt, settings)
+		if state.mode == "reduced" then
+			return
+		end
+		local want = ShotCamera.target(state.tracker, settings, halfX, halfY, state.wide)
+		local frame = state.frame
+		frame.x = ShotCamera.approach(frame.x, want.x, dt, settings.PanSeconds, settings.MaxPanSpeed)
+		frame.y = ShotCamera.approach(frame.y, want.y, dt, settings.PanSeconds, settings.MaxPanSpeed)
+		frame.halfX = ShotCamera.approach(frame.halfX, want.halfX, dt, settings.ZoomSeconds, settings.MaxZoomSpeed)
+		frame.halfY = ShotCamera.approach(frame.halfY, want.halfY, dt, settings.ZoomSeconds, settings.MaxZoomSpeed)
+		state.distance = ShotCamera.approach(
+			state.distance,
+			shotDistance(frame, state.mode),
+			dt,
+			settings.ZoomSeconds,
+			settings.MaxZoomSpeed
+		)
+	end
+
 	local function update(dt: number)
 		local camera = workspace.CurrentCamera
+		if saved then
+			updateShot(dt)
+		end
 		local ease = easing
 		if ease then
-			ease.t = if glide then math.min(ease.t + dt / Config.Camera.EaseSeconds, 1) else 1
+			ease.t = if glide then math.min(ease.t + dt / ease.seconds, 1) else 1
 			local smooth = ease.t * ease.t * (3 - 2 * ease.t)
 			local to, toFov = ease.target()
 			camera.CFrame = ease.from:Lerp(to, smooth)
@@ -144,8 +302,8 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 				end
 			end
 		elseif saved then
-			-- Stay framed, even when the window changes size
-			camera.CFrame, camera.FieldOfView = framing()
+			-- Stay framed, even when the window changes size, or follow the shot
+			camera.CFrame, camera.FieldOfView = viewFraming()
 		end
 		-- The view looks straight down, which Roblox's own camera can't handle, so it keeps the camera Scriptable
 		-- even if something else switched it back
@@ -158,9 +316,16 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		end
 	end
 
-	local function easeTo(target: () -> (CFrame, number), done: (() -> ())?)
+	function easeTo(target: () -> (CFrame, number), seconds: number?, done: (() -> ())?)
 		local camera = workspace.CurrentCamera
-		easing = { from = camera.CFrame, fromFov = camera.FieldOfView, target = target, t = 0, done = done }
+		easing = {
+			from = camera.CFrame,
+			fromFov = camera.FieldOfView,
+			target = target,
+			t = 0,
+			seconds = seconds or Config.Camera.EaseSeconds,
+			done = done,
+		}
 		if not bound then
 			RunService:BindToRenderStep(bindName, Enum.RenderPriority.Camera.Value + 1, update)
 			bound = true
@@ -170,7 +335,10 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 	local function setFar(newFar: boolean)
 		if saved and far ~= newFar then
 			far = newFar
-			easeTo(framing)
+			-- During a shot the shot camera keeps the view; the new height shows once it eases back up
+			if not shot then
+				easeTo(framing)
+			end
 		end
 	end
 
@@ -213,6 +381,8 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			return
 		end
 		saved = nil
+		-- Leaving ends any shot camera: the ease goes straight from wherever the camera is to your normal camera
+		shot = nil
 		local camera = workspace.CurrentCamera
 		local function finish()
 			leaving = nil
@@ -227,7 +397,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		leaving = state
 		easeTo(function(): (CFrame, number)
 			return normal(state)
-		end, finish)
+		end, nil, finish)
 	end
 
 	-- As a game starts the server moves each player to their seat (A1, B1, A2, B2 in turn order), and this turns their

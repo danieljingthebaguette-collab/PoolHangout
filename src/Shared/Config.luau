@@ -141,6 +141,38 @@ local Config = {
 		SeatPitch = 25,
 		EaseSeconds = 0.6, -- how long the camera takes to ease into or out of the top-down view, or between its heights
 		WatchingHeight = 1.25, -- while it isn't your turn, the top-down view sits this many times higher
+		-- The shot camera (prototype, 2026-12-03): what the top-down view shows while the balls roll. "classic" stays
+		-- straight above; "cinematic" eases down to a lower angle from your side and follows the moving balls, then eases
+		-- back up when they stop; "reduced" eases to one fixed, angled view of the whole table with no following, for
+		-- less motion. Presentation only. A player's ShotCameraMode attribute, if set, picks for that screen (testing).
+		Shot = {
+			Mode = "classic",
+			Pitch = 55, -- degrees down from level while following
+			ReducedPitch = 62, -- degrees down for "reduced"
+			FieldOfView = 40, -- degrees, top to bottom
+			EnterSeconds = 0.45, -- easing down from the top-down view once the shot goes
+			ReturnSeconds = 0.7, -- easing back up once the balls stop
+			PanSeconds = 0.35, -- how quickly the framing's middle catches up with the action
+			ZoomSeconds = 0.6, -- how quickly its size and distance catch up (slower than panning: less zooming)
+			MaxPanSpeed = 30, -- studs/s the middle of the frame may move at most
+			MaxZoomSpeed = 25, -- studs/s the camera's distance may change at most
+			MinDistance = 13, -- studs from the frame's middle, nearest and farthest
+			MaxDistance = 21, -- kept inside the lodge walls from any table
+			MinHeight = 4, -- studs above the felt the camera always stays, clear of the rails
+			BreakWide = true, -- frame the whole table on the break
+			-- What the framing follows (Shared/ShotCamera.luau)
+			MovingSpeed = 0.3,
+			CueWeight = 2,
+			SpeedForFullWeight = 8,
+			HitSeconds = 0.8,
+			HitWeight = 0.6,
+			PocketSeconds = 0.9,
+			PocketWeight = 1.2,
+			Lookahead = 0.25,
+			Margin = 1.6,
+			MinHalfX = 5,
+			MinHalfY = 3.2,
+		},
 	},
 
 	Join = {

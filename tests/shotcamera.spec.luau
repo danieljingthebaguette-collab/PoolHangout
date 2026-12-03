@@ -1,0 +1,107 @@
+--!strict
+-- The cinematic shot camera's framing (Shared/ShotCamera.luau): what it keeps in frame and how it moves. Presentation
+-- only, but it must never lose the action off screen, zoom hard, or jump.
+local Config = require("../src/Shared/Config")
+local ShotCamera = require("../src/Shared/ShotCamera")
+
+local settings = Config.Camera.Shot :: any
+local HALF_X, HALF_Y = Config.Table.Length / 2, Config.Table.Width / 2
+local DT = 1 / 60
+
+local function ball(id: number, x: number, y: number, shown: boolean?): ShotCamera.Ball
+	return { id = id, x = x, y = y, shown = shown ~= false }
+end
+
+-- A tracker that has seen `before` and then `after` one frame later
+local function seen(before: { ShotCamera.Ball }, after: { ShotCamera.Ball }): ShotCamera.Tracker
+	local tracker = ShotCamera.newTracker()
+	ShotCamera.observe(tracker, before, 0, settings)
+	ShotCamera.observe(tracker, after, DT, settings)
+	return tracker
+end
+
+local function inFrame(frame: ShotCamera.Frame, x: number, y: number): boolean
+	return math.abs(x - frame.x) <= frame.halfX + 1e-9 and math.abs(y - frame.y) <= frame.halfY + 1e-9
+end
+
+return function(test, check)
+	test("a lone rolling cue ball is framed, with room ahead of it", function()
+		local tracker = seen({ ball(0, -4, 0), ball(1, 4, 1) }, { ball(0, -4 + 0.2, 0), ball(1, 4, 1) })
+		local frame = ShotCamera.target(tracker, settings, HALF_X, HALF_Y, false)
+		check.truthy(inFrame(frame, -3.8, 0), "cue ball in frame")
+		check.truthy(frame.x > -3.8, "the frame leans the way the ball rolls")
+		check.truthy(
+			frame.halfX >= settings.MinHalfX and frame.halfY >= settings.MinHalfY,
+			"never tighter than the minimum"
+		)
+	end)
+
+	test("every moving ball stays in frame when two roll apart", function()
+		local tracker = seen(
+			{ ball(0, 0, 0), ball(1, 0.5, 0), ball(2, 7, 3.5) },
+			{ ball(0, -0.1, 0.1), ball(1, 0.8, -0.2), ball(2, 7, 3.5) }
+		)
+		local frame = ShotCamera.target(tracker, settings, HALF_X, HALF_Y, false)
+		check.truthy(inFrame(frame, -0.1, 0.1), "cue ball")
+		check.truthy(inFrame(frame, 0.8, -0.2), "object ball")
+	end)
+
+	test("balls at rest don't pull the frame", function()
+		local still = { ball(0, 2, 0), ball(5, -7, -3.5), ball(6, 7, 3.5) }
+		local tracker = seen(still, { ball(0, 2.2, 0), ball(5, -7, -3.5), ball(6, 7, 3.5) })
+		local frame = ShotCamera.target(tracker, settings, HALF_X, HALF_Y, false)
+		check.truthy(frame.halfX < HALF_X, "not the whole table for one ball rolling")
+	end)
+
+	test("a ball just sunk keeps its pocket in frame for a moment, then lets go", function()
+		local tracker = seen({ ball(0, 0, 0), ball(3, 7.6, 3.6) }, { ball(0, 0, 0), ball(3, 7.6, 3.6, false) })
+		check.truthy(ShotCamera.active(tracker), "following the drop")
+		local frame = ShotCamera.target(tracker, settings, HALF_X, HALF_Y, false)
+		check.truthy(inFrame(frame, 7.6, 3.6), "the pocket's spot is in frame")
+		for _ = 1, math.ceil(settings.PocketSeconds / DT) + 1 do
+			ShotCamera.observe(tracker, { ball(0, 0, 0), ball(3, 7.6, 3.6, false) }, DT, settings)
+		end
+		check.truthy(not ShotCamera.active(tracker), "done once nothing moves and the drop has faded")
+	end)
+
+	test("the frame never reaches past the table", function()
+		local tracker = seen({ ball(0, -7.9, -3.9) }, { ball(0, -8.5, -4.5) })
+		local frame = ShotCamera.target(tracker, settings, HALF_X, HALF_Y, false)
+		check.truthy(frame.x - frame.halfX >= -(HALF_X + settings.Margin) - 1e-9, "left edge")
+		check.truthy(frame.y - frame.halfY >= -(HALF_Y + settings.Margin) - 1e-9, "near edge")
+	end)
+
+	test("a wide shot frames the whole table", function()
+		local frame = ShotCamera.target(ShotCamera.newTracker(), settings, HALF_X, HALF_Y, true)
+		check.equal(frame.x, 0)
+		check.equal(frame.y, 0)
+		check.near(frame.halfX, HALF_X + settings.Margin, 1e-9)
+		check.near(frame.halfY, HALF_Y + settings.Margin, 1e-9)
+	end)
+
+	test("the camera distance stays between its limits", function()
+		local tiny = { x = 0, y = 0, halfX = 0.1, halfY = 0.1 }
+		local huge = { x = 0, y = 0, halfX = 100, halfY = 100 }
+		local t = math.tan(math.rad(settings.FieldOfView / 2))
+		local pitch = math.rad(settings.Pitch)
+		check.equal(
+			ShotCamera.distance(tiny, pitch, t * 16 / 9, t, settings.MinDistance, settings.MaxDistance),
+			settings.MinDistance
+		)
+		check.equal(
+			ShotCamera.distance(huge, pitch, t * 16 / 9, t, settings.MinDistance, settings.MaxDistance),
+			settings.MaxDistance
+		)
+	end)
+
+	test("easing never jumps: capped by the speed limit, and it settles on the target", function()
+		local v = ShotCamera.approach(0, 100, DT, settings.PanSeconds, settings.MaxPanSpeed)
+		check.truthy(v <= settings.MaxPanSpeed * DT + 1e-9, "one frame moves at most the speed limit")
+		local x = 0
+		for _ = 1, 600 do
+			x = ShotCamera.approach(x, 3, DT, settings.PanSeconds, settings.MaxPanSpeed)
+		end
+		check.near(x, 3, 1e-3, "settles")
+		check.equal(ShotCamera.approach(1, 5, DT, 0, 1), 5, "zero seconds goes straight there")
+	end)
+end
