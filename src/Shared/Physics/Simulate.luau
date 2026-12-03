@@ -18,6 +18,9 @@ export type Ball = {
 	pocket: number?,
 	sx: number?,
 	sy: number?,
+	-- Side spin (english): R·ω about the vertical axis, studs/s, counter-clockwise seen from above (+) as from a strike
+	-- right of centre. It only acts where the ball meets a cushion, a frozen ball or a lid.
+	sz: number?,
 }
 
 -- A unit direction rather than an angle, because math.sin and math.cos can round differently on
@@ -92,16 +95,15 @@ end
 
 -- The cue ball's spin as the shot leaves (Approach A): a contact point `spinTop` radii above the centre gives an extra
 -- slip of 5/2 × StrikeSpin × spinTop × speed against the shot. Topspin (+) slips backwards, so the cloth pushes the ball
--- on; backspin (−) slips forwards, so it holds it back. The centre is no spin: the ball rolls as it always has. Plain
--- multiplication, so every device gets the same numbers.
-function Simulate.spin(shot: Shot, speed: number, params: Params?): (number, number)
+-- on; backspin (−) slips forwards, so it holds it back. `spinSide` radii right of centre gives side spin
+-- 5/2 × StrikeSpin × spinSide × speed, counter-clockwise seen from above for a strike on the right. The centre is no
+-- spin: the ball rolls as it always has. Plain multiplication, so every device gets the same numbers.
+function Simulate.spin(shot: Shot, speed: number, params: Params?): (number, number, number)
 	local p: Params = params or Config
-	local top = shot.spinTop or 0
-	if top == 0 then
-		return 0, 0
-	end
+	local top, side = shot.spinTop or 0, shot.spinSide or 0
+	-- Multiplied in this exact order: changing it changes the rounding, and every screen and the server must agree
 	local slip = -2.5 * p.Physics.StrikeSpin * top * speed
-	return shot.dirX * slip, shot.dirY * slip
+	return shot.dirX * slip, shot.dirY * slip, 2.5 * p.Physics.StrikeSpin * side * speed
 end
 
 -- Works on copies, so the caller's starting balls stay as they were to send to clients.
@@ -118,12 +120,16 @@ function Simulate.start(balls: { Ball }, shot: Shot, params: Params?, effects: E
 	local spinning = false
 	for _, ball in copies do
 		-- Spin only ever comes from this shot's strike
-		ball.sx, ball.sy = nil, nil
+		ball.sx, ball.sy, ball.sz = nil, nil, nil
 		if ball.id == 0 then
 			ball.vx, ball.vy = shot.dirX * speed, shot.dirY * speed
-			local sx, sy = Simulate.spin(shot, speed, p)
+			local sx, sy, sz = Simulate.spin(shot, speed, p)
 			if sx ~= 0 or sy ~= 0 then
 				ball.sx, ball.sy = sx, sy
+				spinning = true
+			end
+			if sz ~= 0 then
+				ball.sz = sz
 				spinning = true
 			end
 		end
@@ -183,6 +189,20 @@ function Simulate.step(sim: Sim, count: number): boolean
 	local balls, rails, pockets, events = sim.balls, sim.rails, sim.layout.pockets, sim.events
 	local frozen, blocked = sim.frozen, sim.blocked
 	local spinning, slideFriction = sim.spinning, sim.params.Physics.SlideFriction
+	local railEnglish, sideDecay = sim.params.Physics.RailEnglish, sim.params.Physics.SideDecay
+
+	-- Side spin where `ball` meets a cushion, frozen ball or lid whose normal (towards the ball) is (nx, ny): the
+	-- spinning surface slides along it at sz·(ny, −nx), and its friction gives the ball RailEnglish of that the other way,
+	-- with the matching torque taking 5/2 of that share off the spin (solid sphere). Right english comes off to the right.
+	local function english(ball: Ball, nx: number, ny: number)
+		local sz = ball.sz
+		if not sz then
+			return
+		end
+		ball.vx -= railEnglish * sz * ny
+		ball.vy += railEnglish * sz * nx
+		ball.sz = sz * (1 - 2.5 * railEnglish)
+	end
 	local oil = (sim.effects.oil or {}) :: { { x: number, y: number } }
 	local tableParams, physics = sim.params.Table, sim.params.Physics
 	local radius, dt = tableParams.BallRadius, physics.TimeStep
@@ -250,6 +270,9 @@ function Simulate.step(sim: Sim, count: number): boolean
 			local into = -(other.vx * mx + other.vy * my)
 			other.vx = (other.vx + 2 * into * mx) * physics.RailBounce
 			other.vy = (other.vy + 2 * into * my) * physics.RailBounce
+			if spinning then
+				english(other, mx, my)
+			end
 		else
 			-- A ball rolling into the hit keeps Follow of the speed the hit takes away, like natural roll.
 			-- Every moving ball counts as rolling, even one that was only just hit.
@@ -476,6 +499,9 @@ function Simulate.step(sim: Sim, count: number): boolean
 					ball.y -= ball.vy * back
 					ball.vx = (ball.vx + 2 * into * nx) * physics.RailBounce
 					ball.vy = (ball.vy + 2 * into * ny) * physics.RailBounce
+					if spinning then
+						english(ball, nx, ny)
+					end
 					ball.x += ball.vx * back
 					ball.y += ball.vy * back
 				end
@@ -513,8 +539,19 @@ function Simulate.step(sim: Sim, count: number): boolean
 			-- but stopped it, draws it back; topspin carries it on. Arithmetic and one square root, in id order.
 			if spinning then
 				local cut = 3.5 * slideFriction * h
+				local fade = sideDecay * h
 				local left = false
 				for _, ball in balls do
+					-- Side spin fades steadily on the cloth, to exactly zero; it goes with a ball that drops
+					local sz = ball.sz
+					if sz then
+						if ball.pocket or math.abs(sz) <= fade then
+							ball.sz = nil
+						else
+							ball.sz = sz - (if sz > 0 then fade else -fade)
+							left = true
+						end
+					end
 					local sx, sy = ball.sx, ball.sy
 					if not sx or not sy then
 						continue
@@ -585,7 +622,7 @@ function Simulate.step(sim: Sim, count: number): boolean
 			for _, ball in balls do
 				ball.vx, ball.vy = 0, 0
 				if spinning then
-					ball.sx, ball.sy = nil, nil
+					ball.sx, ball.sy, ball.sz = nil, nil, nil
 				end
 			end
 			sim.done = true

@@ -40,6 +40,11 @@ local Config = {
 		SlideFriction = 6,
 		-- How much spin a contact point gives: extra slip = 5/2 × StrikeSpin × offset (ball radii) × cue speed
 		StrikeSpin = 1.5,
+		-- Side spin (english), stage C. How much of the spinning surface's slide along a cushion the cushion's friction
+		-- turns into speed along it: it also takes 5/2 of that share off the spin. 0.2 halves the spin at each cushion.
+		RailEnglish = 0.2,
+		-- How quickly side spin fades on the cloth, studs/s² of R·ω (it never curves the path: no massé)
+		SideDecay = 3,
 	},
 
 	-- Where the cue may strike the cue ball (GAME_SPEC: Spin)

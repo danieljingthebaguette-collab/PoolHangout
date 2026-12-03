@@ -4,6 +4,8 @@
 -- Simulate.luau runs native on servers and Android but as bytecode everywhere else, so results must match exactly:
 -- after changing the physics, run this in Lune (lune run tools/NativeCheck), then the same body on a Studio server
 -- with a Server execute_luau (requiring the modules from ReplicatedStorage.Shared), and compare the fingerprints.
+-- 2026-12-03, spin Stages C/D: both fingerprints below are unchanged, and the side spin shots at the very end have their
+-- own, 476851848 over 179,341 steps, in both Lune and native on a Studio server.
 -- 2026-12-03, spin Stage A/B: the spin-free shots are unchanged (829713278 over 434,499 steps), and the spin shots at the
 -- end have their own fingerprint, 1768186774 over 169,388 steps, in both Lune and native on a Studio server.
 -- 2026-11-29, a jaw touched before a pocket's capture turns the ball away: 829713278 over 434,499 steps in both Lune
@@ -129,3 +131,47 @@ for k = 1, 8 do
 	record(sim)
 end
 print(string.format("lune: spin fingerprint %d, %d steps, %.0f ms", sum, steps, simMs))
+
+-- Side and combined spin (stages C and D), after everything above so neither fingerprint above ever changes: 40 shots
+-- at a ball with a contact point anywhere in the allowed circle, 8 of them with a frozen ball and a lid, and 8 breaks.
+sum, steps, simMs = 0, 0, 0
+local function contact(): (number, number)
+	local top, side = (rnd() * 2 - 1) * maxOffset, (rnd() * 2 - 1) * maxOffset
+	local r = math.sqrt(top * top + side * side)
+	if r > maxOffset then
+		top, side = top * maxOffset / r, side * maxOffset / r
+	end
+	return top, side
+end
+for k = 0, 39 do
+	local balls = scattered()
+	local cue, target = balls[1], balls[2 + k % 15]
+	local dx, dyy = target.x - cue.x, target.y - cue.y
+	local len = math.sqrt(dx * dx + dyy * dyy)
+	local top, side = contact()
+	local effects = if k % 5 == 0 then { frozen = { balls[2 + (k + 3) % 15].id }, blocked = { 1 + k % 6 } } else nil
+	local t = os.clock()
+	local sim = Simulate.run(
+		balls,
+		{ dirX = dx / len, dirY = dyy / len, power = 0.2 + rnd() * 0.8, spinTop = top, spinSide = side },
+		params,
+		effects
+	)
+	simMs += (os.clock() - t) * 1000
+	record(sim)
+end
+for k = 1, 8 do
+	local dy = (rnd() - 0.5) * 0.2
+	local dx, dyy = apex.x - layout.headLineX, apex.y + dy
+	local len = math.sqrt(dx * dx + dyy * dyy)
+	local top, side = contact()
+	local t = os.clock()
+	local sim = Simulate.run(
+		rack(),
+		{ dirX = dx / len, dirY = dyy / len, power = 1, isBreak = true, spinTop = top, spinSide = side },
+		params
+	)
+	simMs += (os.clock() - t) * 1000
+	record(sim)
+end
+print(string.format("lune: side spin fingerprint %d, %d steps, %.0f ms", sum, steps, simMs))
