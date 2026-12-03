@@ -55,6 +55,10 @@ local Theme = {
 		ItemPicking = ACCENT, -- the outline round your ability's square while you pick its target
 		ItemLine = Color3.fromRGB(98, 82, 70), -- an ability's line, on its row and in the Abilities panel: softer ink
 		ItemRefusal = Color3.fromRGB(255, 138, 118), -- coral, the note above your squares saying why a target isn't allowed
+		SpinBall = BALL_CREAM, -- the spin selector's cue balls, small and large
+		SpinDot = Color3.fromRGB(220, 50, 40), -- where the cue will strike, on both
+		SpinGuide = Color3.fromRGB(196, 186, 168), -- the large ball's cross and the ring the dot stays inside
+		SpinBackdrop = NEAR_BLACK, -- the dim behind the open selector; clicking it closes it
 	},
 
 	Ui = {
@@ -74,6 +78,13 @@ local Theme = {
 		MeterReserve = 72, -- screen width the top-down view keeps clear on the left for the power meter
 		MeterTrack = 24, -- width of the power meter
 		MeterHeight = 0.5, -- share of the screen's height
+		-- The spin selector (GAME_SPEC: Spin): a small cue ball above the power meter that opens a large one with a dot to drag
+		SpinIcon = 44, -- the small ball's size, centred over the meter
+		SpinLarge = 220, -- the open selector's ball, beside the meter
+		SpinDot = 0.22, -- the dot's size, as a share of either ball
+		SpinEdge = 2, -- the ink edge round both balls and the dot
+		SpinBackdropTransparency = 0.6,
+		SpinSnap = 0.08, -- a dot dropped this close to the centre (share of the allowed ring) snaps to it: no spin at all
 		TrayReserve = 72, -- screen width the top-down view keeps clear on the right for the sunk-ball tray
 		TrayWidth = 36,
 		CardWidth = 300, -- each side's card in the top bar: room for two avatars and a group's eight balls in 2v2

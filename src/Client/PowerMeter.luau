@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local SpinSelector = require(script.Parent.SpinSelector)
 local Ui = require(script.Parent.Ui)
 
 local PowerMeter = {}
@@ -47,6 +48,8 @@ function PowerMeter.build(playerGui: Instance)
 	percent.BackgroundColor3 = Theme.Colors.Dark
 	percent.TextColor3 = Theme.Colors.DarkText
 	Ui.roundCorners(percent)
+	-- The spin selector sits over the meter and shows whenever it does
+	SpinSelector.build(gui, 0.5 - Theme.Ui.MeterHeight / 2)
 	gui.Parent = playerGui
 	meter = { gui = gui, track = track, fill = fill, percent = percent }
 end
@@ -59,6 +62,10 @@ function PowerMeter.set(share: number?)
 		return
 	end
 	meter.gui.Enabled = share ~= nil
+	-- An open spin selector closes once you can't shoot, so it never comes back open on a later turn
+	if share == nil or share > 0 then
+		SpinSelector.close()
+	end
 	if share then
 		local over = share > 1
 		meter.track.BackgroundColor3 = if over then Theme.Colors.Fill else Theme.Colors.Dark
