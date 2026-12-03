@@ -103,6 +103,10 @@ end
 function Settings.set(field: string, value: any)
 	local changed = table.clone(current) :: any
 	changed[field] = value
+	-- Picking a shot camera is a choice to keep, even if it's the default today
+	if field == "shotCamera" then
+		changed.shotCameraChosen = true
+	end
 	current = SaveData.cleanSettings(changed)
 	apply()
 	if saving and not sendQueued then

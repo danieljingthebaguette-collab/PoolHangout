@@ -277,9 +277,9 @@ local Config = {
 		ControlHints = true,
 		UiScale = 1,
 		ShowStats = false, -- frame rate and ping, bottom left
-		-- The shot camera players start with: "classic", "cinematic" or "reduced" (TopDownView). Classic until Shubhan
-		-- and Daniel finish reviewing the cinematic look
-		ShotCamera = "classic",
+		-- The shot camera players start with until they choose one: "cinematic", "classic" or "reduced" (TopDownView).
+		-- Cinematic is the intended experience (2026-12-03); a player's own choice is kept (SaveData.shotCameraChosen)
+		ShotCamera = "cinematic",
 		UiScaleMin = 0.8,
 		UiScaleMax = 1.25,
 		UiScaleStep = 0.05, -- 10 steps from min to max

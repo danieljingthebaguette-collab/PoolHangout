@@ -21,6 +21,9 @@ export type Settings = {
 	showStats: boolean,
 	-- What the top-down view shows while the balls roll: "cinematic", "classic" or "reduced" (TopDownView)
 	shotCamera: string,
+	-- Whether the player chose `shotCamera` themselves (the settings page, or a tester's K). Until they do, they get
+	-- Config.Settings.ShotCamera, whatever was saved before, so a default can change without overriding a choice.
+	shotCameraChosen: boolean,
 }
 
 SaveData.SHOT_CAMERA_MODES = { "cinematic", "classic", "reduced" }
@@ -41,6 +44,7 @@ function SaveData.defaultSettings(): Settings
 		uiScale = s.UiScale,
 		showStats = s.ShowStats,
 		shotCamera = s.ShotCamera,
+		shotCameraChosen = false,
 	}
 end
 
@@ -77,6 +81,11 @@ function SaveData.cleanSettings(raw: unknown): Settings
 		-- In hundredths, so a step lands exactly on 1 rather than 0.9999…
 		scale = math.round((s.UiScaleMin + steps * s.UiScaleStep) * 100) / 100
 	end
+	-- The shot camera keeps its saved mode only if the player chose it; a mode saved without that (the default of the
+	-- time, written along with the other settings) gives way to today's default
+	local chosen = flag(input.shotCameraChosen, false)
+		and type(input.shotCamera) == "string"
+		and table.find(SaveData.SHOT_CAMERA_MODES, input.shotCamera :: string) ~= nil
 	return {
 		music = share(input.music, default.music),
 		sound = share(input.sound, default.sound),
@@ -85,10 +94,8 @@ function SaveData.cleanSettings(raw: unknown): Settings
 		controlHints = flag(input.controlHints, default.controlHints),
 		uiScale = scale,
 		showStats = flag(input.showStats, default.showStats),
-		shotCamera = if type(input.shotCamera) == "string"
-				and table.find(SaveData.SHOT_CAMERA_MODES, input.shotCamera :: string)
-			then input.shotCamera :: string
-			else default.shotCamera,
+		shotCamera = if chosen then input.shotCamera :: string else default.shotCamera,
+		shotCameraChosen = chosen,
 	}
 end
 

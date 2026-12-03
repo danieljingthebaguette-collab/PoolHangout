@@ -42,24 +42,51 @@ return function(test, check)
 		check.equal((SaveData.migrate({ version = 99 }) :: any).version, 99, "a newer record keeps its version")
 	end)
 
-	test("the shot camera setting: old records get the default, only the three modes are kept", function()
+	test("the shot camera: the default until a player chooses, then their choice; only the three modes", function()
+		check.equal(Config.Settings.ShotCamera, "cinematic", "the intended default")
+		local fresh = SaveData.migrate(nil)
+		check.equal(fresh.settings.shotCamera, "cinematic", "a new player")
+		check.equal(fresh.settings.shotCameraChosen, false)
 		local old = SaveData.migrate({ version = 1, settings = { music = 0.3, cameraGlide = false } })
-		check.equal(old.settings.shotCamera, Config.Settings.ShotCamera, "a record saved before it existed")
+		check.equal(old.settings.shotCamera, Config.Settings.ShotCamera, "a record saved before the setting existed")
 		check.equal(old.settings.music, 0.3, "the rest is untouched")
 		check.equal(old.settings.cameraGlide, false)
+		-- Saved while Classic was the default, written along with the other settings but never chosen: today's default
+		local inherited = SaveData.migrate({ version = 1, settings = { shotCamera = "classic" } })
+		check.equal(inherited.settings.shotCamera, "cinematic", "an inherited Classic gives way to the default")
+		check.equal(inherited.settings.shotCameraChosen, false)
+		-- Chosen on purpose: kept, every mode, Classic included
 		for _, mode in SaveData.SHOT_CAMERA_MODES do
-			check.equal(SaveData.cleanSettings({ shotCamera = mode }).shotCamera, mode, mode)
+			local s = SaveData.cleanSettings({ shotCamera = mode, shotCameraChosen = true })
+			check.equal(s.shotCamera, mode, mode .. " chosen")
+			check.equal(s.shotCameraChosen, true)
 		end
+		local kept = SaveData.migrate({ version = 1, settings = { shotCamera = "classic", shotCameraChosen = true } })
+		check.equal(kept.settings.shotCamera, "classic", "a chosen Classic survives loading")
 		check.equal(
-			SaveData.cleanSettings({ shotCamera = "fly" }).shotCamera,
+			SaveData.cleanSettings({ shotCamera = "fly", shotCameraChosen = true }).shotCamera,
 			Config.Settings.ShotCamera,
 			"unknown mode"
 		)
-		check.equal(SaveData.cleanSettings({ shotCamera = 3 }).shotCamera, Config.Settings.ShotCamera, "not a string")
+		check.equal(
+			SaveData.cleanSettings({ shotCamera = "fly", shotCameraChosen = true }).shotCameraChosen,
+			false,
+			"an unknown mode isn't a choice"
+		)
+		check.equal(
+			SaveData.cleanSettings({ shotCamera = 3, shotCameraChosen = true }).shotCamera,
+			Config.Settings.ShotCamera,
+			"not a string"
+		)
+		check.equal(
+			SaveData.cleanSettings({ shotCamera = "reduced", shotCameraChosen = "yes" }).shotCamera,
+			"cinematic",
+			"the flag must be true"
+		)
 	end)
 
 	test("saving keeps settings a newer server added, but never what a client sends", function()
-		local mine = SaveData.cleanSettings({ music = 0.4, shotCamera = "reduced" })
+		local mine = SaveData.cleanSettings({ music = 0.4, shotCamera = "reduced", shotCameraChosen = true })
 		local stored = { music = 0.9, shotCamera = "cinematic", futureToggle = true, futureLevel = 3, futureName = "x" }
 		local saved = SaveData.keepUnknown(stored, mine) :: any
 		check.equal(saved.music, 0.4, "this server's value wins for a field it knows")
