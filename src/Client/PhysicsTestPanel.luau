@@ -1,7 +1,8 @@
 --!strict
 -- Physics test mode (see Config.Debug.PhysicsTest and PhysicsTestLive): R or the Rack button racks Table1, and the
 -- sliders tune the physics live for everyone. Shots use the real controls (ShotController). Its Give buttons put an
--- item in your slots during a game. The panel stays closed until you open it with the Test button.
+-- item in your slots during a game. The panel stays closed until you open it with the Test button. K, at any table,
+-- cycles this screen's shot camera between cinematic, reduced and classic (TopDownView), for reviewing it.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,10 +14,30 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 local Slider = require(script.Parent.Slider)
+local TopDownView = require(script.Parent.TopDownView)
 
 local PhysicsTestPanel = {}
 
 local panelGui: ScreenGui? = nil
+
+local CAMERA_MODES = { "cinematic", "reduced", "classic" }
+-- Labels showing the shot camera's mode, kept up to date when it changes
+local cameraLabels: { TextButton } = {}
+
+local function showCameraMode()
+	for _, label in cameraLabels do
+		label.Text = `Shot camera: {TopDownView.shotMode()} (K)`
+	end
+end
+
+-- The next shot camera mode for this screen, through the player's ShotCameraMode attribute (TopDownView reads it)
+local function nextCameraMode()
+	local now = table.find(CAMERA_MODES, TopDownView.shotMode()) or 0
+	local mode = CAMERA_MODES[now % #CAMERA_MODES + 1]
+	Players.LocalPlayer:SetAttribute("ShotCameraMode", mode)
+	print(`[Test] shot camera: {mode}`)
+	showCameraMode()
+end
 
 -- The Test button and panel show only in the top-down view, clear of the phones' thumbstick in the normal view.
 -- R racks in any view.
@@ -113,6 +134,10 @@ function PhysicsTestPanel.start()
 	button("Rack (R)", 0, function()
 		Remotes.TestRack:FireServer()
 	end).Parent = panel
+	local cameraButton = button("", 0, nextCameraMode)
+	cameraButton.Parent = panel
+	table.insert(cameraLabels, cameraButton)
+	showCameraMode()
 
 	for i, range in Config.Debug.TestSliders do
 		local row, show = Slider.new({
@@ -157,6 +182,8 @@ function PhysicsTestPanel.start()
 			return
 		elseif input.KeyCode == Enum.KeyCode.R then
 			Remotes.TestRack:FireServer()
+		elseif input.KeyCode == Enum.KeyCode.K then
+			nextCameraMode()
 		end
 	end)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")

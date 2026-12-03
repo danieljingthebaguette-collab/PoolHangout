@@ -50,6 +50,9 @@ local hidden: { [Model]: boolean } = {}
 -- Shooters' characters casting no shadow now, with each part's own CastShadow to give back after
 local unshadowed: { [Model]: { [BasePart]: boolean } } = {}
 local looks: { [Model]: Look } = {}
+-- Characters the shot camera (TopDownView) found between it and the action, and how see-through to draw them on this
+-- screen: never less than what they'd be drawn at anyway
+local obstructing: { [Model]: number } = {}
 -- Reused every frame, so nothing new is made per frame
 local wanted: { [Model]: boolean } = {}
 local shooting: { [Model]: boolean } = {}
@@ -243,6 +246,11 @@ local function fade()
 			end
 		end
 	end
+	for character, amount in obstructing do
+		if character.Parent then
+			drawn[character] = math.max(drawn[character] or 0, amount)
+		end
+	end
 	for character, amount in drawn do
 		if setLook(character, amount, hidden[character] == true) then
 			fading[character] = true
@@ -270,6 +278,11 @@ end
 
 function ShotPose.setTopDown(on: boolean)
 	topDown = on
+end
+
+-- The characters to fade because they block the shot camera's view, and how much (0 to 1). Display only.
+function ShotPose.setObstructing(amounts: { [Model]: number })
+	obstructing = amounts
 end
 
 function ShotPose.start()

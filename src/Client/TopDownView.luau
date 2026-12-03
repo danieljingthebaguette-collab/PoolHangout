@@ -22,20 +22,35 @@ local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Hints = require(script.Parent.Hints)
 local ItemSlots = require(script.Parent.ItemSlots)
+local ShotPose = require(script.Parent.ShotPose)
 local TableView = require(script.Parent.TableView)
 local TopBar = require(script.Parent.TopBar)
 local UiScale = require(script.Parent.UiScale)
 
--- The shot camera's mode for this screen: the player's ShotCameraMode attribute when it names one, else Config's
+local function isMode(value: unknown): boolean
+	return value == "classic" or value == "cinematic" or value == "reduced"
+end
+
+-- The shot camera's mode for this screen: the player's ShotCameraMode attribute when it names one (a tester's K), then
+-- in Studio Config.Debug.ShotCameraMode, else Config.Camera.Shot.Mode, what players get
 local function shotMode(): string
 	local chosen = Players.LocalPlayer:GetAttribute("ShotCameraMode")
-	if chosen == "classic" or chosen == "cinematic" or chosen == "reduced" then
-		return chosen
+	if isMode(chosen) then
+		return chosen :: string
+	end
+	local studio = Config.Debug.ShotCameraMode
+	if RunService:IsStudio() and isMode(studio) then
+		return studio :: string
 	end
 	return Config.Camera.Shot.Mode
 end
 
 local TopDownView = {}
+
+-- For the test panel: the shot camera's mode in use now
+function TopDownView.shotMode(): string
+	return shotMode()
+end
 
 -- Views made so far, so each binds its camera update under its own name: a view made as another goes never unbinds the
 -- new one's
@@ -97,6 +112,8 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		wide: boolean,
 		frame: ShotCamera.Frame,
 		distance: number,
+		-- Seconds since it started
+		elapsed: number,
 	}? =
 		nil
 
@@ -197,6 +214,20 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 
 	-- The shot camera's view of its frame: from your side of the table (the top-down view's bottom edge), looking down
 	-- across it at a fixed heading, so it never swirls
+	-- The share of the screen the HUD leaves free across and up (the same reserves as the top-down view), and how far
+	-- the free area's middle sits from the screen's, as a share of the screen across and up
+	local function hudSpace(): (number, number, number, number)
+		local viewport = workspace.CurrentCamera.ViewportSize
+		local s = UiScale.get()
+		local bottom = math.max(reserve.bottom * s, ItemSlots.reserve(viewport.Y))
+		local freeWidth = 1 - (reserve.left + reserve.right) * s / viewport.X
+		local freeHeight = 1 - (reserve.top * s + bottom) / viewport.Y
+		return freeWidth,
+			freeHeight,
+			(reserve.left - reserve.right) * s / viewport.X,
+			(reserve.top * s - bottom) / viewport.Y
+	end
+
 	local function shotFraming(): (CFrame, number)
 		local state = shot :: any
 		local settings = Config.Camera.Shot
@@ -210,7 +241,15 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		if position.Y < lowest then
 			position = Vector3.new(position.X, lowest, position.Z)
 		end
-		return CFrame.lookAt(position, middle), settings.FieldOfView
+		local view = CFrame.lookAt(position, middle)
+		-- Slide sideways and up so the action sits in the middle of the space the HUD leaves, not under it
+		local viewport = workspace.CurrentCamera.ViewportSize
+		local tanHalfHeight = math.tan(math.rad(settings.FieldOfView / 2))
+		local tanHalfWidth = tanHalfHeight * viewport.X / viewport.Y
+		local _, _, offX, offY = hudSpace()
+		local depth = (middle - position).Magnitude
+		local shift = -view.RightVector * (offX * depth * tanHalfWidth) + view.UpVector * (offY * depth * tanHalfHeight)
+		return view + shift, settings.FieldOfView
 	end
 
 	-- Whatever the view shows now: the shot camera while a shot runs, else straight above
@@ -226,11 +265,13 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		local viewport = workspace.CurrentCamera.ViewportSize
 		local tanHalfHeight = math.tan(math.rad(settings.FieldOfView / 2))
 		local pitch = math.rad(if mode == "reduced" then settings.ReducedPitch else settings.Pitch)
+		-- Fit the frame in the space the HUD leaves free
+		local freeWidth, freeHeight = hudSpace()
 		return ShotCamera.distance(
 			frame,
 			pitch,
-			tanHalfHeight * viewport.X / viewport.Y,
-			tanHalfHeight,
+			tanHalfHeight * viewport.X / viewport.Y * freeWidth,
+			tanHalfHeight * freeHeight,
 			settings.MinDistance,
 			settings.MaxDistance
 		)
@@ -254,11 +295,20 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			ShotCamera.observe(tracker, balls, 0, settings)
 			local wide = mode == "reduced" or (settings.BreakWide and isRack(balls))
 			local frame = ShotCamera.target(tracker, settings, halfX, halfY, wide)
-			shot = { mode = mode, tracker = tracker, wide = wide, frame = frame, distance = shotDistance(frame, mode) }
+			shot = {
+				mode = mode,
+				tracker = tracker,
+				wide = wide,
+				frame = frame,
+				distance = shotDistance(frame, mode),
+				elapsed = 0,
+			}
 			easeTo(viewFraming, settings.EnterSeconds)
 			return
 		end
-		if not busy then
+		state.elapsed += dt
+		-- Once it's over, back up, but never before the view has arrived and held a moment, so a short shot doesn't bob
+		if not busy and state.elapsed >= settings.EnterSeconds + settings.MinHoldSeconds then
 			-- The shot's over: back up above the table
 			shot = nil
 			easeTo(framing, settings.ReturnSeconds)
@@ -283,10 +333,74 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		)
 	end
 
+	-- Characters between the shot camera and the action, faded on this screen only (ShotPose draws them): how faded
+	-- each is now, easing in and out
+	local fades: { [Model]: number } = {}
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Include
+
+	-- The characters in the world but this screen's own (hidden in the view anyway): players' and Coach's
+	local function others(): { Instance }
+		local found: { Instance } = {}
+		local mine = Players.LocalPlayer.Character
+		for _, child in workspace:GetChildren() do
+			if child ~= mine and child:IsA("Model") and child:FindFirstChildOfClass("Humanoid") then
+				table.insert(found, child)
+			end
+		end
+		return found
+	end
+
+	local function updateFades(dt: number)
+		local settings = Config.Camera.Shot
+		local blocking: { [Model]: boolean } = {}
+		local state = shot
+		if state and saved then
+			local candidates = others()
+			if #candidates > 0 then
+				rayParams.FilterDescendantsInstances = candidates
+				local origin = workspace.CurrentCamera.CFrame.Position
+				local radius = Config.Table.BallRadius
+				local targets = { TableSpace.toWorld(felt, state.frame.x, state.frame.y, 0).Position }
+				for _, track in state.tracker.balls do
+					if track.moving and track.shown then
+						table.insert(targets, TableSpace.toWorld(felt, track.x, track.y, radius).Position)
+					end
+				end
+				for _, target in targets do
+					local hit = workspace:Raycast(origin, target - origin, rayParams)
+					local model = hit and hit.Instance
+					while model and model.Parent ~= workspace do
+						model = model.Parent
+					end
+					if model and model:IsA("Model") then
+						blocking[model] = true
+					end
+				end
+			end
+		end
+		local change = dt / settings.ObstructionFadeSeconds * settings.ObstructionFade
+		for model in blocking do
+			fades[model] = math.min((fades[model] or 0) + change, settings.ObstructionFade)
+		end
+		for model, amount in fades do
+			if not blocking[model] then
+				local left = amount - change
+				if left > 0 then
+					fades[model] = left
+				else
+					fades[model] = nil
+				end
+			end
+		end
+		ShotPose.setObstructing(fades)
+	end
+
 	local function update(dt: number)
 		local camera = workspace.CurrentCamera
 		if saved then
 			updateShot(dt)
+			updateFades(dt)
 		end
 		local ease = easing
 		if ease then
@@ -381,8 +495,11 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			return
 		end
 		saved = nil
-		-- Leaving ends any shot camera: the ease goes straight from wherever the camera is to your normal camera
+		-- Leaving ends any shot camera: the ease goes straight from wherever the camera is to your normal camera, and
+		-- nobody stays faded
 		shot = nil
+		table.clear(fades)
+		ShotPose.setObstructing(fades)
 		local camera = workspace.CurrentCamera
 		local function finish()
 			leaving = nil

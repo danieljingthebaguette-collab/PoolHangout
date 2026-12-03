@@ -152,6 +152,7 @@ local Config = {
 			FieldOfView = 40, -- degrees, top to bottom
 			EnterSeconds = 0.45, -- easing down from the top-down view once the shot goes
 			ReturnSeconds = 0.7, -- easing back up once the balls stop
+			MinHoldSeconds = 0.6, -- after easing down, it stays at least this long, so a short shot doesn't bob
 			PanSeconds = 0.35, -- how quickly the framing's middle catches up with the action
 			ZoomSeconds = 0.6, -- how quickly its size and distance catch up (slower than panning: less zooming)
 			MaxPanSpeed = 30, -- studs/s the middle of the frame may move at most
@@ -172,6 +173,10 @@ local Config = {
 			Margin = 1.6,
 			MinHalfX = 5,
 			MinHalfY = 3.2,
+			-- Characters between the shot camera and the action fade on this screen only: how see-through, and how long
+			-- they take to fade either way
+			ObstructionFade = 0.7,
+			ObstructionFadeSeconds = 0.2,
 		},
 	},
 
@@ -283,6 +288,9 @@ local Config = {
 		-- solo play. Like the test mode, it also works in published servers for the owner while PhysicsTestLive is on.
 		Coach = true,
 		LogShots = true,
+		-- The shot camera's mode in Studio only, for reviewing it (Config.Camera.Shot.Mode stays what players get). nil
+		-- uses Mode. Testers cycle cinematic, reduced and classic with K, or the test panel's camera button.
+		ShotCameraMode = "cinematic" :: string?,
 		PhysicsTest = true, -- R racks Table1, the shot controls work on it, sliders tune the physics live
 		-- Also runs the physics test mode in published servers, for the place's owner only. Off before launch.
 		PhysicsTestLive = true,
