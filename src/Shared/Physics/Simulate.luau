@@ -7,13 +7,34 @@
 local Config = require("../Config")
 local Geometry = require("./Geometry")
 
-export type Ball = { id: number, x: number, y: number, vx: number, vy: number, pocket: number? }
+-- `sx`, `sy`: spin, as the slip it makes where the ball meets the cloth (studs/s): its spin beyond rolling naturally
+-- (Approach A, GAME_SPEC: Spin). Nil or 0 is no spin. Only the cue ball gets any, from the shot.
+export type Ball = {
+	id: number,
+	x: number,
+	y: number,
+	vx: number,
+	vy: number,
+	pocket: number?,
+	sx: number?,
+	sy: number?,
+}
 
 -- A unit direction rather than an angle, because math.sin and math.cos can round differently on
 -- different devices. Power is 0–1, or up to Config.Items.PowerShotMax with Power Shot. The break gets BreakPower
 -- times a normal shot's full power. `speed`, the cue ball's starting speed, is worked out once by the server
 -- (Simulate.speed) and sent with the shot, since pull ^ PowerCurve can round differently on different devices.
-export type Shot = { dirX: number, dirY: number, power: number, isBreak: boolean?, speed: number? }
+-- `spinTop`: where the cue strikes, in ball radii above (+) or below (−) the centre, already checked against
+-- Config.Spin.MaxOffset (TableFlow.readSpin). `spinSide` (right +) is checked too and comes with side spin.
+export type Shot = {
+	dirX: number,
+	dirY: number,
+	power: number,
+	isBreak: boolean?,
+	speed: number?,
+	spinTop: number?,
+	spinSide: number?,
+}
 
 -- What items change about a shot (Items.effects builds it). Empty is a normal shot. `blast`: at the cue ball's first
 -- hit, the other balls near the hit ball are pushed away from it (Config.Items.BlastReach and BlastPush). `frozen`:
@@ -51,6 +72,8 @@ export type Sim = {
 	frozen: { [number]: boolean },
 	blocked: { [number]: boolean },
 	rails: { Geometry.Rail },
+	-- Whether any ball has spin. Off, the shot runs exactly the arithmetic it did before spin existed.
+	spinning: boolean,
 }
 
 local Simulate = {}
@@ -67,6 +90,20 @@ function Simulate.speed(shot: Shot, params: Params?): number
 		else (soft + (1 - soft) * shot.power ^ p.Physics.PowerCurve) * fullSpeed
 end
 
+-- The cue ball's spin as the shot leaves (Approach A): a contact point `spinTop` radii above the centre gives an extra
+-- slip of 5/2 × StrikeSpin × spinTop × speed against the shot. Topspin (+) slips backwards, so the cloth pushes the ball
+-- on; backspin (−) slips forwards, so it holds it back. The centre is no spin: the ball rolls as it always has. Plain
+-- multiplication, so every device gets the same numbers.
+function Simulate.spin(shot: Shot, speed: number, params: Params?): (number, number)
+	local p: Params = params or Config
+	local top = shot.spinTop or 0
+	if top == 0 then
+		return 0, 0
+	end
+	local slip = -2.5 * p.Physics.StrikeSpin * top * speed
+	return shot.dirX * slip, shot.dirY * slip
+end
+
 -- Works on copies, so the caller's starting balls stay as they were to send to clients.
 function Simulate.start(balls: { Ball }, shot: Shot, params: Params?, effects: Effects?): Sim
 	local p: Params = params or Config
@@ -78,9 +115,17 @@ function Simulate.start(balls: { Ball }, shot: Shot, params: Params?, effects: E
 		return a.id < b.id
 	end)
 	local speed = shot.speed or Simulate.speed(shot, p)
+	local spinning = false
 	for _, ball in copies do
+		-- Spin only ever comes from this shot's strike
+		ball.sx, ball.sy = nil, nil
 		if ball.id == 0 then
 			ball.vx, ball.vy = shot.dirX * speed, shot.dirY * speed
+			local sx, sy = Simulate.spin(shot, speed, p)
+			if sx ~= 0 or sy ~= 0 then
+				ball.sx, ball.sy = sx, sy
+				spinning = true
+			end
 		end
 	end
 	local used: Effects = effects or {}
@@ -105,6 +150,7 @@ function Simulate.start(balls: { Ball }, shot: Shot, params: Params?, effects: E
 		frozen = frozen,
 		blocked = blocked,
 		rails = rails,
+		spinning = spinning,
 	}
 end
 
@@ -136,6 +182,7 @@ end
 function Simulate.step(sim: Sim, count: number): boolean
 	local balls, rails, pockets, events = sim.balls, sim.rails, sim.layout.pockets, sim.events
 	local frozen, blocked = sim.frozen, sim.blocked
+	local spinning, slideFriction = sim.spinning, sim.params.Physics.SlideFriction
 	local oil = (sim.effects.oil or {}) :: { { x: number, y: number } }
 	local tableParams, physics = sim.params.Table, sim.params.Physics
 	local radius, dt = tableParams.BallRadius, physics.TimeStep
@@ -460,9 +507,49 @@ function Simulate.step(sim: Sim, count: number): boolean
 				end
 			end
 
+			-- Spin (only when this shot has any): the cloth's friction works against the slip, at SlideFriction. The slip
+			-- shrinks at 7/2 of it and the ball's speed changes by 2/7 of what the slip loses, against the slip (a solid
+			-- ball, I = 2/5 mR²), until the slip is gone, exactly. So backspin holds the ball back and, once a hit has all
+			-- but stopped it, draws it back; topspin carries it on. Arithmetic and one square root, in id order.
+			if spinning then
+				local cut = 3.5 * slideFriction * h
+				local left = false
+				for _, ball in balls do
+					local sx, sy = ball.sx, ball.sy
+					if not sx or not sy then
+						continue
+					end
+					if ball.pocket then
+						ball.sx, ball.sy = nil, nil
+						continue
+					end
+					local slip = math.sqrt(sx * sx + sy * sy)
+					local share = if slip <= cut then 1 else cut / slip
+					ball.vx -= sx * share * (2 / 7)
+					ball.vy -= sy * share * (2 / 7)
+					if share == 1 then
+						ball.sx, ball.sy = nil, nil
+					else
+						ball.sx, ball.sy = sx - sx * share, sy - sy * share
+						left = true
+					end
+				end
+				-- Once every slip is gone the rest of the shot runs exactly as a shot without spin, with nothing to check
+				if not left then
+					spinning = false
+					sim.spinning = false
+				end
+			end
+
 			moving = false
 			for _, ball in balls do
+				-- A ball still slipping keeps going: its spin will move it even from a standstill, like a drawn cue ball
+				-- the hit stopped
+				local slipping = spinning and ball.sx ~= nil
 				if ball.vx == 0 and ball.vy == 0 then
+					if slipping then
+						moving = true
+					end
 					continue
 				end
 				local speed = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
@@ -476,7 +563,13 @@ function Simulate.step(sim: Sim, count: number): boolean
 						break
 					end
 				end
-				if speed - slow <= physics.StopSpeed then
+				if slipping and speed - slow <= physics.StopSpeed then
+					-- Not stopped yet: the rolling slowdown takes what it can, and the spin carries on next sub-step
+					local scale = math.max(speed - slow, 0) / speed
+					ball.vx *= scale
+					ball.vy *= scale
+					moving = true
+				elseif speed - slow <= physics.StopSpeed then
 					ball.vx, ball.vy = 0, 0
 				else
 					local scale = (speed - slow) / speed
@@ -491,6 +584,9 @@ function Simulate.step(sim: Sim, count: number): boolean
 		if not moving or sim.steps >= lastStep then
 			for _, ball in balls do
 				ball.vx, ball.vy = 0, 0
+				if spinning then
+					ball.sx, ball.sy = nil, nil
+				end
 			end
 			sim.done = true
 		end

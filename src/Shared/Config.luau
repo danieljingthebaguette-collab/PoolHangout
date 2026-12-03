@@ -35,6 +35,16 @@ local Config = {
 		-- smaller ones, so hits stay exact and nothing passes through a ball or rail at any speed.
 		MaxStepTravel = 1 / 3,
 		TimeCap = 20,
+		-- Spin (GAME_SPEC: Spin; Approach A). Provisional until calibrated against recordings.
+		-- Cloth friction on a sliding (spinning) ball, μ·g in studs/s²: how quickly spin turns into speed and fades
+		SlideFriction = 6,
+		-- How much spin a contact point gives: extra slip = 5/2 × StrikeSpin × offset (ball radii) × cue speed
+		StrikeSpin = 1.5,
+	},
+
+	-- Where the cue may strike the cue ball (GAME_SPEC: Spin)
+	Spin = {
+		MaxOffset = 0.5, -- ball radii from the centre the contact point may be, in any direction (provisional)
 	},
 
 	Shot = {

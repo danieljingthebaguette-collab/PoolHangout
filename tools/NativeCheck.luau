@@ -4,6 +4,8 @@
 -- Simulate.luau runs native on servers and Android but as bytecode everywhere else, so results must match exactly:
 -- after changing the physics, run this in Lune (lune run tools/NativeCheck), then the same body on a Studio server
 -- with a Server execute_luau (requiring the modules from ReplicatedStorage.Shared), and compare the fingerprints.
+-- 2026-12-03, spin Stage A/B: the spin-free shots are unchanged (829713278 over 434,499 steps), and the spin shots at the
+-- end have their own fingerprint, 1768186774 over 169,388 steps, in both Lune and native on a Studio server.
 -- 2026-11-29, a jaw touched before a pocket's capture turns the ball away: 829713278 over 434,499 steps in both Lune
 -- and native on a Studio server. Before that, hits within a sub-step in contact order: 1590552256 over 434,492.
 -- The 2026-11-17 value below doesn't reproduce: that day's unchanged code gives 1495418499 over
@@ -98,3 +100,32 @@ for k = 0, 39 do
 end
 local ms = simMs
 print(string.format("lune: fingerprint %d, %d steps, %.0f ms", sum, steps, ms))
+
+-- Spin shots, after everything above so its fingerprint never changes: 40 shots at a ball with a contact point from
+-- full draw to full follow, and 8 breaks with spin. Their own fingerprint.
+sum, steps, simMs = 0, 0, 0
+local maxOffset = Config.Spin.MaxOffset
+for k = 0, 39 do
+	local balls = scattered()
+	local cue, target = balls[1], balls[2 + k % 15]
+	local dx, dyy = target.x - cue.x, target.y - cue.y
+	local len = math.sqrt(dx * dx + dyy * dyy)
+	local top = (rnd() * 2 - 1) * maxOffset
+	local t = os.clock()
+	local sim =
+		Simulate.run(balls, { dirX = dx / len, dirY = dyy / len, power = 0.2 + rnd() * 0.8, spinTop = top }, params)
+	simMs += (os.clock() - t) * 1000
+	record(sim)
+end
+for k = 1, 8 do
+	local dy = (rnd() - 0.5) * 0.2
+	local dx, dyy = apex.x - layout.headLineX, apex.y + dy
+	local len = math.sqrt(dx * dx + dyy * dyy)
+	local top = (rnd() * 2 - 1) * maxOffset
+	local t = os.clock()
+	local sim =
+		Simulate.run(rack(), { dirX = dx / len, dirY = dyy / len, power = 1, isBreak = true, spinTop = top }, params)
+	simMs += (os.clock() - t) * 1000
+	record(sim)
+end
+print(string.format("lune: spin fingerprint %d, %d steps, %.0f ms", sum, steps, simMs))

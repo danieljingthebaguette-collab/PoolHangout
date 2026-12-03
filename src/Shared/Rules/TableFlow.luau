@@ -180,6 +180,22 @@ function TableFlow.mayRequest(
 	return not ended and isShooter and not rolling and now - (last or -math.huge) >= cooldown
 end
 
+-- A contact point for spin, as a client sent it: `top` (above the centre +) and `side` (right +), in ball radii, both
+-- finite numbers within `maxOffset` of the centre together (a circle, not a square). Missing means the centre.
+-- Returns the two offsets, or nil if anything is wrong (the server then ignores the request, as for a bad power).
+function TableFlow.readSpin(top: unknown, side: unknown, maxOffset: number): (number?, number?)
+	local t = if top == nil then 0 else top
+	local s = if side == nil then 0 else side
+	if type(t) ~= "number" or type(s) ~= "number" or not (isFinite(t) and isFinite(s)) then
+		return nil, nil
+	end
+	-- A hair of rounding room, so a dot dragged right to the edge still counts as inside
+	if t * t + s * s > maxOffset * maxOffset * (1 + 1e-9) then
+		return nil, nil
+	end
+	return t, s
+end
+
 -- A shot request's values, as a client sent them: an aim direction of nonzero length, power from 0 to 1 (to
 -- `maxPower` while the shooter's Power Shot is on), and on the 8 (`onEight`) the number of a pocket that exists. Off
 -- the 8 any called pocket is ignored. Nil if anything is wrong.
