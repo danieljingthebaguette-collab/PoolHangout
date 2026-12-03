@@ -205,7 +205,10 @@ function Balls.shoot(
 			`{string.format("%.2f", shot.power)}: rolled {string.format("%.2f", duration)} s,`,
 			`hit {sim.firstHit or "nothing"} first, sunk:`,
 			if #sunk > 0 then table.concat(sunk, ", ") else "nothing",
-			if sim.blast then `(blast round {sim.blast.id})` else ""
+			if sim.blast then `(blast round {sim.blast.id})` else "",
+			if shot.spinTop or shot.spinSide
+				then string.format("spin top %.2f side %.2f", shot.spinTop or 0, shot.spinSide or 0)
+				else ""
 		)
 	end
 	return sim

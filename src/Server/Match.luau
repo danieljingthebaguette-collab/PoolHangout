@@ -573,7 +573,9 @@ function shoot(
 	power: unknown,
 	cueX: unknown,
 	cueY: unknown,
-	calledPocket: unknown
+	calledPocket: unknown,
+	spinTop: unknown,
+	spinSide: unknown
 )
 	local tableModel = match.tableModel
 	local now = os.clock()
@@ -598,9 +600,13 @@ function shoot(
 	local onEight = EightBall.groupCleared(match.groups, side, Balls.get(tableModel))
 	local maxPower = Items.maxPower(match.items, match.turnSeat)
 	local request = TableFlow.readShot(dirX, dirY, power, calledPocket, onEight, layout, maxPower)
+	-- Where the cue strikes the cue ball (GAME_SPEC: Spin): inside Config.Spin.MaxOffset, or the request is dropped
+	local top, sideSpin = TableFlow.readSpin(spinTop, spinSide, Config.Spin.MaxOffset)
 	-- Nobody can call a pocket that's blocked
 	if
 		not request
+		or not top
+		or not sideSpin
 		or not Items.callable(match.items, request.calledPocket)
 		or not Balls.placeCue(tableModel, match.ballInHand, cueX, cueY, params.Table)
 	then
@@ -612,8 +618,15 @@ function shoot(
 	match.ballInHand = false
 	match.timeoutsInRow[player] = nil
 	local called = request.calledPocket
-	local shot: Simulate.Shot =
-		{ dirX = request.dirX, dirY = request.dirY, power = request.power, isBreak = match.isBreak }
+	-- No spin stays nil, so a centre hit is exactly the shot it always was
+	local shot: Simulate.Shot = {
+		dirX = request.dirX,
+		dirY = request.dirY,
+		power = request.power,
+		isBreak = match.isBreak,
+		spinTop = if top ~= 0 then top else nil,
+		spinSide = if sideSpin ~= 0 then sideSpin else nil,
+	}
 	match.isBreak = false
 	local before = Balls.get(tableModel)
 	local sim = Balls.shoot(tableModel, shot, params, Items.effects(match.items))

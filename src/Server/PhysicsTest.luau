@@ -132,42 +132,62 @@ function PhysicsTest.start()
 		print(table.concat(lines, "\n"))
 	end)
 
-	Remotes.TestShoot.OnServerEvent:Connect(
-		function(player: Player, dirX: unknown, dirY: unknown, power: unknown, cueX: unknown, cueY: unknown)
-			if typeof(dirX) ~= "number" or typeof(dirY) ~= "number" or typeof(power) ~= "number" then
-				return
-			end
-			if not (PhysicsTestAccess.canTest(player) and free()) then
-				return
-			end
-			local length = math.sqrt(dirX * dirX + dirY * dirY)
-			if not (TableFlow.isFinite(length) and length > 0 and power >= 0 and power <= 1) then
-				return
-			end
-
-			local params = PhysicsTestAccess.params()
-			-- Both read before placing the cue ball, which makes a new list of resting balls
-			local isBreak = Balls.get(tableModel) == racked
-			if not Balls.placeCue(tableModel, ballInHand(), cueX, cueY, params.Table) then
-				return
-			end
-			scratched = nil
-			local shot: Simulate.Shot = { dirX = dirX / length, dirY = dirY / length, power = power, isBreak = isBreak }
-			tableModel:SetAttribute("BreakNext", false)
-			local balls = Balls.shoot(tableModel, shot, params).balls
-			-- A sunk cue ball comes back on the head line with ball in hand, like after a foul in a game. The cue ball
-			-- sorts first.
-			local cue = balls[1]
-			if cue.pocket then
-				cue.pocket = nil
-				cue.x, cue.y = EightBall.freeSpot(balls, Geometry.build(params.Table).headLineX, params.Table)
-				scratched = balls
-			end
-			-- Every screen hears the result (ShotResolved) from here
-			Balls.place(tableModel, balls)
-			announce()
-		end
+	Remotes.TestShoot.OnServerEvent:Connect(function(
+		player: Player,
+		dirX: unknown,
+		dirY: unknown,
+		power: unknown,
+		cueX: unknown,
+		cueY: unknown,
+		-- RequestShot's called pocket: the test mode has no 8 to call
+		_calledPocket: unknown,
+		spinTop: unknown,
+		spinSide: unknown
 	)
+		if typeof(dirX) ~= "number" or typeof(dirY) ~= "number" or typeof(power) ~= "number" then
+			return
+		end
+		local top, side = TableFlow.readSpin(spinTop, spinSide, Config.Spin.MaxOffset)
+		if not top or not side then
+			return
+		end
+		if not (PhysicsTestAccess.canTest(player) and free()) then
+			return
+		end
+		local length = math.sqrt(dirX * dirX + dirY * dirY)
+		if not (TableFlow.isFinite(length) and length > 0 and power >= 0 and power <= 1) then
+			return
+		end
+
+		local params = PhysicsTestAccess.params()
+		-- Both read before placing the cue ball, which makes a new list of resting balls
+		local isBreak = Balls.get(tableModel) == racked
+		if not Balls.placeCue(tableModel, ballInHand(), cueX, cueY, params.Table) then
+			return
+		end
+		scratched = nil
+		local shot: Simulate.Shot = {
+			dirX = dirX / length,
+			dirY = dirY / length,
+			power = power,
+			isBreak = isBreak,
+			spinTop = if top ~= 0 then top else nil,
+			spinSide = if side ~= 0 then side else nil,
+		}
+		tableModel:SetAttribute("BreakNext", false)
+		local balls = Balls.shoot(tableModel, shot, params).balls
+		-- A sunk cue ball comes back on the head line with ball in hand, like after a foul in a game. The cue ball
+		-- sorts first.
+		local cue = balls[1]
+		if cue.pocket then
+			cue.pocket = nil
+			cue.x, cue.y = EightBall.freeSpot(balls, Geometry.build(params.Table).headLineX, params.Table)
+			scratched = balls
+		end
+		-- Every screen hears the result (ShotResolved) from here
+		Balls.place(tableModel, balls)
+		announce()
+	end)
 end
 
 return PhysicsTest

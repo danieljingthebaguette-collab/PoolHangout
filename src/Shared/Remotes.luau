@@ -35,10 +35,11 @@ local function unreliable(name: string): UnreliableRemoteEvent
 end
 
 return {
-	-- client → server: (dirX, dirY, power, cueX?, cueY?, calledPocket?), a direction in table space and power 0–1 (up to
-	-- Config.Items.PowerShotMax while the shooter's Power Shot is on),
+	-- client → server: (dirX, dirY, power, cueX?, cueY?, calledPocket?, spinTop?, spinSide?), a direction in table space
+	-- and power 0–1 (up to Config.Items.PowerShotMax while the shooter's Power Shot is on),
 	-- with ball in hand where the shooter placed the cue ball (nil leaves it where it is, and is the only choice
-	-- without it), and on the 8 the pocket id called for it
+	-- without it), on the 8 the pocket id called for it, and where the cue strikes the cue ball in ball radii (above +,
+	-- right +; nil is the centre), inside Config.Spin.MaxOffset together (TableFlow.readSpin)
 	RequestShot = remote("RequestShot"),
 	-- server → clients: (table model, shooter, ball in hand, seats, call pocket, groups, balls down, clock ends at,
 	-- waiting until), ball in hand being true when the shooter may place the cue ball anywhere, seats the game's players
@@ -107,7 +108,8 @@ return {
 
 	-- Physics test mode, Studio and the owner only (PhysicsTestAccess). client → server: ()
 	TestRack = remote("TestRack"),
-	-- client → server: (dirX, dirY, power, cueX?, cueY?), like RequestShot
+	-- client → server: (dirX, dirY, power, cueX?, cueY?, calledPocket?, spinTop?, spinSide?), like RequestShot; the called
+	-- pocket is ignored
 	TestShoot = remote("TestShoot"),
 	-- client → server: (slider name, value). The server keeps each slider's current value as an attribute on
 	-- this remote, so every screen shows the same numbers, including players who join later. server → client: ()

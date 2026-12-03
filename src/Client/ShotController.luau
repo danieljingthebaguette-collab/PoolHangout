@@ -50,6 +50,7 @@ local AimIndicator = require(script.Parent.AimIndicator)
 local Banner = require(script.Parent.Banner)
 local Cue = require(script.Parent.Cue)
 local Hud = require(script.Parent.Hud)
+local Spin = require(script.Parent.Spin)
 local Stance = require(script.Parent.Stance)
 local TableView = require(script.Parent.TableView)
 local TopDownView = require(script.Parent.TopDownView)
@@ -270,6 +271,9 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		return turn ~= nil and turn.mine and view.isOn() and canShoot() and not (pulling or strike or usedThisShot)
 	end
 
+	-- Whether this screen sent a shot the server hasn't started yet: the chosen spin goes back to the centre once it does
+	local spinAwaitingStart = false
+
 	-- The cue has reached the ball: the shot goes, here at once and to the server
 	local function fire()
 		local power = (strike :: { power: number, t: number }).power
@@ -277,7 +281,17 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		pull = 0
 		-- The server says whether this is the break; this screen only needs it to start the same shot
 		local isBreak = tableModel:GetAttribute("BreakNext") == true
-		local shot = { dirX = math.cos(aim), dirY = math.sin(aim), power = power, isBreak = isBreak }
+		-- The chosen contact point; the centre stays nil, the plain shot it always was, like the server's copy
+		local spinTop, spinSide = Spin.get()
+		local shot = {
+			dirX = math.cos(aim),
+			dirY = math.sin(aim),
+			power = power,
+			isBreak = isBreak,
+			spinTop = if spinTop ~= 0 then spinTop else nil,
+			spinSide = if spinSide ~= 0 then spinSide else nil,
+		}
+		spinAwaitingStart = true
 		local cueX, cueY = TableSpace.toTable(felt, cueBall.Position)
 		followThrough = { t = 0, x = cueX, y = cueY, aim = aim }
 		local remote = if turn then Remotes.RequestShot else Remotes.TestShoot
@@ -287,7 +301,9 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			shot.power,
 			placed and placed.x,
 			placed and placed.y,
-			calling and calling.pocket
+			calling and calling.pocket,
+			spinTop,
+			spinSide
 		)
 		-- Placing and calling end with the shot, even before the server's next TurnStarted arrives
 		ballInHand, holding, placed, calling = false, false, nil, nil
@@ -877,6 +893,11 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	lasting[#lasting + 1] = Remotes.ShotStarted.OnClientEvent:Connect(function(model: Model?)
 		if model == tableModel then
 			relayed = nil
+			-- The server took this screen's shot: spin goes back to the centre for the next one
+			if spinAwaitingStart then
+				spinAwaitingStart = false
+				Spin.reset()
+			end
 		end
 	end)
 
