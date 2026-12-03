@@ -61,6 +61,7 @@ Script Sync mirrors src/Server → ServerScriptService/Server, src/Client → St
 - Tests: `lune run tests/run` (add a word to filter, like `lune run tests/run physics`). Lint: `selene src`. Type check: luau-lsp, with the command in .claude/hooks/check.sh. All three must pass before you say you're done. A hook runs StyLua on every .luau file you edit, and another runs lint, the type check and tests at the end of any turn that changed Luau code.
 - The MCP controls one player, so solo playtests rely on Config.Debug.Coach (Coach, a bot, takes the other seat of a 1v1 table) or, with Coach off, Config.Debug.SoloTables. Its mouse input uses GUI points below Roblox's top bar; do a whole drag in one user_mouse_input call.
 - A playtest started before Script Sync picks up an edit runs the old code: restart it and check the change is live.
+- The MCP's client `execute_luau` puts the camera type back to what it was when the call started. Anything that changes the camera (Leave, a turn starting, F) must fire after the call returns (`task.delay`), and checks must be short calls, or a test shows a frozen Scriptable camera that the game never left (found 2026-12-03).
 - Multiplayer changes need a 2-player playtest. If you can't run it, give Daniel the steps (Test ▾ → Server & Clients → 2 players → Play, then End Session) and say exactly what to check.
 - Visual changes get an art-director review. Put its top 3 fixes in your report.
 - Table rebuilds: run tools/BuildTable.luau, then remind Daniel or Shubhan to save the place.
