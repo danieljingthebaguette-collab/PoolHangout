@@ -1,6 +1,6 @@
 # Pool!
 
-Item-based 8-ball pool on Roblox, 1v1 and 2v2. Controls and physics match the feel of 8 Ball Duels; the look is inspired by Illegal Soccer (warm lodge, matte hand-painted). Solo project by Daniel, built with Claude Code. PC only for now. Launch target: Friday, Dec 18, 2026.
+Item-based 8-ball pool on Roblox, 1v1 and 2v2. Controls and physics match the feel of 8 Ball Duels; the look is inspired by Illegal Soccer (warm lodge, matte hand-painted). Solo project by Daniel, built with Claude Code. PC only for now. Launch target (provisional): Friday, Jan 15, 2027, with a possible friends-only beta on Dec 18, 2026; readiness comes first. Cue ball spin is core gameplay (GAME_SPEC: Spin), not an item.
 
 ## Who approves what
 On 2026-11-30 Daniel delegated routine technical work to Shubhan, his collaborator: Shubhan can OK technical changes and their plans (3+ files included), run and confirm playtests, save the place, and approve commits and pushes. Daniel still decides major gameplay, visual design, ability balancing and publishing. Below, "Daniel's OK" for technical work means Daniel's or Shubhan's.

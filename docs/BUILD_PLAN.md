@@ -1,6 +1,6 @@
 # Build plan
 
-Launch Friday, Dec 18, 2026, with 1v1 and 2v2 pool, 5 items and a short tutorial with Coach, in one lodge room with 6 tables and 24-player servers. The shot came first, then normal tables, then items. Features freeze Dec 11, and the last week is only for fixing. This assumes about 10 hours a week from me, with Claude writing most of the code and building the models. There's no commissioned modeler: the game is made entirely with AI.
+Public launch provisionally Friday, Jan 15, 2027 (moved 2026-12-03 from Dec 18 to fit core spin), with 1v1 and 2v2 pool, cue ball spin, 5 items and a short tutorial with Coach, in one lodge room with 6 tables and 24-player servers. Dec 18, 2026 may become a friends-only beta. Features freeze provisionally Jan 8, and the last week is only for fixing. Release readiness comes before these dates. The shot came first, then normal tables, then items, then spin. This assumes about 10 hours a week from me, with Claude writing most of the code and building the models. There's no commissioned modeler: the game is made entirely with AI.
 
 This file started as a copy of my "Pool! Build Plan" doc and is now the working copy: Claude ticks tasks and keeps Status current here. The label after each task says who does it. A step ends only when I say its "Done when" test passed.
 
@@ -8,7 +8,8 @@ This file started as a copy of my "Pool! Build Plan" doc and is now the working 
 
 - **Current step:** the Fable pass, Part 2, step 2b (its section is below, after Phase 3). The Fable window ended on Nov 17 at 2:59 AM with Part 1 and step 2e done; the pass's steps carry on in the same order as Phase 4 work
 - **In progress:** the Fable pass, which replaces this week's step 7: polish Pool! as far as we can before the Fable window ends on Tuesday, Nov 17 at 2:59 AM Eastern. One part per session, and every step is one commit. Part 1, the audit and the plan, is done. Every Claude task in Phase 3 is built. Players see "Abilities", never "items". The test panel, Give buttons and Coach stay owner-only on a published server. Left in Phase 3 is mine: the store page's name and description, the music and sound picks, the age check, publishing, then the friends playtest. After the pass: the rest of Phase 4, with the item balance pass and the tutorial's items step waiting for what my friends find. Phase 2's 2-player and 4-player checks are in the Phase 3 and Phase 4 friend playtests
-- **Dates:** launch moved to Friday, Dec 18 when the plan was reordered. Phase 4 starts Monday, Nov 16; the Fable pass (Nov 14–17) does some of its tasks early. The phase dates are Claude's proposal for that launch
+- **Dates:** 2026-12-03, Shubhan and Daniel made cue ball spin core gameplay for launch (Approach A, PoolHangout-Validation/spin/SPIN-ARCHITECTURE-v2.md). Provisional: feature freeze Jan 8, 2027, public launch Jan 15, 2027, and a possible friends-only beta on Dec 18, 2026. Readiness comes before the dates. (Before: launch Dec 18, freeze Dec 11.)
+- **Spin:** the Core spin phase below, Stage A first, then B, with a checkpoint report before side spin
 - **Last session:** 2026-11-29. Physics validation (Phase 1A/1B/1B.1, outside the Fable steps): TableBuilder builds transactionally (stage, validate, install or roll back); a physics audit found the engine accurate, with three small step-ordering defects and two visual mismatches (PoolHangout-Validation/phase1b/RESULTS.md); the first ball hit now follows true contact order within a physics sub-step, so near-simultaneous hits credit the ball touched first for the foul rules (48,000-aim sweep: 1,578 wrong → 0); a jaw touched before a pocket's capture circle now turns the ball away (jaw sweeps 199 wrong → 0); Pocket Block's corner lids now stop balls at their surface (0.055 studs in → 0); NativeCheck 829713278 in Lune and native. Phase 1C and the lodge's first cut (2026-11-30): six tables (3 × 1v1, 3 × 2v2) on a 30 × 26 grid in a 122 × 55 plank room with an entrance and spawn area, a central aisle and an open ceiling (tools/BuildArena.luau, Shared/TableLayout.luau, Config.Lodge, room for 30 tables); BannerDistance 25 → 14 for now; corner plates have a round notch the pocket's size, so balls at a pocket's edge no longer show sunk 0.2 studs into them; side cushion noses end exactly on the physics jaws at every pocket size (were 0.035–0.043 short); BuildTable's undo is all-or-nothing and never touches another tool's recording. Phase 2B.1 (2026-11-30, PoolHangout-Validation/phase2b1): every screen now applies ball messages in order (Shared/BallSync.luau, a number on each ShotStarted and placement), so a table reset while a shot rolls can't leave a screen on the old layout; GAME_SPEC's leaving rules are built (Shared/Rules/Leaving.luau): a player who leaves the server or times out twice in a row frees their seat ("Take seat"), the game waits up to 15 s on that seat's turn, then the 2v2 teammate plays for it or the 1v1 opponent wins, a whole side gone loses, nobody left resets the table, and a taker gets the seat's team, group, turn, items and bar; a turn taken away mid-pull now cancels the pull, so a later release fires no ghost shot; a top-down view never saves Scriptable as the camera to go back to, which left a player's camera frozen after leaving a table. Tested with real 2- and 4-player Server & Clients sessions
 - **Before that:** 2026-11-18. Step 2a: each ball is one sphere mesh (`Theme.BallMesh`, imported from `tools/BallTextures.py`'s sphere.obj) wearing one texture that script makes from Theme's colors: solids in full color, stripes cream with a band 70% of the ball's width, a lighter violet for 4 and 12, brick brown for 7 and 15, two cream number circles on opposite sides that roll with the ball, and a cream cue ball with two tan dots. A fresh rack turns one number up on each ball, and each screen draws a camera-facing ink edge. The uploaded images' IDs are in Theme. The art director's two ball notes that need code (matte balls, a pixel minimum for the edge) are at the top of 4a. Then a fix: the aim indicator and the ink edges are drawn after the camera's ease each frame, so the aim line stays on the cue ball while the view glides in. And a second: in the top-down view your own character is hidden whole from the instant the view opens until it closes, and anyone else whole while they stand on a table, never part by part. Last, the Studio Assistant's code review, checked point by point: its real points went into 2b, the tutorial rooms task, the phone pass and the Progression step
 - **Earlier:** 2026-11-17, step 2e (bodies over a table hidden in the top-down view, shooters at least 2 studs clear of the table's edge) and two fixes: the server sends each shot's starting speed in `ShotStarted`, and NativeCheck covers item shots (fingerprint 1579840315). From 2e's art director: step 2d should space the tables at least 6 studs apart end to end, since a stepped-off Coach ends up about 1 stud from Table2's rail. Earlier, 2026-11-14 to 16, Part 1 of the pass: four games against Coach with 47 "before" screenshots in `references/before-fable/`, the art director's top 10 (in the Fable pass section), and my decisions: the balls get numbers, the room is the lodge blockout's first cut, bodies on the table are hidden from above, and steps 2c and 3b wait until after Part 4
@@ -44,7 +45,7 @@ This file started as a copy of my "Pool! Build Plan" doc and is now the working 
 5. **PC only until the Mobile phase.** I test every step and every "Done when" on PC. The touch code that's already there stays, but isn't tested or extended until Phase 5, the Mobile phase. Most Roblox players are on phones, so that phase makes everything work by touch before launch.
 6. **Save often.** Commit to git every session, and save a place version before big changes.
 7. **A Later list.** New ideas go on the Later list in GAME_SPEC.md, not into the current step.
-8. **Feature freeze Dec 11.** The last week is only for fixing.
+8. **Feature freeze Jan 8, 2027 (provisional).** The last week is only for fixing.
 
 ## Phase 1, Oct 12–25: the shot on one table
 
@@ -211,11 +212,27 @@ Moved up into the Fable pass, above: the final looks for the table, cue and ball
 
 **Done when:** 4 friends play on PC for 30 minutes straight, including leaving mid-game, every item gets used and no table ever gets stuck, and big-playtest testers stay 20+ minutes without being asked, leaving me a written bug and balance list.
 
-## Phase 5, Dec 7–11: Mobile
+## Core spin, Dec 2026 (Approach A)
+
+**Goal:** every player can put top, back, side or combined spin on the cue ball, with real cloth friction, and a shot with no spin plays exactly as before. Core gameplay, not an item (GAME_SPEC: Spin). Separate validated checkpoints; each stage is one or more commits.
+
+- [ ] **A. Rotational foundation:** spin state on the cue ball, deterministic sliding friction, a per-shot switch so spin-free shots run exactly today's arithmetic (NativeCheck fingerprint and every test unchanged), configurable contact-point limit (`Config.Spin.MaxOffset`, 0.5 ball radius), the server's spin numbers sent with the shot (Claude)
+- [ ] **B. Topspin and backspin:** follow and draw from friction after the hit, spin fading as the ball slides, tested at several powers, distances and cut angles; continuity tests with offsets shrinking to zero from both sides. Checkpoint report before C (Claude)
+- [ ] **C. Side spin:** left and right, changing the cushion rebound (lids and frozen balls too); mirrored shots give mirrored results; collision order and pockets unchanged (Claude)
+- [ ] **D. Combined spin:** both offsets at once, the radial limit, follow/draw with cushion rebounds (Claude)
+- [ ] **E. Networking and prediction:** server checks on spin input (bad, out-of-range and out-of-turn requests ignored), the same spin numbers on the server, the shooter's prediction, the aim indicator and every replay; tables stay independent (Claude)
+- [ ] **F. Spin selector:** a small white cue ball above the power meter that opens a larger one with a draggable dot, mouse and touch, showing the dot on the small icon, resetting after an accepted shot, never firing a shot. Art-director review; Daniel approves the look (Claude)
+- [ ] **G. 3D cue alignment:** the cue tip at the chosen point, aiming and pull-back unchanged. Cue.luau and ShotController.luau hold Daniel's uncommitted work: coordinate with him first (Claude + Daniel)
+- [ ] Calibrate friction and spin strength against 8 Ball Duels clips of draw, follow and side spin (Me records, Claude measures)
+
+**Done when:** every automated test and the neutral-shot fingerprint pass, spin plays the same on the server and every screen in 2- and 4-player tests, and I sign off the feel.
+
+## Phase 5, Mobile (after core spin; dates follow the provisional Jan 8 freeze)
 
 **Goal:** everything built so far works by touch on my phone, held sideways.
 
 - [ ] Touch controls: bring the existing touch code (drag to aim, a touch near the cue ball to pull, the Lock button, the F button) up to date with everything built since Phase 1, and make the tutorial's tips name the touch controls on phones (Claude)
+- [ ] Touch for spin: the spin selector opens with a tap and its dot drags with a finger, clear of the pull and the Lock button (Claude)
 - [ ] Touch for items: tap a slot to use an item, and tap a ball, a spot on the felt or a pocket to pick a target, choosing the nearest one within a finger's reach (Claude)
 - [ ] Phone HUD layout: the power meter with the Lock button beside it, the item slots, the cards with their item bars, the hints and the top bar all fit a phone held sideways, with touch targets of at least 44 px (Claude)
 - [ ] Power Shot near-rail check on a phone: a 150% pull fits on screen for a cue ball against a long rail shooting straight across; if it doesn't, make the extra 50% take less pull. Recheck the 1920×1080 PC case too: it fits only just today (Claude)
@@ -224,11 +241,11 @@ Moved up into the Fable pass, above: the final looks for the table, cue and ball
 
 **Done when:** on my real phone I take 30 shots in a row and finish a full game with items, with no bugs, at 30+ fps.
 
-**Feature freeze Dec 11:** nothing new gets added after this date, items included.
+**Feature freeze Jan 8, 2027 (provisional):** nothing new gets added after this date, items and spin included.
 
-## Phase 6, Dec 12–17: fix and launch prep
+## Phase 6, Jan 9–14, 2027: fix and launch prep
 
-**Goal:** launch Friday, Dec 18 with no known game-breaking bugs.
+**Goal:** launch publicly on Friday, Jan 15, 2027 (provisional) with no known game-breaking bugs. A friends-only beta may run from Dec 18, 2026.
 
 - [ ] Fix the bug list, worst first, including item balance (Config numbers only, no new items) (Me + Claude)
 - [ ] Turn off `Config.Debug.PhysicsTestLive` before launch, so the test mode can't run in public servers (Claude)

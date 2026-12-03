@@ -33,7 +33,7 @@ An intense, item-based pool game: 8-ball, 1v1 or 2v2, at tables in a big, warm w
 - Balls and pockets in 8 Ball Duels' proportions, measured from recordings: balls 0.44 studs across, and 6 pockets, tighter than real, the corners about 1.55 ball widths across and the sides about 1.6.
 - A full-power shot leaves at about 25 studs/s and rolls about 11 table lengths if nothing stops it. Balls slow at a steady rate at every speed.
 - A ball loses about 27% of its speed when it bounces off a rail, and comes off at the same angle it hit.
-- No follow: on a full straight hit the cue ball stops almost dead (it keeps about 3% of its speed), and on a cut it leaves along the tangent line, nudged only slightly forward, with no curve afterwards. The object ball takes about 97% of the speed along the line of centers.
+- No follow with no spin set: on a full straight hit the cue ball stops almost dead (it keeps about 3% of its speed), and on a cut it leaves along the tangent line, nudged only slightly forward, with no curve afterwards. The object ball takes about 97% of the speed along the line of centers. Spin (below) adds follow, draw and side spin on top.
 - Feel: matched to 8 Ball Duels, measured frame by frame from a full match.
 
 ## Joining a table
@@ -93,7 +93,25 @@ An intense, item-based pool game: 8-ball, 1v1 or 2v2, at tables in a big, warm w
 - **Between turns:** players can press F to leave the top-down view and walk around, sit or grab a drink. In the normal view, at or near a table with a game on while it isn't your turn, a hint bottom right reminds you: "Watch from above · F".
 - **Callouts:** players in the game see "You're Solids" or "You're Stripes" on the banner when their side gets its group, and "Call your pocket for the 8" when their turn on the 8 starts. A callout waits for a foul or result message to finish rather than hiding it.
 - **Nice shot:** when the shooter sinks one of their own balls off a rail, or one that crossed at least half the table's length to its pocket (`Config.Shot.NiceShotLength`), on a shot that isn't the break or a foul, everyone at the table sees "Nice shot!" rise from that pocket and fade, as the balls stop.
-- **No spin** in the base build. The top-right corner of the screen stays free for a spin control later.
+- **Spin** (core gameplay, decided 2026-12-03): every player can choose where the cue strikes the cue ball, on every shot. It's part of the shot, not an item: no points, purchases or unlocks. See Spin below.
+
+## Spin
+
+Decided 2026-12-03 (Shubhan and Daniel): spin is core gameplay for launch, equal for everyone and separate from items. The physics is "Approach A" (PoolHangout-Validation/spin/SPIN-ARCHITECTURE-v2.md): a shot with no spin set plays exactly as it does today, and spin adds real cloth friction on top.
+
+- **The control:** a small white cue ball above the power meter. Clicking it (phones: tapping it) opens a larger cue ball with a dot you drag to where the cue will strike: above centre for topspin (follow), below for backspin (draw), left or right for side spin, or any mix. The small icon shows the chosen dot. Choosing spin never fires a shot.
+- **Limits:** the dot stays within 0.5 ball radius of the centre (`Config.Spin.MaxOffset`, provisional). The server checks it.
+- **Resets** to the centre once a shot is accepted.
+- **What it does:**
+  - **Topspin** makes the cue ball roll on through after a full hit.
+  - **Backspin** pulls it back. Backspin fades as the ball slides, so draw is weaker on long shots.
+  - **Side spin** changes the angle the cue ball comes off a cushion.
+  - **Strength:** all of this comes from the cloth's friction after the cue strikes, never from changing speeds at a hit, and it grows smoothly from nothing at the centre.
+- **No spin set:** a full hit still stops the cue ball almost dead, as in Table and balls.
+- **Not included:** jump shots, massé (curving on the cloth) and miscues.
+- **Items:** no item reads or changes spin. Items only change what spin starts from (Power Shot's speed); frozen balls and pocket lids act like cushions for side spin. How items and spin interact beyond that waits for the ability design document.
+- **The 3D cue** strikes at the chosen point.
+- Friction and spin strength are provisional until calibrated against recordings.
 
 ## The screen
 
@@ -116,7 +134,7 @@ Laid out like 8 Ball Duels, in the look `docs/STYLE.md` describes: cream cards, 
 
 - One settings page, opened by the gear in the top-down view or the lobby's Settings button (V); Close, Esc and V close it:
   - **Sound:** music volume and sound volume, as sliders.
-  - **Camera:** camera glide on/off; off, the camera cuts between views instead of easing.
+  - **Camera:** camera glide on/off; off, the camera cuts between views instead of easing. Shot camera: Cinematic (while the balls roll, the top-down view eases down to an angle from your side and follows them), Classic (stays straight above) or Reduced motion (one fixed angled view, no following). The default stays Classic until Shubhan and Daniel finish reviewing the cinematic look (`Config.Settings.ShotCamera`).
   - **Screen:** screen shake on/off (it has nothing to switch until screen shake is built in Phase 4), control hints on/off (the hints and the F reminder), UI scale (80% to 125% in 10 steps, from Illegal Soccer), and show stats (frame rate and ping, bottom left, from Illegal Soccer).
 - Each change applies at once and is saved in the player's record, one DataStore key with a version number, with room for the tutorial, XP, coins and owned items later. If the record can't be loaded the player keeps the defaults, a note on the page says changes last this session only, and nothing is saved over their record. In Studio, saving needs Game Settings → Security → Enable Studio Access to API Services.
 
@@ -259,12 +277,13 @@ Leaving means leaving the server, disconnecting, or 2 timeouts in a row. Walking
 The planned updates after launch, parties and progression first and extras like streaks later, are in BUILD_PLAN. These ideas come after or between them.
 
 1. More items, a few at a time in the weekly updates.
-2. Spin: GamePigeon's red dot on a cue-ball icon in the top-right corner. Top and back spin first, side spin later.
-3. Lifetime stats on each player's profile, beside their level.
-4. Missions and a coin pot for matches.
-5. Ranked mode, alongside casual.
-6. A back room with extra tables, for when servers fill up.
-7. Quick phrases like "Nice shot!" and "GG" (moved from Phase 4 to make room for items).
+2. Lifetime stats on each player's profile, beside their level.
+3. Missions and a coin pot for matches.
+4. Ranked mode, alongside casual.
+5. A back room with extra tables, for when servers fill up.
+6. Quick phrases like "Nice shot!" and "GG" (moved from Phase 4 to make room for items).
+
+(Spin moved off this list into the launch game on 2026-12-03: see Spin.)
 
 ## Decided against (don't re-propose)
 
