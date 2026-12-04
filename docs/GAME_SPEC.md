@@ -99,7 +99,7 @@ An intense, item-based pool game: 8-ball, 1v1 or 2v2, at tables in a big, warm w
 
 Decided 2026-12-03 (Shubhan and Daniel): spin is core gameplay for launch, equal for everyone and separate from items. The physics is "Approach A" (PoolHangout-Validation/spin/SPIN-ARCHITECTURE-v2.md): a shot with no spin set plays exactly as it does today, and spin adds real cloth friction on top.
 
-- **The control:** a small white cue ball above the power meter. Clicking it (phones: tapping it) opens a larger cue ball with a dot you drag to where the cue will strike: above centre for topspin (follow), below for backspin (draw), left or right for side spin, or any mix. The small icon shows the chosen dot. Choosing spin never fires a shot.
+- **The control:** a small white cue ball above the power meter. Clicking it (phones: tapping it) opens a larger cue ball with a dot you drag to where the cue will strike: above centre for topspin (follow), below for backspin (draw), left or right for side spin, or any mix. The small icon shows the chosen dot, and Reset puts it back in the centre. While the larger ball is open it takes the mouse: the aim and a cue ball being placed wait until it closes, and clicking off it closes it. Choosing spin never fires a shot.
 - **Limits:** the dot stays within 0.5 ball radius of the centre (`Config.Spin.MaxOffset`, provisional). The server checks it.
 - **Resets** to the centre once a shot is accepted.
 - **What it does:**

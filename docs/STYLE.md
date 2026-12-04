@@ -117,8 +117,8 @@ The table below describes what's built today; the style pass rebuilds each piece
 
 **Screen layout:**
 - **Top center:** each side's card, yours on the left, with the timer between them. The side whose turn it is glows gold. Under the cards, the banner, and under the banner an item's name shown big, so the two never overlap.
-- **Top right:** the coral Leave button while you're at a table, in both views. The spin control goes beside it later.
-- **Left:** the power meter, with the phones' Lock button beside it.
+- **Top right:** the coral Leave button while you're at a table, in both views.
+- **Left:** the power meter, with the phones' Lock button beside it, and the spin selector over it (GAME_SPEC: Spin, decided 2026-12-03): a small cream cue ball under a dark "Spin" tag, showing the chosen strike point as an ink dot with a cream ring. Clicking it opens a cream card beside it, with a dark header and a close button, a 140 px cue ball with a shaded ring where the dot may go and a faint cross, and a dark Reset button. The open card takes the mouse: aiming and placing the cue ball wait until it closes, and a click off it closes it. (`Theme.Ui.Spin*`, `Theme.Colors.Spin*`)
 - **Right:** the sunk-ball tray, with the control hints under it.
 - **Bottom left:** the settings gear and, in test mode, the Test button.
 - **Bottom center:** the lobby buttons while you're not at a table; at a table, in either view, your ability squares with your item bar under them. The top-down view shrinks the table a little to keep clear of them.

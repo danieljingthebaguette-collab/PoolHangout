@@ -51,6 +51,7 @@ local Banner = require(script.Parent.Banner)
 local Cue = require(script.Parent.Cue)
 local Hud = require(script.Parent.Hud)
 local Spin = require(script.Parent.Spin)
+local SpinSelector = require(script.Parent.SpinSelector)
 local Stance = require(script.Parent.Stance)
 local TableView = require(script.Parent.TableView)
 local TopDownView = require(script.Parent.TopDownView)
@@ -517,7 +518,9 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			cancelPull()
 		end
 		local placing = holding and canPlace()
-		if placing and UserInputService.MouseEnabled then
+		-- The open spin selector owns the mouse: the cue keeps its aim and a held cue ball stays put until it closes
+		local selecting = SpinSelector.isOpen()
+		if placing and UserInputService.MouseEnabled and not selecting then
 			local mouse = UserInputService:GetMouseLocation()
 			placeAt(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y))
 		end
@@ -525,7 +528,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		-- On PC the cue points at the mouse, worked out every frame rather than only when the mouse moves, so it stays
 		-- on the cursor when the cue ball moves under a still mouse: after a shot or a rack, or on entering the view.
 		-- GetMouseLocation counts from the screen's very top, so it pairs with ViewportPointToRay.
-		if UserInputService.MouseEnabled and not (locked or pulling or strike or drag or placing) then
+		if UserInputService.MouseEnabled and not (locked or pulling or strike or drag or placing or selecting) then
 			local mouse = UserInputService:GetMouseLocation()
 			aim = pointerAngle(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)) or aim
 		end
@@ -840,6 +843,8 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			powerOn = powerOn and mine and wasMine
 			if (wasSeated and not seated) or (seated and over and not wasOver) then
 				leaveView()
+				-- Off the table or the game over: the next game, or a rematch, starts from the centre
+				Spin.reset()
 			elseif mine and not wasMine then
 				if view.isOn() then
 					view.setFar(false)
