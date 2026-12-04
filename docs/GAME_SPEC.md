@@ -111,6 +111,7 @@ Decided 2026-12-03 (Shubhan and Daniel): spin is core gameplay for launch, equal
 - **Not included:** jump shots, massé (curving on the cloth) and miscues.
 - **Items:** no item reads or changes spin. Items only change what spin starts from (Power Shot's speed); frozen balls and pocket lids act like cushions for side spin. How items and spin interact beyond that waits for the ability design document.
 - **The 3D cue** strikes at the chosen point.
+- **The aim indicator** stays about the shot itself: the path to the first contact and the hit, exact with or without spin. It never previews where follow, draw or side spin take the cue ball afterwards, so players learn position play themselves (decided 2026-12-03).
 - Friction and spin strength are provisional until calibrated against recordings.
 
 ## The screen
