@@ -319,6 +319,12 @@ local Config = {
 			{ group = "Physics", name = "BallBounce", min = 0.5, max = 1, step = 0.01 },
 			{ group = "Physics", name = "Follow", min = 0, max = 0.6, step = 0.01 },
 			{ group = "Physics", name = "PowerCurve", min = 0.5, max = 3, step = 0.05 },
+			-- Spin, provisional until calibrated (tools/SpinLab measures the same shots offline). RailEnglish stays
+			-- under 0.4, where a cushion would take all the side spin off
+			{ group = "Physics", name = "StrikeSpin", min = 0, max = 3, step = 0.05 },
+			{ group = "Physics", name = "SlideFriction", min = 1, max = 15, step = 0.1 },
+			{ group = "Physics", name = "RailEnglish", min = 0, max = 0.39, step = 0.01 },
+			{ group = "Physics", name = "SideDecay", min = 0, max = 10, step = 0.1 },
 			{ group = "Table", name = "RackGap", min = 0, max = 0.08, step = 0.001 },
 			-- These two rebuild Table1 to match, so they only move while the test mode has the table
 			{ group = "Table", name = "CornerPocketMouth", min = 0.6, max = 1.2, step = 0.01 },
