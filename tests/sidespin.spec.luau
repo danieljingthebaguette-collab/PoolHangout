@@ -30,8 +30,8 @@ local function find(sim: Simulate.Sim, id: number): Simulate.Ball
 	error("no ball " .. id)
 end
 
--- Straight along +x into the right-hand end cushion from the table's middle, nothing in the way. Facing +x, the
--- shooter's right is −y.
+-- Straight along +x into the end cushion from the table's middle, nothing in the way. Table space is mirrored on
+-- screen (from above, +x is right and +y is down), so facing +x the player's right on screen is +y.
 local function intoCushion(side: number?, from: number?, power: number?): Simulate.Ball
 	return find(run({ ball(0, from or 4, 0) }, shot(1, 0, power or 0.35, nil, side)), 0)
 end
@@ -51,8 +51,8 @@ return function(test, check)
 	test("off a cushion, right english comes off to the right, left to the left, none straight back", function()
 		local none, right, left = intoCushion(nil), intoCushion(0.5), intoCushion(-0.5)
 		check.equal(none.y, 0, "no english comes straight back")
-		check.truthy(right.y < -0.3, ("right english: y %.3f (the shooter's right is -y)"):format(right.y))
-		check.truthy(left.y > 0.3, ("left english: y %.3f"):format(left.y))
+		check.truthy(right.y > 0.3, ("right english: y %.3f (the player's right is +y)"):format(right.y))
+		check.truthy(left.y < -0.3, ("left english: y %.3f"):format(left.y))
 		check.near(left.y, -right.y, 1e-9, "left and right are mirror images")
 		check.near(left.x, right.x, 1e-9)
 	end)
@@ -78,7 +78,7 @@ return function(test, check)
 				for _, size in { 0.5, 0.3, 0.1, 0.03, 0.01, 1e-3, 1e-4, 1e-6, 1e-8, 0 } do
 					local y = intoCushion(sign * size, from).y
 					local label = ("from %g side %g"):format(from, sign * size)
-					check.truthy(y * sign <= 0, label .. (": came off the wrong way (y %g)"):format(y))
+					check.truthy(y * sign >= 0, label .. (": came off the wrong way (y %g)"):format(y))
 					check.truthy(math.abs(y) <= last, label .. ": change grew")
 					check.truthy(math.abs(y) <= 10 * size, label .. (": change %g too large for its size"):format(y))
 					last = math.abs(y)
@@ -111,12 +111,12 @@ return function(test, check)
 	test("english fades steadily on the cloth, to exactly nothing, and the shot then runs without spin", function()
 		local sim = Simulate.start({ ball(0, -6, 0) }, shot(1, 0, 0.6, nil, 0.4), params)
 		local start = find(sim, 0).sz :: number
-		check.truthy(start > 0, "right english is counter-clockwise from above")
+		check.truthy(start < 0, "right english as the player sees it is clockwise in table space")
 		Simulate.step(sim, 10)
 		local a = find(sim, 0).sz :: number
 		Simulate.step(sim, 10)
 		local b = find(sim, 0).sz :: number
-		check.truthy(a < start and b < a, "it fades")
+		check.truthy(math.abs(a) < math.abs(start) and math.abs(b) < math.abs(a), "it fades")
 		check.near(start - a, a - b, 1e-9, "at a steady rate")
 		while not sim.done and find(sim, 0).sz ~= nil do
 			Simulate.step(sim, 1)
@@ -131,9 +131,9 @@ return function(test, check)
 			return find(run({ ball(0, -3, 0), ball(1, 0, 0) }, shot(1, 0, 0.35, nil, side), { frozen = { 1 } }), 0)
 		end
 		check.equal(offFrozen(nil).y, 0, "no english: straight back")
-		check.truthy(offFrozen(0.5).y < -0.05, ("right english off a frozen ball: y %.3f"):format(offFrozen(0.5).y))
-		check.truthy(offFrozen(-0.5).y > 0.05, "left english the other way")
-		-- Straight up into a blocked side pocket's lid (facing +y, the shooter's right is +x)
+		check.truthy(offFrozen(0.5).y > 0.05, ("right english off a frozen ball: y %.3f"):format(offFrozen(0.5).y))
+		check.truthy(offFrozen(-0.5).y < -0.05, "left english the other way")
+		-- Straight into a blocked side pocket's lid along +y (facing +y, screen-down, the player's right on screen is -x)
 		local Geometry = require("../src/Shared/Physics/Geometry")
 		local layout = Geometry.build(Config.Table)
 		local sideId, sideY
@@ -149,7 +149,7 @@ return function(test, check)
 		end
 		check.equal(offLid(nil).pocket, nil, "the lid stops the ball dropping")
 		check.near(offLid(nil).x, 0, 1e-9, "no english: straight back")
-		check.truthy(offLid(0.5).x > 0.05, ("right english off a lid: x %.3f"):format(offLid(0.5).x))
+		check.truthy(offLid(0.5).x < -0.05, ("right english off a lid: x %.3f"):format(offLid(0.5).x))
 		check.near(offLid(-0.5).x, -offLid(0.5).x, 1e-9, "left english mirrors it")
 	end)
 
@@ -158,8 +158,8 @@ return function(test, check)
 		local right = intoCushion(0.5)
 		local followRight = find(run({ ball(0, 4, 0) }, shot(1, 0, 0.35, 0.3, 0.3)), 0)
 		local drawLeft = find(run({ ball(0, 4, 0) }, shot(1, 0, 0.35, -0.3, -0.3)), 0)
-		check.truthy(followRight.y < 0 and right.y < 0, "right english still comes off to the right with follow")
-		check.truthy(drawLeft.y > 0, "left english still comes off to the left with draw")
+		check.truthy(followRight.y > 0 and right.y > 0, "right english still comes off to the right with follow")
+		check.truthy(drawLeft.y < 0, "left english still comes off to the left with draw")
 		-- Mirrored combined shots mirror
 		local a = find(run({ ball(0, 1, 1) }, shot(1, 0.4, 0.6, 0.3, 0.35)), 0)
 		local b = find(run({ ball(0, 1, -1) }, shot(1, -0.4, 0.6, 0.3, -0.35)), 0)

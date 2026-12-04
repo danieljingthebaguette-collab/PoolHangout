@@ -18,8 +18,9 @@ export type Ball = {
 	pocket: number?,
 	sx: number?,
 	sy: number?,
-	-- Side spin (english): R·ω about the vertical axis, studs/s, counter-clockwise seen from above (+) as from a strike
-	-- right of centre. It only acts where the ball meets a cushion, a frozen ball or a lid.
+	-- Side spin (english): R·ω about the vertical axis, studs/s, counter-clockwise in table space's (x, y) maths (+).
+	-- Table space is mirrored on screen (from above, +x is right and +y is down), so a strike right of centre as the
+	-- player sees it gives negative sz. It only acts where the ball meets a cushion, a frozen ball or a lid.
 	sz: number?,
 }
 
@@ -95,15 +96,16 @@ end
 
 -- The cue ball's spin as the shot leaves (Approach A): a contact point `spinTop` radii above the centre gives an extra
 -- slip of 5/2 × StrikeSpin × spinTop × speed against the shot. Topspin (+) slips backwards, so the cloth pushes the ball
--- on; backspin (−) slips forwards, so it holds it back. `spinSide` radii right of centre gives side spin
--- 5/2 × StrikeSpin × spinSide × speed, counter-clockwise seen from above for a strike on the right. The centre is no
+-- on; backspin (−) slips forwards, so it holds it back. `spinSide` radii right of centre, as the player sees
+-- it, gives side spin sz = −5/2 × StrikeSpin × spinSide × speed: negative, since table space is mirrored on screen (+y
+-- is down from above), so the ball comes off a cushion to the player's right. The centre is no
 -- spin: the ball rolls as it always has. Plain multiplication, so every device gets the same numbers.
 function Simulate.spin(shot: Shot, speed: number, params: Params?): (number, number, number)
 	local p: Params = params or Config
 	local top, side = shot.spinTop or 0, shot.spinSide or 0
 	-- Multiplied in this exact order: changing it changes the rounding, and every screen and the server must agree
 	local slip = -2.5 * p.Physics.StrikeSpin * top * speed
-	return shot.dirX * slip, shot.dirY * slip, 2.5 * p.Physics.StrikeSpin * side * speed
+	return shot.dirX * slip, shot.dirY * slip, -2.5 * p.Physics.StrikeSpin * side * speed
 end
 
 -- Works on copies, so the caller's starting balls stay as they were to send to clients.
@@ -193,7 +195,8 @@ function Simulate.step(sim: Sim, count: number): boolean
 
 	-- Side spin where `ball` meets a cushion, frozen ball or lid whose normal (towards the ball) is (nx, ny): the
 	-- spinning surface slides along it at sz·(ny, −nx), and its friction gives the ball RailEnglish of that the other way,
-	-- with the matching torque taking 5/2 of that share off the spin (solid sphere). Right english comes off to the right.
+	-- with the matching torque taking 5/2 of that share off the spin (solid sphere). Right english (negative sz) comes off
+	-- to the player's right on screen.
 	local function english(ball: Ball, nx: number, ny: number)
 		local sz = ball.sz
 		if not sz then

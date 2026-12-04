@@ -4,8 +4,9 @@
 -- Simulate.luau runs native on servers and Android but as bytecode everywhere else, so results must match exactly:
 -- after changing the physics, run this in Lune (lune run tools/NativeCheck), then the same body on a Studio server
 -- with a Server execute_luau (requiring the modules from ReplicatedStorage.Shared), and compare the fingerprints.
--- 2026-12-03, spin Stages C/D: both fingerprints below are unchanged, and the side spin shots at the very end have their
--- own, 476851848 over 179,341 steps, in both Lune and native on a Studio server.
+-- 2026-12-03, side spin's sign fixed to the screen (right english comes off to the player's right): the side spin
+-- shots at the very end give 1656673147 over 179,403 steps in both Lune and native on a Studio server (476851848
+-- before the fix); both fingerprints below are unchanged.
 -- 2026-12-03, spin Stage A/B: the spin-free shots are unchanged (829713278 over 434,499 steps), and the spin shots at the
 -- end have their own fingerprint, 1768186774 over 169,388 steps, in both Lune and native on a Studio server.
 -- 2026-11-29, a jaw touched before a pocket's capture turns the ball away: 829713278 over 434,499 steps in both Lune
