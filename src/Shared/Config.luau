@@ -157,24 +157,31 @@ local Config = {
 		EaseSeconds = 0.6, -- how long the camera takes to ease into or out of the top-down view, or between its heights
 		WatchingHeight = 1.25, -- while it isn't your turn, the top-down view sits this many times higher
 		-- The shot camera: what the top-down view shows while the balls roll. "classic" stays straight above;
-		-- "cinematic" eases down to a lower angle from your side and follows the moving balls, then eases back up when
-		-- they stop; "reduced" eases to one fixed, angled view of the whole table with no following, for less motion.
+		-- "cinematic" eases down beside the table, behind the shot (looking the way the cue ball first rolls), follows
+		-- the moving balls, holds a moment on the result, then eases back up; "reduced" eases to one fixed, angled view
+		-- of the whole table with no following, for less motion.
 		-- Presentation only. Each player picks on the settings page (default Settings.ShotCamera); testers can also
 		-- step through the modes with K (PhysicsTestPanel), which changes the same setting.
 		Shot = {
-			Pitch = 55, -- degrees down from level while following
+			Pitch = 34, -- degrees down from level while following: low, like watching from beside the table (was 55)
 			ReducedPitch = 62, -- degrees down for "reduced"
-			FieldOfView = 40, -- degrees, top to bottom
-			EnterSeconds = 0.45, -- easing down from the top-down view once the shot goes
-			ReturnSeconds = 0.7, -- easing back up once the balls stop
+			FieldOfView = 42, -- degrees, top to bottom (was 40)
+			EnterSeconds = 0.7, -- easing down from the top-down view once the shot goes (was 0.45)
+			ReturnSeconds = 0.6, -- easing back up after the hold (was 0.7)
+			EndHoldSeconds = 0.5, -- once the balls stop, it stays on the result this long before easing back up
 			MinHoldSeconds = 0.6, -- after easing down, it stays at least this long, so a short shot doesn't bob
+			-- The next turn's cue, aim line and hints wait until the swing back up is at least this many degrees down
+			ControlsPitch = 80,
+			TurnShare = 0.4, -- the table turns on screen only in this first share of a swing down or up
+			NearTableHide = 2, -- studs past the playing surface: anyone standing within it is hidden during the shot
 			PanSeconds = 0.35, -- how quickly the framing's middle catches up with the action
 			ZoomSeconds = 0.6, -- how quickly its size and distance catch up (slower than panning: less zooming)
 			MaxPanSpeed = 30, -- studs/s the middle of the frame may move at most
 			MaxZoomSpeed = 25, -- studs/s the camera's distance may change at most
-			MinDistance = 13, -- studs from the frame's middle, nearest and farthest
-			MaxDistance = 21, -- kept inside the lodge walls from any table
-			MinHeight = 4, -- studs above the felt the camera always stays, clear of the rails
+			MinDistance = 10, -- studs from the frame's middle, nearest and farthest (were 13 and 21)
+			MaxDistance = 18,
+			MinHeight = 3, -- studs above the felt the camera always stays, clear of the rails (was 4)
+			WallMargin = 1.5, -- studs the camera keeps inside the lodge's walls: nearer the action if it would pass one
 			BreakWide = true, -- frame the whole table on the break
 			-- What the framing follows (Shared/ShotCamera.luau)
 			MovingSpeed = 0.3,
@@ -184,13 +191,15 @@ local Config = {
 			HitWeight = 0.6,
 			PocketSeconds = 0.9,
 			PocketWeight = 1.2,
+			PocketLeanDistance = 0.9, -- about 2 ball widths: a moving ball this close to a pocket leans the frame to it
+			PocketLeanWeight = 3,
 			Lookahead = 0.25,
 			Margin = 1.6,
 			MinHalfX = 5,
 			MinHalfY = 3.2,
 			-- Characters between the shot camera and the action fade on this screen only: how see-through, and how long
 			-- they take to fade either way
-			ObstructionFade = 0.7,
+			ObstructionFade = 0.85, -- (was 0.7: the low view looks past the shooter)
 			ObstructionFadeSeconds = 0.2,
 		},
 	},

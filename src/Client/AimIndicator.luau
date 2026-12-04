@@ -36,6 +36,18 @@ export type Indicator = {
 	destroy: () -> (),
 }
 
+-- Every indicator's screen, and whether the shot camera is holding them all back (TopDownView): the next turn's aim
+-- line only comes in once the view is back above
+local screens: { [ScreenGui]: boolean } = {}
+local paused = false
+
+function AimIndicator.setPaused(on: boolean)
+	paused = on
+	for gui in screens do
+		gui.Enabled = not on
+	end
+end
+
 -- Builds the indicator's screen, hidden. `ballParts` are the table's balls by id.
 function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [number]: BasePart }): Indicator
 	local radius = Config.Table.BallRadius
@@ -142,6 +154,8 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	local pickRingStroke = Instance.new("UIStroke")
 	pickRingStroke.Thickness = Theme.Ui.PickRingThickness
 	pickRingStroke.Parent = pickRing
+	indicatorGui.Enabled = not paused
+	screens[indicatorGui] = true
 	indicatorGui.Parent = playerGui
 
 	-- Where a table-space point at ball-center height is on the screen
@@ -282,6 +296,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 		showPlaceRing = showPlaceRing,
 		showPickRing = showPickRing,
 		destroy = function()
+			screens[indicatorGui] = nil
 			indicatorGui:Destroy()
 		end,
 	}

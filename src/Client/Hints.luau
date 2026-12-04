@@ -15,8 +15,9 @@ local column: Frame? = nil
 local shown: { { string } }? = nil
 -- The F reminder's own screen, shown in the normal view
 local watchGui: ScreenGui? = nil
--- Whether hints show at all (the "Control hints" setting)
+-- Whether hints show at all (the "Control hints" setting), and whether the shot camera is holding them back for now
 local hintsOn = true
+local paused = false
 
 -- Screen height, in pixels, kept clear along the bottom for the gear (left) and the control hints (right)
 function Hints.bottomBand(): number
@@ -98,10 +99,19 @@ end
 function Hints.setEnabled(on: boolean)
 	hintsOn = on
 	if column then
-		column.Visible = on
+		column.Visible = on and not paused
 	end
 	if watchGui and not on then
 		watchGui.Enabled = false
+	end
+end
+
+-- Holds the hints back while the shot camera shows the table from low down (TopDownView), so the next turn's hints
+-- only come in once the view is back above
+function Hints.setPaused(on: boolean)
+	paused = on
+	if column then
+		column.Visible = hintsOn and not on
 	end
 end
 

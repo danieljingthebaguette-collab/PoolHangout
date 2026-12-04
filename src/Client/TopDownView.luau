@@ -7,9 +7,11 @@
 -- behind your character, which then takes over again. ShotController decides when.
 --
 -- While a shot runs on this table (TableView.isBusy: from the cue's strike until the server's result), the shot camera
--- (Config.Camera.Shot) can take over inside the view: "cinematic" eases down to a lower angle from your side and follows
--- the moving balls (Shared/ShotCamera.luau), "reduced" eases to one fixed angled view of the whole table, and "classic"
--- stays above. It never turns, only pans and zooms smoothly, and eases back above once the shot is over. Display only.
+-- (Config.Camera.Shot) can take over inside the view: "cinematic" eases down low beside the table, behind the shot (it
+-- faces the way the cue ball first rolls) and follows the moving balls (Shared/ShotCamera.luau), "reduced" eases to one
+-- fixed angled view of the whole table from your side, and "classic" stays above. Once it faces the shot it never
+-- turns, only pans and zooms smoothly; it stays inside the lodge's walls, holds a moment on the result, then eases back
+-- above. Display only.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,9 +19,12 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
 local ShotCamera = require(ReplicatedStorage.Shared.ShotCamera)
+local TableLayout = require(ReplicatedStorage.Shared.TableLayout)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local AimIndicator = require(script.Parent.AimIndicator)
 local Hints = require(script.Parent.Hints)
 local ItemSlots = require(script.Parent.ItemSlots)
 local ShotPose = require(script.Parent.ShotPose)
@@ -40,6 +45,15 @@ local function shotMode(): string
 end
 
 local TopDownView = {}
+
+-- The lodge's walls (TableLayout.room), which the shot camera stays inside: worked out once
+local roomBounds: TableLayout.Room? = nil
+
+-- The pockets' middles in table space, which the shot camera leans toward when a ball is about to drop
+local pocketSpots: { ShotCamera.Pocket } = {}
+for _, pocket in Geometry.build(Config.Table).pockets do
+	table.insert(pocketSpots, { x = pocket.x, y = pocket.y })
+end
 
 -- For the test panel: the shot camera's mode in use now
 function TopDownView.shotMode(): string
@@ -100,6 +114,8 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		t: number,
 		seconds: number,
 		done: (() -> ())?,
+		-- Keep aiming at the felt the whole way (into and out of the shot camera)
+		orbit: boolean,
 	}? =
 		nil
 	local bound = false
@@ -113,6 +129,16 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		distance: number,
 		-- Seconds since it started
 		elapsed: number,
+		-- Which way it faces across the felt: in the world (flat) and in table space. It starts from your side and turns
+		-- to face the shot as the cue ball first moves (`aimed`), from where the cue ball started (`startX/Y`)
+		heading: Vector3,
+		headingX: number,
+		headingY: number,
+		aimed: boolean,
+		startX: number,
+		startY: number,
+		-- Seconds since the balls stopped, while it holds on the result
+		stopped: number,
 	}? =
 		nil
 
@@ -232,9 +258,24 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		local settings = Config.Camera.Shot
 		local pitch = math.rad(if state.mode == "reduced" then settings.ReducedPitch else settings.Pitch)
 		local middle = TableSpace.toWorld(felt, state.frame.x, state.frame.y, 0).Position
-		local forward = if flipped then -felt.CFrame.LookVector else felt.CFrame.LookVector
-		local look = forward * math.cos(pitch) - Vector3.yAxis * math.sin(pitch)
-		local position = middle - look * state.distance
+		local look = state.heading * math.cos(pitch) - Vector3.yAxis * math.sin(pitch)
+		local distance = state.distance
+		local position = middle - look * distance
+		-- Inside the lodge's walls: if it would pass one, come in along the same line of sight until it doesn't
+		local room: TableLayout.Room = roomBounds or TableLayout.room()
+		roomBounds = room
+		local wall = settings.WallMargin
+		for _ = 1, 24 do
+			local inside = position.X > room.minX + wall
+				and position.X < room.maxX - wall
+				and position.Z > room.minZ + wall
+				and position.Z < room.maxZ - wall
+			if inside or distance <= settings.MinDistance * 0.5 then
+				break
+			end
+			distance *= 0.92
+			position = middle - look * distance
+		end
 		-- Never down among the rails: at least MinHeight above the felt
 		local lowest = felt.Position.Y + felt.Size.Y / 2 + settings.MinHeight
 		if position.Y < lowest then
@@ -259,12 +300,12 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		return framing()
 	end
 
-	local function shotDistance(frame: ShotCamera.Frame, mode: string): number
+	local function shotDistance(frame: ShotCamera.Frame, mode: string, headingX: number, headingY: number): number
 		local settings = Config.Camera.Shot
 		local viewport = workspace.CurrentCamera.ViewportSize
 		local tanHalfHeight = math.tan(math.rad(settings.FieldOfView / 2))
 		local pitch = math.rad(if mode == "reduced" then settings.ReducedPitch else settings.Pitch)
-		-- Fit the frame in the space the HUD leaves free
+		-- Fit the frame in the space the HUD leaves free, along the way the camera faces
 		local freeWidth, freeHeight = hudSpace()
 		return ShotCamera.distance(
 			frame,
@@ -272,11 +313,13 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			tanHalfHeight * viewport.X / viewport.Y * freeWidth,
 			tanHalfHeight * freeHeight,
 			settings.MinDistance,
-			settings.MaxDistance
+			settings.MaxDistance,
+			headingX,
+			headingY
 		)
 	end
 
-	local easeTo: (target: () -> (CFrame, number), seconds: number?, done: (() -> ())?) -> ()
+	local easeTo: (target: () -> (CFrame, number), seconds: number?, done: (() -> ())?, orbit: boolean?) -> ()
 
 	-- Starts, follows and ends the shot camera with this table's shots, while the view is on
 	local function updateShot(dt: number)
@@ -294,30 +337,62 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			ShotCamera.observe(tracker, balls, 0, settings)
 			local wide = mode == "reduced" or (settings.BreakWide and isRack(balls))
 			local frame = ShotCamera.target(tracker, settings, halfX, halfY, wide)
+			-- From your side to start with: the felt's LookVector is table space's −y, the top-down view's up
+			local sideY = if flipped then 1 else -1
+			local cue = tracker.balls[0]
 			shot = {
 				mode = mode,
 				tracker = tracker,
 				wide = wide,
 				frame = frame,
-				distance = shotDistance(frame, mode),
+				distance = shotDistance(frame, mode, 0, sideY),
 				elapsed = 0,
+				heading = if flipped then -felt.CFrame.LookVector else felt.CFrame.LookVector,
+				headingX = 0,
+				headingY = sideY,
+				-- "reduced" keeps your side: one fixed view
+				aimed = mode == "reduced",
+				startX = if cue then cue.x else 0,
+				startY = if cue then cue.y else 0,
+				stopped = 0,
 			}
-			easeTo(viewFraming, settings.EnterSeconds)
+			easeTo(viewFraming, settings.EnterSeconds, nil, true)
 			return
 		end
 		state.elapsed += dt
-		-- Once it's over, back up, but never before the view has arrived and held a moment, so a short shot doesn't bob
-		if not busy and state.elapsed >= settings.EnterSeconds + settings.MinHoldSeconds then
+		-- Once the balls stop, hold on the result a moment, then back up; never before the view has arrived and held a
+		-- moment, so a short shot doesn't bob
+		state.stopped = if busy then 0 else state.stopped + dt
+		if
+			not busy
+			and state.stopped >= settings.EndHoldSeconds
+			and state.elapsed >= settings.EnterSeconds + settings.MinHoldSeconds
+		then
 			-- The shot's over: back up above the table
 			shot = nil
-			easeTo(framing, settings.ReturnSeconds)
+			easeTo(framing, settings.ReturnSeconds, nil, true)
 			return
 		end
 		ShotCamera.observe(state.tracker, drawnBalls(), dt, settings)
 		if state.mode == "reduced" then
 			return
 		end
-		local want = ShotCamera.target(state.tracker, settings, halfX, halfY, state.wide)
+		-- Face the shot: the way the cue ball first rolls, once it has moved a little. Turning happens inside the ease
+		-- down, which works the view out afresh every frame, so it never swings round afterwards.
+		if not state.aimed then
+			local cue = state.tracker.balls[0]
+			if cue then
+				local dx, dy = cue.x - state.startX, cue.y - state.startY
+				local moved = math.sqrt(dx * dx + dy * dy)
+				if moved > 0.02 then
+					state.aimed = true
+					state.headingX, state.headingY = dx / moved, dy / moved
+					local world = felt.CFrame:VectorToWorldSpace(Vector3.new(state.headingX, 0, state.headingY))
+					state.heading = (world * Vector3.new(1, 0, 1)).Unit
+				end
+			end
+		end
+		local want = ShotCamera.target(state.tracker, settings, halfX, halfY, state.wide, pocketSpots)
 		local frame = state.frame
 		frame.x = ShotCamera.approach(frame.x, want.x, dt, settings.PanSeconds, settings.MaxPanSpeed)
 		frame.y = ShotCamera.approach(frame.y, want.y, dt, settings.PanSeconds, settings.MaxPanSpeed)
@@ -325,7 +400,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		frame.halfY = ShotCamera.approach(frame.halfY, want.halfY, dt, settings.ZoomSeconds, settings.MaxZoomSpeed)
 		state.distance = ShotCamera.approach(
 			state.distance,
-			shotDistance(frame, state.mode),
+			shotDistance(frame, state.mode, state.headingX, state.headingY),
 			dt,
 			settings.ZoomSeconds,
 			settings.MaxZoomSpeed
@@ -352,10 +427,23 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 
 	local function updateFades(dt: number)
 		local settings = Config.Camera.Shot
-		local blocking: { [Model]: boolean } = {}
+		-- How see-through each character should be now: anyone at this table hidden whole, like the top-down view does,
+		-- and anyone else between the camera and the action faded
+		local blocking: { [Model]: number } = {}
 		local state = shot
 		if state and saved then
 			local candidates = others()
+			local reachX = Config.Table.Length / 2 + settings.NearTableHide
+			local reachY = Config.Table.Width / 2 + settings.NearTableHide
+			for _, model in candidates do
+				local root = (model :: Model).PrimaryPart
+				if root then
+					local x, y = TableSpace.toTable(felt, root.Position)
+					if math.abs(x) < reachX and math.abs(y) < reachY then
+						blocking[model :: Model] = 1
+					end
+				end
+			end
 			if #candidates > 0 then
 				rayParams.FilterDescendantsInstances = candidates
 				local origin = workspace.CurrentCamera.CFrame.Position
@@ -375,14 +463,14 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 						model = model.Parent
 					end
 					if model and model:IsA("Model") then
-						blocking[model] = true
+						blocking[model] = math.max(blocking[model] or 0, settings.ObstructionFade)
 					end
 				end
 			end
 		end
-		local change = dt / settings.ObstructionFadeSeconds * settings.ObstructionFade
-		for model in blocking do
-			fades[model] = math.min((fades[model] or 0) + change, settings.ObstructionFade)
+		local change = dt / settings.ObstructionFadeSeconds
+		for model, most in blocking do
+			fades[model] = math.min((fades[model] or 0) + change, most)
 		end
 		for model, amount in fades do
 			if not blocking[model] then
@@ -397,6 +485,35 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		ShotPose.setObstructing(fades)
 	end
 
+	-- Where a camera's line of sight meets the felt's top, or a point well ahead if it looks above it
+	local function onFelt(view: CFrame): Vector3
+		local look = view.LookVector
+		if look.Y > -1e-3 then
+			return view.Position + look * 20
+		end
+		local feltTop = felt.Position.Y + felt.Size.Y / 2
+		return view.Position + look * ((feltTop - view.Position.Y) / look.Y)
+	end
+
+	-- Holds back the cue (on this screen only), the aim indicator and the control hints, or lets them show again
+	local controlsHeld = false
+	local function holdControls(on: boolean)
+		if on == controlsHeld then
+			return
+		end
+		controlsHeld = on
+		AimIndicator.setPaused(on)
+		Hints.setPaused(on)
+		local cue = tableModel:FindFirstChild("Cue")
+		if cue then
+			for _, item in cue:GetDescendants() do
+				if item:IsA("BasePart") then
+					item.LocalTransparencyModifier = if on then 1 else 0
+				end
+			end
+		end
+	end
+
 	local function update(dt: number)
 		local camera = workspace.CurrentCamera
 		if saved then
@@ -408,7 +525,21 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			ease.t = if glide then math.min(ease.t + dt / ease.seconds, 1) else 1
 			local smooth = ease.t * ease.t * (3 - 2 * ease.t)
 			local to, toFov = ease.target()
-			camera.CFrame = ease.from:Lerp(to, smooth)
+			if ease.orbit then
+				-- Into or out of the shot camera: aim at the felt the whole way, from the point the old view looks at to
+				-- the point the new one does, so the table never leaves the screen while the camera swings down or up
+				local fromLook, toLook = onFelt(ease.from), onFelt(to)
+				-- The table turns on screen only early in the swing, so it doesn't keep rolling as it tilts
+				local turn = math.min(smooth / Config.Camera.Shot.TurnShare, 1)
+				local up = ease.from.UpVector:Lerp(to.UpVector, turn * turn * (3 - 2 * turn))
+				camera.CFrame = CFrame.lookAt(
+					ease.from.Position:Lerp(to.Position, smooth),
+					fromLook:Lerp(toLook, smooth),
+					if up.Magnitude > 1e-3 then up.Unit else to.UpVector
+				)
+			else
+				camera.CFrame = ease.from:Lerp(to, smooth)
+			end
 			camera.FieldOfView = ease.fromFov + (toFov - ease.fromFov) * smooth
 			if ease.t >= 1 then
 				easing = nil
@@ -425,13 +556,18 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		if (easing or saved) and camera.CameraType ~= Enum.CameraType.Scriptable then
 			camera.CameraType = Enum.CameraType.Scriptable
 		end
+		-- While the shot camera shows the table from low down, and until the swing back up is nearly overhead, the next
+		-- turn's cue, aim line and hints wait: they're only readable from above
+		local pitch = math.deg(math.asin(math.clamp(-camera.CFrame.LookVector.Y, -1, 1)))
+		local swinging = easing ~= nil and easing.orbit and pitch < Config.Camera.Shot.ControlsPitch
+		holdControls(saved ~= nil and (shot ~= nil or swinging))
 		if not (easing or saved) and bound then
 			RunService:UnbindFromRenderStep(bindName)
 			bound = false
 		end
 	end
 
-	function easeTo(target: () -> (CFrame, number), seconds: number?, done: (() -> ())?)
+	function easeTo(target: () -> (CFrame, number), seconds: number?, done: (() -> ())?, orbit: boolean?)
 		local camera = workspace.CurrentCamera
 		easing = {
 			from = camera.CFrame,
@@ -440,6 +576,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			t = 0,
 			seconds = seconds or Config.Camera.EaseSeconds,
 			done = done,
+			orbit = orbit == true,
 		}
 		if not bound then
 			RunService:BindToRenderStep(bindName, Enum.RenderPriority.Camera.Value + 1, update)
@@ -499,6 +636,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		-- Leaving ends any shot camera: the ease goes straight from wherever the camera is to your normal camera, and
 		-- nobody stays faded
 		shot = nil
+		holdControls(false)
 		table.clear(fades)
 		ShotPose.setObstructing(fades)
 		local camera = workspace.CurrentCamera

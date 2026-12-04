@@ -24,7 +24,12 @@ export type Settings = {
 	Margin: number, -- studs kept around everything in frame
 	MinHalfX: number, -- the smallest area framed: half its length and width, in studs
 	MinHalfY: number,
+	-- A moving ball this close to a pocket (studs) pulls the frame toward that pocket, up to this much weight
+	PocketLeanDistance: number?,
+	PocketLeanWeight: number?,
 }
+
+export type Pocket = { x: number, y: number }
 
 export type Ball = { id: number, x: number, y: number, shown: boolean }
 
@@ -84,12 +89,14 @@ local function clamp(v: number, lo: number, hi: number): number
 end
 
 -- The area to keep in frame now. `tableHalfX`/`tableHalfY` are half the playing surface; `wide` frames all of it.
+-- With `pockets`, a moving ball heading in close to one leans the frame toward it, so a pot plays out in the middle.
 function ShotCamera.target(
 	tracker: Tracker,
 	settings: Settings,
 	tableHalfX: number,
 	tableHalfY: number,
-	wide: boolean
+	wide: boolean,
+	pockets: { Pocket }?
 ): Frame
 	local maxHalfX, maxHalfY = tableHalfX + settings.Margin, tableHalfY + settings.Margin
 	if wide then
@@ -118,6 +125,17 @@ function ShotCamera.target(
 				local aheadX = clamp(track.x + track.vx * settings.Lookahead, -tableHalfX, tableHalfX)
 				local aheadY = clamp(track.y + track.vy * settings.Lookahead, -tableHalfY, tableHalfY)
 				table.insert(points, { x = aheadX, y = aheadY, w = w * 0.5 })
+				-- Nearly in a pocket: lean toward it, more the closer it gets
+				local reach, lean = settings.PocketLeanDistance, settings.PocketLeanWeight
+				if pockets and reach and lean then
+					for _, pocket in pockets do
+						local dx, dy = pocket.x - track.x, pocket.y - track.y
+						local d = math.sqrt(dx * dx + dy * dy)
+						if d < reach then
+							table.insert(points, { x = pocket.x, y = pocket.y, w = lean * (1 - d / reach) })
+						end
+					end
+				end
 			end
 		end
 	end
@@ -153,19 +171,25 @@ function ShotCamera.target(
 end
 
 -- How far back the camera sits to fit a frame, looking down at `pitch` (radians from level) with the given tangents of
--- half its field of view across and up the screen, kept between `minDistance` and `maxDistance`
+-- half its field of view across and up the screen, kept between `minDistance` and `maxDistance`. `headingX/Y` is the
+-- way the camera faces across the felt, in table space (a unit vector); without it, straight across the table (+y),
+-- where the frame's length runs across the screen and its width runs away from the camera.
 function ShotCamera.distance(
 	frame: Frame,
 	pitch: number,
 	tanHalfWidth: number,
 	tanHalfHeight: number,
 	minDistance: number,
-	maxDistance: number
+	maxDistance: number,
+	headingX: number?,
+	headingY: number?
 ): number
-	-- Across the screen: the frame's length. Up the screen: its width, foreshortened by the angle
-	local across = frame.halfX / tanHalfWidth
-	local up = frame.halfY * math.sin(pitch) / tanHalfHeight
-	return clamp(math.max(across, up), minDistance, maxDistance)
+	local hx, hy = headingX or 0, headingY or 1
+	-- The frame's half-size across the screen and away from the camera, for this heading
+	local across = frame.halfX * math.abs(hy) + frame.halfY * math.abs(hx)
+	local depth = frame.halfX * math.abs(hx) + frame.halfY * math.abs(hy)
+	-- Across the screen as it is; away from the camera foreshortened by the angle
+	return clamp(math.max(across / tanHalfWidth, depth * math.sin(pitch) / tanHalfHeight), minDistance, maxDistance)
 end
 
 -- Moves `current` towards `target` smoothly: most of the way over about `seconds`, never faster than `maxSpeed`

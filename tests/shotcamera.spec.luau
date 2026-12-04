@@ -94,6 +94,48 @@ return function(test, check)
 		)
 	end)
 
+	test("a ball about to drop leans the frame toward its pocket", function()
+		-- A side pocket, so the frame's middle has room to move along the table's length
+		local pockets = { { x = 0, y = HALF_Y } }
+		-- Ball 1 rolling toward the side pocket from the left; the cue ball at rest
+		local function frameX(x: number, lean: boolean): number
+			local tracker = seen(
+				{ ball(0, -6, 0), ball(1, x - 0.1, HALF_Y - 0.3) },
+				{ ball(0, -6, 0), ball(1, x, HALF_Y - 0.3) }
+			)
+			return ShotCamera.target(tracker, settings, HALF_X, HALF_Y, false, if lean then pockets else nil).x
+		end
+		local near, nearAlone = frameX(-0.7, true), frameX(-0.7, false)
+		local nearer, nearerAlone = frameX(-0.3, true), frameX(-0.3, false)
+		check.truthy(near > nearAlone, "near a pocket, the frame moves toward it")
+		check.truthy(
+			math.abs(nearer) < math.abs(nearerAlone),
+			"still closer to the pocket as the ball gets right to it"
+		)
+		check.equal(frameX(-4, true), frameX(-4, false), "far from every pocket, no lean")
+	end)
+
+	test("the distance fits the frame along the camera's heading", function()
+		-- A long, thin frame: 6 along the table's length, 1 across it
+		local frame = { x = 0, y = 0, halfX = 6, halfY = 1 }
+		local t = math.tan(math.rad(30))
+		local pitch = math.rad(25)
+		-- Facing across the table (the default): the length runs across the screen
+		local across = ShotCamera.distance(frame, pitch, t * 16 / 9, t, 0, 1000)
+		check.near(across, ShotCamera.distance(frame, pitch, t * 16 / 9, t, 0, 1000, 0, 1), 1e-12, "default heading")
+		check.near(across, 6 / (t * 16 / 9), 1e-9)
+		-- Facing down the table: the length runs away from the camera, foreshortened, and the width across
+		local along = ShotCamera.distance(frame, pitch, t * 16 / 9, t, 0, 1000, 1, 0)
+		check.near(along, math.max(1 / (t * 16 / 9), 6 * math.sin(pitch) / t), 1e-9)
+		-- A diagonal sits in between, and a mirrored heading gives the same distance
+		local diagonal = ShotCamera.distance(frame, pitch, t * 16 / 9, t, 0, 1000, math.sqrt(0.5), math.sqrt(0.5))
+		check.near(
+			diagonal,
+			ShotCamera.distance(frame, pitch, t * 16 / 9, t, 0, 1000, -math.sqrt(0.5), math.sqrt(0.5)),
+			1e-12
+		)
+	end)
+
 	test("easing never jumps: capped by the speed limit, and it settles on the target", function()
 		local v = ShotCamera.approach(0, 100, DT, settings.PanSeconds, settings.MaxPanSpeed)
 		check.truthy(v <= settings.MaxPanSpeed * DT + 1e-9, "one frame moves at most the speed limit")
