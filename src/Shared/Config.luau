@@ -256,11 +256,12 @@ local Config = {
 		-- Walkway − WallPropDepth wide
 		WallPropDepth = 2.2,
 		-- The lantern over each table: one PointLight under its lanterns, LanternLightHeight over the felt's top, so the
-		-- felt's middle is the brightest thing in the room. Tight and bright (2026-12-10, second pass; was 2.2 and 13 at
-		-- 8.7 over the felt): it fades out past the rails, and the floor between tables stays in the room's shade. (A
+		-- felt's middle is the brightest thing in the room. Gentle (2026-12-10, third pass; was 6 and 11): at 6 the light
+		-- alone washed the felt to a pale lime and the balls to pastels (with it off the felt was a rich green). At 1.8
+		-- the felt keeps its green and the balls their colors, with a soft warm pool that fades out past the rails. (A
 		-- SpotLight drew nothing in Studio's captures on 2026-12-10, so it's a PointLight.)
-		LanternBrightness = 6,
-		LanternRange = 11,
+		LanternBrightness = 1.8,
+		LanternRange = 12,
 		LanternLightHeight = 5.5,
 		-- The counter's two pendants and the fire: each leaves its own warm pool in the spawn area
 		PendantBrightness = 2.6,
