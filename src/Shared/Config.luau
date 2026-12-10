@@ -253,7 +253,7 @@ local Config = {
 	Timers = {
 		CountdownSeconds = 3, -- the "Starting..." banner once every seat is taken, before the game starts
 		-- The Red v Blue coin flip that picks who breaks: the first turn, and its shot clock, start this long after it
-		CoinFlipSeconds = 2.4,
+		CoinFlipSeconds = 5,
 		TakeoverSeconds = 5,
 		OpenSpotWaitSeconds = 15,
 		EndScreenSeconds = 10, -- the end screen, before the table re-racks unless every player pressed Rematch

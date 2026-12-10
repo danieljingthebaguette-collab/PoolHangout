@@ -315,7 +315,7 @@ local Theme = {
 	-- ViewportFrame (red face for side A, blue for side B) with each side's card level with it either side, and the
 	-- result card just under it. Sizes are pixels on a 1080-pixel-high screen (scaled to the real one and the UI scale)
 	-- or studs inside the viewport; times are seconds from the flip's start, all inside its length
-	-- (Config.Timers.CoinFlipSeconds, 2.4).
+	-- (Config.Timers.CoinFlipSeconds, 5).
 	Coin = {
 		DesignHeight = 1080,
 		MinScale = 0.5, -- a phone's short screen still gets this much of the 1080 size, if it fits
@@ -355,22 +355,22 @@ local Theme = {
 		Tilt = 14, -- degrees the face leans back at rest, so the rim shows and it reads as a coin, not an icon
 		Yaw = -16, -- degrees it's turned sideways, the same
 		-- Motion
-		InSeconds = 0.3, -- fading and scaling in, the cards with it...
+		InSeconds = 0.35, -- fading and scaling in, the cards with it...
 		InScale = 0.88, -- ...from this size, with a small overshoot
-		FlipStart = 0.3, -- the flip, end over end round a horizontal axis...
-		FlipEnd = 1.5,
-		Turns = 4, -- ...this many whole turns, plus a half when it lands blue
-		Rise = 1.3, -- studs it rises at the top of the flip
-		BounceEnd = 1.8, -- the landing: two small hops...
-		Bounce = 0.32, -- ...the first this many studs high...
-		Wobble = 7, -- ...and a rocking of this many degrees, both dying away
-		GlowStart = 1.5, -- the winner's card glows in its side colour, swelling...
-		GlowPeak = 1.62,
-		GlowEnd = 1.85, -- ...then settling back
+		FlipStart = 0.35, -- the flip, end over end round a horizontal axis, slowing as it comes down...
+		FlipEnd = 2.9,
+		Turns = 7, -- ...this many whole turns, plus a half when it lands blue
+		Rise = 1.5, -- studs it rises at the top of the flip
+		BounceEnd = 3.6, -- the landing: two small hops...
+		Bounce = 0.4, -- ...the first this many studs high...
+		Wobble = 22, -- ...and a teeter of this many degrees toward the other face, both dying away, so it nearly tips over
+		GlowStart = 3.55, -- the winner's card glows in its side colour, swelling...
+		GlowPeak = 3.7,
+		GlowEnd = 4, -- ...then settling back
 		-- Reduced motion: no flip; the coin shows a neutral cream face, and the winner's face fades in over it, opaque
 		-- over opaque, so the world never shows through the coin
-		ReducedRevealStart = 1.2,
-		ReducedRevealSeconds = 0.15,
+		ReducedRevealStart = 2.4,
+		ReducedRevealSeconds = 0.25,
 		-- The glow: rings of the side colour round the winner's card, never blended toward ink, in kit pixels (they
 		-- scale with the stage), from the card's edge outward. They swell by GlowSwell at GlowPeak and settle back by
 		-- GlowEnd
@@ -381,10 +381,10 @@ local Theme = {
 		},
 		GlowSwell = 0.6,
 		LoserSeconds = 0.15, -- from GlowStart, the other card's header turns dark and its names grey
-		ResultStart = 1.8, -- the result pops in...
-		ResultIn = 0.15,
-		OutSeconds = 0.25, -- ...and the cards, the result and the dim fade out over the end of the flip...
-		CoinOutSeconds = 0.15, -- ...the coin faster, finishing this long before the end, so nothing shows through it
+		ResultStart = 3.75, -- the result pops in, and holds to the end...
+		ResultIn = 0.2,
+		OutSeconds = 0.3, -- ...and the cards, the result and the dim fade out over the end of the flip...
+		CoinOutSeconds = 0.2, -- ...the coin faster, finishing this long before the end, so nothing shows through it
 		CoinOutLead = 0.15,
 		-- The sides' cards, level with the coin either side
 		CardWidth = 300,
