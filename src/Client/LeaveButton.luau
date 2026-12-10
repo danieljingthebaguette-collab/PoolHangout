@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
+local CoinFlip = require(script.Parent.CoinFlip)
 local Ui = require(script.Parent.Ui)
 
 local LeaveButton = {}
@@ -79,11 +80,14 @@ function LeaveButton.build(playerGui: Instance, onAtTable: ((atTable: boolean) -
 			question.Text = if hasTeammate then "Leave? Your teammate plays on alone." else "Leave and lose this game?"
 			ask.Visible = true
 		else
+			CoinFlip.stop()
 			Remotes.LeaveTable:FireServer()
 		end
 	end)
 	yes.Activated:Connect(function()
 		ask.Visible = false
+		-- Off the table: a coin flip still playing for its game goes with it
+		CoinFlip.stop()
 		Remotes.LeaveTable:FireServer()
 	end)
 	no.Activated:Connect(function()

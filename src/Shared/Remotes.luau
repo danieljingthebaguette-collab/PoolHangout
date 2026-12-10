@@ -94,6 +94,11 @@ return {
 	-- for each bar's "+4", and the effects on the table now (Simulate.Effects: lists of frozen ball ids, blocked pocket
 	-- ids and oil spots { x, y } in table space, and blast). No bars: no game is on, so no bars, slots or effects show.
 	ItemsChanged = remote("ItemsChanged"),
+	-- server → clients: (table model, winning side "A" or "B", seats, starts at, seconds), the coin flip before a game's
+	-- break (GAME_SPEC: Starting a game): seats are the players (or Coach's models) in turn order, A1, B1, A2, B2, so odd
+	-- seats are side A, which plays Red, and even ones side B, Blue. The server has already picked the winner, and the
+	-- first turn starts `seconds` after `starts at` (server time)
+	CoinFlip = remote("CoinFlip"),
 	-- server → clients: (table model, starting balls, shot, physics params, effects, serial) to replay, the shot carrying
 	-- the cue ball's starting speed the server worked out, effects being what items change about the shot
 	-- (Simulate.Effects), and serial the table's next message number (Shared/BallSync.luau)

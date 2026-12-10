@@ -18,6 +18,7 @@ local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local AbilitiesPanel = require(script.Parent.AbilitiesPanel)
 local Banner = require(script.Parent.Banner)
+local CoinFlip = require(script.Parent.CoinFlip)
 local Effects = require(script.Parent.Effects)
 local EndScreen = require(script.Parent.EndScreen)
 local Hints = require(script.Parent.Hints)
@@ -52,8 +53,7 @@ local removeTray: (() -> ())? = nil
 local lastShooter: Instance? = nil
 -- This player's seat at that table from the last turn message, for their own item bar at the bottom
 local mySeat: number? = nil
--- What the last turn message said, for the callouts that mark a change: a game on, this player's group, on the 8
-local lastGameOn = false
+-- What the last turn message said, for the callouts that mark a change: this player's group, on the 8
 local lastGroup: string? = nil
 local lastOnEight = false
 
@@ -75,31 +75,19 @@ local SCALED = {
 	"SettingsPage",
 }
 
--- The banner's callouts for this player, from each turn message, marking what changed: before the break "Who
--- breaks?" for everyone at the table, then for players in the game "You're Solids" when their side gets a group, and
--- "Call your pocket" when their turn on the 8 starts
+-- The banner's callouts for this player, from each turn message, marking what changed: for players in the game
+-- "You're Solids" when their side gets a group, and "Call your pocket" when their turn on the 8 starts (who breaks is
+-- the coin flip's)
 local function callouts(
-	model: Model,
 	shooter: Instance?,
 	seats: { Instance | false }?,
 	seat: number?,
 	onEight: boolean,
 	groups: { [string]: string }?,
-	down: { number }?,
 	waiting: boolean
 )
 	-- A game waiting for someone to take a seat is still on
 	local gameOn = seats ~= nil and (shooter ~= nil or waiting)
-	local open = next(groups or {}) == nil
-	if gameOn and shooter and not lastGameOn and open and #(down or {}) == 0 and Banner.atTable(model) then
-		local names = {}
-		for _, other in seats :: { Instance | false } do
-			if other then
-				table.insert(names, Seat.name(other :: any))
-			end
-		end
-		Banner.whoBreaks(names, Seat.name(shooter :: any))
-	end
 	local group = if seat then (groups or {})[if seat % 2 == 1 then "A" else "B"] else nil
 	if group and not lastGroup and gameOn then
 		Banner.show(`You're {GROUP_NAMES[group] or group}`, Theme.Ui.CalloutSeconds)
@@ -108,7 +96,7 @@ local function callouts(
 	if myEight and not lastOnEight then
 		Banner.show("Call your pocket for the 8", Theme.Ui.CalloutSeconds)
 	end
-	lastGameOn, lastGroup, lastOnEight = gameOn, group, myEight
+	lastGroup, lastOnEight = group, myEight
 end
 
 -- The ball parts that are yours on this table: your group's, or the 8 once your group is cleared. None on an open
@@ -203,7 +191,7 @@ function Hud.setTable(tableModel: Model)
 	current = tableModel
 	lastShooter = nil
 	mySeat = nil
-	lastGameOn, lastGroup, lastOnEight = false, nil, false
+	lastGroup, lastOnEight = nil, false
 	ItemSlots.showItems(nil, nil, nil)
 	TopBar.show(nil, nil, nil, nil)
 	TopBar.showItems(nil, nil)
@@ -238,6 +226,7 @@ function Hud.start(tableModel: Model)
 	TopBar.build(gui)
 	TopBar.show(nil, nil, nil, nil)
 	ShotClock.build(gui)
+	CoinFlip.build(playerGui)
 	Hints.build(gui)
 	testModeLabel(gui)
 	gui.Parent = playerGui
@@ -307,6 +296,45 @@ function Hud.start(tableModel: Model)
 			relabel()
 		end)
 	end
+	-- The coin flip before a game's break, for its players and anyone at the table: who's Red, who's Blue, and which side
+	-- breaks. The first turn follows; any turn message for its table, or the game ending, ends it.
+	local coinTable: Model? = nil
+	Remotes.CoinFlip.OnClientEvent:Connect(
+		function(model: Model?, winner: string, seats: { Instance }, startsAt: number, seconds: number)
+			if not model then
+				return
+			end
+			local seat = table.find(seats, player)
+			if not (seat or Banner.atTable(model)) then
+				return
+			end
+			-- Each side's names and, for their headshots, UserIds (0 for Coach, who has none)
+			local red, blue, redIds, blueIds = {}, {}, {}, {}
+			for i, occupant in seats do
+				table.insert(if i % 2 == 1 then red else blue, Seat.name(occupant :: any))
+				table.insert(
+					if i % 2 == 1 then redIds else blueIds,
+					if occupant:IsA("Player") then occupant.UserId else 0
+				)
+			end
+			coinTable = model
+			CoinFlip.play({
+				winner = winner,
+				red = red,
+				blue = blue,
+				redIds = redIds,
+				blueIds = blueIds,
+				mine = if seat then (if seat % 2 == 1 then "A" else "B") else nil,
+				startsAt = startsAt,
+				seconds = seconds,
+				reduced = Settings.get().shotCamera == "reduced",
+			})
+			-- The game is on for its players from here: Leave asks first
+			if seat then
+				LeaveButton.update(true, #seats > 2)
+			end
+		end
+	)
 	Remotes.TurnStarted.OnClientEvent:Connect(
 		function(
 			model: Model?,
@@ -319,6 +347,10 @@ function Hud.start(tableModel: Model)
 			clockEndsAt: number?,
 			waitingUntil: number?
 		)
+			if model and model == coinTable then
+				coinTable = nil
+				CoinFlip.stop()
+			end
 			if model ~= current then
 				return
 			end
@@ -334,7 +366,7 @@ function Hud.start(tableModel: Model)
 				elseif seat then "Opponent's turn"
 				else `{Seat.name(shooter)}'s turn`
 			ShotClock.show(if shooter then clockEndsAt else waitingUntil, whose)
-			callouts(model :: Model, shooter, seats :: any, seat, onEight == true, groups, down, waitingUntil ~= nil)
+			callouts(shooter, seats :: any, seat, onEight == true, groups, waitingUntil ~= nil)
 			-- Your turn starting: your balls pulse once, so you can see which they are
 			mySeat = seat
 			if shooter == player and lastShooter ~= player and seat then

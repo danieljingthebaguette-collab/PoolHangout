@@ -107,13 +107,7 @@ local Theme = {
 		ClockPulseThickness = 4, -- ...this many pixels at the start of each second, thinning and fading
 		ClockTurnHeight = 24, -- whose turn it is, on a dark box under the clock ("Your turn")
 		ClockTurnTextSize = 16,
-		-- Callouts on the banner: "Who breaks?" flicks between the names, every WhoBreaksFlick seconds at first and
-		-- slowing by WhoBreaksSlowing each time, for WhoBreaksSeconds, then shows the breaker for BreakerSeconds
-		WhoBreaksSeconds = 1.2,
-		WhoBreaksFlick = 0.08,
-		WhoBreaksSlowing = 1.25,
-		BreakerSeconds = 1.5,
-		CalloutSeconds = 2.5, -- "You're Solids", "Call your pocket"
+		CalloutSeconds = 2.5, -- callouts on the banner: "You're Solids", "Call your pocket"
 		NiceShotTextSize = 30, -- "Nice shot!" over a pocket: gold with an ink edge...
 		NiceShotEdge = 2,
 		NiceShotWidth = 220,
@@ -315,6 +309,131 @@ local Theme = {
 			BigLetter = 0.03, -- ...then the name typing on, per letter
 			RainbowCycle = 1,
 		},
+	},
+
+	-- The Red v Blue coin flip before the break (CoinFlip): one stage over a dim, a 3D coin built from parts in its own
+	-- ViewportFrame (red face for side A, blue for side B) with each side's card level with it either side, and the
+	-- result card just under it. Sizes are pixels on a 1080-pixel-high screen (scaled to the real one and the UI scale)
+	-- or studs inside the viewport; times are seconds from the flip's start, all inside its length
+	-- (Config.Timers.CoinFlipSeconds, 2.4).
+	Coin = {
+		DesignHeight = 1080,
+		MinScale = 0.5, -- a phone's short screen still gets this much of the 1080 size, if it fits
+		FitShare = 0.94, -- the whole stage stays inside this share of the screen's width and height
+		CenterY = 0.4, -- the coin's resting centre, as a share of the screen's height; the cards sit level with it
+		Dim = Color3.fromRGB(21, 19, 15), -- the kit's ink, over the screen while it plays...
+		DimTransparency = 0.45, -- ...this see-through
+		-- The coin's viewport. Its pixels per stud follow from its height and the camera, so the coin is about
+		-- Diameter * ViewHeight / (2 * CameraDistance * tan(CameraFov / 2)) pixels across: about 294 here
+		ViewWidth = 380,
+		ViewHeight = 460,
+		CameraFov = 30,
+		CameraDistance = 14, -- studs from the coin, straight in front
+		CameraLookY = 0.6, -- studs above the coin's resting centre, leaving room for it to rise
+		Ambient = Color3.fromRGB(96, 84, 78), -- warm, low ambient so the faces shade as it turns...
+		LightColor = Color3.fromRGB(255, 236, 210),
+		LightDirection = Vector3.new(-0.45, -0.75, -0.5), -- ...lit from the upper right, in front
+		-- The coin, in studs: three reads only. A rim (a dark brass side, then on each face an ink ring and a brass ring),
+		-- a coloured face, and an 8-ball emblem (an ink ball, a cream circle, an ink 8 drawn as two loops)
+		Diameter = 4.8,
+		Thickness = 0.46, -- the side's thickness
+		BallDiameter = 2.28,
+		CircleDiameter = 1.22,
+		LoopLower = { Diameter = 0.55, Hole = 0.24, Y = -0.2 }, -- the 8's loops, centred this far from the middle
+		LoopUpper = { Diameter = 0.46, Hole = 0.18, Y = 0.24 },
+		Layer = 0.009, -- each flat layer sits this far over the one under it
+		LayerThickness = 0.02,
+		Ink = Color3.fromRGB(21, 19, 15), -- the kit's ink
+		Rim = Color3.fromRGB(205, 152, 70), -- brass, never the turn's gold
+		EmblemCream = Color3.fromRGB(254, 250, 234), -- the kit's cream
+		-- The edge: the side in dark brass, so tilted it reads as metal; on each face an ink ring at the edge,
+		-- then a brass ring, then the face. Each ring at least about 4 screen pixels at 0.62 scale
+		Side = Color3.fromRGB(107, 74, 30),
+		InkRing = 0.187, -- the ink ring's width on each face
+		BrassRing = 0.3, -- the brass ring's width inside it
+		NeutralFace = Color3.fromRGB(254, 250, 234), -- Reduced motion's starting face: cream, with the same 8 and rim
+		Tilt = 14, -- degrees the face leans back at rest, so the rim shows and it reads as a coin, not an icon
+		Yaw = -16, -- degrees it's turned sideways, the same
+		-- Motion
+		InSeconds = 0.3, -- fading and scaling in, the cards with it...
+		InScale = 0.88, -- ...from this size, with a small overshoot
+		FlipStart = 0.3, -- the flip, end over end round a horizontal axis...
+		FlipEnd = 1.5,
+		Turns = 4, -- ...this many whole turns, plus a half when it lands blue
+		Rise = 1.3, -- studs it rises at the top of the flip
+		BounceEnd = 1.8, -- the landing: two small hops...
+		Bounce = 0.32, -- ...the first this many studs high...
+		Wobble = 7, -- ...and a rocking of this many degrees, both dying away
+		GlowStart = 1.5, -- the winner's card glows in its side colour, swelling...
+		GlowPeak = 1.62,
+		GlowEnd = 1.85, -- ...then settling back
+		-- Reduced motion: no flip; the coin shows a neutral cream face, and the winner's face fades in over it, opaque
+		-- over opaque, so the world never shows through the coin
+		ReducedRevealStart = 1.2,
+		ReducedRevealSeconds = 0.15,
+		-- The glow: rings of the side colour round the winner's card, never blended toward ink, in kit pixels (they
+		-- scale with the stage), from the card's edge outward. They swell by GlowSwell at GlowPeak and settle back by
+		-- GlowEnd
+		GlowBands = {
+			{ Width = 2, Transparency = 0 },
+			{ Width = 4, Transparency = 0.55 },
+			{ Width = 8, Transparency = 0.82 },
+		},
+		GlowSwell = 0.6,
+		LoserSeconds = 0.15, -- from GlowStart, the other card's header turns dark and its names grey
+		ResultStart = 1.8, -- the result pops in...
+		ResultIn = 0.15,
+		OutSeconds = 0.25, -- ...and the cards, the result and the dim fade out over the end of the flip...
+		CoinOutSeconds = 0.15, -- ...the coin faster, finishing this long before the end, so nothing shows through it
+		CoinOutLead = 0.15,
+		-- The sides' cards, level with the coin either side
+		CardWidth = 300,
+		CardHeight = 132,
+		CardGap = 40, -- between a card's inner edge and the coin's edge
+		CardHeader = 40, -- the strip in the side's colour with "RED" or "BLUE" (dark once the other side wins)
+		CardTagTextSize = 26,
+		CardPadding = 14,
+		HeaderText = Color3.fromRGB(255, 254, 237), -- the kit's cream-white, on the side colours and the dark box
+		LoserHeader = Color3.fromRGB(23, 21, 19), -- the kit's dark box
+		LoserName = Color3.fromRGB(128, 123, 111), -- the kit's warm grey
+		-- "YOU": a cream-white key tab half over the top edge of this player's card, at its right
+		YouWidth = 84,
+		YouHeight = 40,
+		YouTextSize = 28,
+		YouInset = 12, -- from the card's right edge
+		YouColor = Color3.fromRGB(255, 254, 237),
+		YouBorder = 2, -- an ink edge round it, so it reads on cream and on the side colour
+		-- Each player's row in the card's body: their headshot (a silhouette for Coach and anyone without one), then
+		-- their name; 2v2 cards stack two smaller rows
+		Avatar = 56,
+		AvatarTwo = 36,
+		RowGap = 6,
+		-- Coach, a bot, or a headshot still loading: an ink head-and-shoulders silhouette on tan, as shares of the square
+		AvatarTan = Color3.fromRGB(194, 146, 123), -- the kit's tan
+		AvatarInk = Color3.fromRGB(21, 19, 15),
+		SilhouetteHead = 0.42, -- the head's width...
+		SilhouetteHeadY = 0.38, -- ...centred this far down
+		SilhouetteBody = 0.8, -- the shoulders' width...
+		SilhouetteBodyTop = 0.64, -- ...their top this far down, running off the bottom
+		NameTextSize = 32,
+		NameTextSizeTwo = 24,
+		-- The result card, just under the coin: a mint tag over a cream card, a strip in the winner's colour along
+		-- its top, "RED BREAKS" or "BLUE BREAKS", and under it "You break!" or "Name breaks" in the side's colour
+		ResultGap = 24, -- between the coin's bottom and the card
+		ResultWidth = 480,
+		ResultHeight = 128,
+		ResultStrip = 8,
+		ResultTextSize = 56,
+		ResultLineTextSize = 38, -- at least 60% of the headline, regular weight
+		TagText = "COIN FLIP",
+		TagHeight = 32,
+		TagPadding = 14, -- each side of its text
+		TagTextSize = 20,
+		TagInset = 18, -- from the card's left edge
+		TagColor = Color3.fromRGB(56, 255, 165), -- the kit's mint...
+		TagBorder = Color3.fromRGB(212, 238, 213), -- ...with its thin pale border
+		TagBorderThickness = 2,
+		TagTextColor = Color3.fromRGB(21, 19, 15),
 	},
 
 	-- How the balls look, in ball radii unless it says otherwise. Each ball is one sphere with its paint in one texture

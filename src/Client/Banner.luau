@@ -1,8 +1,8 @@
 --!strict
 -- The banner: a cream card at the top center, under the top bar, for a message from the server, like a foul and who
--- has ball in hand, or who won and why, and for this screen's own callouts (Banner.show): "You're Solids", "Call your
--- pocket", and before the break "Who breaks?" landing on the breaker's name. It has its own screen, shown in either view, since "Starting..." comes before
--- anyone's in the top-down view. It's for everyone at the table: watching from above, waiting to play, or standing near
+-- has ball in hand, or who won and why, and for this screen's own callouts (Banner.show): "You're Solids" and "Call your
+-- pocket". Who breaks is the coin flip's (CoinFlip). It has its own screen, shown in either view, since "Starting..."
+-- comes before anyone's in the top-down view. It's for everyone at the table: watching from above, waiting to play, or standing near
 -- it.
 
 local Players = game:GetService("Players")
@@ -80,30 +80,6 @@ function Banner.show(message: string, seconds: number)
 	else
 		showBanner(message, seconds)
 	end
-end
-
--- "Who breaks?" flicking between the players' names, slowing down, then landing on the breaker's: "Player2 breaks!"
-function Banner.whoBreaks(names: { string }, breaker: string)
-	if not banner or #names == 0 then
-		return
-	end
-	local look = Theme.Ui
-	showBanner(`Who breaks? {names[1]}`, look.WhoBreaksSeconds + look.BreakerSeconds)
-	local shown = bannersShown
-	task.spawn(function()
-		local waited, gap, i = 0, look.WhoBreaksFlick, 1
-		while waited < look.WhoBreaksSeconds do
-			task.wait(gap)
-			if not banner or bannersShown ~= shown then
-				return
-			end
-			waited += gap
-			gap *= look.WhoBreaksSlowing
-			i = i % #names + 1
-			banner.text.Text = `Who breaks? {names[i]}`
-		end
-		banner.text.Text = `{breaker} breaks!`
-	end)
 end
 
 -- Whether this player is watching a table in the top-down view, from Banner.start

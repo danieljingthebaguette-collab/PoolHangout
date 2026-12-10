@@ -68,9 +68,10 @@ An intense, item-based pool game: 8-ball, 1v1 or 2v2, at tables in a big, warm w
 ## Starting a game
 
 - Balls are racked in a triangle at the foot spot: the 8 in the middle, a solid and a stripe in the back corners, the rest random *(default)*.
-- A random player breaks. The cue ball starts in the middle of the head line and can't be moved: there's no ball in hand on the break, and the server rejects any other spot. The break's full power is 2.5× a normal shot's, about 62.5 studs/s, like 8 Ball Duels.
-- In 2v2 the breaker's side is team A, and turns go A1 → B1 → A2 → B2 with the breaker as A1 *(default)*.
-- As the game starts, everyone at the table sees "Who breaks?" on the banner, flicking between the players' names and slowing down, then landing on the breaker: "Player2 breaks!" (from Crazy 8 Ball's coin flip). It doesn't hold up the break.
+- **Red and Blue:** side A plays Red and side B Blue, for the whole game: in 1v1 one player each, in 2v2 both teammates. The colors only name the sides; groups (solids or stripes) still come from the first legal pot.
+- **The coin flip** picks the side that breaks (decided 2026-12-09, Shubhan): a fair 50/50 drawn by the server as every seat fills and the game starts, and every screen at the table shows it landing on the same face. A 3D coin, one face red and one blue with a brass rim, flips end over end between the two sides' cards ("RED" and "BLUE", with the players' names and "YOU" on your side), lands on the winner's face and says "RED BREAKS" or "BLUE BREAKS". About 2.4 seconds (`Config.Timers.CoinFlipSeconds`); with Reduced motion it reveals the winner without the spinning. It's its own screen over the HUD and never moves the camera. Nobody can shoot, aim or use an ability during it, and the first turn and its shot clock only start once it's over. A rematch is a new game, with a fresh flip; taking over a seat mid-game shows none.
+- The winning side's first seat breaks: A1 for Red, B1 for Blue. Turns then go round the seats from the breaker as usual: A1 → B1 → A2 → B2, or B1 → A2 → B2 → A1 in 2v2.
+- The cue ball starts in the middle of the head line and can't be moved: there's no ball in hand on the break, and the server rejects any other spot. The break's full power is 2.5× a normal shot's, about 62.5 studs/s, like 8 Ball Duels.
 
 ## Taking a shot
 
@@ -245,7 +246,7 @@ Each player has one item bar. At 12 points it gives an item, and leftover points
   - **Best run:** the most balls you sank in one turn
   - **Fouls:** your fouls, timeouts included
 - The end screen opens at once when the game is decided, for its players only, headed with who won and why. The winners' lines are highlighted. It offers Rematch and Back to lobby *(default)*, and stays up 10 seconds *(default)*, counting down. It shows in both views.
-- **Rematch:** if every player at the table presses it before the end screen closes, the table re-racks and the same players are moved to their seats and play again, with a random breaker *(default)*. It's a replay for the same players, not "winner stays on". Each player's screen says who has pressed it, like "Player2 wants a rematch". There's no Rematch once someone has pressed Leave.
+- **Rematch:** if every player at the table presses it before the end screen closes, the table re-racks and the same players are moved to their seats and play again, with a fresh coin flip for the break. It's a replay for the same players, not "winner stays on". Each player's screen says who has pressed it, like "Player2 wants a rematch". There's no Rematch once someone has pressed Leave.
 - **Back to lobby** closes your end screen and rules out the rematch; the others see "Player1 went back to the lobby". Nobody is moved: the room is the lobby.
 - When the end screen closes without a rematch, the balls are re-racked, the prompt opens again and the sign goes back to "0/2 players" or "0/4 players". Joining again starts a new game.
 - Each player's lifetime stats are saved for future levels and ranked mode, but not shown anywhere yet.

@@ -39,6 +39,9 @@ export type Match = {
 	-- the game waits for someone to take that seat (`waiting`).
 	turnSeat: number,
 	shooter: Seat.Seat?,
+	-- While the coin flip that picked the breaker still plays: nobody shoots, aims or uses an item, and no clock runs
+	-- until the first turn starts once it's over
+	intro: boolean,
 	-- Each seat's state (Leaving.State): "in", "left" after Leave, "open" while it waits for a taker, "gone" after
 	-- that. A player who left keeps their place in `seats` until someone takes it, so the sides stay put.
 	states: { [number]: Leaving.State },
@@ -425,6 +428,7 @@ end
 -- rather than a shot the same player keeps: its seat's bar gets TurnPoints. `sameShot` when the shot under way carries
 -- on with someone else (its shooter left): it isn't a new shot, so an item used on it stays used, Blast Ball included.
 function startTurn(match: Match, fresh: boolean, sameShot: boolean?)
+	match.intro = false
 	match.shooter = shooterFor(match, match.turnSeat)
 	if not match.shooter then
 		-- Nobody may play this seat yet: wait for someone to take it (or its wait to end). Its clock stops, and the turn
@@ -746,7 +750,8 @@ local function give(match: Match, player: Player, item: unknown)
 	end
 end
 
--- Racks the table and starts a game, with a random player breaking. `pick(n)` returns a random whole number from 1
+-- Racks the table and starts a game. A coin flip picks the side that breaks (Red is side A, Blue side B), shown to
+-- everyone at the table first; the first turn starts once it's over. `pick(n)` returns a random whole number from 1
 -- to n. `onEnd` is called once a finished game's end screen closes, with whether every player pressed Rematch; it isn't
 -- called for Match.destroy. `hooks` tell TableService when the seats change, a player is off the table, or nobody is
 -- left (the table resets).
@@ -759,7 +764,9 @@ function Match.new(
 ): Match
 	local params = PhysicsTestAccess.params()
 	Balls.rack(tableModel, EightBall.rack(Geometry.build(params.Table), pick))
-	local breaker = pick(#seats)
+	-- The coin: a fair 50/50 on the server, so every screen shows the face it picked
+	local winner: EightBall.Side = TableFlow.coinSide(pick(2))
+	local breaker = TableFlow.coinBreaker(winner)
 	local states: { [number]: Leaving.State } = {}
 	for seat in seats do
 		states[seat] = "in"
@@ -769,7 +776,9 @@ function Match.new(
 		-- Its own list, so a takeover changes this game's seats and nothing else's
 		seats = table.clone(seats),
 		turnSeat = breaker,
-		shooter = seats[breaker],
+		-- Nobody shoots until the first turn starts after the coin flip
+		shooter = nil,
+		intro = true,
 		states = states,
 		windows = {},
 		closesAt = {},
@@ -816,9 +825,16 @@ function Match.new(
 	for _, player in seats do
 		table.insert(names, player.Name)
 	end
-	log(match, `game started: {table.concat(names, ", ")}. {seats[breaker].Name} breaks.`)
-	-- The break is the breaker's first turn
-	startTurn(match, true)
+	log(match, `game started: {table.concat(names, ", ")}. Coin: {winner}, {seats[breaker].Name} breaks.`)
+	-- The coin flip plays on every screen at the table; the break, the breaker's first turn, starts once it's over. A
+	-- game that ended meanwhile (everyone left) never starts a turn, and nothing else can start this one.
+	local seconds = Config.Timers.CoinFlipSeconds
+	Remotes.CoinFlip:FireAllClients(tableModel, winner, table.clone(seats), workspace:GetServerTimeNow(), seconds)
+	task.delay(seconds, function()
+		if match.intro and not match.ended then
+			startTurn(match, true)
+		end
+	end)
 	return match
 end
 
@@ -993,6 +1009,10 @@ end
 
 -- Tells one screen about the game as it stands, for a player who joined the server after it started
 function Match.showTo(match: Match, player: Player)
+	-- During the coin flip there's no turn to show yet: the first one, a moment away, tells every screen
+	if match.intro then
+		return
+	end
 	Remotes.TurnStarted:FireClient(player, turnMessage(match))
 	if not match.ended then
 		sendItems(match, player)

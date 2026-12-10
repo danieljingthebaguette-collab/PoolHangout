@@ -57,6 +57,19 @@ function TableFlow.otherSide(side: EightBall.Side): EightBall.Side
 	return if side == "A" then "B" else "A"
 end
 
+-- The coin flip before the break (GAME_SPEC: Starting a game). Side A plays Red and side B Blue. `roll` is a fair
+-- whole number from 1 to 2 that the server draws: 1 is Red's face, 2 Blue's.
+function TableFlow.coinSide(roll: number): EightBall.Side
+	local side: EightBall.Side = if roll == 1 then "A" else "B"
+	return side
+end
+
+-- The seat that breaks for the side that won the toss: that side's first seat, A1 or B1. Turns then go round the seats
+-- from it in the usual order, so in 2v2 a Blue win runs B1 → A2 → B2 → A1.
+function TableFlow.coinBreaker(side: EightBall.Side): number
+	return if side == "A" then 1 else 2
+end
+
 -- Who shoots for a seat: its own player, or once they've left, their teammate, two seats on
 function TableFlow.shooterSeat(seat: number, left: { [number]: boolean }, count: number): number
 	return if left[seat] then (seat + 1) % count + 1 else seat
