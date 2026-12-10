@@ -17,6 +17,7 @@ local Card = require(script.Parent.Card)
 local Settings = require(script.Parent.Settings)
 local Slider = require(script.Parent.Slider)
 local TopDownView = require(script.Parent.TopDownView)
+local Ui = require(script.Parent.Ui)
 
 local PhysicsTestPanel = {}
 
@@ -124,13 +125,14 @@ function PhysicsTestPanel.start()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
 
-	local toggle = button("Test", 0, function()
+	-- A dark kit button like the gear beside it, so gold stays the turn's alone
+	local toggle = Ui.kitButton("Test", nil, gui)
+	toggle.holder.AnchorPoint = Vector2.new(0, 1)
+	toggle.holder.Position = UDim2.new(0, Theme.Ui.ButtonHeight + 2 * Theme.Ui.Padding, 1, -Theme.Ui.Padding)
+	toggle.holder.Size = UDim2.fromOffset(Theme.Ui.TestButtonWidth, Theme.Ui.ButtonHeight)
+	toggle.button.Activated:Connect(function()
 		card.Visible = not card.Visible
 	end)
-	toggle.AnchorPoint = Vector2.new(0, 1)
-	toggle.Position = UDim2.new(0, Theme.Ui.ButtonHeight + 2 * Theme.Ui.Padding, 1, -Theme.Ui.Padding)
-	toggle.Size = UDim2.fromOffset(Theme.Ui.TestButtonWidth, Theme.Ui.ButtonHeight)
-	toggle.Parent = gui
 
 	button("Rack (R)", 0, function()
 		Remotes.TestRack:FireServer()

@@ -237,8 +237,8 @@ local Theme = {
 	-- Bottom center of the screen, sized for a 1080-pixel-high screen and scaled to the real one (UIScale). At a table
 	-- (AbilitySlots): your 2 ability squares side by side, each with its key on a tab on its bottom edge, an outline
 	-- when empty and the ability's icon on a dark tile when held, your ability bar under them in segments, and above
-	-- them a coral note saying why a target was refused. In the lobby (LobbyButtons): a row of buttons in the same
-	-- spot, each with its key letter on a tag above it. Placeholder looks until the GUI pass.
+	-- them a coral note saying why a target was refused. In the lobby the same spot holds the lobby's buttons (Lobby,
+	-- below). Placeholder looks until the GUI pass.
 	Abilities = {
 		DesignHeight = 1080, -- the screen height these sizes are for
 		BottomMargin = 12, -- from the screen's bottom edge
@@ -261,12 +261,14 @@ local Theme = {
 		RefusalGap = 8, -- the coral note's gap above the squares
 		RefusalHeight = 30,
 		RefusalTextSize = 18,
-		ButtonWidth = 200, -- the lobby's buttons
-		ButtonHeight = 56,
-		ButtonGap = 16,
-		ButtonTextSize = 24,
-		KeyTagSize = 28, -- the key letter's dark tag above each lobby button, half over its top edge
-		KeyTagTextSize = 18,
+	},
+
+	-- The lobby's row of kit buttons, bottom center while you're not at a table (LobbyButtons), sized from Kit.Button
+	-- and scaled to the screen and the UI scale setting
+	Lobby = {
+		BottomMargin = 17, -- from the screen's bottom edge to the buttons, the kit's margin
+		-- A screen at least this far forward (an open panel, the end screen) covers the row: it fades out under one
+		CoverDisplayOrder = 5,
 	},
 
 	-- The UI kit's values, measured from Illegal Soccer on 2026-11-12 (docs/audits/ILLEGAL_SOCCER.md, docs/STYLE.md's
@@ -296,6 +298,8 @@ local Theme = {
 			PastelBlue = ColorSequence.new(Color3.fromRGB(219, 222, 219), Color3.fromRGB(189, 205, 224)),
 			PastelBeige = ColorSequence.new(Color3.fromRGB(231, 221, 209), Color3.fromRGB(225, 208, 193)),
 			PastelLilac = ColorSequence.new(Color3.fromRGB(229, 209, 218), Color3.fromRGB(214, 175, 222)),
+			-- Ours, not measured: a fourth for the lobby's fourth button, a soft sage clear of the mint main action
+			PastelSage = ColorSequence.new(Color3.fromRGB(223, 228, 214), Color3.fromRGB(196, 214, 190)),
 			-- Only a full ability bar, scrolling sideways
 			Rainbow = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromRGB(243, 92, 232)),
@@ -315,6 +319,10 @@ local Theme = {
 		Controls = { Height = 42, Pitch = 52, KeyBox = 29, TextSize = 21, Padding = 10, KeyInset = 5, Divider = 19 },
 		MainButton = { Height = 83, Width = 234, TextSize = 45 },
 		Button = { Height = 58, Width = 202, Gap = 13, TextSize = 29, KeyTag = 26, KeyTagTextSize = 18 },
+		-- Every kit button's states (Ui.kitButton): the hover glow (HoverGlow wide) as cream rings fading outward, each
+		-- ring's transparency from the button out; a press darkens the fill to this share of its color; a key press
+		-- shows the press this long
+		ButtonStates = { GlowRings = { 0.55, 0.75, 0.9 }, PressShade = 0.82, KeyPressSeconds = 0.12 },
 		Tooltip = { Height = 28, TextSize = 19, Pointer = 9 },
 		Badge = { Height = 34, Square = 15 },
 		Slot = { Size = 85, Gap = 12, Tab = 28, Dash = 6, DashGap = 4 },

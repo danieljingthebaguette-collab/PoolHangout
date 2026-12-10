@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Card = require(script.Parent.Card)
 
 local Ui = {}
 
@@ -37,6 +38,134 @@ function Ui.accentButton(text: string, color: Color3, parent: Instance): TextBut
 	button.Parent = parent
 	Ui.roundCorners(button)
 	return button
+end
+
+export type KitButton = {
+	-- Size and place this; the button fills it, and the hover glow spreads outside it
+	holder: Frame,
+	button: TextButton,
+	-- Shows the press for a moment, for a key that does what a click does
+	flash: () -> (),
+}
+
+-- A fill's colors shaded toward black, for the pressed state
+local function shade(colors: ColorSequence, share: number): ColorSequence
+	local points = {}
+	for _, point in colors.Keypoints do
+		table.insert(points, ColorSequenceKeypoint.new(point.Time, point.Value:Lerp(Color3.new(0, 0, 0), 1 - share)))
+	end
+	return ColorSequence.new(points)
+end
+
+-- A button on the UI kit (docs/STYLE.md: Button): square corners and a cream border. With `pastel`, a second-rank
+-- button: that soft top-to-bottom gradient with ink text and the faint dot texture; without, a quiet dark one with
+-- cream-white text. Hover adds a soft cream glow round it at once; a press darkens its fill.
+function Ui.kitButton(text: string, pastel: ColorSequence?, parent: Instance): KitButton
+	local kit = Theme.Kit
+	local states = kit.ButtonStates
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+	-- The glow: cream rings round the button, made first so they draw under it, each fainter than the one inside it
+	local rings: { Frame } = {}
+	local width = kit.HoverGlow / #states.GlowRings
+	for i, transparency in states.GlowRings do
+		local ring = Instance.new("Frame")
+		ring.Name = "Glow"
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Position = UDim2.fromScale(0.5, 0.5)
+		ring.Size = UDim2.new(1, 2 * width * i, 1, 2 * width * i)
+		ring.BackgroundColor3 = kit.Colors.Cream
+		ring.BackgroundTransparency = transparency
+		ring.BorderSizePixel = 0
+		ring.Visible = false
+		ring.Parent = holder
+		table.insert(rings, ring)
+	end
+	-- Each ring draws inside the last one too, so a lower ring is drawn first and the inner ones build up
+	for i, ring in rings do
+		ring.ZIndex = 1 + #rings - i
+	end
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.fromScale(1, 1)
+	button.BorderSizePixel = 0
+	button.AutoButtonColor = false
+	button.FontFace = Theme.Font
+	button.TextSize = Theme.TextSize
+	button.Text = text
+	button.ZIndex = #rings + 1
+	button.Parent = holder
+	local border = Instance.new("UIStroke")
+	border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	border.Color = kit.Colors.Cream
+	border.Thickness = kit.Border
+	border.Parent = button
+	local fill: UIGradient? = nil
+	local pressedFill: ColorSequence? = nil
+	if pastel then
+		button.BackgroundColor3 = Color3.new(1, 1, 1)
+		button.TextColor3 = kit.Colors.Ink
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = pastel
+		gradient.Rotation = 90
+		gradient.Parent = button
+		fill = gradient
+		pressedFill = shade(pastel, states.PressShade)
+		Card.dots(button, Theme.Colors.KitBracket)
+	else
+		button.BackgroundColor3 = kit.Colors.Dark
+		button.TextColor3 = kit.Colors.CreamWhite
+	end
+
+	local flashing = false
+	local function show()
+		local state = button.GuiState
+		local pressed = flashing or state == Enum.GuiState.Press
+		local hovered = pressed or state == Enum.GuiState.Hover
+		for _, ring in rings do
+			ring.Visible = hovered
+		end
+		if fill and pastel and pressedFill then
+			fill.Color = if pressed then pressedFill else pastel
+		else
+			local dark = kit.Colors.Dark
+			button.BackgroundColor3 = if pressed then dark:Lerp(Color3.new(0, 0, 0), 1 - states.PressShade) else dark
+		end
+	end
+	button:GetPropertyChangedSignal("GuiState"):Connect(show)
+	local flashes = 0
+	return {
+		holder = holder,
+		button = button,
+		flash = function()
+			flashes += 1
+			local mine = flashes
+			flashing = true
+			show()
+			task.delay(states.KeyPressSeconds, function()
+				if flashes == mine then
+					flashing = false
+					show()
+				end
+			end)
+		end,
+	}
+end
+
+-- A kit key tab (docs/STYLE.md: Key tab): a cream-white square with the key in ink, centred half over the top edge
+-- of `parent`
+function Ui.keyTab(key: string, parent: GuiObject, size: number, textSize: number): TextLabel
+	local tab = Ui.label(key, parent)
+	tab.AnchorPoint = Vector2.new(0.5, 0.5)
+	tab.Position = UDim2.fromScale(0.5, 0)
+	tab.Size = UDim2.fromOffset(size, size)
+	tab.TextSize = textSize
+	tab.BackgroundTransparency = 0
+	tab.BackgroundColor3 = Theme.Kit.Colors.CreamWhite
+	tab.TextColor3 = Theme.Kit.Colors.Ink
+	tab.BorderSizePixel = 0
+	tab.ZIndex = 10
+	return tab
 end
 
 -- A small ball for the tray and the cards, drawn like the table's balls (docs/STYLE.md: Balls): a solid in its color,

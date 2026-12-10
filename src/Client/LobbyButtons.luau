@@ -1,13 +1,16 @@
 --!strict
 -- The lobby's row of buttons, bottom center of the screen while this player isn't at a table (where their ability
 -- squares sit at one): Abilities (Z), which opens the Abilities panel, Invite (X), which opens Roblox's
--- invite-friends prompt, Shop (C), the mock shop, and Settings (V), the settings page. Each has its key letter on a dark tag above it. A centered row, so Shop and Inventory can join
--- it after launch. Sized for a 1080-pixel-high screen and scaled to the real one.
+-- invite-friends prompt, Shop (C), the mock shop, and Settings (V), the settings page. Pastel kit buttons, each with
+-- its key on a cream tab half over its top edge (docs/STYLE.md: Lobby buttons). A centered row, so Inventory can join
+-- it after launch. Sized for a 1080-pixel-high screen and scaled to the real one. It fades out under an open panel or
+-- the end screen.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SocialService = game:GetService("SocialService")
+local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local AbilitiesPanel = require(script.Parent.AbilitiesPanel)
@@ -20,7 +23,8 @@ local LobbyButtons = {}
 
 local ACTION = "LobbyButtons"
 
-local look = Theme.Abilities
+local kit = Theme.Kit
+local size = kit.Button
 local gui: ScreenGui? = nil
 
 -- Roblox's invite-friends prompt, if this player can send invites. Asking can wait or fail; then nothing opens.
@@ -34,35 +38,88 @@ local function invite()
 	end)
 end
 
--- Each button, in order: its words, its key and what it does
-local BUTTONS = {
-	{ text = "Abilities", key = Enum.KeyCode.Z, press = AbilitiesPanel.toggle },
-	{ text = "Invite", key = Enum.KeyCode.X, press = invite },
-	{ text = "Shop", key = Enum.KeyCode.C, press = ShopPanel.toggle },
-	{ text = "Settings", key = Enum.KeyCode.V, press = SettingsPanel.toggle },
+-- Each button, in order: its words, its key, its pastel and what it does
+type Entry = {
+	text: string,
+	key: Enum.KeyCode,
+	pastel: ColorSequence,
+	press: () -> (),
+	flash: (() -> ())?,
+}
+local BUTTONS: { Entry } = {
+	{ text = "Abilities", key = Enum.KeyCode.Z, pastel = kit.Colors.PastelLilac, press = AbilitiesPanel.toggle },
+	{ text = "Invite", key = Enum.KeyCode.X, pastel = kit.Colors.PastelBlue, press = invite },
+	{ text = "Shop", key = Enum.KeyCode.C, pastel = kit.Colors.PastelBeige, press = ShopPanel.toggle },
+	{ text = "Settings", key = Enum.KeyCode.V, pastel = kit.Colors.PastelSage, press = SettingsPanel.toggle },
 }
 
-local function button(parent: Frame, order: number, text: string, key: Enum.KeyCode, press: () -> ())
-	local holder = Instance.new("Frame")
-	holder.LayoutOrder = order
-	holder.Size = UDim2.fromOffset(look.ButtonWidth, look.ButtonHeight)
-	holder.BackgroundTransparency = 1
-	holder.Parent = parent
-	local main = Ui.accentButton(text, Theme.Colors.Button, holder)
-	main.Size = UDim2.fromScale(1, 1)
-	main.TextSize = look.ButtonTextSize
-	main.Activated:Connect(press)
-	-- The key letter on a dark tag, half over the button's top edge
-	local tag = Ui.label(key.Name, holder)
-	tag.AnchorPoint = Vector2.new(0.5, 0.5)
-	tag.Position = UDim2.fromScale(0.5, 0)
-	tag.Size = UDim2.fromOffset(look.KeyTagSize, look.KeyTagSize)
-	tag.TextSize = look.KeyTagTextSize
-	tag.BackgroundTransparency = 0
-	tag.BackgroundColor3 = Theme.Colors.Dark
-	tag.TextColor3 = Theme.Colors.DarkText
-	tag.ZIndex = 2
-	Ui.roundCorners(tag)
+local function button(parent: Instance, order: number, entry: Entry)
+	local made = Ui.kitButton(entry.text, entry.pastel, parent)
+	made.holder.LayoutOrder = order
+	made.holder.Size = UDim2.fromOffset(size.Width, size.Height)
+	made.button.TextSize = size.TextSize
+	made.button.Activated:Connect(entry.press)
+	Ui.keyTab(entry.key.Name, made.holder, size.KeyTag, size.KeyTagTextSize)
+	entry.flash = made.flash
+end
+
+-- Fades the row out while any screen in front of the HUD (an open panel, the end screen) shows something, and back
+-- in when none does
+local function watchCovers(playerGui: Instance, group: CanvasGroup)
+	local covers: { ScreenGui } = {}
+	local covered = false
+	local tween: Tween? = nil
+	local function refresh()
+		local now = false
+		for _, screen in covers do
+			if screen.Enabled then
+				for _, child in screen:GetChildren() do
+					if child:IsA("GuiObject") and child.Visible then
+						now = true
+					end
+				end
+			end
+		end
+		if now == covered then
+			return
+		end
+		covered = now
+		if tween then
+			tween:Cancel()
+		end
+		group.Visible = true
+		local seconds = if now then kit.Times.PanelIn else kit.Times.PanelOut
+		local fade = TweenService:Create(group, TweenInfo.new(seconds), { GroupTransparency = if now then 1 else 0 })
+		fade.Completed:Connect(function(state: Enum.PlaybackState)
+			if state == Enum.PlaybackState.Completed and covered then
+				group.Visible = false
+			end
+		end)
+		tween = fade
+		fade:Play()
+	end
+	local function watchChild(child: Instance)
+		if child:IsA("GuiObject") then
+			child:GetPropertyChangedSignal("Visible"):Connect(refresh)
+		end
+		refresh()
+	end
+	local function watch(screen: Instance)
+		if not screen:IsA("ScreenGui") or screen.DisplayOrder < Theme.Lobby.CoverDisplayOrder then
+			return
+		end
+		table.insert(covers, screen)
+		screen.ChildAdded:Connect(watchChild)
+		screen.ChildRemoved:Connect(refresh)
+		screen:GetPropertyChangedSignal("Enabled"):Connect(refresh)
+		for _, child in screen:GetChildren() do
+			watchChild(child)
+		end
+	end
+	playerGui.ChildAdded:Connect(watch)
+	for _, screen in playerGui:GetChildren() do
+		watch(screen)
+	end
 end
 
 function LobbyButtons.build(playerGui: Instance)
@@ -70,33 +127,48 @@ function LobbyButtons.build(playerGui: Instance)
 	screen.Name = "LobbyButtons"
 	screen.ResetOnSpawn = false
 	screen.IgnoreGuiInset = true
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screen.Enabled = false
-	local row = Instance.new("Frame")
-	row.AnchorPoint = Vector2.new(0.5, 1)
-	row.Position = UDim2.new(0.5, 0, 1, -look.BottomMargin)
-	row.Size = UDim2.fromOffset(0, look.ButtonHeight)
-	row.AutomaticSize = Enum.AutomaticSize.X
-	row.BackgroundTransparency = 1
-	row.Parent = screen
+	-- One group, so the row fades as one; padded so the key tabs and the hover glow fit inside it, and its bottom
+	-- padding is the row's margin from the screen's edge
+	local side = kit.HoverGlow
+	local top = size.KeyTag / 2 + kit.HoverGlow
+	local bottom = math.max(Theme.Lobby.BottomMargin, kit.HoverGlow)
+	local group = Instance.new("CanvasGroup")
+	group.AnchorPoint = Vector2.new(0.5, 1)
+	group.Position = UDim2.fromScale(0.5, 1)
+	group.Size = UDim2.fromOffset(
+		#BUTTONS * size.Width + (#BUTTONS - 1) * size.Gap + 2 * side,
+		size.Height + top + bottom
+	)
+	group.BackgroundTransparency = 1
+	group.Parent = screen
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, side)
+	padding.PaddingRight = padding.PaddingLeft
+	padding.PaddingTop = UDim.new(0, top)
+	padding.PaddingBottom = UDim.new(0, bottom)
+	padding.Parent = group
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, look.ButtonGap)
-	layout.Parent = row
+	layout.Padding = UDim.new(0, size.Gap)
+	layout.Parent = group
 	local scale = Instance.new("UIScale")
-	scale.Parent = row
+	scale.Parent = group
 	local function fit()
-		scale.Scale = screen.AbsoluteSize.Y / look.DesignHeight * UiScale.get()
+		scale.Scale = screen.AbsoluteSize.Y / kit.DesignHeight * UiScale.get()
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	UiScale.onChanged(fit)
 	for i, entry in BUTTONS do
-		button(row, i, entry.text, entry.key, entry.press)
+		button(group, i, entry)
 	end
 	screen.Parent = playerGui
 	fit()
 	gui = screen
+	watchCovers(playerGui, group)
 end
 
 -- Shows the row, and its keys work, only while this player isn't at a table
@@ -114,6 +186,9 @@ function LobbyButtons.setAtTable(atTable: boolean)
 			if state == Enum.UserInputState.Begin then
 				for _, entry in BUTTONS do
 					if entry.key == input.KeyCode then
+						if entry.flash then
+							entry.flash()
+						end
 						entry.press()
 					end
 				end

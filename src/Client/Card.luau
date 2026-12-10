@@ -32,7 +32,7 @@ end
 -- A faint grid of dots, drawn as text so it needs no image: a line of ". " in a monospaced font wraps into even
 -- columns. A period, because RobotoMono has no "·" and the narrow fallback packs the dots together. The text runs
 -- past the card's bottom, and the card cuts it off.
-local function dots(frame: GuiObject, color: Color3)
+function Card.dots(frame: GuiObject, color: Color3)
 	local texture = Instance.new("TextLabel")
 	texture.Name = "Dots"
 	texture.Size = UDim2.fromScale(1, 1)
@@ -70,7 +70,7 @@ function Card.style(frame: GuiObject, dark: boolean?, kit: boolean?)
 	local ink = if dark then Theme.Colors.DarkText else Theme.Colors.Text
 	brackets(frame, if kit then Theme.Colors.KitBracket else ink)
 	if not dark then
-		dots(frame, if kit then Theme.Colors.KitBracket else ink)
+		Card.dots(frame, if kit then Theme.Colors.KitBracket else ink)
 	end
 end
 

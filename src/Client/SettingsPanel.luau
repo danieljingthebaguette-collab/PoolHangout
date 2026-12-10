@@ -136,18 +136,13 @@ end
 
 -- Builds the gear on `gui`, the top-down view's own screen, and the page on its own screen
 function SettingsPanel.build(gui: ScreenGui, playerGui: Instance)
-	local gear = Instance.new("TextButton")
-	gear.AnchorPoint = Vector2.new(0, 1)
-	gear.Position = UDim2.new(0, Theme.Ui.Padding, 1, -Theme.Ui.Padding)
-	gear.Size = UDim2.fromOffset(Theme.Ui.ButtonHeight, Theme.Ui.ButtonHeight)
-	gear.BackgroundColor3 = Theme.Colors.Button
-	gear.FontFace = Theme.Font
-	gear.TextSize = Theme.Ui.LargeTextSize
-	gear.TextColor3 = Theme.Colors.Text
-	gear.Text = "⚙"
-	gear.Parent = gui
-	Ui.roundCorners(gear)
-	gear.Activated:Connect(SettingsPanel.toggle)
+	-- A dark kit button, so gold stays the turn's alone
+	local gear = Ui.kitButton("⚙", nil, gui)
+	gear.holder.AnchorPoint = Vector2.new(0, 1)
+	gear.holder.Position = UDim2.new(0, Theme.Ui.Padding, 1, -Theme.Ui.Padding)
+	gear.holder.Size = UDim2.fromOffset(Theme.Ui.ButtonHeight, Theme.Ui.ButtonHeight)
+	gear.button.TextSize = Theme.Ui.LargeTextSize
+	gear.button.Activated:Connect(SettingsPanel.toggle)
 
 	local made = Panel.new(playerGui, "SettingsPage", "Settings", Theme.Ui.SettingsWidth)
 	local list = made.content
