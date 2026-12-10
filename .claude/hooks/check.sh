@@ -36,9 +36,23 @@ defs=".luau-lsp/globalTypes-$version.d.luau"
 [ -f "$defs" ] || curl -fsSL --create-dirs -o "$defs" \
 	"https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/$version/scripts/globalTypes.d.luau"
 [ -s "$defs" ] || fail "check.sh: no Roblox type definitions for luau-lsp $version (offline?): the type check didn't run, so this isn't a pass."
-out=$(lune run tools/Sourcemap 2>&1 && luau-lsp analyze --sourcemap sourcemap.json --definitions "@roblox=$defs" src 2>&1) ||
+# Lune can be installed but unable to run (Windows Smart App Control blocks the unsigned lune.exe on this PC since
+# 2026-12-09). Then the sourcemap comes from tools/Sourcemap.sh, and the tests have to run in Studio instead
+# (tools/StudioTests.sh), so this run checks lint and types only and is never remembered as a full pass.
+lune_runs=1
+lune --version >/dev/null 2>&1 || lune_runs=0
+if [ $lune_runs = 1 ]; then
+	out=$(lune run tools/Sourcemap 2>&1) || fail "$(printf 'lune run tools/Sourcemap failed:\n%s' "$out")"
+else
+	out=$(bash tools/Sourcemap.sh 2>&1) || fail "$(printf 'tools/Sourcemap.sh failed:\n%s' "$out")"
+fi
+out=$(luau-lsp analyze --sourcemap sourcemap.json --definitions "@roblox=$defs" src 2>&1) ||
 	fail "$(printf 'luau-lsp type check failed:\n%s' "$(grep -v '^\[' <<<"$out" | awk '!seen[$0]++')")"
 
+if [ $lune_runs = 0 ]; then
+	printf '%s\n' "check.sh: lint and types pass; Lune can't run here, so the tests did not run. Run them in Studio (bash tools/StudioTests.sh) before saying they pass." >&2
+	exit 0
+fi
 out=$(lune run tests/run 2>&1) || fail "$(printf 'lune run tests/run failed:\n%s' "$out")"
 # Only a full pass is remembered, so a failed or partial check runs again next time
 echo "$now" >"$stamp"
