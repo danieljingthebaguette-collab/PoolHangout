@@ -154,7 +154,8 @@ local Theme = {
 		AimLineThickness = 3, -- pixels, for the aim indicator's lines and circle: the heaviest line on the felt
 		AimDotSize = 6, -- pixels, the dot at the aim circle's center
 		AimOutline = 1, -- pixels of dark edge round the aim indicator's lines, circle and dot, so they read on any ball
-		AimFaintTransparency = 0.6, -- the aim indicator while aiming or about to cancel; solid while locked
+		AimFaintTransparency = 0.3, -- the aim indicator's cream fill while aiming or about to cancel (its ink edge stays solid); solid while locked
+		PlaceRingTransparency = 0.6, -- the faint ring round a cue ball being placed (ball in hand)
 		PocketRingThickness = 3, -- pixels, the ring round the pocket called for the 8
 		BlastRingThickness = 3, -- pixels, the ring showing Blast Ball's reach round the ball the cue ball will hit
 		PickRingThickness = 3, -- pixels, the ring showing what a click would pick while an item waits for its target
@@ -323,6 +324,7 @@ local Theme = {
 	-- the sunk-ball tray in a small window.
 	Controls = {
 		Height = 34, -- a row's cream label (kit: 42)...
+		Width = 200, -- every row the same width, so the column has one straight left edge (kit: about 230 at 1080p)
 		Gap = 8, -- ...one every Height + Gap (kit: every 52)
 		KeyBox = 24, -- the black key box's height, and its narrowest width (kit: 29)
 		KeyInset = 5, -- between the key box and the label's edges
@@ -334,7 +336,7 @@ local Theme = {
 		Key = Color3.fromRGB(23, 21, 19), -- the kit's dark box...
 		KeyText = Color3.fromRGB(255, 254, 237), -- ...with cream-white text
 		-- While its key or mouse button is held, the key box inverts: cream-white with ink text and an ink edge
-		KeyEdge = 1,
+		KeyEdge = 2, -- thick enough that a pressed box keeps its shape on the cream label
 		-- A row you can't use right now (the spin selector holds the mouse): its cream label about 30% opaque, so the
 		-- world shows through; its text and key box stay solid
 		DimTransparency = 0.7,

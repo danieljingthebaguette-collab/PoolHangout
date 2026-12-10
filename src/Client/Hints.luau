@@ -79,8 +79,7 @@ local function hintRow(name: string, key: string, order: number): Row
 	label.BackgroundColor3 = C.Label
 	label.BackgroundTransparency = if dimmed then C.DimTransparency else 0
 	label.BorderSizePixel = 0
-	label.Size = UDim2.fromOffset(0, C.Height)
-	label.AutomaticSize = Enum.AutomaticSize.X
+	label.Size = UDim2.fromOffset(C.Width, C.Height)
 	label.LayoutOrder = order
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -92,8 +91,16 @@ local function hintRow(name: string, key: string, order: number): Row
 	padding.PaddingLeft = UDim.new(0, C.Padding)
 	padding.PaddingRight = UDim.new(0, C.KeyInset)
 	padding.Parent = label
+	-- The name takes the room the key box leaves, left-aligned, so every row lines up on the left and its key box
+	-- sits at its right end
 	local nameText = text(name, C.TextSize, C.Text, label)
 	nameText.LayoutOrder = 1
+	nameText.AutomaticSize = Enum.AutomaticSize.None
+	nameText.TextXAlignment = Enum.TextXAlignment.Left
+	nameText.TextTruncate = Enum.TextTruncate.AtEnd
+	local grow = Instance.new("UIFlexItem")
+	grow.FlexMode = Enum.UIFlexMode.Fill
+	grow.Parent = nameText
 	local box = Instance.new("Frame")
 	box.LayoutOrder = 2
 	box.BorderSizePixel = 0
@@ -123,7 +130,9 @@ end
 local function columnFrame(parent: Instance): Frame
 	local list = Instance.new("Frame")
 	list.AnchorPoint = Vector2.new(1, 1)
-	list.Position = UDim2.new(1, -Theme.Ui.Padding, 1, -Theme.Ui.Padding)
+	-- Its right edge lines up with the sunk-ball tray's, above it
+	local right = (Theme.Ui.TrayReserve - Theme.Ui.TrayWidth) / 2
+	list.Position = UDim2.new(1, -right, 1, -Theme.Ui.Padding)
 	list.AutomaticSize = Enum.AutomaticSize.XY
 	list.BackgroundTransparency = 1
 	list.Parent = parent

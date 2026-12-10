@@ -58,15 +58,13 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	indicatorGui.Name = "AimIndicator"
 	indicatorGui.ResetOnSpawn = false
 	indicatorGui.IgnoreGuiInset = true -- so the camera's viewport points place it directly
-	-- Every part gets a thin dark edge, so the lines read over white and yellow balls. The edges fade with the
-	-- indicator, so it keeps them all.
-	local outlines: { UIStroke } = {}
+	-- Every part gets a thin dark edge, so the lines read over white and yellow balls. The edges stay solid while the
+	-- cream fades (fade), so the line keeps its shape.
 	local function outline(item: GuiObject, thickness: number): UIStroke
 		local stroke = Instance.new("UIStroke")
 		stroke.Color = Theme.Colors.AimOutline
 		stroke.Thickness = thickness
 		stroke.Parent = item
-		table.insert(outlines, stroke)
 		return stroke
 	end
 	local function indicatorLine(color: Color3): Frame
@@ -127,7 +125,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	local placeRingStroke = Instance.new("UIStroke")
 	placeRingStroke.Color = Theme.Colors.AimLine
 	placeRingStroke.Thickness = Theme.Ui.AimLineThickness
-	placeRingStroke.Transparency = Theme.Ui.AimFaintTransparency
+	placeRingStroke.Transparency = Theme.Ui.PlaceRingTransparency
 	placeRingStroke.Parent = placeRing
 	-- A gold ring round the pocket called for the 8
 	local pocketRing = Instance.new("Frame")
@@ -186,9 +184,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 			part.BackgroundTransparency = transparency
 		end
 		ghostOutline.Transparency = transparency
-		for _, stroke in outlines do
-			stroke.Transparency = transparency
-		end
+		-- The ink edges stay solid in both states, so the line keeps its shape and only its cream fill fades
 	end
 
 	local function showLine(line: Frame, fromX: number, fromY: number, toX: number, toY: number)
