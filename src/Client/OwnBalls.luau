@@ -10,8 +10,6 @@ local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Effects = require(script.Parent.Effects)
 
--- Canvas pixels a ball radius, so the line stays sharp from any view
-local PIXELS = 50
 -- A ball whose center is lower than this many radii above the felt is dropping into a pocket
 local SINKING = 0.99
 
@@ -50,7 +48,8 @@ local function add(felt: BasePart, ball: BasePart)
 	part.Material = Enum.Material.SmoothPlastic
 	part.Color = Theme.Colors.OwnRing
 	part.Size = Vector3.new(inside, 0.001, inside)
-	local stroke = Effects.ringOn(part, PIXELS / r, look.OwnRingThickness * PIXELS, look.OwnRingTransparency)
+	local pixels = look.OwnRingPixels
+	local stroke = Effects.ringOn(part, pixels / r, look.OwnRingThickness * pixels, look.OwnRingTransparency)
 	local function follow()
 		local x, y = TableSpace.toTable(felt, ball.Position)
 		part.CFrame = TableSpace.toWorld(felt, x, y, look.OwnRingHeight * r)

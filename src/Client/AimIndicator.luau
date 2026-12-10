@@ -169,9 +169,9 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	local pickRingStroke = Instance.new("UIStroke")
 	pickRingStroke.Thickness = Theme.Ui.PickRingThickness
 	pickRingStroke.Parent = pickRing
-	-- "Wrong ball" in words just under the circle, so the warning doesn't rest on color alone
+	-- "Wrong ball" in words beside the circle, so the warning doesn't rest on color alone
 	local wrongTag = Instance.new("TextLabel")
-	wrongTag.AnchorPoint = Vector2.new(0.5, 0)
+	wrongTag.AnchorPoint = Vector2.new(0.5, 0.5)
 	wrongTag.AutomaticSize = Enum.AutomaticSize.X
 	wrongTag.Size = UDim2.fromOffset(0, Theme.Ui.WrongTagHeight)
 	wrongTag.BackgroundColor3 = Theme.Kit.Colors.Dark
@@ -220,11 +220,11 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 		-- The ink edges stay solid in both states, so the line keeps its shape and only its cream fill fades
 	end
 
-	local function showLine(line: Frame, fromX: number, fromY: number, toX: number, toY: number)
+	local function showLine(line: Frame, fromX: number, fromY: number, toX: number, toY: number, thickness: number?)
 		local from, to = toScreen(fromX, fromY), toScreen(toX, toY)
 		local middle, along = (from + to) / 2, to - from
 		line.Position = UDim2.fromOffset(middle.X, middle.Y)
-		line.Size = UDim2.fromOffset(along.Magnitude, Theme.Ui.AimLineThickness)
+		line.Size = UDim2.fromOffset(along.Magnitude, thickness or Theme.Ui.AimLineThickness)
 		line.Rotation = math.deg(math.atan2(along.Y, along.X))
 		line.Visible = true
 	end
@@ -254,7 +254,8 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 		wrongTag.Visible = false
 		if Config.Aim.ShowAimLine then
 			-- The line runs to the circle's center, which the dot marks
-			showLine(pathLine, cueX, cueY, contact.x, contact.y)
+			local thickness = if warn then Theme.Ui.AimWrongThickness else Theme.Ui.AimLineThickness
+			showLine(pathLine, cueX, cueY, contact.x, contact.y, thickness)
 			local middle = toScreen(contact.x, contact.y)
 			local diameter = 2 * (toScreen(contact.x + radius, contact.y) - middle).Magnitude
 			ghost.Position = UDim2.fromOffset(middle.X, middle.Y)
@@ -267,8 +268,22 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 			dot.Position = ghost.Position
 			dot.Visible = true
 			if warn then
-				wrongTag.Position = UDim2.fromOffset(middle.X, middle.Y + diameter / 2 + Theme.Ui.WrongTagGap)
+				-- Beside the circle, square to the aim line on the side toward the screen's top, so it's never over the
+				-- cue ball, the cue or the line, which all run along the aim
+				local along = middle - toScreen(cueX, cueY)
+				local across = if along.Magnitude > 0 then Vector2.new(along.Y, -along.X).Unit else Vector2.new(0, -1)
+				if across.Y > 0 then
+					across = -across
+				end
 				wrongTag.Visible = true
+				local size = wrongTag.AbsoluteSize
+				-- Far enough out that the tag's nearest edge, whichever way it's tilted, clears the circle by the gap
+				local reach = diameter / 2
+					+ Theme.Ui.WrongTagGap
+					+ math.abs(across.X) * size.X / 2
+					+ math.abs(across.Y) * size.Y / 2
+				local at = middle + across * reach
+				wrongTag.Position = UDim2.fromOffset(at.X, at.Y)
 			end
 		end
 		local hit = contact.hit

@@ -13,6 +13,7 @@
 -- turns, only pans and zooms smoothly; it stays inside the lodge's walls, holds a moment on the result, then eases back
 -- above. Display only.
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -93,16 +94,36 @@ local glide = true
 
 -- The lodge's roof, beams and lanterns (Workspace.Lodge.Overhead, tools/BuildArena.luau) sit below the top-down
 -- camera, so they hide on this screen while any table's view is on, until its ease back out ends. Their lights still
--- shine, and the hidden roof still casts its shade, so the room's light doesn't change between views.
+-- shine, but a hidden roof casts no shade (found 2026-12-10): the sun and the open sky's ambient flooded in and washed
+-- the felt and the floor out. So while it's hidden, this screen's Lighting stands in for the roof's shade
+-- (Theme.RoofShade): no sun, and the sky's ambient the same as the room's, so the room looks lit as it does with
+-- the roof on. Lighting changes made on a client stay on that screen.
 local overheadViews: { [number]: boolean? } = {}
 local overheadAdded: RBXScriptConnection? = nil
+-- The place's sun and sky ambient while the shade stands in, to put back
+local daylight: { brightness: number, outdoorAmbient: Color3 }? = nil
 local function hideOverheadPart(item: Instance)
 	if item:IsA("BasePart") then
 		item.LocalTransparencyModifier = if next(overheadViews) then 1 else 0
 	end
 end
+local function setRoofShade(on: boolean)
+	if on and not daylight then
+		daylight = { brightness = Lighting.Brightness, outdoorAmbient = Lighting.OutdoorAmbient }
+		Lighting.Brightness = Theme.RoofShade.SunBrightness
+		Lighting.OutdoorAmbient = Lighting.Ambient
+	elseif not on and daylight then
+		Lighting.Brightness = daylight.brightness
+		Lighting.OutdoorAmbient = daylight.outdoorAmbient
+		daylight = nil
+	end
+end
 local function setOverheadHidden(view: number, hidden: boolean)
 	overheadViews[view] = if hidden then true else nil
+	-- Only with the lodge's roof there to stand in for, so an empty test place keeps its daylight
+	local hasRoof = workspace:FindFirstChild("Lodge") ~= nil
+		and (workspace :: any).Lodge:FindFirstChild("Overhead") ~= nil
+	setRoofShade(hasRoof and next(overheadViews) ~= nil)
 	local lodge = workspace:FindFirstChild("Lodge")
 	local overhead = lodge and lodge:FindFirstChild("Overhead")
 	if not overhead then
