@@ -241,13 +241,32 @@ local Config = {
 		FloorTop = 0.1,
 		StanceRoom = 4, -- studs a shooter can stand past a table's rails, behind a ball at the end rail
 		Walkway = 6, -- clear studs between the outermost tables' reach and the walls
-		WallHeight = 16, -- open ceiling until the top-down camera's clearance is measured
+		-- The walls, up to the roof's eaves. The top-down camera sits 52+ studs above the felt, far above any roof, so
+		-- the roof, beams and lanterns (Lodge.Overhead) hide on your own screen while the view is on (TopDownView)
+		WallHeight = 16,
 		WallThickness = 1,
+		RoofRise = 9, -- studs the roof's ridge, over the aisle, stands above the walls' tops
+		RafterSpacing = 4, -- studs between the exposed rafters, along the room
+		WainscotHeight = 4, -- the darker panelling along the bottom of every wall, up to its rail
+		WindowWidth = 8,
+		WindowSill = 5, -- studs above the floor: a window's bottom and top
+		WindowHead = 12,
+		DoorHeight = 10, -- the entrance's opening, under its lintel
+		-- Studs from a wall that props beside the tables may reach into the walkway, so it stays at least
+		-- Walkway − WallPropDepth wide
+		WallPropDepth = 2.2,
+		-- The lantern over each table: one PointLight just below its lanterns, 8.7 studs over the felt, so the felt's
+		-- middle is the brightest thing in the room and the light falls off towards the rails. (A SpotLight drew nothing
+		-- in Studio's captures on 2026-12-10, so it's a PointLight.)
+		LanternBrightness = 2.2,
+		LanternRange = 13,
 		SpawnDepth = 24, -- the entrance and spawn area at the west end, before the tables
 		EntranceWidth = 12, -- the openings into the spawn area and on into the tables, both on the aisle
 		DividerHeight = 3, -- the low wall between the spawn area and the tables
 		AisleWidth = 6, -- the runner along the central aisle
-		LampHeight = 7, -- studs above the felt's top: the lamps over the tables
+		-- Studs above the felt's top: the bottoms of the lanterns over the tables, high enough that a player's normal
+		-- camera beside a table (about 10 studs up) passes under them (was 7)
+		LampHeight = 9.5,
 	},
 
 	Timers = {

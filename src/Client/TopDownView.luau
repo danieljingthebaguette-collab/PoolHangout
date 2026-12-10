@@ -91,12 +91,42 @@ type Normal = { cameraType: Enum.CameraType, look: Vector3, distance: number, fi
 -- The "Camera glide" setting: on, every change of view eases over Config.Camera.EaseSeconds; off, it cuts
 local glide = true
 
+-- The lodge's roof, beams and lanterns (Workspace.Lodge.Overhead, tools/BuildArena.luau) sit below the top-down
+-- camera, so they hide on this screen while any table's view is on, until its ease back out ends. Their lights still
+-- shine, and the hidden roof still casts its shade, so the room's light doesn't change between views.
+local overheadViews: { [number]: boolean? } = {}
+local overheadAdded: RBXScriptConnection? = nil
+local function hideOverheadPart(item: Instance)
+	if item:IsA("BasePart") then
+		item.LocalTransparencyModifier = if next(overheadViews) then 1 else 0
+	end
+end
+local function setOverheadHidden(view: number, hidden: boolean)
+	overheadViews[view] = if hidden then true else nil
+	local lodge = workspace:FindFirstChild("Lodge")
+	local overhead = lodge and lodge:FindFirstChild("Overhead")
+	if not overhead then
+		return
+	end
+	for _, item in overhead:GetDescendants() do
+		hideOverheadPart(item)
+	end
+	-- Parts that stream in while it's hidden hide too
+	if next(overheadViews) and not overheadAdded then
+		overheadAdded = overhead.DescendantAdded:Connect(hideOverheadPart)
+	elseif not next(overheadViews) and overheadAdded then
+		overheadAdded:Disconnect()
+		overheadAdded = nil
+	end
+end
+
 function TopDownView.setGlide(on: boolean)
 	glide = on
 end
 
 function TopDownView.new(tableModel: Model, felt: BasePart): View
 	views += 1
+	local viewId = views
 	-- Moves the camera each frame just after Roblox's camera, before anything that places itself from the camera
 	-- (the aim indicator, the balls' ink edges), so they all use this frame's camera
 	local bindName = `TopDownViewCamera{views}`
@@ -659,6 +689,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			}
 		end
 		camera.CameraType = Enum.CameraType.Scriptable
+		setOverheadHidden(viewId, true)
 		easeTo(framing)
 	end
 
@@ -678,6 +709,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		local function finish()
 			leaving = nil
 			camera.CameraType = state.cameraType
+			setOverheadHidden(viewId, false)
 		end
 		if instant then
 			easing = nil

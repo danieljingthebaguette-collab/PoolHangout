@@ -45,7 +45,7 @@ Warm golden light, soft shadows, warm color grading, a light haze and gentle blo
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| Technology | Future | Soft shadows, and lantern light later. Set it by hand in Properties; scripts can't |
+| Technology | Future | Soft shadows and the lanterns' light. Set it by hand in Properties; scripts can't |
 | ClockTime, GeographicLatitude | 16, 30 | A late-afternoon sun: low enough to be golden, high enough that shadows stay short |
 | Brightness, ExposureCompensation | 2.4, 0.1 | |
 | Ambient, OutdoorAmbient | (96, 74, 58), (150, 120, 92) | Shade stays warm, never grey |
@@ -67,6 +67,8 @@ Warm golden light, soft shadows, warm color grading, a light haze and gentle blo
 ## Setting
 
 One cozy lodge room: timber beams, plank floors, plants, and lanterns that throw warm pools of light over each table. Mostly warm reds, oranges and browns, some green from the plants, and the pool felt as the strongest color in the middle of each table.
+
+How it's lit (built 2026-12-10, `docs/MODELS.md` has the parts): the roof shades the room, so the Lighting values above give a warm, dim shade inside, and the light comes from the lanterns, one PointLight over each table, brightest on the felt's middle and falling off towards the rails. Warm amber window panes glow with daylight, and the fireplace and the counter's two pendants add small warm pools in the spawn area. 9 lights in all, only the 6 lanterns casting shadows. Neon only as tiny accents: the lanterns' panes, the pendants' bulbs and the fire's flame. A SpotLight drew nothing in Studio on 2026-12-10, so the lanterns use PointLights. In the top-down view the roof, beams and lanterns hide on your screen, but their light and shade stay, so the table looks the same lit either way.
 
 ## Balls
 
