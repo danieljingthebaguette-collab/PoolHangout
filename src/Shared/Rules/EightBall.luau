@@ -185,6 +185,29 @@ function EightBall.groupCleared(groups: Groups, side: Side, balls: { Ball }): bo
 	return true
 end
 
+-- Whether ball `id` is a legal first ball for the cue ball to hit, for a side playing `group` (nil on an open table),
+-- `onEight` once that group is cleared: any ball on the break; the 8 alone once on the 8; then the side's own group;
+-- on an open table any ball but the 8. The cue ball is never one. resolveShot's wrong-ball foul uses it, and so does
+-- the aim line's warning, so the two always agree. It says nothing about the shot's other fouls.
+function EightBall.legalFirstBall(group: string?, onEight: boolean, isBreak: boolean, id: number): boolean
+	if id == 0 then
+		return false
+	elseif isBreak then
+		return true
+	end
+	local idGroup = EightBall.groupOf(id)
+	return if onEight then id == 8 elseif group then idGroup == group else idGroup ~= nil
+end
+
+-- Whether ball `id` is one this side is trying to sink: its group's, or the 8 once that's cleared. None on an open
+-- table, where nothing is anyone's yet, and never the cue ball.
+function EightBall.isYours(group: string?, onEight: boolean, id: number): boolean
+	if onEight then
+		return id == 8
+	end
+	return group ~= nil and EightBall.groupOf(id) == group
+end
+
 -- Where the 8 comes back after dropping on the break: the foot spot, or with a ball in the way, the nearest clear
 -- spot behind it on the line down the table's middle, toward the foot rail. With no room there, the nearest in front.
 function EightBall.spotEight(balls: { Ball }, tableParams: Geometry.TableParams): (number, number)
@@ -241,8 +264,7 @@ function EightBall.resolveShot(groups: Groups, side: Side, facts: ShotFacts): Ou
 	local group = groups[side]
 	local onEight = EightBall.groupCleared(groups, side, facts.balls)
 	local first = facts.firstHit
-	local firstGroup = if first then EightBall.groupOf(first) else nil
-	local legalFirst = if onEight then first == 8 elseif group then firstGroup == group else firstGroup ~= nil
+	local legalFirst = first ~= nil and EightBall.legalFirstBall(group, onEight, false, first)
 	local foul: Foul? = if scratched
 		then "scratch"
 		elseif first == nil then "nothingHit"

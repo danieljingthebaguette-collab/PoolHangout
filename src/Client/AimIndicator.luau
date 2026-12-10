@@ -43,12 +43,22 @@ export type Indicator = {
 -- line only comes in once the view is back above
 local screens: { [ScreenGui]: boolean } = {}
 local paused = false
+-- On your own turn, whether a ball is a legal first ball for you (Hud sets it from EightBall.legalFirstBall); nil
+-- otherwise, so a watcher's screen and the physics test mode never warn
+local firstBallRule: ((id: number) -> boolean)? = nil
 
 function AimIndicator.setPaused(on: boolean)
 	paused = on
 	for gui in screens do
 		gui.Enabled = not on
 	end
+end
+
+-- While it's your turn: the rule the aim line warns with when the cue ball would first hit a ball that isn't legal.
+-- Only the first contact the indicator already predicts counts; a first contact with a rail, a lid or nothing leaves
+-- the line as it is. Nil turns the warning off.
+function AimIndicator.setFirstBallRule(rule: ((id: number) -> boolean)?)
+	firstBallRule = rule
 end
 
 -- Builds the indicator's screen, hidden. `ballParts` are the table's balls by id.
@@ -159,6 +169,24 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	local pickRingStroke = Instance.new("UIStroke")
 	pickRingStroke.Thickness = Theme.Ui.PickRingThickness
 	pickRingStroke.Parent = pickRing
+	-- "Wrong ball" in words just under the circle, so the warning doesn't rest on color alone
+	local wrongTag = Instance.new("TextLabel")
+	wrongTag.AnchorPoint = Vector2.new(0.5, 0)
+	wrongTag.AutomaticSize = Enum.AutomaticSize.X
+	wrongTag.Size = UDim2.fromOffset(0, Theme.Ui.WrongTagHeight)
+	wrongTag.BackgroundColor3 = Theme.Kit.Colors.Dark
+	wrongTag.BorderSizePixel = 0
+	wrongTag.FontFace = Theme.Font
+	wrongTag.TextSize = Theme.Ui.WrongTagTextSize
+	wrongTag.TextColor3 = Theme.Colors.AimWrong
+	wrongTag.Text = "Wrong ball"
+	wrongTag.Visible = false
+	wrongTag.ZIndex = ABOVE
+	wrongTag.Parent = indicatorGui
+	local tagPadding = Instance.new("UIPadding")
+	tagPadding.PaddingLeft = UDim.new(0, Theme.Ui.WrongTagPadding)
+	tagPadding.PaddingRight = UDim.new(0, Theme.Ui.WrongTagPadding)
+	tagPadding.Parent = wrongTag
 	indicatorGui.Enabled = not paused
 	screens[indicatorGui] = true
 	indicatorGui.Parent = playerGui
@@ -169,7 +197,12 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 		return Vector2.new(point.X, point.Y)
 	end
 
+	-- How far the line has eased toward the warning red, 0 to 1, and when it was last drawn
+	local wrong, lastDraw = 0, 0
+
 	local function hide()
+		wrongTag.Visible = false
+		wrong = 0
 		placeRing.Visible = false
 		pocketRing.Visible = false
 		blastRing.Visible = false
@@ -208,6 +241,17 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 		local layout = Geometry.build(params.Table)
 		local contact =
 			Preview.firstContact(balls, math.cos(aim), math.sin(aim), params.Table, layout, params.Physics, effects)
+		-- On your turn, a first ball that isn't legal turns the line, circle and dot red, easing so it doesn't flicker
+		-- as the aim sweeps across balls. Guidance only: the shot still goes, and the server still decides the foul.
+		local warn = firstBallRule ~= nil and contact.ball ~= nil and not firstBallRule(contact.ball)
+		local now = os.clock()
+		local step = (now - lastDraw) / Theme.Ui.AimWrongSeconds
+		lastDraw = now
+		local target = if warn then 1 else 0
+		wrong = if step > 1 then target else wrong + math.clamp(target - wrong, -step, step)
+		local color = Theme.Colors.AimLine:Lerp(Theme.Colors.AimWrong, wrong)
+		pathLine.BackgroundColor3, dot.BackgroundColor3, ghostOutline.Color = color, color, color
+		wrongTag.Visible = false
 		if Config.Aim.ShowAimLine then
 			-- The line runs to the circle's center, which the dot marks
 			showLine(pathLine, cueX, cueY, contact.x, contact.y)
@@ -222,6 +266,10 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 			ghostEdge.Visible = true
 			dot.Position = ghost.Position
 			dot.Visible = true
+			if warn then
+				wrongTag.Position = UDim2.fromOffset(middle.X, middle.Y + diameter / 2 + Theme.Ui.WrongTagGap)
+				wrongTag.Visible = true
+			end
 		end
 		local hit = contact.hit
 		if not (contact.ball and hit) then

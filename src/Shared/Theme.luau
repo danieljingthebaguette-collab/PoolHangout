@@ -77,6 +77,10 @@ local Theme = {
 		TargetLine = Color3.fromRGB(255, 214, 60), -- the aim indicator's yellow line from the hit ball
 		AimOutline = Color3.fromRGB(21, 19, 15), -- the kit's ink: the thin edge round every part of the aim indicator
 		CalledPocket = ACCENT, -- the ring round the pocket called for the 8
+		-- The aim line, its circle and dot when the cue ball would first hit a ball that isn't legal for you (the shooter's
+		-- screen only): a muted side red, so it warns without glaring; the "Wrong ball" tag under the circle says it in words
+		AimWrong = Color3.fromRGB(226, 66, 84),
+		OwnRing = Color3.fromRGB(120, 226, 150), -- the thin soft-green ring on the felt under each of your balls
 		TurnGlow = ACCENT, -- the glow round the top bar card whose turn it is, and the ring round its shooter's avatar
 		SunkBall = Color3.fromRGB(176, 166, 152), -- a sunk ball on a top bar card, greyed out on the cream
 		BallMark = BALL_CREAM, -- the cream of the cue ball, a stripe round its band, and the number circles
@@ -203,6 +207,11 @@ local Theme = {
 		AimOutline = 1, -- pixels of dark edge round the aim indicator's lines, circle and dot, so they read on any ball
 		AimFaintTransparency = 0.3, -- the aim indicator's cream fill while aiming or about to cancel (its ink edge stays solid); solid while locked
 		PlaceRingTransparency = 0.6, -- the faint ring round a cue ball being placed (ball in hand)
+		AimWrongSeconds = 0.12, -- the aim line eases between cream and AimWrong this fast as the aim moves
+		WrongTagTextSize = 14, -- the small dark "Wrong ball" tag just under the aim circle...
+		WrongTagHeight = 20,
+		WrongTagPadding = 6, -- ...its margin each side of the words...
+		WrongTagGap = 6, -- ...and the gap between the circle's edge and its top
 		PocketRingThickness = 3, -- pixels, the ring round the pocket called for the 8
 		BlastRingThickness = 3, -- pixels, the ring showing Blast Ball's reach round the ball the cue ball will hit
 		PickRingThickness = 3, -- pixels, the ring showing what a click would pick while an item waits for its target
@@ -618,6 +627,13 @@ local Theme = {
 		PopHeight = 1.8, -- just over the corner plates, so they never cover it
 		PopTransparency = 0.1, -- at the start; it fades to nothing
 		PopSeconds = 0.25,
+		-- Your balls for the whole game, once your side has a group (then the 8 once it's cleared): a thin flat ring on the
+		-- felt round each, in soft green (a frozen ball's ring is icy blue and tints the ball too), with no light on it.
+		-- Your screen only
+		OwnRingDiameter = 3.1, -- across its outer edge, in ball radii: a clear band round the ball from above
+		OwnRingThickness = 0.38, -- its line (0.2 was too faint to find from the top-down view)
+		OwnRingHeight = 0.08, -- just over the felt and the ball's shadow, under the turn-start ring
+		OwnRingTransparency = 0.1,
 		-- Your balls when your turn starts: a flat ring on the felt round each, that grows and fades out once. It
 		-- follows its ball if you shoot before it's done and goes when the ball drops; the balls keep their own colors
 		PulseSeconds = 2,

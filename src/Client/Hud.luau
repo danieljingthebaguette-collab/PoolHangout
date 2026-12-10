@@ -16,7 +16,9 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local EightBall = require(ReplicatedStorage.Shared.Rules.EightBall)
 local AbilitiesPanel = require(script.Parent.AbilitiesPanel)
+local AimIndicator = require(script.Parent.AimIndicator)
 local Banner = require(script.Parent.Banner)
 local CoinFlip = require(script.Parent.CoinFlip)
 local Effects = require(script.Parent.Effects)
@@ -27,6 +29,7 @@ local ItemSlots = require(script.Parent.ItemSlots)
 local LobbyButtons = require(script.Parent.LobbyButtons)
 local LeaveButton = require(script.Parent.LeaveButton)
 local NiceShot = require(script.Parent.NiceShot)
+local OwnBalls = require(script.Parent.OwnBalls)
 local PowerMeter = require(script.Parent.PowerMeter)
 local Settings = require(script.Parent.Settings)
 local SettingsPanel = require(script.Parent.SettingsPanel)
@@ -105,17 +108,59 @@ local function yourBalls(tableModel: Model, group: string?, onEight: boolean): {
 	local folder = tableModel:FindFirstChild("Balls")
 	local parts: { BasePart } = {}
 	for id = 1, 15 do
-		local yours = if onEight
-			then id == 8
-			elseif group == "solids" then id < 8
-			elseif group == "stripes" then id > 8
-			else false
+		local yours = EightBall.isYours(group, onEight, id)
 		local part = if yours and folder then folder:FindFirstChild(`Ball{id}`) else nil
 		if part and part:IsA("BasePart") and part.Transparency ~= 1 then
 			table.insert(parts, part)
 		end
 	end
 	return parts
+end
+
+-- From each turn message at your table: green rings under your side's balls (your group's, then the 8 once it's
+-- cleared) while the game is on, and on your own turn the aim line's wrong-ball warning. Both use EightBall's rules,
+-- the same the server fouls with. Watchers, an ended game and an open table get no rings; only the shooter warns.
+local function ownership(
+	tableModel: Model,
+	shooter: Player?,
+	seat: number?,
+	onEight: boolean,
+	groups: { [string]: string }?,
+	down: { number }?,
+	waiting: boolean
+)
+	local side = if seat then (if seat % 2 == 1 then "A" else "B") else nil
+	local group = if side and groups then groups[side] else nil
+	local playing = side ~= nil and (shooter ~= nil or waiting)
+	-- On the 8: the turn message says so for the shooter; for the rest of your side, once your group is all down
+	local sunk: { [number]: boolean } = {}
+	for _, id in (down or {}) :: { number } do
+		sunk[id] = true
+	end
+	local cleared = group ~= nil
+	for id = 1, 15 do
+		if cleared and EightBall.groupOf(id) == group and not sunk[id] then
+			cleared = false
+		end
+	end
+	local mineOnEight = if shooter == Players.LocalPlayer then onEight else cleared
+	if playing then
+		local ids: { [number]: boolean } = {}
+		for id = 1, 15 do
+			if not sunk[id] and EightBall.isYours(group, mineOnEight, id) then
+				ids[id] = true
+			end
+		end
+		OwnBalls.show(tableModel, ids)
+	else
+		OwnBalls.clear()
+	end
+	AimIndicator.setFirstBallRule(if playing and shooter == Players.LocalPlayer
+		then function(id: number): boolean
+			local isBreak = tableModel:GetAttribute("BreakNext") == true
+			return EightBall.legalFirstBall(group, mineOnEight, isBreak, id)
+		end
+		else nil)
 end
 
 -- Shows the HUD while you're in the top-down view. In the normal view it would sit where phones put the thumbstick.
@@ -192,6 +237,8 @@ function Hud.setTable(tableModel: Model)
 	lastShooter = nil
 	mySeat = nil
 	lastGroup, lastOnEight = nil, false
+	OwnBalls.clear()
+	AimIndicator.setFirstBallRule(nil)
 	ItemSlots.showItems(nil, nil, nil)
 	TopBar.show(nil, nil, nil, nil)
 	TopBar.showItems(nil, nil)
@@ -378,6 +425,7 @@ function Hud.start(tableModel: Model)
 				Effects.pulse(yourBalls(model :: Model, (groups or {})[side], onEight == true))
 			end
 			lastShooter = shooter
+			ownership(model :: Model, shooter, seat, onEight == true, groups, down, waitingUntil ~= nil)
 			-- In a game still being played, and in 2v2 with a teammate still in: seats alternate sides, and a teammate
 			-- who left shows as this player
 			local teammate = false
