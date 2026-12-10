@@ -32,14 +32,14 @@ end
 -- A faint grid of dots, drawn as text so it needs no image: a line of ". " in a monospaced font wraps into even
 -- columns. A period, because RobotoMono has no "·" and the narrow fallback packs the dots together. The text runs
 -- past the card's bottom, and the card cuts it off.
-local function dots(frame: GuiObject)
+local function dots(frame: GuiObject, color: Color3)
 	local texture = Instance.new("TextLabel")
 	texture.Name = "Dots"
 	texture.Size = UDim2.fromScale(1, 1)
 	texture.BackgroundTransparency = 1
 	texture.Font = Enum.Font.RobotoMono
 	texture.TextSize = Theme.Ui.DotSize
-	texture.TextColor3 = Theme.Colors.Text
+	texture.TextColor3 = color
 	texture.TextTransparency = Theme.Ui.DotTransparency
 	texture.TextWrapped = true
 	texture.TextXAlignment = Enum.TextXAlignment.Left
@@ -57,16 +57,20 @@ local function dots(frame: GuiObject)
 end
 
 -- Dresses `frame` as a card: cream with dark brackets and dots, or with `dark`, a dark box with cream brackets.
+-- With `kit`, the UI kit's look (docs/STYLE.md): square corners, and tan brackets and dots on either.
 -- The brackets and dots are its children, so put any layout in a child frame instead.
-function Card.style(frame: GuiObject, dark: boolean?)
+function Card.style(frame: GuiObject, dark: boolean?, kit: boolean?)
 	frame.BackgroundColor3 = if dark then Theme.Colors.Dark else Theme.Colors.Panel
 	frame.BorderSizePixel = 0
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, Theme.Ui.Corner)
-	corner.Parent = frame
-	brackets(frame, if dark then Theme.Colors.DarkText else Theme.Colors.Text)
+	if not kit then
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, Theme.Ui.Corner)
+		corner.Parent = frame
+	end
+	local ink = if dark then Theme.Colors.DarkText else Theme.Colors.Text
+	brackets(frame, if kit then Theme.Colors.KitBracket else ink)
 	if not dark then
-		dots(frame)
+		dots(frame, if kit then Theme.Colors.KitBracket else ink)
 	end
 end
 

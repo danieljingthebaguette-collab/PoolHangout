@@ -36,6 +36,15 @@ local function showLeave()
 	end
 end
 
+-- A leaving button on the kit: side red, square corners, cream-white text
+local function kitLeave(button: TextButton)
+	button.TextColor3 = Theme.Colors.LeaveText
+	local corner = button:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner:Destroy()
+	end
+end
+
 -- Builds the button and its question. `onAtTable`, if given, hears whether this player is at a table (when the button
 -- shows), once now and again each time it changes.
 function LeaveButton.build(playerGui: Instance, onAtTable: ((atTable: boolean) -> ())?)
@@ -46,6 +55,7 @@ function LeaveButton.build(playerGui: Instance, onAtTable: ((atTable: boolean) -
 	gui.IgnoreGuiInset = true -- in the top bar's row, clear of the tray under it
 	gui.DisplayOrder = 4 -- the question covers the rest of the HUD
 	local button = Ui.accentButton("Leave", Theme.Colors.LeaveButton, gui)
+	kitLeave(button)
 	button.AnchorPoint = Vector2.new(1, 0)
 	button.Position = UDim2.new(1, -Theme.Ui.Padding, 0, Theme.Ui.Padding)
 	button.Size = UDim2.fromOffset(Theme.Ui.LeaveButtonWidth, Theme.Ui.ButtonHeight)
@@ -65,6 +75,7 @@ function LeaveButton.build(playerGui: Instance, onAtTable: ((atTable: boolean) -
 	question.Size = UDim2.new(1, 0, 0, Theme.Ui.ButtonHeight)
 	question.TextSize = Theme.Ui.LargeTextSize
 	local yes = Ui.accentButton("Yes", Theme.Colors.LeaveButton, ask)
+	kitLeave(yes)
 	yes.AnchorPoint = Vector2.new(1, 1)
 	yes.Position = UDim2.new(0.5, -Theme.Ui.Padding / 2, 1, -Theme.Ui.Padding)
 	yes.Size = UDim2.fromOffset(Theme.Ui.LeaveButtonWidth, Theme.Ui.ButtonHeight)

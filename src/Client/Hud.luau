@@ -399,10 +399,10 @@ function Hud.start(tableModel: Model)
 		end
 	end)
 
-	-- The clock stops when the shot goes
+	-- The clock stops when the shot goes, and its box stays with the seconds hidden while the balls roll
 	Remotes.ShotStarted.OnClientEvent:Connect(function(model: Model?)
 		if model == current then
-			ShotClock.show(nil)
+			ShotClock.rolling()
 		end
 	end)
 

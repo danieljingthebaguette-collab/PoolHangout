@@ -29,9 +29,11 @@ type SideCard = {
 	card: Frame,
 	outline: UIStroke,
 	avatars: { ImageLabel },
+	figures: { { Frame } },
 	rings: { UIStroke },
 	strips: { Strip },
 	text: Frame,
+	square: Frame,
 	names: TextLabel,
 	row: Frame,
 	group: TextLabel,
@@ -136,7 +138,6 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 	halo.BorderSizePixel = 0
 	halo.ZIndex = 0
 	halo.Visible = false
-	Ui.roundCorners(halo, UDim.new(0, Theme.Ui.Corner + reach))
 	halo.Parent = gui
 
 	local card = Instance.new("Frame")
@@ -145,7 +146,7 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 	card.Size = UDim2.fromOffset(Theme.Ui.CardWidth, Theme.Ui.CardHeight)
 	card.Active = true -- pressing it doesn't start a shot
 	card.Visible = false
-	Card.style(card)
+	Card.style(card, false, true)
 	card.Parent = gui
 	local outline = Instance.new("UIStroke")
 	outline.Color = Theme.Colors.TurnGlow
@@ -156,7 +157,7 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 	-- Two avatars side by side from the edge by the gap, for 2v2. The shooter's gets a gold ring. Each has its item
 	-- strip under the card.
 	local size = avatarSize()
-	local avatars, rings, strips = {}, {}, {}
+	local avatars, figures, rings, strips = {}, {}, {}, {}
 	for i = 1, 2 do
 		local fromEdge = inward * (Theme.Ui.Padding + (i - 1) * (size + Theme.Ui.Padding / 2))
 		strips[i] = itemStrip(gui, anchorX, x + fromEdge)
@@ -164,10 +165,12 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 		avatar.AnchorPoint = Vector2.new(anchorX, 0.5)
 		avatar.Position = UDim2.new(anchorX, fromEdge, 0.5, 0)
 		avatar.Size = UDim2.fromOffset(size, size)
-		avatar.BackgroundColor3 = Theme.Colors.Dark
+		avatar.BackgroundColor3 = Theme.Colors.AvatarBack
+		avatar.BorderSizePixel = 0
 		avatar.Visible = false
 		avatar.Parent = card
-		Ui.roundCorners(avatar)
+		-- Coach, a bot, has no headshot: a head and shoulders shows instead, and while a player's loads
+		figures[i] = Ui.silhouette(avatar, Theme.Colors.AvatarFigure)
 		local ring = Instance.new("UIStroke")
 		ring.Color = Theme.Colors.TurnGlow
 		ring.Thickness = Theme.Ui.TurnGlow
@@ -186,8 +189,21 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 	stack.VerticalAlignment = Enum.VerticalAlignment.Center
 	stack.SortOrder = Enum.SortOrder.LayoutOrder
 	stack.Parent = text
-	local names = Ui.label("", text)
-	names.Size = UDim2.new(1, 0, 0, Theme.Ui.LargeTextSize)
+	-- The names, with the side's red or blue square on the avatars' side of them
+	local nameRow = Instance.new("Frame")
+	nameRow.Size = UDim2.new(1, 0, 0, Theme.Ui.LargeTextSize)
+	nameRow.BackgroundTransparency = 1
+	nameRow.Parent = text
+	local squareSize = Theme.Ui.SideSquare
+	local square = Instance.new("Frame")
+	square.AnchorPoint = Vector2.new(if left then 1 else 0, 0.5)
+	square.Position = UDim2.fromScale(if left then 1 else 0, 0.5)
+	square.Size = UDim2.fromOffset(squareSize, squareSize)
+	square.BorderSizePixel = 0
+	square.Visible = false
+	square.Parent = nameRow
+	local names = Ui.label("", nameRow)
+	names.Size = UDim2.fromScale(1, 1)
 	names.TextXAlignment = align
 	names.TextTruncate = Enum.TextTruncate.AtEnd
 	names.TextSize = Theme.Ui.LargeTextSize
@@ -216,9 +232,11 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 		card = card,
 		outline = outline,
 		avatars = avatars,
+		figures = figures,
 		rings = rings,
 		strips = strips,
 		text = text,
+		square = square,
 		names = names,
 		row = row,
 		group = group,
@@ -226,17 +244,24 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 end
 
 -- Puts a player's picture on an avatar. Asking Roblox for it can wait or fail; the card works without it.
-local function showAvatar(avatar: ImageLabel, userId: number?)
+local function showAvatar(avatar: ImageLabel, figure: { Frame }, userId: number?)
+	local function showFigure()
+		for _, shape in figure do
+			shape.Visible = avatar.Image == ""
+		end
+	end
 	if shownUsers[avatar] == userId then
 		return
 	elseif not userId then
 		-- Coach, the bot, has no avatar picture
 		shownUsers[avatar] = nil
 		avatar.Image = ""
+		showFigure()
 		return
 	end
 	shownUsers[avatar] = userId
 	avatar.Image = thumbnails[userId] or ""
+	showFigure()
 	if thumbnails[userId] then
 		return
 	end
@@ -252,6 +277,7 @@ local function showAvatar(avatar: ImageLabel, userId: number?)
 			thumbnails[userId] = image
 			if shownUsers[avatar] == userId then
 				avatar.Image = image
+				showFigure()
 			end
 		end
 	end)
@@ -265,9 +291,18 @@ local function showSide(
 	players: { Seat.Seat },
 	shooter: Seat.Seat?,
 	group: string?,
-	down: { [number]: boolean }?
+	down: { [number]: boolean }?,
+	sideColor: Color3?
 )
 	side.card.Visible = #players > 0
+	side.square.Visible = sideColor ~= nil
+	if sideColor then
+		side.square.BackgroundColor3 = sideColor
+	end
+	-- The names make room for the square
+	local room = if sideColor then Theme.Ui.SideSquare + Theme.Ui.Padding / 2 else 0
+	side.names.Position = UDim2.fromOffset(if side.left then 0 else room, 0)
+	side.names.Size = UDim2.new(1, -room, 1, 0)
 	local turn = shooter ~= nil and table.find(players, shooter) ~= nil
 	side.halo.Visible = side.card.Visible and turn
 	side.outline.Enabled = turn
@@ -278,7 +313,7 @@ local function showSide(
 		side.rings[i].Enabled = player ~= nil and shooter ~= nil and player == shooter
 		if player then
 			table.insert(names, Seat.name(player))
-			showAvatar(avatar, Seat.userId(player))
+			showAvatar(avatar, side.figures[i], Seat.userId(player))
 		end
 	end
 	side.names.Text = table.concat(names, " · ")
@@ -312,8 +347,7 @@ local function showSide(
 	for i, id in ids do
 		local icon = Ui.ballIcon(id)
 		icon.Size = UDim2.fromOffset(Theme.Ui.CardBallSize, Theme.Ui.CardBallSize)
-		icon.LayoutOrder = i;
-		(icon:FindFirstChildOfClass("UIStroke") :: UIStroke).Color = Theme.Colors.Text
+		icon.LayoutOrder = i
 		if down[id] then
 			icon.BackgroundColor3 = Theme.Colors.SunkBall
 			local band = icon:FindFirstChildOfClass("UIGradient")
@@ -407,8 +441,12 @@ function TopBar.show(
 	for _, id in (downIds or {}) :: { number } do
 		down[id] = true
 	end
-	showSide(sideCards[1], sides[mine], shooter, (groups or {})[mine], down)
-	showSide(sideCards[2], sides[theirs], shooter, (groups or {})[theirs], down)
+	-- Side A plays Red and side B Blue (GAME_SPEC: Starting a game)
+	local function color(side: string): Color3
+		return if side == "A" then Theme.Colors.SideA else Theme.Colors.SideB
+	end
+	showSide(sideCards[1], sides[mine], shooter, (groups or {})[mine], down, color(mine))
+	showSide(sideCards[2], sides[theirs], shooter, (groups or {})[theirs], down, color(theirs))
 	cardSides = { mine, theirs }
 	showStrips(nil)
 end

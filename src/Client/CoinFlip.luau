@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
 local CoinFlip = {}
@@ -264,30 +265,16 @@ local function sideCard(stage: Frame, side: string, coinCenter: Vector2): SideCa
 		avatar.Parent = frame
 		remember(group, avatar, "BackgroundTransparency")
 		remember(group, avatar, "ImageTransparency")
-		-- A head and shoulders in ink, for Coach and while a headshot loads; the shoulders run off the bottom
-		local head = Instance.new("Frame")
-		head.AnchorPoint = Vector2.new(0.5, 0.5)
-		head.Position = UDim2.fromScale(0.5, look.SilhouetteHeadY)
-		head.Size = UDim2.fromScale(look.SilhouetteHead, look.SilhouetteHead)
-		local body = Instance.new("Frame")
-		body.AnchorPoint = Vector2.new(0.5, 0)
-		body.Position = UDim2.fromScale(0.5, look.SilhouetteBodyTop)
-		body.Size = UDim2.fromScale(look.SilhouetteBody, look.SilhouetteBody)
-		for _, shape in { head, body } do
-			shape.BackgroundColor3 = look.AvatarInk
-			shape.BorderSizePixel = 0
-			shape.ZIndex = 3
-			local round = Instance.new("UICorner")
-			round.CornerRadius = UDim.new(0.5, 0)
-			round.Parent = shape
-			shape.Parent = avatar
+		-- A head and shoulders in ink, for Coach and while a headshot loads (shared with the top bar's cards)
+		local silhouette = Ui.silhouette(avatar, look.AvatarInk, 3)
+		for _, shape in silhouette do
 			remember(group, shape, "BackgroundTransparency")
 		end
 		local name = textLabel(frame, "", look.NameTextSize, Theme.Kit.Colors.Ink)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.TextTruncate = Enum.TextTruncate.AtEnd
 		remember(group, name, "TextTransparency")
-		table.insert(rows, { frame = frame, avatar = avatar, name = name, silhouette = { head, body } })
+		table.insert(rows, { frame = frame, avatar = avatar, name = name, silhouette = silhouette })
 	end
 	return {
 		group = group,

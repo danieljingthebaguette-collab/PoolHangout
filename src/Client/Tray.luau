@@ -1,5 +1,6 @@
 --!strict
--- The tray on the right of the top-down view, a dark box from below the top bar down to the control hints. Each object
+-- The tray on the right of the top-down view, from below the top bar down to the control hints: a see-through dark
+-- track with tan corner brackets (the UI kit's timer look), so an empty one isn't a dead slab. Each object
 -- ball joins it when its part is hidden (it dropped) and leaves when it's shown again (a rack). The first ball sunk sits
 -- at the bottom.
 
@@ -20,7 +21,9 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	box.Position = UDim2.new(1, -Theme.Ui.TrayReserve / 2, 0, top)
 	box.Size = UDim2.new(0, Theme.Ui.TrayWidth, 1, -top - Hints.bottomBand())
 	box.Active = true -- pressing it doesn't start a shot
-	Card.style(box, true)
+	Card.style(box, true, true)
+	box.BackgroundColor3 = Theme.Colors.Tray
+	box.BackgroundTransparency = Theme.Ui.TrayTransparency
 	box.Parent = gui
 	-- The stack sits in its own frame, so its layout leaves the brackets alone
 	local stack = Instance.new("Frame")
@@ -31,7 +34,7 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	list.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 2)
+	list.Padding = UDim.new(0, Theme.Ui.TrayGap)
 	list.Parent = stack
 	local padding = Instance.new("UIPadding")
 	padding.PaddingBottom = UDim.new(0, Theme.Ui.Padding)
@@ -48,7 +51,9 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 			local down = part.Transparency == 1
 			if down and not icons[id] then
 				sunk += 1
-				local icon = Ui.ballIcon(id)
+				local icon = Ui.ballIcon(id, true)
+				-- A fifteenth of the stack, less its share of the gaps, so all 15 fit however short the window
+				icon.Size = UDim2.new(0.8, 0, 1 / 15, -Theme.Ui.TrayGap)
 				-- Later balls sort above earlier ones, so the stack grows up from the bottom
 				icon.LayoutOrder = -sunk
 				icon.Parent = stack
