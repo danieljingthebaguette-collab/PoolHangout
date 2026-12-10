@@ -163,23 +163,32 @@ local Config = {
 		-- Presentation only. Each player picks on the settings page (default Settings.ShotCamera); testers can also
 		-- step through the modes with K (PhysicsTestPanel), which changes the same setting.
 		Shot = {
-			Pitch = 34, -- degrees down from level while following: low, like watching from beside the table (was 55)
+			Pitch = 36, -- degrees down from level while following: low, like watching from beside the table (was 55)
 			ReducedPitch = 62, -- degrees down for "reduced"
 			FieldOfView = 42, -- degrees, top to bottom (was 40)
 			EnterSeconds = 0.7, -- easing down from the top-down view once the shot goes (was 0.45)
 			ReturnSeconds = 0.6, -- easing back up after the hold (was 0.7)
 			EndHoldSeconds = 0.5, -- once the balls stop, it stays on the result this long before easing back up
+			-- Slow motion while it swings down, so the eye can follow the cue ball: screens showing "cinematic" play the
+			-- shot at SlowRate of normal speed for SlowHold seconds, then ease back to full speed over SlowRamp.
+			-- Presentation only; the server waits the time it costs (ShotCamera.slowMotionDebt) before the result.
+			SlowMotion = true,
+			SlowRate = 0.35,
+			SlowHold = 0.7, -- as long as the swing down (EnterSeconds), so the impact lands with the camera settled
+			SlowRamp = 0.6,
 			MinHoldSeconds = 0.6, -- after easing down, it stays at least this long, so a short shot doesn't bob
 			-- The next turn's cue, aim line and hints wait until the swing back up is at least this many degrees down
 			ControlsPitch = 80,
-			TurnShare = 0.4, -- the table turns on screen only in this first share of a swing down or up
+			-- The table turns on screen only while the camera tilts, finishing its turn once the tilt is this far through,
+			-- so it never spins flat from straight above
+			TurnShare = 0.6,
 			NearTableHide = 2, -- studs past the playing surface: anyone standing within it is hidden during the shot
 			PanSeconds = 0.35, -- how quickly the framing's middle catches up with the action
 			ZoomSeconds = 0.6, -- how quickly its size and distance catch up (slower than panning: less zooming)
 			MaxPanSpeed = 30, -- studs/s the middle of the frame may move at most
 			MaxZoomSpeed = 25, -- studs/s the camera's distance may change at most
 			MinDistance = 10, -- studs from the frame's middle, nearest and farthest (were 13 and 21)
-			MaxDistance = 18,
+			MaxDistance = 18, -- a wide frame (the break, "reduced") goes past it: the whole table must fit
 			MinHeight = 3, -- studs above the felt the camera always stays, clear of the rails (was 4)
 			WallMargin = 1.5, -- studs the camera keeps inside the lodge's walls: nearer the action if it would pass one
 			BreakWide = true, -- frame the whole table on the break

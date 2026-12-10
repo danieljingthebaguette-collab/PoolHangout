@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ShotCamera = require(ReplicatedStorage.Shared.ShotCamera)
 local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
 local TableFlow = require(ReplicatedStorage.Shared.Rules.TableFlow)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
@@ -187,9 +188,14 @@ function Balls.shoot(
 	while not Simulate.step(sim, Config.Shot.ServerStepsPerFrame) do
 		task.wait()
 	end
-	-- Hold the result until every screen has finished replaying the shot
+	-- Hold the result until every screen has finished replaying the shot, including the time a screen showing the
+	-- cinematic camera spends in slow motion at the start (presentation only, the same for every shot)
 	local duration = sim.steps * params.Physics.TimeStep
-	task.wait(startedAt + duration + Config.Shot.ResolveBufferSeconds - workspace:GetServerTimeNow())
+	local camera = Config.Camera.Shot
+	local slow = if camera.SlowMotion
+		then ShotCamera.slowMotionDebt({ rate = camera.SlowRate, hold = camera.SlowHold, ramp = camera.SlowRamp })
+		else 0
+	task.wait(startedAt + duration + slow + Config.Shot.ResolveBufferSeconds - workspace:GetServerTimeNow())
 
 	if Config.Debug.LogShots and RunService:IsStudio() then
 		local sunk = {}

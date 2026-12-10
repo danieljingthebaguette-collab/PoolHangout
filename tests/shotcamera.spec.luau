@@ -123,10 +123,14 @@ return function(test, check)
 		-- Facing across the table (the default): the length runs across the screen
 		local across = ShotCamera.distance(frame, pitch, t * 16 / 9, t, 0, 1000)
 		check.near(across, ShotCamera.distance(frame, pitch, t * 16 / 9, t, 0, 1000, 0, 1), 1e-12, "default heading")
-		check.near(across, 6 / (t * 16 / 9), 1e-9)
+		check.near(across, 6 / (t * 16 / 9) + 1 * math.cos(pitch), 1e-9)
 		-- Facing down the table: the length runs away from the camera, foreshortened, and the width across
 		local along = ShotCamera.distance(frame, pitch, t * 16 / 9, t, 0, 1000, 1, 0)
-		check.near(along, math.max(1 / (t * 16 / 9), 6 * math.sin(pitch) / t), 1e-9)
+		check.near(
+			along,
+			math.max(1 / (t * 16 / 9) + 6 * math.cos(pitch), 6 * (math.sin(pitch) / t + math.cos(pitch))),
+			1e-9
+		)
 		-- A diagonal sits in between, and a mirrored heading gives the same distance
 		local diagonal = ShotCamera.distance(frame, pitch, t * 16 / 9, t, 0, 1000, math.sqrt(0.5), math.sqrt(0.5))
 		check.near(
@@ -135,6 +139,59 @@ return function(test, check)
 			1e-12
 		)
 	end)
+
+	test(
+		"in perspective, every corner of the frame lands on screen, even low and close (the break's whole table)",
+		function()
+			local tanUp = math.tan(math.rad(settings.FieldOfView / 2))
+			local tanAcross = tanUp * 16 / 9
+			local frame = { x = 0, y = 0, halfX = HALF_X + settings.Margin, halfY = HALF_Y + settings.Margin }
+			for _, degrees in { 20, settings.Pitch, 60, 85 } do
+				local pitch = math.rad(degrees)
+				for _, heading in { { 1, 0 }, { 0, 1 }, { math.sqrt(0.5), -math.sqrt(0.5) } } do
+					local hx, hy = heading[1], heading[2]
+					local d = ShotCamera.distance(frame, pitch, tanAcross, tanUp, 0, math.huge, hx, hy)
+					for _, corner in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+						local px, py = corner[1] * frame.halfX, corner[2] * frame.halfY
+						-- Along the heading (away from the camera) and across it (the screen's right)
+						local away, side = px * hx + py * hy, px * -hy + py * hx
+						local ahead = d + away * math.cos(pitch)
+						check.truthy(ahead > 0, "in front of the camera")
+						check.truthy(
+							math.abs(away * math.sin(pitch)) / ahead <= tanUp + 1e-9,
+							`fits up and down at {degrees}°`
+						)
+						check.truthy(math.abs(side) / ahead <= tanAcross + 1e-9, `fits across at {degrees}°`)
+					end
+				end
+			end
+		end
+	)
+
+	test(
+		"slow motion: starts slow, eases back to full speed without a jump, and its debt is the time it lost",
+		function()
+			local slow = { rate = 0.4, hold = 0.4, ramp = 0.7 }
+			check.equal(ShotCamera.playbackRate(0, slow), 0.4, "slow from the start")
+			check.equal(ShotCamera.playbackRate(0.39, slow), 0.4)
+			check.equal(ShotCamera.playbackRate(5, slow), 1, "full speed after")
+			-- No jumps: neighbouring frames never differ by more than a small step, and it only speeds up
+			local last = ShotCamera.playbackRate(0, slow)
+			for i = 1, 200 do
+				local now = ShotCamera.playbackRate(i / 120, slow)
+				check.truthy(now >= last - 1e-12, "never slows down again")
+				check.truthy(now - last < 0.02, "no jump")
+				last = now
+			end
+			-- The debt is the time lost: the integral of (1 - rate)
+			local lost, dt = 0, 1 / 2000
+			for i = 0, 4000 do
+				lost += (1 - ShotCamera.playbackRate(i * dt, slow)) * dt
+			end
+			check.near(ShotCamera.slowMotionDebt(slow), lost, 1e-3)
+			check.near(ShotCamera.slowMotionDebt({ rate = 1, hold = 1, ramp = 1 }), 0, 1e-12, "no slow motion, no debt")
+		end
+	)
 
 	test("easing never jumps: capped by the speed limit, and it settles on the target", function()
 		local v = ShotCamera.approach(0, 100, DT, settings.PanSeconds, settings.MaxPanSpeed)

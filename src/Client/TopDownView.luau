@@ -26,6 +26,7 @@ local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local AimIndicator = require(script.Parent.AimIndicator)
 local Hints = require(script.Parent.Hints)
+local PowerMeter = require(script.Parent.PowerMeter)
 local ItemSlots = require(script.Parent.ItemSlots)
 local ShotPose = require(script.Parent.ShotPose)
 local TableView = require(script.Parent.TableView)
@@ -139,6 +140,8 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		startY: number,
 		-- Seconds since the balls stopped, while it holds on the result
 		stopped: number,
+		-- The shot it's showing (TableView.currentShot)
+		id: number?,
 	}? =
 		nil
 
@@ -300,7 +303,13 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		return framing()
 	end
 
-	local function shotDistance(frame: ShotCamera.Frame, mode: string, headingX: number, headingY: number): number
+	local function shotDistance(
+		frame: ShotCamera.Frame,
+		mode: string,
+		headingX: number,
+		headingY: number,
+		wide: boolean
+	): number
 		local settings = Config.Camera.Shot
 		local viewport = workspace.CurrentCamera.ViewportSize
 		local tanHalfHeight = math.tan(math.rad(settings.FieldOfView / 2))
@@ -313,7 +322,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			tanHalfHeight * viewport.X / viewport.Y * freeWidth,
 			tanHalfHeight * freeHeight,
 			settings.MinDistance,
-			settings.MaxDistance,
+			if wide then math.huge else settings.MaxDistance,
 			headingX,
 			headingY
 		)
@@ -337,26 +346,45 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			ShotCamera.observe(tracker, balls, 0, settings)
 			local wide = mode == "reduced" or (settings.BreakWide and isRack(balls))
 			local frame = ShotCamera.target(tracker, settings, halfX, halfY, wide)
-			-- From your side to start with: the felt's LookVector is table space's −y, the top-down view's up
+			-- From your side: the felt's LookVector is table space's −y, the top-down view's up. "reduced" keeps it (one
+			-- fixed view); "cinematic" faces the shot from the very first frame, the way the cue ball starts rolling, so
+			-- the swing down never changes direction halfway (it used to turn once the cue ball had moved)
 			local sideY = if flipped then 1 else -1
+			local id, dirX, dirY = TableView.currentShot(tableModel)
+			local facesShot = mode == "cinematic" and (dirX ~= 0 or dirY ~= 0)
+			local headingX, headingY = if facesShot then dirX else 0, if facesShot then dirY else sideY
+			local heading = if flipped then -felt.CFrame.LookVector else felt.CFrame.LookVector
+			if facesShot then
+				heading = (felt.CFrame:VectorToWorldSpace(Vector3.new(dirX, 0, dirY)) * Vector3.new(1, 0, 1)).Unit
+			end
 			local cue = tracker.balls[0]
 			shot = {
 				mode = mode,
 				tracker = tracker,
 				wide = wide,
 				frame = frame,
-				distance = shotDistance(frame, mode, 0, sideY),
+				distance = shotDistance(frame, mode, headingX, headingY, wide),
 				elapsed = 0,
-				heading = if flipped then -felt.CFrame.LookVector else felt.CFrame.LookVector,
-				headingX = 0,
-				headingY = sideY,
-				-- "reduced" keeps your side: one fixed view
-				aimed = mode == "reduced",
+				heading = heading,
+				headingX = headingX,
+				headingY = headingY,
+				aimed = mode == "reduced" or facesShot,
 				startX = if cue then cue.x else 0,
 				startY = if cue then cue.y else 0,
 				stopped = 0,
+				id = id,
 			}
+			-- The shot plays slower while the camera swings down, so the eye keeps the cue ball (presentation only)
+			if mode == "cinematic" then
+				TableView.slowMotion(tableModel)
+			end
 			easeTo(viewFraming, settings.EnterSeconds, nil, true)
+			return
+		end
+		-- Another shot started while this one was still showing (it held on the result): start again for the new one
+		local id = TableView.currentShot(tableModel)
+		if busy and id ~= nil and id ~= state.id then
+			shot = nil
 			return
 		end
 		state.elapsed += dt
@@ -400,7 +428,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		frame.halfY = ShotCamera.approach(frame.halfY, want.halfY, dt, settings.ZoomSeconds, settings.MaxZoomSpeed)
 		state.distance = ShotCamera.approach(
 			state.distance,
-			shotDistance(frame, state.mode, state.headingX, state.headingY),
+			shotDistance(frame, state.mode, state.headingX, state.headingY, state.wide),
 			dt,
 			settings.ZoomSeconds,
 			settings.MaxZoomSpeed
@@ -504,6 +532,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		controlsHeld = on
 		AimIndicator.setPaused(on)
 		Hints.setPaused(on)
+		PowerMeter.setPaused(on)
 		local cue = tableModel:FindFirstChild("Cue")
 		if cue then
 			for _, item in cue:GetDescendants() do
@@ -529,14 +558,20 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 				-- Into or out of the shot camera: aim at the felt the whole way, from the point the old view looks at to
 				-- the point the new one does, so the table never leaves the screen while the camera swings down or up
 				local fromLook, toLook = onFelt(ease.from), onFelt(to)
-				-- The table turns on screen only early in the swing, so it doesn't keep rolling as it tilts
-				local turn = math.min(smooth / Config.Camera.Shot.TurnShare, 1)
+				local position, look = ease.from.Position:Lerp(to.Position, smooth), fromLook:Lerp(toLook, smooth)
+				-- The table turns on screen only as the camera tilts, in step with it, finishing once the tilt is TurnShare
+				-- of the way: one move, never a flat spin seen from straight above and then a tilt
+				local function pitchOf(from: Vector3, at: Vector3): number
+					local direction = at - from
+					return if direction.Magnitude > 1e-6 then math.asin(math.clamp(-direction.Unit.Y, -1, 1)) else 0
+				end
+				local fromPitch, toPitch = pitchOf(ease.from.Position, fromLook), pitchOf(to.Position, toLook)
+				local tilt = if math.abs(toPitch - fromPitch) > 1e-4
+					then math.clamp((pitchOf(position, look) - fromPitch) / (toPitch - fromPitch), 0, 1)
+					else smooth
+				local turn = math.min(tilt / Config.Camera.Shot.TurnShare, 1)
 				local up = ease.from.UpVector:Lerp(to.UpVector, turn * turn * (3 - 2 * turn))
-				camera.CFrame = CFrame.lookAt(
-					ease.from.Position:Lerp(to.Position, smooth),
-					fromLook:Lerp(toLook, smooth),
-					if up.Magnitude > 1e-3 then up.Unit else to.UpVector
-				)
+				camera.CFrame = CFrame.lookAt(position, look, if up.Magnitude > 1e-3 then up.Unit else to.UpVector)
 			else
 				camera.CFrame = ease.from:Lerp(to, smooth)
 			end

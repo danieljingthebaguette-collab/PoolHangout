@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local BallSync = require(ReplicatedStorage.Shared.BallSync)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ShotCamera = require(ReplicatedStorage.Shared.ShotCamera)
 local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
@@ -30,6 +31,14 @@ type Replay = {
 	-- Set while this screen started the shot itself and the server's copy hasn't arrived: the balls to put back,
 	-- when to give up on the server, and the table's last applied message number when it started
 	predicted: { balls: { Simulate.Ball }, giveUpAt: number, serial: number? }?,
+	-- Seconds of real time since this screen started showing the shot, and, while the cinematic camera asked for slow
+	-- motion (TableView.slowMotion), the curve it plays at; the simulation itself is never changed
+	age: number,
+	slow: ShotCamera.Slow?,
+	-- Which shot this is on this screen (a new number for each), and the way the cue ball starts rolling, in table space
+	id: number,
+	dirX: number,
+	dirY: number,
 }
 
 local TableView = {}
@@ -39,6 +48,8 @@ local TableView = {}
 local SINKING = 0.99
 
 local replays: { [Model]: Replay } = {}
+-- Replays made so far, so each shot gets its own number (TableView.currentShot)
+local replaysMade = 0
 -- Each table's last server message number this screen applied (ShotStarted or a placement), so an older one, or a
 -- replay of an older shot, never draws over a newer rack (Shared/BallSync.luau)
 local applied: { [Model]: number } = {}
@@ -123,6 +134,27 @@ function TableView.isBusy(tableModel: Model): boolean
 	return busy[tableModel] == true
 end
 
+-- The shot showing on this table now, if any: its number on this screen (new for each shot) and the way the cue ball
+-- starts rolling in table space (0, 0 if it isn't moving)
+function TableView.currentShot(tableModel: Model): (number?, number, number)
+	local replay = replays[tableModel]
+	if not replay then
+		return nil, 0, 0
+	end
+	return replay.id, replay.dirX, replay.dirY
+end
+
+-- The cinematic camera swinging down asks for the shot showing on this table to play in slow motion
+-- (Config.Camera.Shot.SlowMotion), timed from when this screen started showing it. Once per shot; display only, and
+-- the server waits the time it costs before the result (ShotCamera.slowMotionDebt), so it ends before the result.
+function TableView.slowMotion(tableModel: Model)
+	local replay = replays[tableModel]
+	local settings = Config.Camera.Shot
+	if replay and not replay.slow and settings.SlowMotion then
+		replay.slow = { rate = settings.SlowRate, hold = settings.SlowHold, ramp = settings.SlowRamp }
+	end
+end
+
 local function place(view: View, part: BasePart, x: number, y: number, height: number)
 	part.CFrame = TableSpace.toWorld(view.felt, x, y, height) * (spins[part] or CFrame.identity)
 end
@@ -167,7 +199,10 @@ end
 local function advance(replay: Replay, dt: number): boolean
 	local sim, view = replay.sim, replay.view
 	local radius = sim.params.Table.BallRadius
-	replay.elapsed += dt
+	-- Real time passes at its own pace; the shot plays slower while slow motion is on
+	replay.age += dt
+	local slow = replay.slow
+	replay.elapsed += dt * (if slow then ShotCamera.playbackRate(replay.age, slow) else 1)
 	local done = Simulate.step(sim, math.floor(replay.elapsed / sim.params.Physics.TimeStep) - sim.steps)
 	playEvents(replay)
 
@@ -256,7 +291,23 @@ local function newReplay(view: View, sim: Simulate.Sim): Replay
 		-- Start from the spin the part shows now. After a rack the server's placement has none.
 		spins[part] = (view.felt.CFrame:ToObjectSpace(part.CFrame)).Rotation
 	end
-	return { view = view, sim = sim, elapsed = 0, shown = {}, heard = 0, drops = {}, predicted = nil }
+	-- The cue ball sorts first; its starting velocity is the shot's direction
+	local cue = sim.balls[1]
+	local speed = if cue and cue.id == 0 then math.sqrt(cue.vx * cue.vx + cue.vy * cue.vy) else 0
+	replaysMade += 1
+	return {
+		view = view,
+		sim = sim,
+		elapsed = 0,
+		shown = {},
+		heard = 0,
+		drops = {},
+		predicted = nil,
+		age = 0,
+		id = replaysMade,
+		dirX = if speed > 0 then cue.vx / speed else 0,
+		dirY = if speed > 0 then cue.vy / speed else 0,
+	}
 end
 
 -- Starts a shot on this screen before the server's copy arrives, from the balls as they're shown, with what this

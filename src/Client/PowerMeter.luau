@@ -14,6 +14,14 @@ local PowerMeter = {}
 
 -- The meter, once it's built: its screen, its track, its fill and its % readout
 local meter: { gui: ScreenGui, track: Frame, fill: Frame, percent: TextLabel }? = nil
+-- Whether you can shoot (set), and whether the shot camera is holding the controls back (setPaused)
+local shown, paused = false, false
+
+local function refresh()
+	if meter then
+		meter.gui.Enabled = shown and not paused
+	end
+end
 
 function PowerMeter.build(playerGui: Instance)
 	local gui = Instance.new("ScreenGui")
@@ -61,7 +69,8 @@ function PowerMeter.set(share: number?)
 	if not meter then
 		return
 	end
-	meter.gui.Enabled = share ~= nil
+	shown = share ~= nil
+	refresh()
 	-- An open spin selector closes once you can't shoot, so it never comes back open on a later turn
 	if share == nil or share > 0 then
 		SpinSelector.close()
@@ -74,6 +83,16 @@ function PowerMeter.set(share: number?)
 		meter.fill.Size = UDim2.fromScale(1, math.clamp(height, 0, 1))
 		meter.percent.Text = `{math.round(share * 100)}%`
 	end
+end
+
+-- Hides the meter and the spin ball on it while the shot camera shows the table from low down, like the aim line and
+-- the hints, and brings them back as they were
+function PowerMeter.setPaused(on: boolean)
+	paused = on
+	if on then
+		SpinSelector.close()
+	end
+	refresh()
 end
 
 return PowerMeter

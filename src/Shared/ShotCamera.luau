@@ -188,8 +188,32 @@ function ShotCamera.distance(
 	-- The frame's half-size across the screen and away from the camera, for this heading
 	local across = frame.halfX * math.abs(hy) + frame.halfY * math.abs(hx)
 	local depth = frame.halfX * math.abs(hx) + frame.halfY * math.abs(hy)
-	-- Across the screen as it is; away from the camera foreshortened by the angle
-	return clamp(math.max(across / tanHalfWidth, depth * math.sin(pitch) / tanHalfHeight), minDistance, maxDistance)
+	-- In perspective, so the frame's near edge, `depth` closer to the camera, is the one that must fit: a point d along
+	-- the heading from the middle sits D + d·cos(pitch) in front of the camera and d·sin(pitch) above or below its middle
+	local sinP, cosP = math.sin(pitch), math.cos(pitch)
+	local fitUp = depth * (sinP / tanHalfHeight + cosP)
+	local fitAcross = across / tanHalfWidth + depth * cosP
+	return clamp(math.max(fitAcross, fitUp), minDistance, maxDistance)
+end
+
+-- Slow motion while the cinematic camera swings down (presentation only: each screen plays the server's own simulation
+-- slower, never changes it). For `age` seconds since the shot started showing: `rate` of normal speed for `hold`
+-- seconds, then easing smoothly back to full speed over `ramp` seconds.
+export type Slow = { rate: number, hold: number, ramp: number }
+
+function ShotCamera.playbackRate(age: number, slow: Slow): number
+	if age < slow.hold then
+		return slow.rate
+	end
+	local t = if slow.ramp > 0 then math.min((age - slow.hold) / slow.ramp, 1) else 1
+	return slow.rate + (1 - slow.rate) * t * t * (3 - 2 * t)
+end
+
+-- How much later than normal a screen playing that slow motion finishes a shot: the time it lost, which the server
+-- waits on top before sending the result, so no screen is cut off mid-shot
+function ShotCamera.slowMotionDebt(slow: Slow): number
+	-- The smooth ramp loses exactly half of what a flat stretch at `rate` would over the same time
+	return (1 - slow.rate) * (slow.hold + slow.ramp / 2)
 end
 
 -- Moves `current` towards `target` smoothly: most of the way over about `seconds`, never faster than `maxSpeed`
