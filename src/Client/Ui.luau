@@ -2,7 +2,9 @@
 -- Small builders the HUD and the shot controls share, in the look docs/STYLE.md describes.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 
@@ -222,6 +224,101 @@ function Ui.ballIcon(id: number, numbered: boolean?): Frame
 		number.TextColor3 = Theme.Colors.BallInk
 	end
 	return icon
+end
+
+-- An ability bar on the kit (docs/STYLE.md: Ability squares): a dark box `width` by `height` with its segments
+-- (Theme.Abilities.BarSegments) `padding` inside it and `gap` apart, each a darker track filling mint. `set` fills it
+-- from a player's points; with `shimmer` (full, both slots taken) the full segments scroll the kit's rainbow instead,
+-- about once a second: one tween per segment, all in step, stopped when it stops shimmering or the bar goes.
+export type AbilityBar = { frame: Frame, set: (points: number, shimmer: boolean) -> () }
+
+function Ui.abilityBar(parent: GuiObject, width: number, height: number, padding: number, gap: number): AbilityBar
+	local look = Theme.Abilities
+	local box = Instance.new("Frame")
+	box.Size = UDim2.fromOffset(width, height)
+	box.BackgroundColor3 = Theme.Colors.AbilityBarBox
+	box.BorderSizePixel = 0
+	box.ZIndex = parent.ZIndex
+	box.Parent = parent
+	local count = look.BarSegments
+	local inner = width - 2 * padding
+	local each = (inner - (count - 1) * gap) / count
+	-- The rainbow over two of its own periods, so sliding one period along repeats seamlessly
+	local rainbow = Theme.Kit.Colors.Rainbow.Keypoints
+	local stops = {}
+	for period = 0, 1 do
+		for k = 1, #rainbow do
+			local at = (period + (k - 1) / #rainbow) / 2
+			table.insert(stops, ColorSequenceKeypoint.new(at, rainbow[k].Value))
+		end
+	end
+	table.insert(stops, ColorSequenceKeypoint.new(1, rainbow[1].Value))
+	local sequence = ColorSequence.new(stops)
+	local fills: { Frame } = {}
+	local shines: { Frame } = {}
+	for k = 1, count do
+		local track = Instance.new("Frame")
+		track.Position = UDim2.fromOffset(padding + (k - 1) * (each + gap), padding)
+		track.Size = UDim2.fromOffset(each, height - 2 * padding)
+		track.BackgroundColor3 = Theme.Colors.AbilityBarTrack
+		track.BorderSizePixel = 0
+		track.ClipsDescendants = true
+		track.ZIndex = box.ZIndex
+		track.Parent = box
+		local fill = Instance.new("Frame")
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.BackgroundColor3 = Theme.Colors.AbilityFill
+		fill.BorderSizePixel = 0
+		fill.ZIndex = box.ZIndex
+		fill.Parent = track
+		-- The rainbow, as wide as two bars, lined up with the whole bar so it runs on across the gaps
+		local shine = Instance.new("Frame")
+		shine.Position = UDim2.fromOffset(-(k - 1) * (each + gap), 0)
+		shine.Size = UDim2.new(0, 2 * inner, 1, 0)
+		shine.BackgroundColor3 = Color3.new(1, 1, 1)
+		shine.BorderSizePixel = 0
+		shine.ZIndex = box.ZIndex
+		shine.Visible = false
+		shine.Parent = track
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = sequence
+		gradient.Parent = shine
+		fills[k], shines[k] = fill, shine
+	end
+	local tweens: { Tween } = {}
+	local function stopShimmer()
+		for _, tween in tweens do
+			tween:Cancel()
+		end
+		table.clear(tweens)
+		for _, shine in shines do
+			shine.Visible = false
+		end
+	end
+	box.Destroying:Connect(stopShimmer)
+	local perSegment = Config.Items.BarPoints / count
+	local function set(points: number, shimmer: boolean)
+		for k, fill in fills do
+			fill.Size = UDim2.fromScale(math.clamp((points - (k - 1) * perSegment) / perSegment, 0, 1), 1)
+		end
+		if shimmer == (#tweens > 0) then
+			return
+		end
+		stopShimmer()
+		if not shimmer then
+			return
+		end
+		local info = TweenInfo.new(Theme.Kit.Times.RainbowCycle, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1)
+		for k, shine in shines do
+			local from = -(k - 1) * (each + gap)
+			shine.Position = UDim2.fromOffset(from, 0)
+			shine.Visible = true
+			local tween = TweenService:Create(shine, info, { Position = UDim2.fromOffset(from - inner, 0) })
+			tween:Play()
+			table.insert(tweens, tween)
+		end
+	end
+	return { frame = box, set = set }
 end
 
 -- A head and shoulders in `color` on `avatar`, for Coach (a bot has no headshot) and while a headshot loads. The

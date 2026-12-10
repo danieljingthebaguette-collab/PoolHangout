@@ -95,26 +95,29 @@ local DRAWINGS: { [string]: (Frame) -> () } = {
 		end
 		shape(root, c.IceCore, 0.5, 0.5, 0.16, 0.16, 0, true)
 	end,
-	-- A dark drop over a flat puddle, apart so the two never read as one lump, both edged in cream, with a cream gloss
-	-- on each
+	-- A glossy dark drop over a wide puddle, apart so the two never read as one lump, both edged in cream, with a cream
+	-- highlight on each
 	oilSlick = function(root: Frame)
 		local c = Theme.ItemIcons
 		local e = c.Edge
-		shape(root, c.OilEdge, 0.5, 0.8, 0.84 + 2 * e, 0.14 + 2 * e, 0, true)
-		drop(root, c.OilEdge, 0.5, 0.38, 0.36, 0, e)
-		shape(root, c.Oil, 0.5, 0.8, 0.84, 0.14, 0, true)
-		drop(root, c.Oil, 0.5, 0.38, 0.36, 0, 0)
-		shape(root, c.OilShine, 0.43, 0.41, 0.09, 0.09, 0, true)
-		shape(root, c.OilShine, 0.3, 0.79, 0.16, 0.05, 0, true)
+		shape(root, c.OilEdge, 0.5, 0.8, 0.88 + 2 * e, 0.22 + 2 * e, 0, true)
+		drop(root, c.OilEdge, 0.5, 0.42, 0.46, 0, e)
+		shape(root, c.Oil, 0.5, 0.8, 0.88, 0.22, 0, true)
+		drop(root, c.Oil, 0.5, 0.42, 0.46, 0, 0)
+		shape(root, c.OilShine, 0.4, 0.42, 0.08, 0.17, 25, true)
+		shape(root, c.OilShine, 0.34, 0.77, 0.24, 0.06, 0, true)
 	end,
-	-- A black pocket in a painted-wood rim, with a gold lid across it
+	-- A black pocket in a painted-wood rim, under a gold lid with a knob, both edged in ink, so it reads as a lid on a
+	-- pocket and not a sign
 	pocketBlock = function(root: Frame)
 		local c = Theme.ItemIcons
 		local e = c.Edge
-		shape(root, c.PocketRim, 0.5, 0.5, 0.84, 0.84, 0, true)
-		shape(root, c.PocketHole, 0.5, 0.5, 0.62, 0.62, 0, true)
-		shape(root, c.LidEdge, 0.5, 0.5, 0.92 + 2 * e, 0.2 + 2 * e, -35, true)
-		shape(root, c.Lid, 0.5, 0.5, 0.92, 0.2, -35, true)
+		shape(root, c.PocketRim, 0.5, 0.6, 0.78, 0.78, 0, true)
+		shape(root, c.PocketHole, 0.5, 0.62, 0.54, 0.54, 0, true)
+		shape(root, c.LidEdge, 0.5, 0.34, 0.16 + 2 * e, 0.16 + 2 * e, 0, true)
+		shape(root, c.Lid, 0.5, 0.34, 0.16, 0.16, 0, true)
+		shape(root, c.LidEdge, 0.5, 0.5, 0.92 + 2 * e, 0.24 + 2 * e, -8, true)
+		shape(root, c.Lid, 0.5, 0.5, 0.92, 0.24, -8, true)
 	end,
 }
 

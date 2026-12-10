@@ -269,9 +269,13 @@ function Hud.start(tableModel: Model)
 		end
 	end
 	-- An item used at your table: its name big in the middle of the screen, for its players and anyone watching
-	Remotes.ItemUsed.OnClientEvent:Connect(function(model: Model?, _: number, item: string)
+	Remotes.ItemUsed.OnClientEvent:Connect(function(model: Model?, seat: number, item: string)
 		if model and (model == current or Banner.atTable(model)) then
 			ItemName.show(item)
+		end
+		-- Power Shot lasts the shooter's turn: a small flame on their card shows it's still on
+		if model and model == current and item == "powerShot" then
+			TopBar.setPowerShot(seat)
 		end
 	end)
 

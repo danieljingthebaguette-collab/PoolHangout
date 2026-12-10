@@ -1,9 +1,10 @@
 --!strict
 -- The shot clock, on the UI kit's timer box (docs/STYLE.md): one solid dark box filling the top bar's gap between the
--- cards, as deep as the top bar, with tan corner brackets. The seconds left on the shooter's clock in tan, turning side
--- red and bigger for the last few, with a side-red border pulsing once a second for the very last ones; under a thin tan
--- line, whose turn it is ("Your turn", "Opponent's turn"). It counts to the server's clock end time, so every screen
--- agrees. While the balls roll the box stays, with its seconds hidden, so the world never shows through the gap.
+-- cards, down to where the table's room starts, with tan corner brackets, so the world never shows through the gap.
+-- The seconds left on the shooter's clock in tan, turning side red and a step bigger for the last few, with a side-red
+-- border pulsing once a second for the very last ones; under a thin tan line, whose turn it is ("Your turn",
+-- "Opponent's turn"). It counts to the server's clock end time, so every screen agrees. While the balls roll, a warm
+-- grey "--" holds the seconds' place.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,7 +12,6 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
-local TopBar = require(script.Parent.TopBar)
 local Ui = require(script.Parent.Ui)
 
 local ShotClock = {}
@@ -31,54 +31,34 @@ function ShotClock.build(gui: ScreenGui)
 	frame.Name = "ShotClock"
 	frame.AnchorPoint = Vector2.new(0.5, 0)
 	frame.Position = UDim2.new(0.5, 0, 0, ui.Padding)
-	frame.Size = UDim2.fromOffset(ui.TopBarGap - 2 * ui.ClockPlateGap, ui.CardHeight)
+	-- As wide as the gap and a little taller than the cards, down to where the table's room starts, so a player standing
+	-- across the table never shows under it
+	frame.Size = UDim2.fromOffset(ui.TopBarGap - 2 * ui.ClockPlateGap, ui.CardHeight + ui.Padding)
 	frame.Active = true -- pressing it doesn't start a shot
 	frame.Visible = false
 	Card.style(frame, true, true)
 	frame.BackgroundColor3 = Theme.Colors.ClockPlate
 	frame.Parent = gui
-	-- The foot under it, wider: under the cards' inner ends, stopping just short of the item strips there, and down to
-	-- where the table's room starts, so a player standing across the table never shows round "Your turn". The two make
-	-- one T-shaped box, with brackets at its outer corners only.
-	local foot = Instance.new("Frame")
-	foot.Name = "Foot"
-	foot.AnchorPoint = Vector2.new(0.5, 0)
-	foot.Position = UDim2.fromScale(0.5, 1)
-	foot.Size = UDim2.fromOffset(ui.TopBarGap + 2 * (ui.Padding - ui.ClockFootClear), TopBar.height() - ui.CardHeight)
-	foot.Active = true
-	Card.style(foot, true, true)
-	foot.BackgroundColor3 = Theme.Colors.ClockPlate
-	foot.Parent = frame
-	for _, arm in frame:GetChildren() do
-		if arm.Name == "Bracket" and (arm :: Frame).AnchorPoint.Y == 1 then
-			arm:Destroy()
-		end
-	end
-	for _, arm in foot:GetChildren() do
-		if arm.Name == "Bracket" and (arm :: Frame).AnchorPoint.Y == 0 then
-			arm:Destroy()
-		end
-	end
-	-- The seconds, in the top part, as tall as the cards
+	-- The seconds, in the top part
 	local label = Ui.label("", frame)
-	label.Size = UDim2.fromScale(1, 1)
-	label.TextSize = ui.LargeTextSize
+	label.Size = UDim2.new(1, 0, 0, ui.ClockDigitsHeight)
+	label.TextSize = ui.ClockTextSize
 	label.TextColor3 = Theme.Colors.ClockDigits
 	label.ZIndex = 3
 	-- A thin tan line between the seconds and whose turn it is
 	local rule = Instance.new("Frame")
 	rule.AnchorPoint = Vector2.new(0.5, 0)
-	rule.Position = UDim2.fromScale(0.5, 0)
+	rule.Position = UDim2.new(0.5, 0, 0, ui.ClockDigitsHeight)
 	rule.Size = UDim2.new(1, -6 * ui.Padding, 0, ui.ClockRule)
 	rule.BackgroundColor3 = Theme.Colors.ClockRule
 	rule.BorderSizePixel = 0
 	rule.ZIndex = 3
-	rule.Parent = foot
-	-- Whose turn it is, in the foot, shrinking to fit a long name
-	local whose = Ui.label("", foot)
+	rule.Parent = frame
+	-- Whose turn it is, under the line, shrinking to fit a long name
+	local whose = Ui.label("", frame)
 	whose.AnchorPoint = Vector2.new(0.5, 1)
 	whose.Position = UDim2.fromScale(0.5, 1)
-	whose.Size = UDim2.new(1, -2 * ui.Padding, 1, -ui.ClockRule)
+	whose.Size = UDim2.new(1, -2 * ui.Padding, 1, -ui.ClockDigitsHeight - ui.ClockRule)
 	whose.TextScaled = true
 	whose.TextColor3 = Theme.Colors.ClockTurnText
 	whose.ZIndex = 3
@@ -112,7 +92,6 @@ function ShotClock.show(endsAt: number?, whose: string?)
 	local frame, label, stroke = box :: Frame, seconds :: TextLabel, pulse :: UIStroke
 	frame.Visible = endsAt ~= nil
 	stroke.Enabled = false
-	label.Visible = true
 	local turnText = turnLabel :: TextLabel
 	turnText.Text = whose or ""
 	if not endsAt then
@@ -124,7 +103,7 @@ function ShotClock.show(endsAt: number?, whose: string?)
 		local warning = left <= Config.Shot.ClockWarningSeconds
 		label.Text = tostring(left)
 		label.TextColor3 = if warning then Theme.Colors.ClockWarning else Theme.Colors.ClockDigits
-		label.TextSize = if warning then Theme.Ui.ClockWarningTextSize else Theme.Ui.LargeTextSize
+		label.TextSize = if warning then Theme.Ui.ClockWarningTextSize else Theme.Ui.ClockTextSize
 		-- The last few seconds: a side-red border that starts each second thick and solid, then thins and fades
 		local pulsing = remaining > 0 and remaining <= Theme.Ui.ClockPulseSeconds
 		stroke.Enabled = pulsing
@@ -138,14 +117,18 @@ function ShotClock.show(endsAt: number?, whose: string?)
 	connection = RunService.Heartbeat:Connect(update)
 end
 
--- The shot went: the clock stops and its seconds hide, but the box and whose turn it is stay while the balls roll
+-- The shot went: the clock stops and a warm grey "--" takes the seconds' place, while the box and whose turn it is
+-- stay while the balls roll
 function ShotClock.rolling()
 	stopCounting()
 	local frame = box :: Frame
 	if not frame.Visible then
 		return
 	end
-	(seconds :: TextLabel).Visible = false;
+	local label = seconds :: TextLabel
+	label.Text = Theme.Ui.ClockRollingText
+	label.TextColor3 = Theme.Colors.ClockRolling
+	label.TextSize = Theme.Ui.ClockTextSize;
 	(pulse :: UIStroke).Enabled = false
 end
 

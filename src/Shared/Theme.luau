@@ -42,14 +42,29 @@ local Theme = {
 		ClockDigits = Color3.fromRGB(194, 146, 123), -- tan, the timer's seconds
 		ClockTurnText = Color3.fromRGB(254, 250, 234), -- cream, whose turn it is, along the timer's foot
 		ClockRule = Color3.fromRGB(194, 146, 123), -- the thin tan line between the seconds and whose turn it is
-		Tray = Color3.fromRGB(23, 21, 19), -- the sunk-ball tray's dark track, see-through by Ui.TrayTransparency
+		ClockRolling = Color3.fromRGB(128, 123, 111), -- warm grey: the "--" in the seconds' place while the balls roll
+		Tray = Color3.fromRGB(23, 21, 19), -- the sunk-ball tray: a solid dark box, never see-through
+		-- Ability bars (yours at the bottom and the small ones on the top bar's cards, step 4c): a dark box with its
+		-- segments' empty tracks a step lighter, filling mint; a full bar with both slots taken shimmers with the
+		-- kit's rainbow instead (Kit.Colors.Rainbow)
+		AbilityBarBox = Color3.fromRGB(23, 21, 19),
+		AbilityBarTrack = Color3.fromRGB(58, 53, 47),
+		AbilityFill = Color3.fromRGB(56, 255, 165), -- the kit's mint, and the "+4" pops
+		AbilityTile = Color3.fromRGB(23, 21, 19), -- an ability square, empty or held: the kit's dark box...
+		AbilityTileEdge = Color3.fromRGB(254, 250, 234), -- ...with a cream border
+		AbilityPicking = Color3.fromRGB(248, 215, 52), -- the kit's gold round the square picking a target (your turn's action)...
+		AbilityPickingEdge = Color3.fromRGB(21, 19, 15), -- ...with an ink ring outside it
+		RefusalBox = Color3.fromRGB(23, 21, 19), -- the refusal badge above the squares: a dark box...
+		RefusalSquare = Color3.fromRGB(237, 16, 93), -- ...with a red-pink square...
+		RefusalText = Color3.fromRGB(255, 254, 237), -- ...and cream-white text
+		PowerBadge = Color3.fromRGB(23, 21, 19), -- the small dark box with a flame on the avatar of a seat whose Power Shot is on
 		AvatarBack = Color3.fromRGB(194, 146, 123), -- tan behind a top bar card's headshots...
 		AvatarFigure = Color3.fromRGB(21, 19, 15), -- ...and the ink head and shoulders for Coach, or one still loading
 		TurnArrow = ACCENT, -- the "Turn" card over the shooter's head
 		LobbyButton = NEAR_BLACK, -- the end screen's Back to lobby, with DarkText, so gold Rematch leads
 		WinnerRow = ACCENT, -- behind the winners' lines on the end screen
 		Coach = Color3.fromRGB(150, 150, 150), -- Coach's plain grey body
-		Fill = ACCENT, -- the sliders' and the item bars' fill
+		Fill = ACCENT, -- the sliders' fill (ability bars fill AbilityFill)
 		MeterTrack = Color3.fromRGB(23, 21, 19), -- the power meter, on the kit: the dark box's track...
 		MeterFill = Color3.fromRGB(56, 255, 165), -- ...filling mint, like the kit's full bars...
 		MeterEdge = Color3.fromRGB(212, 238, 213), -- ...with the kit's thin pale border round mint pieces
@@ -68,9 +83,7 @@ local Theme = {
 		CueBallMark = Color3.fromRGB(168, 115, 92), -- dark tan, the cue ball's two roll dots
 		BallInk = BALL_INK, -- each ball's edge, and its number disc's ring and numeral
 		BallShadow = Color3.fromRGB(10, 20, 40),
-		ItemPicking = ACCENT, -- the outline round your ability's square while you pick its target
 		ItemLine = Color3.fromRGB(98, 82, 70), -- an ability's line, on its row and in the Abilities panel: softer ink
-		ItemRefusal = Color3.fromRGB(255, 138, 118), -- coral, the note above your squares saying why a target isn't allowed
 		SpinBall = Color3.fromRGB(255, 254, 237), -- the spin selector's cue balls, small and large, with a BallInk edge like the table's balls
 		SpinDot = BALL_INK, -- where the cue will strike: ink like the cue tip, with a SpinDotRing ring
 		SpinDotRing = BALL_CREAM,
@@ -118,20 +131,32 @@ local Theme = {
 		TrayReserve = 72, -- screen width the top-down view keeps clear on the right for the sunk-ball tray
 		TrayWidth = 36,
 		TrayGap = 2, -- pixels between the balls stacked in the tray
-		CardWidth = 300, -- each side's card in the top bar: room for two avatars and a group's eight balls in 2v2
-		CardHeight = 56,
+		CardWidth = 300, -- each side's card in the top bar at most: room for two avatars and a group's eight balls in 2v2...
+		CardHeight = 82, -- ...as tall as the kit's score card, with each avatar's item slots and bar inside, under it
+		-- Both cards shrink by the same amount so the right one ends at least this far left of Leave (pixels at 1080p,
+		-- scaled with the UI scale), and Leave never covers a card
+		LeaveClear = 12,
+		CardNameMinTextSize = 14, -- the names shrink to fit the card, down to this
+		CardBallMinSize = 8, -- the group's ball icons shrink to fit too, down to this
+		CardAvatar = 40, -- each avatar's square on a card...
+		CardAvatarTop = 7, -- ...its top, with its item strip under it; with none showing it's centred
+		CardSlotGap = 3, -- between an avatar and its item slots, inside the card
+		CardBarHeight = 6, -- the small ability bar under the slots: a dark box...
+		CardBarPadding = 1, -- ...its segments this far inside...
+		CardBarSegmentGap = 1, -- ...and apart
+		PowerBadge = 18, -- the flame badge on the avatar of a seat whose Power Shot is on, in its bottom corner
+		PowerBadgeInset = 2, -- the flame's margin inside it
+		ClockTextSize = 34, -- the shot clock's seconds, about 60% of the box's top part...
+		ClockDigitsHeight = 58, -- ...which is this tall, over the tan line and whose turn it is
+		ClockRollingText = "--", -- in the seconds' place while the balls roll
 		TopBarGap = 120, -- the space between the top bar's two cards, kept for the shot clock
-		ClockWidth = 96, -- unused since step 4a: the timer's box fills the gap (ClockPlateGap)
-		ClockWarningTextSize = 34, -- the shot clock's seconds in its last stretch, bigger than LargeTextSize
+		ClockWarningTextSize = 40, -- the shot clock's seconds in its last stretch, a step bigger than ClockTextSize
 		ClockPulseSeconds = 5, -- in its last seconds a side-red border pulses round it, once a second...
 		ClockPulseThickness = 4, -- ...this many pixels at the start of each second, thinning and fading
-		ClockTurnHeight = 24, -- unused since step 4a: whose turn it is sits along the timer box's foot
 		ClockTurnTextSize = 16,
-		ClockPlateGap = 4, -- the timer's box fills the gap between the cards but this far from each...
-		ClockFootClear = 2, -- ...and its wider foot, under the cards' inner ends, stops this far short of their item strips
+		ClockPlateGap = 4, -- the timer's box fills the gap between the cards but this far from each
 		ClockRule = 1, -- the tan line between the seconds and whose turn it is
 		SideSquare = 12, -- the red or blue square by each side's names on the top bar
-		TrayTransparency = 0.45, -- the sunk-ball tray's dark track lets the world through, so an empty one isn't a dead slab
 		BallIconBand = 0.56, -- a stripe icon's band, as a share of its height: narrower than the ball's 70%, so its cream caps show when small
 		BallIconNumber = 0.5, -- a tray icon's cream number circle, half its width like the balls' (docs/STYLE.md)
 		BallIconNumberRing = 1, -- ...with a thin ink ring, in pixels
@@ -187,11 +212,9 @@ local Theme = {
 		BannerHeight = 44,
 		LockButtonWidth = 80, -- the phones' Lock button, beside the power meter
 		TestButtonWidth = 80, -- the physics test panel's Test button, beside the settings gear
-		-- Under each avatar on a top bar card: its seat's 2 item slots side by side, as wide as the avatar together, and
-		-- the item bar under them. Placeholder looks until the GUI pass.
-		ItemStripGap = 3, -- between the card and the slots
+		-- Under each other player's avatar, inside their top bar card: its seat's 2 item slots side by side, as wide as
+		-- the avatar together, and the ability bar under them (CardBar*)
 		ItemSlotGap = 2, -- between the two slots, and between the slots and the bar
-		ItemBarHeight = 4,
 		ItemPopTextSize = 16, -- the "+4" that rises from a bar when it fills...
 		ItemPopRise = 16, -- ...this many pixels...
 		ItemPopSeconds = 0.8, -- ...as it fades out
@@ -235,32 +258,36 @@ local Theme = {
 	},
 
 	-- Bottom center of the screen, sized for a 1080-pixel-high screen and scaled to the real one (UIScale). At a table
-	-- (AbilitySlots): your 2 ability squares side by side, each with its key on a tab on its bottom edge, an outline
-	-- when empty and the ability's icon on a dark tile when held, your ability bar under them in segments, and above
-	-- them a coral note saying why a target was refused. In the lobby the same spot holds the lobby's buttons (Lobby,
-	-- below). Placeholder looks until the GUI pass.
+	-- (AbilitySlots), on the kit (step 4c): your 2 ability squares side by side, each a dark tile with a cream border and
+	-- its key on a kit key tab, holding the ability's icon; your ability bar under them, a dark box with mint segments;
+	-- and above them a kit badge saying why a target was refused. In the lobby the same spot holds the lobby's buttons
+	-- (Lobby, below).
 	Abilities = {
 		DesignHeight = 1080, -- the screen height these sizes are for
 		BottomMargin = 12, -- from the screen's bottom edge
 		SlotSize = 100,
 		SlotGap = 12,
-		SlotCorner = 6,
-		SlotOutline = 2, -- an empty square is just this outline, in cream...
-		SlotOutlineTransparency = 0.15,
-		PickingOutline = 4, -- ...gold and this thick round the square picking a target
 		IconInset = 14, -- the icon's margin inside its square
 		DimTransparency = 0.45, -- a dark veil over the squares while you can't use one
-		TabWidth = 30, -- the key tab on each square's bottom edge, half over it
-		TabHeight = 24,
-		TabTextSize = 18,
 		BarGap = 18, -- between the squares and the bar under them, room for the tabs
 		BarWidth = 240, -- a little wider than both squares together
-		BarHeight = 14,
 		BarSegments = 4, -- Config.Items.BarPoints split evenly: 3 points each
-		BarSegmentGap = 4,
-		RefusalGap = 8, -- the coral note's gap above the squares
-		RefusalHeight = 30,
-		RefusalTextSize = 18,
+		RefusalGap = 8, -- the refusal badge's gap above the squares
+		-- Every square an opaque dark tile with a cream border, empty or held, so it reads on the felt and over your
+		-- avatar in the normal view; square corners
+		TileEdge = 2,
+		KeyTab = 28, -- the kit's key tab: a cream-white square with the key in ink...
+		KeyTabInside = 2 / 3, -- ...this share of it inside the square's bottom edge
+		KeyTabTextSize = 18,
+		PickEdge = 5, -- the gold outline round the square picking a target...
+		PickInk = 2, -- ...with an ink ring this thick outside it
+		BarBoxHeight = 16, -- your ability bar: a dark box this tall...
+		BarPadding = 2, -- ...its 4 segments this far inside it...
+		BarTrackGap = 3, -- ...and this far apart
+		BadgeHeight = 34, -- the refusal, a kit badge: a dark box...
+		BadgeSquare = 15, -- ...a red-pink square at its left...
+		BadgePadding = 10, -- ...this margin round its contents...
+		BadgeTextSize = 18,
 	},
 
 	-- The lobby's row of kit buttons, bottom center while you're not at a table (LobbyButtons), sized from Kit.Button

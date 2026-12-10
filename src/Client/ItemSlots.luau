@@ -1,11 +1,12 @@
 --!strict
--- Your 2 ability squares, bottom center of the screen whenever you're at a table, in either view: side by side, each
--- with its key, 1 or 2, on a tab on its bottom edge, just an outline when empty and the ability's icon on a dark tile
--- when held. Your ability bar sits under them in segments, filling toward your next ability, with a "+4" for each
--- fill. While you pick a target that square is outlined in gold, the squares dim while you can't use one, and a coral
--- note above them says why a target was refused. Clicking a square does what its key does (onPress). Sized for a
--- 1080-pixel-high screen and scaled to the real one. Hud fills the squares and bar from ItemsChanged; ShotController
--- sets picking, usable and the refusal.
+-- Your 2 ability squares, bottom center of the screen whenever you're at a table, in either view, on the UI kit
+-- (docs/STYLE.md: Ability squares): side by side, each an opaque dark tile with a cream border and its key, 1 or 2, on
+-- a kit key tab mostly inside its bottom edge, holding the ability's icon when you have one. Your ability bar sits
+-- under them, a dark box with 4 segments filling mint toward your next ability, with a "+4" for each fill, and a moving
+-- rainbow while it's full with both slots taken. While you pick a target that square is outlined in gold with an ink
+-- ring, the squares dim while you can't use one, and a kit badge above them says why a target was refused. Clicking a
+-- square does what its key does (onPress). Sized for a 1080-pixel-high screen and scaled to the real one. Hud fills
+-- the squares and bar from ItemsChanged; ShotController sets picking, usable and the refusal.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -18,14 +19,13 @@ local UiScale = require(script.Parent.UiScale)
 
 local ItemSlots = {}
 
-type Square = { button: TextButton, outline: UIStroke, icon: Frame, veil: Frame }
+type Square = { button: TextButton, outline: UIStroke, ink: Frame, icon: Frame, veil: Frame }
 
 -- Everything, once it's built
 local gui: ScreenGui? = nil
 local squares: { Square } = {}
-local segments: { Frame } = {}
-local barGlow: UIStroke? = nil
-local barFrame: Frame? = nil
+local abilityBar: Ui.AbilityBar? = nil
+local refusalBox: Frame? = nil
 local refusalLabel: TextLabel? = nil
 -- What a click on a square does, given its slot: the same as pressing its key
 local pressed: ((slot: number) -> ())? = nil
@@ -39,7 +39,7 @@ local look = Theme.Abilities
 -- clear
 function ItemSlots.reserve(screenHeight: number): number
 	local scale = screenHeight / look.DesignHeight * UiScale.get()
-	return (look.BottomMargin + look.SlotSize + look.BarGap + look.BarHeight) * scale + Theme.Ui.Padding
+	return (look.BottomMargin + look.SlotSize + look.BarGap + look.BarBoxHeight) * scale + Theme.Ui.Padding
 end
 
 local function square(parent: Frame, slot: number, x: number): Square
@@ -48,21 +48,33 @@ local function square(parent: Frame, slot: number, x: number): Square
 	button.AutoButtonColor = false
 	button.Position = UDim2.fromOffset(x, 0)
 	button.Size = UDim2.fromOffset(look.SlotSize, look.SlotSize)
-	button.BackgroundColor3 = Theme.Colors.Dark
-	button.BackgroundTransparency = 1
+	button.BackgroundColor3 = Theme.Colors.AbilityTile
+	button.BorderSizePixel = 0
 	button.Parent = parent
-	Ui.roundCorners(button, UDim.new(0, look.SlotCorner))
 	button.Activated:Connect(function()
 		if pressed then
 			pressed(slot)
 		end
 	end)
+	-- The cream border, turning gold and thicker while this square picks a target
 	local outline = Instance.new("UIStroke")
 	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	outline.Color = Theme.Colors.Panel
-	outline.Thickness = look.SlotOutline
-	outline.Transparency = look.SlotOutlineTransparency
+	outline.Color = Theme.Colors.AbilityTileEdge
+	outline.Thickness = look.TileEdge
 	outline.Parent = button
+	-- The ink ring just outside the gold, so it reads on the felt and the cream cards alike
+	local ink = Instance.new("Frame")
+	ink.AnchorPoint = Vector2.new(0.5, 0.5)
+	ink.Position = UDim2.fromScale(0.5, 0.5)
+	ink.Size = UDim2.new(1, 2 * look.PickEdge, 1, 2 * look.PickEdge)
+	ink.BackgroundTransparency = 1
+	ink.Visible = false
+	ink.Parent = button
+	local inkLine = Instance.new("UIStroke")
+	inkLine.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	inkLine.Color = Theme.Colors.AbilityPickingEdge
+	inkLine.Thickness = look.PickInk
+	inkLine.Parent = ink
 	local icon = Instance.new("Frame")
 	icon.Position = UDim2.fromOffset(look.IconInset, look.IconInset)
 	icon.Size = UDim2.new(1, -2 * look.IconInset, 1, -2 * look.IconInset)
@@ -70,27 +82,20 @@ local function square(parent: Frame, slot: number, x: number): Square
 	icon.Parent = button
 	local veil = Instance.new("Frame")
 	veil.Size = UDim2.fromScale(1, 1)
-	veil.BackgroundColor3 = Theme.Colors.Dark
+	veil.BackgroundColor3 = Theme.Colors.AbilityTile
 	veil.BackgroundTransparency = look.DimTransparency
 	veil.BorderSizePixel = 0
 	veil.ZIndex = 2
 	veil.Visible = false
-	Ui.roundCorners(veil, UDim.new(0, look.SlotCorner))
 	veil.Parent = button
-	-- The key on a cream tab, half over the square's bottom edge
-	local tab = Ui.label(tostring(slot), button)
-	tab.AnchorPoint = Vector2.new(0.5, 0.5)
+	-- The key on a kit key tab, most of it inside the square's bottom edge
+	local tab = Ui.keyTab(tostring(slot), button, look.KeyTab, look.KeyTabTextSize)
+	tab.AnchorPoint = Vector2.new(0.5, look.KeyTabInside)
 	tab.Position = UDim2.fromScale(0.5, 1)
-	tab.Size = UDim2.fromOffset(look.TabWidth, look.TabHeight)
-	tab.TextSize = look.TabTextSize
-	tab.BackgroundTransparency = 0
-	tab.BackgroundColor3 = Theme.Colors.Panel
-	tab.ZIndex = 3
-	Ui.roundCorners(tab)
-	return { button = button, outline = outline, icon = icon, veil = veil }
+	return { button = button, outline = outline, ink = ink, icon = icon, veil = veil }
 end
 
--- Builds the squares, the bar and the refusal note on their own screen, hidden until you're at a table
+-- Builds the squares, the bar and the refusal badge on their own screen, hidden until you're at a table
 function ItemSlots.build(playerGui: Instance)
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "AbilitySlots"
@@ -100,7 +105,7 @@ function ItemSlots.build(playerGui: Instance)
 	local box = Instance.new("Frame")
 	box.AnchorPoint = Vector2.new(0.5, 1)
 	box.Position = UDim2.new(0.5, 0, 1, -look.BottomMargin)
-	box.Size = UDim2.fromOffset(look.BarWidth, look.SlotSize + look.BarGap + look.BarHeight)
+	box.Size = UDim2.fromOffset(look.BarWidth, look.SlotSize + look.BarGap + look.BarBoxHeight)
 	box.BackgroundTransparency = 1
 	box.Parent = screen
 	local scale = Instance.new("UIScale")
@@ -119,54 +124,42 @@ function ItemSlots.build(playerGui: Instance)
 	end
 
 	-- The bar, in segments of Config.Items.BarPoints / BarSegments points each
-	local bar = Instance.new("Frame")
-	bar.Position = UDim2.fromOffset(0, look.SlotSize + look.BarGap)
-	bar.Size = UDim2.fromOffset(look.BarWidth, look.BarHeight)
-	bar.BackgroundTransparency = 1
-	bar.Parent = box
-	local count = look.BarSegments
-	local width = (look.BarWidth - (count - 1) * look.BarSegmentGap) / count
-	segments = {}
-	for k = 1, count do
-		local track = Instance.new("Frame")
-		track.Position = UDim2.fromOffset((k - 1) * (width + look.BarSegmentGap), 0)
-		track.Size = UDim2.fromOffset(width, look.BarHeight)
-		track.BackgroundColor3 = Theme.Colors.Dark
-		track.BorderSizePixel = 0
-		track.ClipsDescendants = true
-		Ui.roundCorners(track)
-		track.Parent = bar
-		local fill = Instance.new("Frame")
-		fill.Size = UDim2.fromScale(0, 1)
-		fill.BackgroundColor3 = Theme.Colors.Fill
-		fill.BorderSizePixel = 0
-		fill.Parent = track
-		segments[k] = fill
-	end
-	-- Full with both slots full: it glows until a slot frees and its ability arrives
-	local glow = Instance.new("UIStroke")
-	glow.Color = Theme.Colors.TurnGlow
-	glow.Thickness = Theme.Ui.TurnGlow
-	glow.Enabled = false
-	glow.Parent = bar
-	barGlow, barFrame = glow, bar
+	local bar = Ui.abilityBar(box, look.BarWidth, look.BarBoxHeight, look.BarPadding, look.BarTrackGap)
+	bar.frame.Position = UDim2.fromOffset(0, look.SlotSize + look.BarGap)
+	abilityBar = bar
 
-	-- Why a target was refused, just above the squares
-	local note = Ui.label("", box)
-	note.AnchorPoint = Vector2.new(0.5, 1)
-	note.Position = UDim2.new(0.5, 0, 0, -look.RefusalGap)
-	note.Size = UDim2.fromOffset(0, look.RefusalHeight)
-	note.AutomaticSize = Enum.AutomaticSize.X
-	note.TextSize = look.RefusalTextSize
-	note.BackgroundTransparency = 0
-	note.BackgroundColor3 = Theme.Colors.ItemRefusal
-	note.Visible = false
-	Ui.roundCorners(note)
+	-- Why a target was refused, just above the squares: a kit badge, a dark box with a red-pink square and the reason
+	local badge = Instance.new("Frame")
+	badge.AnchorPoint = Vector2.new(0.5, 1)
+	badge.Position = UDim2.new(0.5, 0, 0, -look.RefusalGap)
+	badge.Size = UDim2.fromOffset(0, look.BadgeHeight)
+	badge.AutomaticSize = Enum.AutomaticSize.X
+	badge.BackgroundColor3 = Theme.Colors.RefusalBox
+	badge.BorderSizePixel = 0
+	badge.Visible = false
+	badge.Parent = box
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, Theme.Ui.Padding)
+	padding.PaddingLeft = UDim.new(0, look.BadgePadding)
 	padding.PaddingRight = padding.PaddingLeft
-	padding.Parent = note
-	refusalLabel = note
+	padding.Parent = badge
+	local line = Instance.new("UIListLayout")
+	line.FillDirection = Enum.FillDirection.Horizontal
+	line.VerticalAlignment = Enum.VerticalAlignment.Center
+	line.SortOrder = Enum.SortOrder.LayoutOrder
+	line.Padding = UDim.new(0, look.BadgePadding)
+	line.Parent = badge
+	local mark = Instance.new("Frame")
+	mark.Size = UDim2.fromOffset(look.BadgeSquare, look.BadgeSquare)
+	mark.BackgroundColor3 = Theme.Colors.RefusalSquare
+	mark.BorderSizePixel = 0
+	mark.Parent = badge
+	local note = Ui.label("", badge)
+	note.LayoutOrder = 1
+	note.Size = UDim2.fromScale(0, 1)
+	note.AutomaticSize = Enum.AutomaticSize.X
+	note.TextSize = look.BadgeTextSize
+	note.TextColor3 = Theme.Colors.RefusalText
+	refusalBox, refusalLabel = badge, note
 
 	screen.Parent = playerGui
 	fit()
@@ -183,17 +176,17 @@ end
 
 -- A "+4" that rises from the bar's end and fades, so you learn what fills it
 local function pop(points: number)
-	local bar = barFrame
+	local bar = abilityBar
 	if not bar then
 		return
 	end
-	local label = Ui.label(`+{points}`, bar)
+	local label = Ui.label(`+{points}`, bar.frame)
 	label.AnchorPoint = Vector2.new(0, 0.5)
 	label.Position = UDim2.new(1, Theme.Ui.Padding / 2, 0.5, 0)
 	label.Size = UDim2.fromOffset(0, Theme.Ui.ItemPopTextSize)
 	label.AutomaticSize = Enum.AutomaticSize.X
 	label.TextSize = Theme.Ui.ItemPopTextSize
-	label.TextColor3 = Theme.Colors.Fill
+	label.TextColor3 = Theme.Colors.AbilityFill
 	local edge = Instance.new("UIStroke")
 	edge.Color = Theme.Colors.Text
 	edge.Parent = label
@@ -211,15 +204,10 @@ function ItemSlots.showItems(slots: { string | false }?, points: number?, pops: 
 		local item = if slots and slots[slot] then slots[slot] :: string else nil
 		held[slot] = item or false
 		ItemIcons.draw(item or "", sq.icon)
-		-- Held, a dark tile with its icon; empty, just the outline
-		sq.button.BackgroundTransparency = if item then 0 else 1
 	end
-	local perSegment = Config.Items.BarPoints / #segments
-	for k, fill in segments do
-		fill.Size = UDim2.fromScale(math.clamp(((points or 0) - (k - 1) * perSegment) / perSegment, 0, 1), 1)
-	end
-	if barGlow then
-		barGlow.Enabled = (points or 0) >= Config.Items.BarPoints
+	if abilityBar then
+		-- Full only while both slots are taken: otherwise the item would have arrived
+		abilityBar.set(points or 0, (points or 0) >= Config.Items.BarPoints)
 	end
 	for _, earned in (pops or {}) :: { number } do
 		pop(earned)
@@ -237,13 +225,13 @@ function ItemSlots.setState(picking: number?, usable: boolean, refusal: { slot: 
 	shownState = state
 	for slot, sq in squares do
 		local isPicking = picking == slot
-		sq.outline.Color = if isPicking then Theme.Colors.ItemPicking else Theme.Colors.Panel
-		sq.outline.Thickness = if isPicking then look.PickingOutline else look.SlotOutline
-		sq.outline.Transparency = if isPicking then 0 else look.SlotOutlineTransparency
+		sq.outline.Color = if isPicking then Theme.Colors.AbilityPicking else Theme.Colors.AbilityTileEdge
+		sq.outline.Thickness = if isPicking then look.PickEdge else look.TileEdge
+		sq.ink.Visible = isPicking
 		sq.veil.Visible = not usable and held[slot] ~= false
 	end
-	if refusalLabel then
-		refusalLabel.Visible = refusal ~= nil
+	if refusalBox and refusalLabel then
+		refusalBox.Visible = refusal ~= nil
 		refusalLabel.Text = if refusal then refusal.text else ""
 	end
 end

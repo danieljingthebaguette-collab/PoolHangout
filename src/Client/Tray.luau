@@ -1,6 +1,6 @@
 --!strict
--- The tray on the right of the top-down view, from below the top bar down to the control hints: a see-through dark
--- track with tan corner brackets (the UI kit's timer look), so an empty one isn't a dead slab. Each object
+-- The tray on the right of the top-down view, from below the Leave button down to the control hints: a solid dark
+-- box with tan corner brackets (the UI kit's timer look). Each object
 -- ball joins it when its part is hidden (it dropped) and leaves when it's shown again (a rack). The first ball sunk sits
 -- at the bottom.
 
@@ -15,7 +15,8 @@ local Tray = {}
 
 -- Builds the tray in `gui` for a table's balls, waiting for them. Returns a function that takes it down again.
 function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
-	local top = Theme.Ui.CardHeight + 2 * Theme.Ui.Padding
+	-- Under the Leave button, which shares the top bar's row at the right
+	local top = Theme.Ui.ButtonHeight + 2 * Theme.Ui.Padding
 	local box = Instance.new("Frame")
 	box.AnchorPoint = Vector2.new(0.5, 0)
 	box.Position = UDim2.new(1, -Theme.Ui.TrayReserve / 2, 0, top)
@@ -23,7 +24,6 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	box.Active = true -- pressing it doesn't start a shot
 	Card.style(box, true, true)
 	box.BackgroundColor3 = Theme.Colors.Tray
-	box.BackgroundTransparency = Theme.Ui.TrayTransparency
 	box.Parent = gui
 	-- The stack sits in its own frame, so its layout leaves the brackets alone
 	local stack = Instance.new("Frame")
