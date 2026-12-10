@@ -37,14 +37,18 @@ local Theme = {
 		LobbyButton = NEAR_BLACK, -- the end screen's Back to lobby, with DarkText, so gold Rematch leads
 		WinnerRow = ACCENT, -- behind the winners' lines on the end screen
 		Coach = Color3.fromRGB(150, 150, 150), -- Coach's plain grey body
-		Fill = ACCENT, -- the power meter's and the sliders' fill
-		PowerOver = ORANGE, -- the power meter's second fill past 100%, with Power Shot on
+		Fill = ACCENT, -- the sliders' and the item bars' fill
+		MeterTrack = Color3.fromRGB(23, 21, 19), -- the power meter, on the kit: the dark box's track...
+		MeterFill = Color3.fromRGB(56, 255, 165), -- ...filling mint, like the kit's full bars...
+		MeterEdge = Color3.fromRGB(212, 238, 213), -- ...with the kit's thin pale border round mint pieces
+		MeterFlash = Color3.fromRGB(255, 254, 237), -- the cream-white flash over the meter as it reaches 100%
+		PowerOver = ORANGE, -- the power meter's second fill past 100%, with Power Shot on: the one orange on it
 		BlastRing = ORANGE, -- the aim indicator's ring showing Blast Ball's reach
 		Track = Color3.fromRGB(214, 200, 176), -- a slider's bar, on a cream card
 		Cue = Color3.fromRGB(214, 170, 112), -- light maple
-		AimLine = Color3.fromRGB(255, 255, 255),
+		AimLine = Color3.fromRGB(254, 250, 234), -- the kit's cream: the aim line, its circle and dot, the cue ball's line
 		TargetLine = Color3.fromRGB(255, 214, 60), -- the aim indicator's yellow line from the hit ball
-		AimOutline = Color3.fromRGB(24, 18, 14), -- the thin dark edge round every part of the aim indicator
+		AimOutline = Color3.fromRGB(21, 19, 15), -- the kit's ink: the thin edge round every part of the aim indicator
 		CalledPocket = ACCENT, -- the ring round the pocket called for the 8
 		TurnGlow = ACCENT, -- the glow round the top bar card whose turn it is, and the ring round its shooter's avatar
 		SunkBall = Color3.fromRGB(176, 166, 152), -- a sunk ball on a top bar card, greyed out on the cream
@@ -79,11 +83,14 @@ local Theme = {
 		BracketInset = 4,
 		DotSize = 10, -- text size of the faint dot texture on cream cards, which sets the dots about 12 px apart
 		DotTransparency = 0.75,
-		HintHeight = 28, -- a control hint on the bottom right: a label and its key box
-		HintRows = 2, -- the most control hints shown at once, so the bottom right keeps room for them
+		HintHeight = 28, -- the TEST MODE label's height, bottom left
+		HintRows = 2, -- the most rows the controls column shows at once, so the bottom right keeps room for them
 		MeterReserve = 72, -- screen width the top-down view keeps clear on the left for the power meter
 		MeterTrack = 24, -- width of the power meter
 		MeterHeight = 0.5, -- share of the screen's height
+		MeterEdge = 1, -- pixels of Colors.MeterEdge border round the power meter's track
+		MeterFlashSeconds = 0.25, -- the flash over the meter as the pull reaches 100%, fading out...
+		MeterFlashTransparency = 0.15, -- ...from this solid
 		-- The spin selector (GAME_SPEC: Spin): a small cue ball above the power meter that opens a large one with a dot to drag
 		SpinIcon = 44, -- the small ball's size, centred over the meter
 		SpinTag = 18, -- the dark "Spin" tag over it, so players know it opens
@@ -144,8 +151,7 @@ local Theme = {
 		TurnGlow = 3, -- pixels, the gold outline on the card whose turn it is and the ring round its shooter's avatar
 		TurnHalo = 6, -- pixels the soft gold glow reaches out round that card
 		TurnHaloTransparency = 0.55,
-		HudTransparency = 0.2, -- the control hints' label boxes, a touch see-through over the table
-		AimLineThickness = 2, -- pixels, for the aim indicator's lines and circle
+		AimLineThickness = 3, -- pixels, for the aim indicator's lines and circle: the heaviest line on the felt
 		AimDotSize = 6, -- pixels, the dot at the aim circle's center
 		AimOutline = 1, -- pixels of dark edge round the aim indicator's lines, circle and dot, so they read on any ball
 		AimFaintTransparency = 0.6, -- the aim indicator while aiming or about to cancel; solid while locked
@@ -309,6 +315,29 @@ local Theme = {
 			BigLetter = 0.03, -- ...then the name typing on, per letter
 			RainbowCycle = 1,
 		},
+	},
+
+	-- The controls column at the right edge (Hints), stacked from the bottom, on the kit (docs/STYLE.md): each row a
+	-- cream label with the control's name and a black key box inside its right end. Pixels, like the rest of the table
+	-- HUD (scaled by the UI scale setting): about 0.8 of the kit's 1080p sizes (Kit.Controls), so two rows fit under
+	-- the sunk-ball tray in a small window.
+	Controls = {
+		Height = 34, -- a row's cream label (kit: 42)...
+		Gap = 8, -- ...one every Height + Gap (kit: every 52)
+		KeyBox = 24, -- the black key box's height, and its narrowest width (kit: 29)
+		KeyInset = 5, -- between the key box and the label's edges
+		Padding = 10, -- text's margin inside the label and inside the key box
+		TextSize = 18, -- the control's name (kit: 21)
+		KeyTextSize = 16, -- the key, or a short word like "Drag back"
+		Label = Color3.fromRGB(254, 250, 234), -- the kit's cream...
+		Text = Color3.fromRGB(21, 19, 15), -- ...with ink text
+		Key = Color3.fromRGB(23, 21, 19), -- the kit's dark box...
+		KeyText = Color3.fromRGB(255, 254, 237), -- ...with cream-white text
+		-- While its key or mouse button is held, the key box inverts: cream-white with ink text and an ink edge
+		KeyEdge = 1,
+		-- A row you can't use right now (the spin selector holds the mouse): its cream label about 30% opaque, so the
+		-- world shows through; its text and key box stay solid
+		DimTransparency = 0.7,
 	},
 
 	-- The Red v Blue coin flip before the break (CoinFlip): one stage over a dim, a 3D coin built from parts in its own

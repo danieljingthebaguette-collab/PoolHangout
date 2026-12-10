@@ -17,6 +17,9 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Ui = require(script.Parent.Ui)
 
 local CIRCLE = UDim.new(0.5, 0)
+-- The lines, circle and dot draw above the rings (the called pocket, Blast Ball's reach, an item's target), so
+-- the aim line is never covered. (The oil patch and the frozen balls are on the table itself, under every screen.)
+local ABOVE = 2
 
 local AimIndicator = {}
 
@@ -71,6 +74,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 		line.AnchorPoint = Vector2.new(0.5, 0.5)
 		line.BackgroundColor3 = color
 		line.BorderSizePixel = 0
+		line.ZIndex = ABOVE
 		line.Visible = false
 		line.Parent = indicatorGui
 		outline(line, Theme.Ui.AimOutline)
@@ -86,6 +90,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	ghostEdge.AnchorPoint = Vector2.new(0.5, 0.5)
 	ghostEdge.BackgroundTransparency = 1
 	ghostEdge.Visible = false
+	ghostEdge.ZIndex = ABOVE
 	ghostEdge.Parent = indicatorGui
 	Ui.roundCorners(ghostEdge, CIRCLE)
 	outline(ghostEdge, Theme.Ui.AimLineThickness + 2 * Theme.Ui.AimOutline)
@@ -94,6 +99,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	ghost.AnchorPoint = Vector2.new(0.5, 0.5)
 	ghost.BackgroundTransparency = 1
 	ghost.Visible = false
+	ghost.ZIndex = ABOVE
 	ghost.Parent = indicatorGui
 	Ui.roundCorners(ghost, CIRCLE)
 	local ghostOutline = Instance.new("UIStroke")
@@ -107,6 +113,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	dot.BackgroundColor3 = Theme.Colors.AimLine
 	dot.BorderSizePixel = 0
 	dot.Visible = false
+	dot.ZIndex = ABOVE
 	dot.Parent = indicatorGui
 	Ui.roundCorners(dot, CIRCLE)
 	outline(dot, Theme.Ui.AimOutline)
