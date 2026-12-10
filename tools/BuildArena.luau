@@ -3,8 +3,9 @@
 -- floor; plank walls in three tones over dark wainscoting, with timber posts, windows and a lintelled entrance; a
 -- gabled roof with exposed rafters, tie beams and king posts; a lantern over every table; and the props: a counter
 -- serving sodas, milkshakes and coffee, a stone fireplace with a couch and armchairs, benches, shelves, picture frames,
--- rugs and low-poly plants, a porch outside the entrance and a grassy yard with pines past the windows. Moves the
--- SpawnLocation to the spawn spot and paints it as a rug, moves the old Workspace.Lamps (two bare lights) to
+-- rugs and low-poly plants, none mirroring each other; outside, a railed porch, painted ground in two greens with a
+-- darker band at the tree line, faceted pines and a ring of far hills, so the horizon never shows bare. Moves the
+-- SpawnLocation to the spawn spot and lays it flat on its rug, moves the old Workspace.Lamps (two bare lights) to
 -- ServerStorage.RetiredLamps now that every table has a lantern, and removes the old TestFloor once the new floor is
 -- in. tools/BuildTable.luau places the tables; run this first, then it.
 --
@@ -33,22 +34,27 @@ local reachX, reachZ = TableLayout.reach()
 -- Painted, matte colors (docs/STYLE.md): warm browns and reds, honey trim, greens from the plants, the felt the
 -- strongest color in the room
 local FLOOR_BASE = Color3.fromRGB(84, 54, 34) -- also the seams between planks
-local PLANK_TONES = { Color3.fromRGB(150, 104, 68), Color3.fromRGB(162, 114, 76), Color3.fromRGB(172, 124, 82) }
+-- A shade darker than the first pass, so the floor between tables sits in shadow and the felt leads
+local PLANK_TONES = { Color3.fromRGB(128, 86, 56), Color3.fromRGB(138, 94, 61), Color3.fromRGB(147, 102, 66) }
 local WALL_SEAM = Color3.fromRGB(62, 40, 27) -- behind the wall planks, showing between them
 local WALL_TONES = { Color3.fromRGB(132, 86, 55), Color3.fromRGB(144, 95, 60), Color3.fromRGB(122, 79, 50) }
 local WAINSCOT = Color3.fromRGB(96, 50, 36)
 local BATTEN = Color3.fromRGB(80, 41, 30)
 local TRIM = Color3.fromRGB(184, 134, 88) -- rails, sills, window and door frames
 local TIMBER = Color3.fromRGB(72, 45, 30) -- posts, beams, rafters
-local ROOF_TONES = { Color3.fromRGB(156, 106, 68), Color3.fromRGB(166, 116, 74), Color3.fromRGB(146, 98, 62) }
-local RUNNER_COLOR = Color3.fromRGB(122, 46, 34)
+-- Dark ceiling boards (about #4A2A18), so the room's top recedes and the lanterns' pools read
+local ROOF_TONES = { Color3.fromRGB(74, 42, 24), Color3.fromRGB(80, 46, 27), Color3.fromRGB(68, 39, 22) }
+-- Rugs stay muted: side red (#ED105D) means side A and gold (#F8D734) the turn, so no floor piece uses either
+local RUNNER_COLOR = Color3.fromRGB(106, 46, 30) -- #6A2E1E, dark rust
+local RUNNER_EDGE = Color3.fromRGB(194, 146, 123) -- #C2927B, the palette's tan
+local RUG_RUST, RUG_UMBER = Color3.fromRGB(124, 62, 40), Color3.fromRGB(88, 52, 36)
 local STONE_TONES = { Color3.fromRGB(134, 120, 106), Color3.fromRGB(118, 105, 93), Color3.fromRGB(148, 134, 118) }
 local STONE_TOP = Color3.fromRGB(170, 156, 138)
 local SOOT = Color3.fromRGB(34, 24, 20)
 local LOG = Color3.fromRGB(98, 60, 38)
 local FLAME_TONES = { Color3.fromRGB(255, 140, 48), Color3.fromRGB(255, 196, 84) }
 local LIGHT_COLOR = Color3.fromRGB(255, 212, 156)
-local LANTERN_GLOW = Color3.fromRGB(255, 200, 128)
+local LANTERN_GLOW = Color3.fromRGB(255, 196, 106) -- #FFC46A, amber
 local WINDOW_PANE = Color3.fromRGB(255, 226, 168)
 local FIRE_LIGHT = Color3.fromRGB(255, 160, 90)
 local RUG_RED, RUG_MUSTARD = Color3.fromRGB(146, 54, 40), Color3.fromRGB(206, 152, 62)
@@ -57,10 +63,22 @@ local SOFA, SOFA_DARK = Color3.fromRGB(172, 82, 52), Color3.fromRGB(140, 64, 42)
 local CHAIR, CUSHION = Color3.fromRGB(198, 142, 66), Color3.fromRGB(238, 224, 196)
 local LEAF_TONES = { Color3.fromRGB(70, 128, 64), Color3.fromRGB(88, 146, 70), Color3.fromRGB(58, 108, 58) }
 local LEAF_TOP = Color3.fromRGB(120, 172, 86)
-local POT, POT_RIM, SOIL = Color3.fromRGB(188, 100, 64), Color3.fromRGB(160, 82, 52), Color3.fromRGB(62, 44, 32)
-local GRASS = Color3.fromRGB(106, 148, 76)
+local SOIL = Color3.fromRGB(62, 44, 32)
+-- Pots in a few glazes, each a body and a darker rim, so no two neighbours match
+local POT_TONES = {
+	{ Color3.fromRGB(188, 100, 64), Color3.fromRGB(160, 82, 52) }, -- terracotta
+	{ Color3.fromRGB(222, 206, 176), Color3.fromRGB(186, 168, 138) }, -- cream glaze
+	{ Color3.fromRGB(70, 92, 84), Color3.fromRGB(52, 70, 64) }, -- slate green
+	{ Color3.fromRGB(150, 84, 58), Color3.fromRGB(116, 62, 42) }, -- dark clay
+}
+-- Painted ground in two greens, a darker band at the tree line, and the far hills
+local GROUND_DARK, GROUND_LIGHT = Color3.fromRGB(78, 107, 52), Color3.fromRGB(92, 122, 60) -- #4E6B34, #5C7A3C
+local GROUND_BAND = Color3.fromRGB(58, 82, 40)
+local PATH = Color3.fromRGB(150, 118, 84)
+local HILL_TONES = { Color3.fromRGB(66, 94, 62), Color3.fromRGB(80, 106, 70), Color3.fromRGB(96, 116, 84) }
 local TRUNK = Color3.fromRGB(92, 62, 42)
-local PINE_TONES = { Color3.fromRGB(58, 104, 64), Color3.fromRGB(70, 118, 70) }
+local PINE_TONES = { Color3.fromRGB(52, 92, 56), Color3.fromRGB(64, 108, 62), Color3.fromRGB(46, 80, 52) }
+local PINE_TOP = Color3.fromRGB(88, 128, 72) -- the faces that point up are a little lighter
 local COUNTER_FRONT, COUNTER_TOP = Color3.fromRGB(126, 72, 44), Color3.fromRGB(190, 140, 92)
 local COFFEE_MACHINE, MACHINE_DARK = Color3.fromRGB(178, 60, 46), Color3.fromRGB(46, 36, 30)
 local SHAKE_MACHINE, MACHINE_LIGHT = Color3.fromRGB(232, 168, 160), Color3.fromRGB(214, 206, 192)
@@ -83,6 +101,8 @@ local BOOK_TONES = {
 local PAINT_SKY = { Color3.fromRGB(246, 196, 128), Color3.fromRGB(176, 206, 214), Color3.fromRGB(238, 170, 120) }
 local PAINT_HILLS = { Color3.fromRGB(96, 140, 84), Color3.fromRGB(70, 112, 74), Color3.fromRGB(128, 104, 120) }
 local PLANK_WIDTH, SEAM = 2, 0.08
+-- The SpawnLocation, laid flat on its rug: studs across, and thin enough that no side face shows
+local SPAWN_PAD, SPAWN_THICKNESS = 12, 0.1
 local MATTE = Enum.Material.SmoothPlastic
 
 -- Seeded, so a rebuild gives the same room
@@ -327,11 +347,26 @@ local ok, problem = pcall(function()
 		end
 		z = z1
 	end
-	-- Runner along the central aisle, from the divider to the far wall, with a mustard edge each side
+	-- Runner along the central aisle, from the divider to the far wall: muted dark rust with a thin tan stripe near
+	-- each edge, flat on the planks
 	local half = lodge.AisleWidth / 2
-	add(block("Runner", dividerX, maxX, planksTop, top + 0.065, -half, half, RUNNER_COLOR))
-	add(block("RunnerEdge", dividerX, maxX, top + 0.065, top + 0.075, half - 0.6, half - 0.3, RUG_MUSTARD))
-	add(block("RunnerEdge", dividerX, maxX, top + 0.065, top + 0.075, -half + 0.3, -half + 0.6, RUG_MUSTARD))
+	add(block("Runner", dividerX, maxX, planksTop, top + 0.065, -half, half, RUNNER_COLOR)).CastShadow = false
+	for _, s in { 1, -1 } do
+		local z0, z1 = s * (half - 0.45), s * (half - 0.3)
+		add(
+			block(
+				"RunnerEdge",
+				dividerX,
+				maxX,
+				top + 0.065,
+				top + 0.07,
+				math.min(z0, z1),
+				math.max(z0, z1),
+				RUNNER_EDGE
+			)
+		).CastShadow =
+			false
+	end
 
 	---------------------------------------------------------------------------------------------------------------- walls
 	local walls = folder("Walls")
@@ -361,10 +396,7 @@ local ok, problem = pcall(function()
 			options: PartOptions?
 		): BasePart
 			local a, b = along(side, u0), along(side, u1)
-			return add(
-				onWall(name, cf0, (a + b) / 2, math.abs(b - a), y0, y1, d0, d1, color, options),
-				wall
-			)
+			return add(onWall(name, cf0, (a + b) / 2, math.abs(b - a), y0, y1, d0, d1, color, options), wall)
 		end
 		-- The wall itself, dark, out to its corners, with the openings cut out: it shows in the seams between planks
 		local ext = t
@@ -491,12 +523,7 @@ local ok, problem = pcall(function()
 		local length = slopeLength + (t + overhang) / math.cos(slope)
 		-- The roof's shell, dark, showing in the seams between the boards
 		add(
-			piece(
-				"RoofShell",
-				Vector3.new(roofLength, 0.6, length),
-				slopeCF(s, length / 2, 0.3 + 0.2),
-				WALL_SEAM
-			),
+			piece("RoofShell", Vector3.new(roofLength, 0.6, length), slopeCF(s, length / 2, 0.3 + 0.2), WALL_SEAM),
 			roof
 		)
 		-- Boards along the room on its underside, in three tones
@@ -570,12 +597,12 @@ local ok, problem = pcall(function()
 	local beams = folder("Beams", overhead)
 	for _, bx in beamXs do
 		local tieY = wallTop - 0.6
-		add(piece("TieBeam", Vector3.new(1, 1.2, maxZ - minZ), CFrame.new(bx, tieY, 0), TIMBER, { shadow = false }), beams)
-		local kingTop = wallTop + lodge.RoofRise - 1.2
 		add(
-			block("KingPost", bx - 0.4, bx + 0.4, tieY + 0.6, kingTop, -0.4, 0.4, TIMBER),
+			piece("TieBeam", Vector3.new(1, 1.2, maxZ - minZ), CFrame.new(bx, tieY, 0), TIMBER, { shadow = false }),
 			beams
-		).CastShadow = false
+		)
+		local kingTop = wallTop + lodge.RoofRise - 1.2
+		add(block("KingPost", bx - 0.4, bx + 0.4, tieY + 0.6, kingTop, -0.4, 0.4, TIMBER), beams).CastShadow = false
 		for _, s in { 1, -1 } do
 			local from = Vector3.new(bx, tieY + 0.8, s * 0.4)
 			local to = Vector3.new(bx, roofUnderside(maxZ * 0.55) - 0.8, s * maxZ * 0.55)
@@ -607,9 +634,19 @@ local ok, problem = pcall(function()
 			local purlinBottom = roofUnderside(slot.z) - 0.8 - 0.7
 			for _, s in { -4, 4 } do
 				add(
-					block("Rod", slot.x + s - 0.08, slot.x + s + 0.08, barY + 0.2, purlinBottom, slot.z - 0.08, slot.z + 0.08, TIMBER),
+					block(
+						"Rod",
+						slot.x + s - 0.08,
+						slot.x + s + 0.08,
+						barY + 0.2,
+						purlinBottom,
+						slot.z - 0.08,
+						slot.z + 0.08,
+						TIMBER
+					),
 					lantern
-				).CastShadow = false
+				).CastShadow =
+					false
 			end
 			for _, s in { -3, 3 } do
 				local cx = slot.x + s
@@ -637,12 +674,13 @@ local ok, problem = pcall(function()
 					)
 				end
 			end
-			-- The light, on a small invisible part between the lanterns, just under their bases
+			-- The light, on a small invisible part under the lanterns, LanternLightHeight over the felt: low enough that it
+			-- fades out past the rails
 			local spot = add(
 				piece(
 					"LightSpot",
 					Vector3.new(0.2, 0.2, 0.2),
-					CFrame.new(slot.x, base - 0.8, slot.z),
+					CFrame.new(slot.x, feltTop + lodge.LanternLightHeight, slot.z),
 					LIGHT_COLOR,
 					{ shadow = false }
 				),
@@ -681,30 +719,62 @@ local ok, problem = pcall(function()
 					"Leaf",
 					Vector3.new(s, s * 0.8, s),
 					CFrame.new(position)
-						* CFrame.Angles(math.rad(random() * 40 - 20), math.rad(random() * 90), math.rad(random() * 40 - 20)),
+						* CFrame.Angles(
+							math.rad(random() * 40 - 20),
+							math.rad(random() * 90),
+							math.rad(random() * 40 - 20)
+						),
 					color,
 					{ shadow = false }
 				),
 				m
 			)
 		end
-		local potH = 1.1 * size
-		add(piece("Pot", Vector3.new(1.3 * size, potH, 1.3 * size), CFrame.new(at + Vector3.new(0, potH / 2, 0)), POT, { shadow = false }), m)
+		-- Each pot its own glaze, proportions and turn, so neighbouring plants never match
+		local glaze = pick(POT_TONES)
+		local potH = (0.9 + random() * 0.4) * size
+		local potW = (1.15 + random() * 0.3) * size
+		local turn = CFrame.Angles(0, math.rad(if random() > 0.5 then 45 else 0), 0)
 		add(
 			piece(
-				"PotRim",
-				Vector3.new(1.5 * size, 0.25 * size, 1.5 * size),
-				CFrame.new(at + Vector3.new(0, potH, 0)),
-				POT_RIM,
+				"Pot",
+				Vector3.new(potW, potH, potW),
+				CFrame.new(at + Vector3.new(0, potH / 2, 0)) * turn,
+				glaze[1],
 				{ shadow = false }
 			),
 			m
 		)
-		add(piece("Soil", Vector3.new(1.2 * size, 0.1, 1.2 * size), CFrame.new(at + Vector3.new(0, potH + 0.1, 0)), SOIL, { shadow = false }), m)
+		add(
+			piece(
+				"PotRim",
+				Vector3.new(potW + 0.2 * size, 0.25 * size, potW + 0.2 * size),
+				CFrame.new(at + Vector3.new(0, potH, 0)) * turn,
+				glaze[2],
+				{ shadow = false }
+			),
+			m
+		)
+		add(
+			piece(
+				"Soil",
+				Vector3.new(1.2 * size, 0.1, 1.2 * size),
+				CFrame.new(at + Vector3.new(0, potH + 0.1, 0)),
+				SOIL,
+				{ shadow = false }
+			),
+			m
+		)
 		local crown = potH + 0.5 * size
 		if tall then
 			add(
-				piece("Trunk", Vector3.new(0.3 * size, 2.4 * size, 0.3 * size), CFrame.new(at + Vector3.new(0, potH + 1.2 * size, 0)), TRUNK, { shadow = false }),
+				piece(
+					"Trunk",
+					Vector3.new(0.3 * size, 2.4 * size, 0.3 * size),
+					CFrame.new(at + Vector3.new(0, potH + 1.2 * size, 0)),
+					TRUNK,
+					{ shadow = false }
+				),
 				m
 			)
 			crown = potH + 2.6 * size
@@ -714,25 +784,137 @@ local ok, problem = pcall(function()
 			local angle = (i / n) * math.pi * 2 + random()
 			local r = (0.25 + random() * 0.25) * size
 			local h = crown + (random() * 0.9 - 0.2) * size
-			leaf(at + Vector3.new(math.cos(angle) * r, h, math.sin(angle) * r), (0.7 + random() * 0.35) * size, pick(LEAF_TONES))
+			leaf(
+				at + Vector3.new(math.cos(angle) * r, h, math.sin(angle) * r),
+				(0.7 + random() * 0.35) * size,
+				pick(LEAF_TONES)
+			)
 		end
 		leaf(at + Vector3.new(0, crown + 0.8 * size, 0), 0.9 * size, LEAF_TOP)
 		return m
 	end
-	-- A rug: a border, its field, and two stripes across it
-	local function rug(name: string, cx: number, cz: number, sx: number, sz: number, border: Color3, field: Color3, stripe: Color3)
+	-- A big floor plant, `height` studs tall (3 to 4), but narrow enough (about 2 studs) to stand against a wall: a
+	-- squat pot and long tilted leaf blades rising from it in tiers, the top ones lighter; `spread` (0 to 1) is how far
+	-- they lean out
+	local function bigPlant(at: Vector3, height: number, spread: number): Model
+		local m = model("BigPlant", props)
+		local glaze = pick(POT_TONES)
+		local potH, potW = 1.1, 1.5
+		add(
+			piece(
+				"Pot",
+				Vector3.new(potW, potH, potW),
+				CFrame.new(at + Vector3.new(0, potH / 2, 0)),
+				glaze[1],
+				{ shadow = false }
+			),
+			m
+		)
+		add(
+			piece(
+				"PotRim",
+				Vector3.new(potW + 0.2, 0.25, potW + 0.2),
+				CFrame.new(at + Vector3.new(0, potH, 0)),
+				glaze[2],
+				{ shadow = false }
+			),
+			m
+		)
+		add(
+			piece(
+				"Soil",
+				Vector3.new(potW - 0.1, 0.1, potW - 0.1),
+				CFrame.new(at + Vector3.new(0, potH + 0.1, 0)),
+				SOIL,
+				{ shadow = false }
+			),
+			m
+		)
+		local blades = 14
+		for i = 1, blades do
+			local tier = (i - 1) / (blades - 1) -- 0 at the bottom, 1 at the top
+			local length = 1.3 + (height - potH - 1.3) * (0.55 + 0.45 * tier)
+			local lean = math.rad((28 - 22 * tier + random() * 8) * spread)
+			local angle = i * 2.4 + random() * 0.4
+			-- A blade standing on the soil, leaning out by `lean` toward `angle`
+			local cf = CFrame.new(at + Vector3.new(0, potH + 0.1, 0))
+				* CFrame.Angles(0, angle, 0)
+				* CFrame.Angles(lean, 0, 0)
+				* CFrame.new(0, length / 2, 0)
+			add(
+				piece(
+					"Blade",
+					Vector3.new(0.75 + random() * 0.25, length, 0.18),
+					cf,
+					if tier > 0.75 then LEAF_TOP else pick(LEAF_TONES),
+					{ shadow = false }
+				),
+				m
+			)
+		end
+		return m
+	end
+	-- A rug: a border, its field, and two stripes across it (none when `stripe` is nil)
+	local function rug(
+		name: string,
+		cx: number,
+		cz: number,
+		sx: number,
+		sz: number,
+		border: Color3,
+		field: Color3,
+		stripe: Color3?
+	): Model
 		local m = model(name, props)
 		local y = planksTop
 		add(block("RugBorder", cx - sx / 2, cx + sx / 2, y, y + 0.03, cz - sz / 2, cz + sz / 2, border), m)
-		add(block("RugField", cx - sx / 2 + 0.6, cx + sx / 2 - 0.6, y + 0.03, y + 0.05, cz - sz / 2 + 0.6, cz + sz / 2 - 0.6, field), m)
-		for _, f in { -0.25, 0.25 } do
+		add(
+			block(
+				"RugField",
+				cx - sx / 2 + 0.6,
+				cx + sx / 2 - 0.6,
+				y + 0.03,
+				y + 0.05,
+				cz - sz / 2 + 0.6,
+				cz + sz / 2 - 0.6,
+				field
+			),
+			m
+		)
+		local stripes: { number } = if stripe then { -0.25, 0.25 } else {}
+		for _, f in stripes do
+			assert(stripe)
 			local along_ = if sx >= sz then "x" else "z"
 			if along_ == "x" then
 				local x = cx + f * sx
-				add(block("RugStripe", x - 0.35, x + 0.35, y + 0.05, y + 0.06, cz - sz / 2 + 0.6, cz + sz / 2 - 0.6, stripe), m)
+				add(
+					block(
+						"RugStripe",
+						x - 0.35,
+						x + 0.35,
+						y + 0.05,
+						y + 0.06,
+						cz - sz / 2 + 0.6,
+						cz + sz / 2 - 0.6,
+						stripe
+					),
+					m
+				)
 			else
 				local zz = cz + f * sz
-				add(block("RugStripe", cx - sx / 2 + 0.6, cx + sx / 2 - 0.6, y + 0.05, y + 0.06, zz - 0.35, zz + 0.35, stripe), m)
+				add(
+					block(
+						"RugStripe",
+						cx - sx / 2 + 0.6,
+						cx + sx / 2 - 0.6,
+						y + 0.05,
+						y + 0.06,
+						zz - 0.35,
+						zz + 0.35,
+						stripe
+					),
+					m
+				)
 			end
 		end
 		for _, item in m:GetDescendants() do
@@ -741,18 +923,82 @@ local ok, problem = pcall(function()
 				item.CanCollide = false
 			end
 		end
+		return m
 	end
-	-- A plank bench against a wall, `width` long, at `u` along it (plain parts: you can stand on it, not sit)
-	local function bench(side: string, u: number, width: number)
+	-- A plank bench against a wall, `width` long, at `u` along it (plain parts: you can stand on it, not sit). Three
+	-- styles, so no two neighbours match: a two-slat back, a low single-board back, or backless with a cushion
+	local BENCH_STYLES = { "slats", "low", "cushion" }
+	local function bench(side: string, u: number, width: number, style: string)
 		local m = model("Bench", props)
 		local cf = wallCF(side, 0) * CFrame.new(along(side, u), 0, 0)
 		add(piece("Seat", Vector3.new(width, 0.3, 1.5), cf * CFrame.new(0, 1.65, -1.05), COUNTER_TOP), m)
-		add(piece("Apron", Vector3.new(width - 0.4, 0.4, 0.15), cf * CFrame.new(0, 1.3, -1.65), COUNTER_FRONT, { shadow = false }), m)
-		for _, s in { -1, 1 } do
-			add(piece("Leg", Vector3.new(0.3, 1.5, 1.3), cf * CFrame.new(s * (width / 2 - 0.4), 0.75, -1.05), TIMBER, { shadow = false }), m)
+		add(
+			piece(
+				"Apron",
+				Vector3.new(width - 0.4, 0.4, 0.15),
+				cf * CFrame.new(0, 1.3, -1.65),
+				COUNTER_FRONT,
+				{ shadow = false }
+			),
+			m
+		)
+		local legs: { number } = if width > 5 then { -1, 0, 1 } else { -1, 1 }
+		for _, s in legs do
+			add(
+				piece(
+					"Leg",
+					Vector3.new(0.3, 1.5, 1.3),
+					cf * CFrame.new(s * (width / 2 - 0.4), 0.75, -1.05),
+					TIMBER,
+					{ shadow = false }
+				),
+				m
+			)
 		end
-		add(piece("Back", Vector3.new(width, 0.5, 0.2), cf * CFrame.new(0, 3.1, -0.45), COUNTER_TOP, { shadow = false }), m)
-		add(piece("Back", Vector3.new(width, 0.5, 0.2), cf * CFrame.new(0, 2.4, -0.45), COUNTER_FRONT, { shadow = false }), m)
+		if style == "slats" then
+			add(
+				piece(
+					"Back",
+					Vector3.new(width, 0.5, 0.2),
+					cf * CFrame.new(0, 3.1, -0.45),
+					COUNTER_TOP,
+					{ shadow = false }
+				),
+				m
+			)
+			add(
+				piece(
+					"Back",
+					Vector3.new(width, 0.5, 0.2),
+					cf * CFrame.new(0, 2.4, -0.45),
+					COUNTER_FRONT,
+					{ shadow = false }
+				),
+				m
+			)
+		elseif style == "low" then
+			add(
+				piece(
+					"Back",
+					Vector3.new(width, 0.8, 0.2),
+					cf * CFrame.new(0, 2.5, -0.45),
+					WAINSCOT,
+					{ shadow = false }
+				),
+				m
+			)
+		else
+			add(
+				piece(
+					"Cushion",
+					Vector3.new(width - 0.5, 0.25, 1.2),
+					cf * CFrame.new(0, 1.92, -1.05),
+					pick({ SOFA, CHAIR, RUG_GREEN }),
+					{ shadow = false }
+				),
+				m
+			)
+		end
 	end
 	-- A framed painting on a wall: a little landscape in flat bands with a sun, at `u` along it, centred `y` up
 	local function painting(side: string, u: number, y: number, w: number, h: number)
@@ -761,7 +1007,8 @@ local ok, problem = pcall(function()
 		local function layer(name: string, size: Vector3, offset: Vector3, color: Color3)
 			add(piece(name, size, cf * CFrame.new(offset), color, { shadow = false }), m)
 		end
-		layer("Frame", Vector3.new(w, h, 0.3), Vector3.new(0, 0, -0.27), TIMBER)
+		-- Frames in three woods, so a row of them never matches
+		layer("Frame", Vector3.new(w, h, 0.3), Vector3.new(0, 0, -0.27), pick({ TIMBER, TRIM, WAINSCOT }))
 		local iw, ih = w - 0.6, h - 0.6
 		layer("Canvas", Vector3.new(iw, ih, 0.1), Vector3.new(0, 0, -0.45), pick(PAINT_SKY))
 		layer("Sun", Vector3.new(ih * 0.22, ih * 0.22, 0.1), Vector3.new(iw * 0.22, ih * 0.18, -0.52), RUG_CREAM)
@@ -776,11 +1023,28 @@ local ok, problem = pcall(function()
 		local h, d = 7, 1.4
 		add(piece("Back", Vector3.new(width, h, 0.2), cf * CFrame.new(0, h / 2, -0.1), WAINSCOT), m)
 		for _, s in { -1, 1 } do
-			add(piece("Side", Vector3.new(0.3, h, d), cf * CFrame.new(s * (width / 2 - 0.15), h / 2, -d / 2), COUNTER_FRONT), m)
+			add(
+				piece(
+					"Side",
+					Vector3.new(0.3, h, d),
+					cf * CFrame.new(s * (width / 2 - 0.15), h / 2, -d / 2),
+					COUNTER_FRONT
+				),
+				m
+			)
 		end
 		for i = 0, 3 do
 			local sy = 0.3 + i * 2.1
-			add(piece("Shelf", Vector3.new(width, 0.25, d), cf * CFrame.new(0, sy, -d / 2), COUNTER_TOP, { shadow = false }), m)
+			add(
+				piece(
+					"Shelf",
+					Vector3.new(width, 0.25, d),
+					cf * CFrame.new(0, sy, -d / 2),
+					COUNTER_TOP,
+					{ shadow = false }
+				),
+				m
+			)
 			if i < 3 then
 				-- Books of different heights and colors, leaving a gap now and then
 				local x = -width / 2 + 0.45
@@ -803,25 +1067,115 @@ local ok, problem = pcall(function()
 				end
 			end
 		end
-		add(piece("Top", Vector3.new(width + 0.3, 0.3, d + 0.2), cf * CFrame.new(0, h + 0.15, -d / 2), COUNTER_TOP, { shadow = false }), m)
+		add(
+			piece(
+				"Top",
+				Vector3.new(width + 0.3, 0.3, d + 0.2),
+				cf * CFrame.new(0, h + 0.15, -d / 2),
+				COUNTER_TOP,
+				{ shadow = false }
+			),
+			m
+		)
 	end
 	-- A small cup with a lid and a straw, or a mug, standing on a surface at `at`
 	local function cup(parent: Instance, at: Vector3, color: Color3, kind: string)
 		if kind == "mug" then
-			add(piece("Mug", Vector3.new(0.4, 0.45, 0.4), CFrame.new(at + Vector3.new(0, 0.225, 0)), color, { shadow = false }), parent)
-			add(piece("Handle", Vector3.new(0.12, 0.3, 0.1), CFrame.new(at + Vector3.new(0.25, 0.25, 0)), color, { shadow = false }), parent)
+			add(
+				piece(
+					"Mug",
+					Vector3.new(0.4, 0.45, 0.4),
+					CFrame.new(at + Vector3.new(0, 0.225, 0)),
+					color,
+					{ shadow = false }
+				),
+				parent
+			)
+			add(
+				piece(
+					"Handle",
+					Vector3.new(0.12, 0.3, 0.1),
+					CFrame.new(at + Vector3.new(0.25, 0.25, 0)),
+					color,
+					{ shadow = false }
+				),
+				parent
+			)
 		else
-			add(piece("Cup", Vector3.new(0.45, 0.7, 0.45), CFrame.new(at + Vector3.new(0, 0.35, 0)), CUP, { shadow = false }), parent)
-			add(piece("Sleeve", Vector3.new(0.47, 0.25, 0.47), CFrame.new(at + Vector3.new(0, 0.35, 0)), color, { shadow = false }), parent)
-			add(piece("Lid", Vector3.new(0.5, 0.08, 0.5), CFrame.new(at + Vector3.new(0, 0.74, 0)), color, { shadow = false }), parent)
-			add(piece("Straw", Vector3.new(0.06, 0.5, 0.06), CFrame.new(at + Vector3.new(0.05, 0.98, 0)) * CFrame.Angles(0, 0, math.rad(-12)), RUG_CREAM, { shadow = false }), parent)
+			add(
+				piece(
+					"Cup",
+					Vector3.new(0.45, 0.7, 0.45),
+					CFrame.new(at + Vector3.new(0, 0.35, 0)),
+					CUP,
+					{ shadow = false }
+				),
+				parent
+			)
+			add(
+				piece(
+					"Sleeve",
+					Vector3.new(0.47, 0.25, 0.47),
+					CFrame.new(at + Vector3.new(0, 0.35, 0)),
+					color,
+					{ shadow = false }
+				),
+				parent
+			)
+			add(
+				piece(
+					"Lid",
+					Vector3.new(0.5, 0.08, 0.5),
+					CFrame.new(at + Vector3.new(0, 0.74, 0)),
+					color,
+					{ shadow = false }
+				),
+				parent
+			)
+			add(
+				piece(
+					"Straw",
+					Vector3.new(0.06, 0.5, 0.06),
+					CFrame.new(at + Vector3.new(0.05, 0.98, 0)) * CFrame.Angles(0, 0, math.rad(-12)),
+					RUG_CREAM,
+					{ shadow = false }
+				),
+				parent
+			)
 		end
 	end
 	-- A tall shake glass with whipped cream
 	local function shake(parent: Instance, at: Vector3, color: Color3)
-		add(piece("ShakeGlass", Vector3.new(0.45, 0.9, 0.45), CFrame.new(at + Vector3.new(0, 0.45, 0)), color, { shadow = false }), parent)
-		add(piece("Cream", Vector3.new(0.4, 0.25, 0.4), CFrame.new(at + Vector3.new(0, 1, 0)) * CFrame.Angles(0, math.rad(45), 0), CUP, { shadow = false }), parent)
-		add(piece("Cherry", Vector3.new(0.14, 0.14, 0.14), CFrame.new(at + Vector3.new(0, 1.18, 0)), CUP_TONES[1], { shadow = false }), parent)
+		add(
+			piece(
+				"ShakeGlass",
+				Vector3.new(0.45, 0.9, 0.45),
+				CFrame.new(at + Vector3.new(0, 0.45, 0)),
+				color,
+				{ shadow = false }
+			),
+			parent
+		)
+		add(
+			piece(
+				"Cream",
+				Vector3.new(0.4, 0.25, 0.4),
+				CFrame.new(at + Vector3.new(0, 1, 0)) * CFrame.Angles(0, math.rad(45), 0),
+				CUP,
+				{ shadow = false }
+			),
+			parent
+		)
+		add(
+			piece(
+				"Cherry",
+				Vector3.new(0.14, 0.14, 0.14),
+				CFrame.new(at + Vector3.new(0, 1.18, 0)),
+				CUP_TONES[1],
+				{ shadow = false }
+			),
+			parent
+		)
 	end
 
 	-- The counter, along the south wall of the spawn area: a front with battens and a honey top, a coffee machine, a
@@ -831,11 +1185,16 @@ local ok, problem = pcall(function()
 	local cz0, cz1 = minZ + 6.3, minZ + 8.8
 	local counterTop = top + 3.6
 	add(block("CounterBody", cx0, cx1, top, counterTop, cz0, cz1, COUNTER_FRONT), counterModel)
-	add(block("CounterKick", cx0 + 0.2, cx1 - 0.2, top, top + 0.5, cz1, cz1 + 0.05, BATTEN), counterModel).CastShadow = false
-	add(block("CounterTop", cx0 - 0.3, cx1 + 0.3, counterTop, counterTop + 0.3, cz0 - 0.3, cz1 + 0.4, COUNTER_TOP), counterModel)
+	add(block("CounterKick", cx0 + 0.2, cx1 - 0.2, top, top + 0.5, cz1, cz1 + 0.05, BATTEN), counterModel).CastShadow =
+		false
+	add(
+		block("CounterTop", cx0 - 0.3, cx1 + 0.3, counterTop, counterTop + 0.3, cz0 - 0.3, cz1 + 0.4, COUNTER_TOP),
+		counterModel
+	)
 	local bx = cx0 + 1
 	while bx < cx1 - 0.5 do
-		add(block("Batten", bx - 0.15, bx + 0.15, top + 0.5, counterTop - 0.2, cz1, cz1 + 0.12, TRIM), counterModel).CastShadow = false
+		add(block("Batten", bx - 0.15, bx + 0.15, top + 0.5, counterTop - 0.2, cz1, cz1 + 0.12, TRIM), counterModel).CastShadow =
+			false
 		bx += 2
 	end
 	local surface = counterTop + 0.3
@@ -844,9 +1203,12 @@ local ok, problem = pcall(function()
 	local kx, kz = cx0 + 2.5, (cz0 + cz1) / 2 - 0.2
 	add(block("Body", kx - 0.9, kx + 0.9, surface, surface + 2, kz - 0.7, kz + 0.5, COFFEE_MACHINE), coffee)
 	add(block("TopCap", kx - 1, kx + 1, surface + 2, surface + 2.25, kz - 0.8, kz + 0.6, MACHINE_DARK), coffee)
-	add(block("Head", kx - 0.35, kx + 0.35, surface + 1.1, surface + 1.5, kz + 0.5, kz + 0.9, MACHINE_DARK), coffee).CastShadow = false
-	add(block("Tray", kx - 0.6, kx + 0.6, surface, surface + 0.12, kz + 0.5, kz + 1.1, MACHINE_DARK), coffee).CastShadow = false
-	add(block("Dial", kx - 0.6, kx - 0.3, surface + 1.5, surface + 1.8, kz + 0.5, kz + 0.56, CUP), coffee).CastShadow = false
+	add(block("Head", kx - 0.35, kx + 0.35, surface + 1.1, surface + 1.5, kz + 0.5, kz + 0.9, MACHINE_DARK), coffee).CastShadow =
+		false
+	add(block("Tray", kx - 0.6, kx + 0.6, surface, surface + 0.12, kz + 0.5, kz + 1.1, MACHINE_DARK), coffee).CastShadow =
+		false
+	add(block("Dial", kx - 0.6, kx - 0.3, surface + 1.5, surface + 1.8, kz + 0.5, kz + 0.56, CUP), coffee).CastShadow =
+		false
 	cup(coffee, Vector3.new(kx, surface + 0.12, kz + 0.8), CUP, "mug")
 	-- The milkshake mixer: a base, a column and a head over two steel-grey cups (painted, not metal)
 	local mixer = model("ShakeMixer", counterModel)
@@ -855,8 +1217,34 @@ local ok, problem = pcall(function()
 	add(block("Column", mx - 0.3, mx + 0.3, surface + 0.35, surface + 2.4, kz - 0.4, kz + 0.1, SHAKE_MACHINE), mixer)
 	add(block("Head", mx - 0.8, mx + 0.8, surface + 2.1, surface + 2.6, kz - 0.4, kz + 0.7, SHAKE_MACHINE), mixer)
 	for _, s in { -0.4, 0.4 } do
-		add(block("Spindle", mx + s - 0.05, mx + s + 0.05, surface + 1.3, surface + 2.1, kz + 0.35, kz + 0.45, MACHINE_LIGHT), mixer).CastShadow = false
-		add(block("MixCup", mx + s - 0.22, mx + s + 0.22, surface + 0.35, surface + 1.4, kz + 0.18, kz + 0.62, MACHINE_LIGHT), mixer).CastShadow = false
+		add(
+			block(
+				"Spindle",
+				mx + s - 0.05,
+				mx + s + 0.05,
+				surface + 1.3,
+				surface + 2.1,
+				kz + 0.35,
+				kz + 0.45,
+				MACHINE_LIGHT
+			),
+			mixer
+		).CastShadow =
+			false
+		add(
+			block(
+				"MixCup",
+				mx + s - 0.22,
+				mx + s + 0.22,
+				surface + 0.35,
+				surface + 1.4,
+				kz + 0.18,
+				kz + 0.62,
+				MACHINE_LIGHT
+			),
+			mixer
+		).CastShadow =
+			false
 	end
 	-- Drinks along the front of the counter: shakes, sodas with straws, a stack of cups
 	local drinks = model("Drinks", counterModel)
@@ -868,7 +1256,13 @@ local ok, problem = pcall(function()
 	cup(drinks, Vector3.new(cx0 + 11.5, surface, fz), CUP_TONES[3], "soda")
 	for i = 0, 4 do
 		add(
-			piece("CupStack", Vector3.new(0.5, 0.2, 0.5), CFrame.new(cx0 + 4.2, surface + 0.1 + i * 0.2, kz - 0.3), CUP, { shadow = false }),
+			piece(
+				"CupStack",
+				Vector3.new(0.5, 0.2, 0.5),
+				CFrame.new(cx0 + 4.2, surface + 0.1 + i * 0.2, kz - 0.3),
+				CUP,
+				{ shadow = false }
+			),
 			drinks
 		)
 	end
@@ -876,10 +1270,46 @@ local ok, problem = pcall(function()
 	-- A cake stand with a cake
 	local cake = model("CakeStand", counterModel)
 	local ckx = cx1 - 3
-	add(piece("Stem", Vector3.new(0.2, 0.5, 0.2), CFrame.new(ckx, surface + 0.25, kz), MACHINE_LIGHT, { shadow = false }), cake)
-	add(piece("Plate", Vector3.new(1.4, 0.08, 1.4), CFrame.new(ckx, surface + 0.54, kz) * CFrame.Angles(0, math.rad(45), 0), CUP, { shadow = false }), cake)
-	add(piece("Cake", Vector3.new(0.9, 0.55, 0.9), CFrame.new(ckx, surface + 0.85, kz) * CFrame.Angles(0, math.rad(20), 0), SHAKE_TONES[1], { shadow = false }), cake)
-	add(piece("Icing", Vector3.new(0.95, 0.12, 0.95), CFrame.new(ckx, surface + 1.17, kz) * CFrame.Angles(0, math.rad(20), 0), CUP, { shadow = false }), cake)
+	add(
+		piece(
+			"Stem",
+			Vector3.new(0.2, 0.5, 0.2),
+			CFrame.new(ckx, surface + 0.25, kz),
+			MACHINE_LIGHT,
+			{ shadow = false }
+		),
+		cake
+	)
+	add(
+		piece(
+			"Plate",
+			Vector3.new(1.4, 0.08, 1.4),
+			CFrame.new(ckx, surface + 0.54, kz) * CFrame.Angles(0, math.rad(45), 0),
+			CUP,
+			{ shadow = false }
+		),
+		cake
+	)
+	add(
+		piece(
+			"Cake",
+			Vector3.new(0.9, 0.55, 0.9),
+			CFrame.new(ckx, surface + 0.85, kz) * CFrame.Angles(0, math.rad(20), 0),
+			SHAKE_TONES[1],
+			{ shadow = false }
+		),
+		cake
+	)
+	add(
+		piece(
+			"Icing",
+			Vector3.new(0.95, 0.12, 0.95),
+			CFrame.new(ckx, surface + 1.17, kz) * CFrame.Angles(0, math.rad(20), 0),
+			CUP,
+			{ shadow = false }
+		),
+		cake
+	)
 	-- The back shelf on the south wall: a low cabinet with two shelves of mugs and plates above it
 	local back = model("BackShelf", counterModel)
 	local sz0 = minZ
@@ -887,7 +1317,20 @@ local ok, problem = pcall(function()
 	add(block("CabinetTop", cx0 - 0.2, cx1 + 0.2, top + 3.3, top + 3.55, sz0, sz0 + 1.6, COUNTER_TOP), back)
 	for i = 0, 2 do
 		local doorX = cx0 + 1 + i * ((cx1 - cx0 - 2) / 3)
-		add(block("CabinetDoor", doorX + 0.2, doorX + (cx1 - cx0 - 2) / 3 - 0.2, top + 0.5, top + 3, sz0 + 1.4, sz0 + 1.5, WAINSCOT), back).CastShadow = false
+		add(
+			block(
+				"CabinetDoor",
+				doorX + 0.2,
+				doorX + (cx1 - cx0 - 2) / 3 - 0.2,
+				top + 0.5,
+				top + 3,
+				sz0 + 1.4,
+				sz0 + 1.5,
+				WAINSCOT
+			),
+			back
+		).CastShadow =
+			false
 	end
 	for _, sy in { top + 6, top + 8.4 } do
 		add(block("Shelf", cx0 + 1, cx1 - 1, sy - 0.25, sy, sz0, sz0 + 1.1, COUNTER_TOP), back).CastShadow = false
@@ -898,7 +1341,13 @@ local ok, problem = pcall(function()
 			else
 				for k = 0, 3 do
 					add(
-						piece("Plate", Vector3.new(0.9, 0.06, 0.9), CFrame.new(x, sy + 0.05 + k * 0.08, sz0 + 0.55), CUP, { shadow = false }),
+						piece(
+							"Plate",
+							Vector3.new(0.9, 0.06, 0.9),
+							CFrame.new(x, sy + 0.05 + k * 0.08, sz0 + 0.55),
+							CUP,
+							{ shadow = false }
+						),
 						back
 					)
 				end
@@ -912,23 +1361,60 @@ local ok, problem = pcall(function()
 	for i = 0, 3 do
 		local sx = cx0 + 2 + i * ((cx1 - cx0 - 4) / 3)
 		local stool = model("Stool", counterModel)
-		add(piece("Post", Vector3.new(0.3, 2.2, 0.3), CFrame.new(sx, top + 1.1, cz1 + 1.6), TIMBER, { shadow = false }), stool)
-		add(piece("Foot", Vector3.new(1.1, 0.2, 1.1), CFrame.new(sx, top + 0.1, cz1 + 1.6), TIMBER, { shadow = false }), stool)
-		add(piece("Ring", Vector3.new(0.9, 0.12, 0.9), CFrame.new(sx, top + 0.9, cz1 + 1.6) * CFrame.Angles(0, math.rad(45), 0), TRIM, { shadow = false }), stool)
-		add(piece("StoolSeat", Vector3.new(1.3, 0.35, 1.3), CFrame.new(sx, top + 2.35, cz1 + 1.6), SOFA, { class = "Seat", shadow = false }), stool)
+		add(
+			piece("Post", Vector3.new(0.3, 2.2, 0.3), CFrame.new(sx, top + 1.1, cz1 + 1.6), TIMBER, { shadow = false }),
+			stool
+		)
+		add(
+			piece("Foot", Vector3.new(1.1, 0.2, 1.1), CFrame.new(sx, top + 0.1, cz1 + 1.6), TIMBER, { shadow = false }),
+			stool
+		)
+		add(
+			piece(
+				"Ring",
+				Vector3.new(0.9, 0.12, 0.9),
+				CFrame.new(sx, top + 0.9, cz1 + 1.6) * CFrame.Angles(0, math.rad(45), 0),
+				TRIM,
+				{ shadow = false }
+			),
+			stool
+		)
+		add(
+			piece(
+				"StoolSeat",
+				Vector3.new(1.3, 0.35, 1.3),
+				CFrame.new(sx, top + 2.35, cz1 + 1.6),
+				SOFA,
+				{ class = "Seat", shadow = false }
+			),
+			stool
+		)
 	end
 	-- Two pendant lights over the counter
 	for _, px in { cx0 + 4, cx1 - 4 } do
 		local pendant = model("Pendant", counterModel)
 		local pz = (cz0 + cz1) / 2
 		local py = top + 8
-		add(block("Cord", px - 0.06, px + 0.06, py + 0.6, roofUnderside(pz), pz - 0.06, pz + 0.06, TIMBER), pendant).CastShadow = false
-		add(piece("Shade", Vector3.new(1.4, 0.6, 1.4), CFrame.new(px, py + 0.3, pz), WAINSCOT, { shadow = false }), pendant)
-		add(piece("Bulb", Vector3.new(0.5, 0.3, 0.5), CFrame.new(px, py - 0.1, pz), LANTERN_GLOW, { material = Enum.Material.Neon, shadow = false }), pendant)
+		add(block("Cord", px - 0.06, px + 0.06, py + 0.6, roofUnderside(pz), pz - 0.06, pz + 0.06, TIMBER), pendant).CastShadow =
+			false
+		add(
+			piece("Shade", Vector3.new(1.4, 0.6, 1.4), CFrame.new(px, py + 0.3, pz), WAINSCOT, { shadow = false }),
+			pendant
+		)
+		add(
+			piece(
+				"Bulb",
+				Vector3.new(0.5, 0.3, 0.5),
+				CFrame.new(px, py - 0.1, pz),
+				LANTERN_GLOW,
+				{ material = Enum.Material.Neon, shadow = false }
+			),
+			pendant
+		)
 		local light = Instance.new("PointLight")
 		light.Color = LIGHT_COLOR
-		light.Brightness = 1.2
-		light.Range = 12
+		light.Brightness = lodge.PendantBrightness
+		light.Range = lodge.PendantRange
 		light.Shadows = false
 		light.Parent = pendant:FindFirstChild("Bulb")
 	end
@@ -938,10 +1424,20 @@ local ok, problem = pcall(function()
 	local fire = model("Fireplace", props)
 	local fx = (minX + dividerX) / 2
 	local fcf = wallCF("N", 0) * CFrame.new(fx, 0, 0)
-	local function stone(name: string, x: number, y0: number, y1: number, d0: number, d1: number, w: number, color: Color3?)
+	local function stone(
+		name: string,
+		x: number,
+		y0: number,
+		y1: number,
+		d0: number,
+		d1: number,
+		w: number,
+		color: Color3?
+	)
 		local p = add(onWall(name, fcf, x, w, y0, y1, d0, d1, color or pick(STONE_TONES)), fire)
 		-- A small random turn, so the stones read as hand-laid
-		p.CFrame = p.CFrame * CFrame.Angles(math.rad(random() * 4 - 2), math.rad(random() * 6 - 3), math.rad(random() * 4 - 2))
+		p.CFrame = p.CFrame
+			* CFrame.Angles(math.rad(random() * 4 - 2), math.rad(random() * 6 - 3), math.rad(random() * 4 - 2))
 		return p
 	end
 	add(onWall("Hearth", fcf, 0, 10, 0, 0.5, 0, 3.6, STONE_TOP), fire)
@@ -970,26 +1466,37 @@ local ok, problem = pcall(function()
 		stone("Stone", -1.5 + (row % 2) * 0.6, y0 + 0.2, y0 + 1.6, 1.5, 1.7, 2.2)
 		stone("Stone", 1.6 - (row % 2) * 0.5, y0 + 0.9, y0 + 1.8, 1.5, 1.7, 1.8)
 	end
-	-- Logs and a small flame: the room's only bright orange, tiny Neon accents
+	-- The chimney: the breast runs on up past the tie beam and through the roof, as a narrower stack with a cap
+	add(onWall("Chimney", fcf, 0.3, 4.2, lodge.WallHeight - 0.2, lodge.WallHeight + 5, 0.1, 1.5, STONE_TONES[1]), fire)
+	add(onWall("ChimneyCap", fcf, 0.3, 5, lodge.WallHeight + 5, lodge.WallHeight + 5.5, 0, 1.6, STONE_TOP), fire)
+	add(onWall("ChimneyFlue", fcf, 0.3, 3, lodge.WallHeight + 5.5, lodge.WallHeight + 5.6, 0.3, 1.3, SOOT), fire).CastShadow =
+		false
+	-- Logs and the fire: the room's only bright orange, small Neon accents, about the firebox's width
 	for _, s in { -1, 1 } do
-		local log = add(onWall("Log", fcf, s * 0.4, 2.6, 0.7, 1.1, 0.9, 1.3, LOG, { shadow = false }), fire)
-		log.CFrame = log.CFrame * CFrame.Angles(0, math.rad(s * 18), 0)
+		local log = add(onWall("Log", fcf, s * 0.5, 3.4, 0.6, 1.2, 0.7, 1.4, LOG, { shadow = false }), fire)
+		log.CFrame = log.CFrame * CFrame.Angles(0, math.rad(s * 16), 0)
 	end
-	for i, s in { -0.5, 0.1, 0.6 } do
+	add(onWall("Log", fcf, 0, 3, 1.2, 1.7, 0.9, 1.4, LOG, { shadow = false }), fire).CFrame *= CFrame.Angles(
+		0,
+		math.rad(-6),
+		0
+	)
+	for i, s in { -1.1, -0.45, 0.1, 0.6, 1.15 } do
+		local tall = 1.6 + (i % 2) * 0.8 + (if i == 3 then 0.5 else 0)
 		local flame = add(
-			onWall("Flame", fcf, s, 0.5, 1.1, 1.1 + 0.9 + (i % 2) * 0.4, 0.95, 1.3, FLAME_TONES[1 + i % 2], {
+			onWall("Flame", fcf, s, 0.9, 1.2, 1.2 + tall, 0.8, 1.45, FLAME_TONES[1 + i % 2], {
 				class = "WedgePart",
 				material = Enum.Material.Neon,
 				shadow = false,
 			}),
 			fire
 		)
-		flame.CFrame = flame.CFrame * CFrame.Angles(0, math.rad(90 * i), 0)
+		flame.CFrame = flame.CFrame * CFrame.Angles(0, math.rad(90 * i + 20), 0)
 	end
 	local fireLight = Instance.new("PointLight")
 	fireLight.Color = FIRE_LIGHT
-	fireLight.Brightness = 1.6
-	fireLight.Range = 14
+	fireLight.Brightness = lodge.FireBrightness
+	fireLight.Range = lodge.FireRange
 	fireLight.Shadows = false
 	fireLight.Parent = fire:FindFirstChild("Log")
 	-- On the mantel: a little clock, two candles in holders (unlit) and a small plant
@@ -1012,13 +1519,25 @@ local ok, problem = pcall(function()
 		add(piece("SofaBase", Vector3.new(width, 1.2, 2.6), cf * CFrame.new(0, 0.6, 0), SOFA_DARK), m)
 		add(piece("SofaBack", Vector3.new(width, 2.2, 0.7), cf * CFrame.new(0, 2.1, 1.0), color), m)
 		for _, s in { -1, 1 } do
-			add(piece("SofaArm", Vector3.new(0.7, 1.1, 2.6), cf * CFrame.new(s * (width / 2 - 0.35), 1.75, 0), color), m)
+			add(
+				piece("SofaArm", Vector3.new(0.7, 1.1, 2.6), cf * CFrame.new(s * (width / 2 - 0.35), 1.75, 0), color),
+				m
+			)
 		end
 		local seats = math.max(1, math.floor((width - 1.4) / 2.2))
 		local seatW = (width - 1.4) / seats
 		for k = 1, seats do
 			local sx = -width / 2 + 0.7 + (k - 0.5) * seatW
-			add(piece("Cushion", Vector3.new(seatW - 0.1, 0.5, 1.9), cf * CFrame.new(sx, 1.45, -0.3), CUSHION, { class = "Seat" }), m)
+			add(
+				piece(
+					"Cushion",
+					Vector3.new(seatW - 0.1, 0.5, 1.9),
+					cf * CFrame.new(sx, 1.45, -0.3),
+					CUSHION,
+					{ class = "Seat" }
+				),
+				m
+			)
 		end
 	end
 	-- The couch faces the fire (north): its look is +z
@@ -1030,26 +1549,90 @@ local ok, problem = pcall(function()
 	local tableZ = maxZ - 9.4
 	add(block("LowTable", fx - 1.8, fx + 1.8, top + 1.1, top + 1.4, tableZ - 1, tableZ + 1, COUNTER_TOP), lounge)
 	for _, c in { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } } do
-		add(block("TableLeg", fx + c[1] * 1.5 - 0.15, fx + c[1] * 1.5 + 0.15, top, top + 1.1, tableZ + c[2] * 0.7 - 0.15, tableZ + c[2] * 0.7 + 0.15, TIMBER), lounge).CastShadow = false
+		add(
+			block(
+				"TableLeg",
+				fx + c[1] * 1.5 - 0.15,
+				fx + c[1] * 1.5 + 0.15,
+				top,
+				top + 1.1,
+				tableZ + c[2] * 0.7 - 0.15,
+				tableZ + c[2] * 0.7 + 0.15,
+				TIMBER
+			),
+			lounge
+		).CastShadow =
+			false
 	end
 	cup(lounge, Vector3.new(fx + 0.8, top + 1.4, tableZ - 0.2), CUP_TONES[1], "mug")
-	add(piece("Book", Vector3.new(1, 0.2, 0.7), CFrame.new(fx - 0.6, top + 1.5, tableZ + 0.1) * CFrame.Angles(0, math.rad(15), 0), BOOK_TONES[2], { shadow = false }), lounge)
+	add(
+		piece(
+			"Book",
+			Vector3.new(1, 0.2, 0.7),
+			CFrame.new(fx - 0.6, top + 1.5, tableZ + 0.1) * CFrame.Angles(0, math.rad(15), 0),
+			BOOK_TONES[2],
+			{ shadow = false }
+		),
+		lounge
+	)
 
 	-- The spawn: rugs leading in from the door, plants and a bookshelf by the lounge, paintings on the west wall
-	rug("RugSpawn", room.spawnX, 0, 16, 15, RUG_GREEN, RUG_CREAM, RUG_MUSTARD)
-	rug("Doormat", minX + 1.6, 0, 2.6, 6, RUG_RED, RUG_MUSTARD, RUG_RED)
+	-- The spawn rug is muted (side red and gold mean sides and turns): a dark rust border, an umber field, a thin tan
+	-- line round the spawn pad, which the install paints rust and lays flat on the field
+	local spawnRug = rug("RugSpawn", room.spawnX, 0, 16, 15, RUNNER_COLOR, RUG_UMBER, nil)
+	local padHalf = SPAWN_PAD / 2
+	for _, s in { 1, -1 } do
+		local x0, x1 = room.spawnX + s * (padHalf + 0.3), room.spawnX + s * (padHalf + 0.45)
+		local edge = padHalf + 0.45
+		local strips = {
+			block(
+				"RugLine",
+				math.min(x0, x1),
+				math.max(x0, x1),
+				planksTop + 0.05,
+				planksTop + 0.055,
+				-edge,
+				edge,
+				RUNNER_EDGE
+			),
+			block(
+				"RugLine",
+				room.spawnX - edge,
+				room.spawnX + edge,
+				planksTop + 0.05,
+				planksTop + 0.055,
+				s * (padHalf + 0.3),
+				s * (padHalf + 0.45),
+				RUNNER_EDGE
+			),
+		}
+		for _, strip in strips do
+			strip.CastShadow = false
+			strip.CanCollide = false
+			add(strip, spawnRug)
+		end
+	end
+	rug("Doormat", minX + 1.6, 0, 2.6, 6, RUG_UMBER, RUG_RUST, nil)
+	-- Plants round the spawn, none matching its neighbour or the one across the door
 	plant("Plant", Vector3.new(minX + 1.3, planksTop, maxZ - 1.3), 0.9, true)
-	plant("Plant", Vector3.new(minX + 1.3, planksTop, gap + 1.6), 0.9, false)
-	plant("Plant", Vector3.new(minX + 1.3, planksTop, -gap - 1.6), 0.8, false)
+	plant("Plant", Vector3.new(minX + 1.2, planksTop, gap + 1.9), 0.75, true)
+	plant("Plant", Vector3.new(minX + 1.4, planksTop, -gap - 1.5), 1.0, false)
 	plant("Plant", Vector3.new(dividerX - 1.4, planksTop, maxZ - 1.4), 1.0, false)
 	plant("Plant", Vector3.new(dividerX - 1.5, planksTop, minZ + 1.5), 1.2, true)
+	-- A big floor plant at the aisle's west end, beside the opening into the tables
+	bigPlant(Vector3.new(dividerX - 2.1, planksTop, gap + 2.2), 3.6, 0.8)
 	bookshelf("W", 22, 4.2)
-	painting("W", -8.3, 8.4, 2.4, 2)
-	painting("W", 8.3, 8.2, 2.2, 2.8)
-	-- Planters along the top of the divider
-	for _, s in { 1, -1 } do
-		for k, dz in { 3, 10.5, 18 } do
-			plant("DividerPlant", Vector3.new(dividerX, top + lodge.DividerHeight + 0.25, s * (gap + dz)), 0.45 + (k % 2) * 0.15, false)
+	painting("W", -8.6, 8.7, 2.4, 2)
+	painting("W", 7.9, 7.9, 2, 3)
+	-- Planters along the top of the divider, spaced differently on each side
+	for s, spots in { [1] = { 2.5, 9, 17.5 }, [-1] = { 4, 12.5, 19 } } do
+		for _, dz in spots do
+			plant(
+				"DividerPlant",
+				Vector3.new(dividerX, top + lodge.DividerHeight + 0.25, s * (gap + dz)),
+				0.4 + random() * 0.25,
+				false
+			)
 		end
 	end
 
@@ -1070,8 +1653,13 @@ local ok, problem = pcall(function()
 	for i = 1, #hallMarks - 1 do
 		table.insert(spaces, { hallMarks[i], hallMarks[i + 1] })
 	end
+	-- Each wall picks its own mix, so the long walls never mirror each other: a bench of its own length and style,
+	-- set off-centre in its space, with a painting of its own size and height; or a plant, or a plant beside a short
+	-- bench; never the same thing twice running on one wall
 	for _, side in { "N", "S" } do
-		for i, space in spaces do
+		local last = ""
+		local zSign = if side == "N" then 1 else -1
+		for _, space in spaces do
 			local a, b = space[1], space[2]
 			-- Each space runs between a post (or wall end) and a window's middle: keep clear of the window's frame
 			local isWindowA, isWindowB = table.find(columns, a) ~= nil, table.find(columns, b) ~= nil
@@ -1079,76 +1667,311 @@ local ok, problem = pcall(function()
 			local b1 = if isWindowB then b - windowHalf - 1 else b - 1.2
 			local width = b1 - a1
 			local mid = (a1 + b1) / 2
-			local flip = (i + (if side == "N" then 0 else 1)) % 3
-			if width >= 5 and flip ~= 0 then
-				bench(side, mid, math.min(width, 7))
-				painting(side, mid, 8.6, 2.4 + random() * 1.6, 2.2 + random())
+			local roll = random()
+			local choice = if width < 5
+				then "plant"
+				elseif roll < 0.45 then "bench"
+				elseif roll < 0.75 then "pair"
+				else "plant"
+			if choice == last and width >= 5 then
+				choice = if choice == "bench" then "pair" else "bench"
+			end
+			last = choice
+			if choice == "bench" then
+				local length = math.min(width, 3.5 + random() * 3.5)
+				local u = a1 + length / 2 + random() * (width - length)
+				bench(side, u, length, pick(BENCH_STYLES))
+				local pw = math.min(2 + random() * 2.2, width)
+				local pu = math.clamp(u + (random() - 0.5) * 1.5, a1 + pw / 2 - 0.4, b1 - pw / 2 + 0.4)
+				painting(side, pu, 7.8 + random() * 1.4, pw, 1.8 + random() * 1.6)
+			elseif choice == "pair" then
+				local length = math.min(width - 2.2, 3 + random() * 1.5)
+				local benchFirst = random() > 0.5
+				local u = if benchFirst then a1 + length / 2 else b1 - length / 2
+				local plantU = if benchFirst then b1 - 1 else a1 + 1
+				bench(side, u, length, pick(BENCH_STYLES))
+				plant(
+					"Plant",
+					Vector3.new(plantU, planksTop, zSign * (maxZ - 1.05)),
+					0.65 + random() * 0.3,
+					random() > 0.4
+				)
+				local pw = 1.8 + random() * 1.4
+				painting(
+					side,
+					math.clamp(u, a1 + pw / 2 - 0.4, b1 - pw / 2 + 0.4),
+					8 + random() * 1.2,
+					pw,
+					2 + random() * 1.4
+				)
 			elseif width >= 1.5 then
-				local zSign = if side == "N" then 1 else -1
-				plant("Plant", Vector3.new(mid, planksTop, zSign * (maxZ - 1.05)), 0.7 + random() * 0.3, random() > 0.5)
+				plant(
+					"Plant",
+					Vector3.new(mid + (random() - 0.5) * math.max(0, width - 2), planksTop, zSign * (maxZ - 1.05)),
+					0.7 + random() * 0.3,
+					random() > 0.5
+				)
 			end
 		end
 	end
 	plant("Plant", Vector3.new(maxX - 1.1, planksTop, maxZ - 1.1), 0.95, true)
-	plant("Plant", Vector3.new(maxX - 1.1, planksTop, minZ + 1.1), 0.8, true)
-	for _, s in { -1, 1 } do
-		bookshelf("E", s * 6.3, 3.4)
-	end
-	painting("E", 0, 8.5, 7, 4.2)
+	-- The aisle's east end: a big plant on one side of the painting, a bookshelf on the other, and a big plant in the
+	-- far corner
+	bigPlant(Vector3.new(maxX - 1.05, planksTop, 5.9), 3.8, 0.45)
+	bookshelf("E", -6.6, 3.8)
+	bigPlant(Vector3.new(maxX - 1.05, planksTop, minZ + 1.05), 3.3, 0.45)
+	painting("E", 0.4, 8.5, 6.4, 4.2)
 
 	--------------------------------------------------------------------------------------------------------- outside
 	local outside = folder("Outside")
-	-- Grass over the grey baseplate, just under the lodge's floor, so the windows and the door look out on a yard
-	add(block("Grass", -1024, 1024, -0.3, 0.07, -1024, 1024, GRASS), outside).CastShadow = false
-	-- The porch: a deck out of the door with plank strips, two posts and a small roof, and both doors swung open
+	-- Painted ground over the grey baseplate, just under the lodge's floor: the darker green everywhere, a darker band
+	-- out at the tree line, and the lighter green in a clearing round the lodge. Each is a few slabs at small turns, so
+	-- the edges between them are ragged, never a straight ruled line
+	local centreX = (minX + maxX) / 2
+	add(block("Grass", -1024, 1024, -0.3, 0.07, -1024, 1024, GROUND_DARK), outside).CastShadow = false
+	local function patch(name: string, halfX: number, halfZ: number, y: number, color: Color3, turns: { number })
+		for _, turn in turns do
+			local slab = piece(
+				name,
+				Vector3.new(halfX * 2, 0.2, halfZ * 2),
+				CFrame.new(centreX, y - 0.1, 0) * CFrame.Angles(0, math.rad(turn), 0),
+				color,
+				{ shadow = false }
+			)
+			slab.CanCollide = false
+			add(slab, outside)
+		end
+	end
+	patch("GroundBand", (maxX - minX) / 2 + 52, maxZ + 46, 0.074, GROUND_BAND, { 0, 7, -5 })
+	patch("GroundClear", (maxX - minX) / 2 + 26, maxZ + 20, 0.078, GROUND_LIGHT, { 0, -8, 5 })
+	-- A worn path from the porch's steps out west, in three short legs
 	local porchX0 = minX - t - 7
+	local pathAt = Vector3.new(porchX0, 0, 0)
+	for _, leg in { { 9, 4 }, { 10, -9 }, { 9, 6 } } do
+		local heading = math.rad(leg[2])
+		local stepTo = pathAt + Vector3.new(-math.cos(heading) * leg[1], 0, math.sin(heading) * leg[1])
+		local mid = (pathAt + stepTo) / 2
+		local slab = piece(
+			"Path",
+			Vector3.new(3.4, 0.2, leg[1] + 1),
+			CFrame.lookAt(Vector3.new(mid.X, 0.082 - 0.1, mid.Z), Vector3.new(stepTo.X, 0.082 - 0.1, stepTo.Z)),
+			PATH,
+			{ shadow = false }
+		)
+		slab.CanCollide = false
+		add(slab, outside)
+		pathAt = stepTo
+	end
+
+	-- The porch: a deck out of the door with plank strips, two posts and a small roof, both doors swung open, and a
+	-- railing round its three open sides with a gap onto the path
 	add(block("Deck", porchX0, minX - t, 0, top, -gap - 3, gap + 3, FLOOR_BASE), outside)
 	local dz = -gap - 3
 	while dz < gap + 3 - 1e-6 do
-		add(block("DeckPlank", porchX0 + 0.05, minX - t, top, planksTop, dz + SEAM / 2, dz + PLANK_WIDTH - SEAM / 2, pick(PLANK_TONES)), outside).CastShadow = false
+		add(
+			block(
+				"DeckPlank",
+				porchX0 + 0.05,
+				minX - t,
+				top,
+				planksTop,
+				dz + SEAM / 2,
+				dz + PLANK_WIDTH - SEAM / 2,
+				pick(PLANK_TONES)
+			),
+			outside
+		).CastShadow =
+			false
 		dz += PLANK_WIDTH
 	end
 	for _, s in { -1, 1 } do
-		add(block("PorchPost", porchX0 + 0.3, porchX0 + 1.1, top, lodge.DoorHeight + 2.2, s * (gap + 2.2) - 0.4, s * (gap + 2.2) + 0.4, TIMBER), outside)
+		add(
+			block(
+				"PorchPost",
+				porchX0 + 0.3,
+				porchX0 + 1.1,
+				top,
+				lodge.DoorHeight + 2.2,
+				s * (gap + 2.2) - 0.4,
+				s * (gap + 2.2) + 0.4,
+				TIMBER
+			),
+			outside
+		)
 		-- A door leaf swung out flat against the outside wall
-		local leaf = block("Door", minX - t - 0.4, minX - t - 0.1, top, top + lodge.DoorHeight - 0.2, 0, 0, COUNTER_FRONT)
+		local leaf =
+			block("Door", minX - t - 0.4, minX - t - 0.1, top, top + lodge.DoorHeight - 0.2, 0, 0, COUNTER_FRONT)
 		leaf.Size = Vector3.new(0.3, lodge.DoorHeight - 0.2, gap - 0.2)
-		leaf.Position = Vector3.new(minX - t - 0.25, top + (lodge.DoorHeight - 0.2) / 2, s * (gap + 0.9 + (gap - 0.2) / 2))
+		leaf.Position =
+			Vector3.new(minX - t - 0.25, top + (lodge.DoorHeight - 0.2) / 2, s * (gap + 0.9 + (gap - 0.2) / 2))
 		add(leaf, outside)
-		add(block("DoorRail", minX - t - 0.5, minX - t - 0.4, top + 4, top + 4.4, s * (gap + 1), s * (gap * 2 + 0.6), TRIM), outside).CastShadow = false
+		add(
+			block(
+				"DoorRail",
+				minX - t - 0.5,
+				minX - t - 0.4,
+				top + 4,
+				top + 4.4,
+				s * (gap + 1),
+				s * (gap * 2 + 0.6),
+				TRIM
+			),
+			outside
+		).CastShadow =
+			false
 	end
-	add(block("PorchRoof", porchX0 - 0.6, minX - t, lodge.DoorHeight + 2.2, lodge.DoorHeight + 2.7, -gap - 4, gap + 4, TIMBER), outside)
-	-- Pines out past the windows, of different sizes, never in a line
-	local function pine(at: Vector3, size: number)
-		local m = model("Pine", outside)
-		add(piece("Trunk", Vector3.new(0.9 * size, 3 * size, 0.9 * size), CFrame.new(at + Vector3.new(0, 1.5 * size, 0)), TRUNK), m)
-		local y = 2.4 * size
-		for tier = 0, 2 do
-			local w = (5 - tier * 1.4) * size
-			local h = 2.6 * size
+	add(
+		block(
+			"PorchRoof",
+			porchX0 - 0.6,
+			minX - t,
+			lodge.DoorHeight + 2.2,
+			lodge.DoorHeight + 2.7,
+			-gap - 4,
+			gap + 4,
+			TIMBER
+		),
+		outside
+	)
+	local railing = model("PorchRailing", outside)
+	local railTop = top + lodge.PorchRailHeight
+	-- One run of railing from `a` to `b` on the deck's top: a post at each end, a top and bottom rail, balusters between
+	local function railRun(a: Vector3, b: Vector3)
+		local run = (b - a).Magnitude
+		local frame = CFrame.lookAt(a, b)
+		for _, p in { a, b } do
+			add(block("RailPost", p.X - 0.22, p.X + 0.22, top, railTop + 0.25, p.Z - 0.22, p.Z + 0.22, TIMBER), railing)
+		end
+		add(
+			piece("RailTop", Vector3.new(0.4, 0.22, run), frame * CFrame.new(0, railTop - a.Y, -run / 2), TRIM),
+			railing
+		)
+		add(
+			piece(
+				"RailBottom",
+				Vector3.new(0.25, 0.2, run),
+				frame * CFrame.new(0, top + 0.5 - a.Y, -run / 2),
+				TIMBER,
+				{ shadow = false }
+			),
+			railing
+		)
+		local n = math.max(1, math.floor(run / 0.75))
+		for k = 1, n - 1 do
 			add(
 				piece(
-					"Needles",
-					Vector3.new(w, h, w),
-					CFrame.new(at + Vector3.new(0, y + h / 2, 0)) * CFrame.Angles(0, math.rad(45 * tier + random() * 20), 0),
-					PINE_TONES[1 + tier % 2]
+					"Baluster",
+					Vector3.new(0.16, railTop - top - 0.6, 0.16),
+					frame * CFrame.new(0, (top + 0.6 + railTop) / 2 - a.Y, -run * k / n),
+					COUNTER_FRONT,
+					{ shadow = false }
 				),
-				m
+				railing
 			)
-			y += h * 0.75
 		end
-		add(piece("Tip", Vector3.new(0.9 * size, 1.4 * size, 0.9 * size), CFrame.new(at + Vector3.new(0, y + 0.5 * size, 0)) * CFrame.Angles(0, math.rad(45), 0), PINE_TONES[2]), m)
 	end
+	local deckEdgeZ = gap + 3 - 0.25
+	local railX0 = porchX0 + 0.25
+	for _, s in { -1, 1 } do
+		-- Along each side of the deck, from the wall out to its corner, then along its front to the gap onto the path
+		railRun(Vector3.new(minX - t - 0.3, 0, s * deckEdgeZ), Vector3.new(railX0, 0, s * deckEdgeZ))
+		railRun(Vector3.new(railX0, 0, s * deckEdgeZ), Vector3.new(railX0, 0, s * 2.2))
+	end
+
+	-- A faceted low-poly peak: four wedges round a centre, each tall at the middle and sloping down to its edge, so
+	-- seen from any side it's a sharp triangle with a crease down every face. `base` is its bottom centre
+	local function star(
+		parent: Instance,
+		name: string,
+		base: Vector3,
+		width: number,
+		height: number,
+		yaw: number,
+		color: Color3
+	)
+		for k = 0, 3 do
+			add(
+				piece(
+					name,
+					Vector3.new(width, height, width / 2),
+					CFrame.new(base + Vector3.new(0, height / 2, 0))
+						* CFrame.Angles(0, yaw + k * math.pi / 2, 0)
+						* CFrame.new(0, 0, -width / 4),
+					color,
+					{ class = "WedgePart", shadow = false }
+				),
+				parent
+			)
+		end
+	end
+	-- A low-poly pine: a trunk and `tiers` faceted tiers, each turned 45° from the one under it, the top lighter
+	local function pine(at: Vector3, size: number, tiers: number)
+		local m = model("Pine", outside)
+		add(
+			piece(
+				"Trunk",
+				Vector3.new(0.8 * size, 3 * size, 0.8 * size),
+				CFrame.new(at + Vector3.new(0, 1.5 * size, 0)),
+				TRUNK
+			),
+			m
+		)
+		local y = 2.2 * size
+		local turn = random() * math.pi
+		for tier = 0, tiers - 1 do
+			local f = tier / math.max(1, tiers - 1)
+			local w = (6 - 3.2 * f) * size
+			local h = (3.6 - 0.9 * f) * size
+			star(
+				m,
+				"Needles",
+				at + Vector3.new(0, y, 0),
+				w,
+				h,
+				turn + tier * math.pi / 4,
+				if tier == tiers - 1 then PINE_TOP else PINE_TONES[1 + tier % #PINE_TONES]
+			)
+			y += h * 0.6
+		end
+	end
+	-- Past the door, the first thing a new player sees: pines of clearly different heights, 15 to 40 studs out from the
+	-- porch, either side of the path
+	local near, far = lodge.PineNear, lodge.PineFar
+	for _, p in { { 0, 9, 1.2 }, { 0.25, -12, 0.95 }, { 0.5, 17, 1.55 }, { 0.78, -6, 1.85 }, { 1, 7, 1.4 } } do
+		pine(Vector3.new(porchX0 - (near + p[1] * (far - near)), 0, p[2] + random() * 2), p[3], 4)
+	end
+	-- Pines out past the windows, of different sizes, never in a line
 	for _, side in { -1, 1 } do
 		local x = minX + 6
 		while x < maxX - 2 do
 			local d = 9 + random() * 14
-			pine(Vector3.new(x + random() * 6, 0, side * (maxZ + t + d)), 0.9 + random() * 0.8)
+			pine(Vector3.new(x + random() * 6, 0, side * (maxZ + t + d)), 0.9 + random() * 0.8, 3)
 			x += 9 + random() * 8
 		end
 	end
 	for k = -2, 2 do
-		pine(Vector3.new(maxX + t + 10 + random() * 12, 0, k * 11 + random() * 4), 0.9 + random() * 0.7)
+		pine(Vector3.new(maxX + t + 10 + random() * 12, 0, k * 11 + random() * 4), 0.9 + random() * 0.7, 3)
+	end
+	-- A loose ring of big pines farther out, then faceted hills all round, so the horizon never shows bare ground
+	for k = 0, 27 do
+		local angle = k / 28 * math.pi * 2 + random() * 0.15
+		local r = 95 + random() * 45
+		pine(Vector3.new(centreX + math.cos(angle) * r * 1.3, 0, math.sin(angle) * r), 2.2 + random() * 1.4, 2)
+	end
+	local hills = model("Hills", outside)
+	for k = 0, 17 do
+		local angle = k / 18 * math.pi * 2 + random() * 0.2
+		local r = 250 + random() * 60
+		local width = 90 + random() * 50
+		star(
+			hills,
+			"Hill",
+			Vector3.new(centreX + math.cos(angle) * r * 1.2, 0, math.sin(angle) * r),
+			width,
+			26 + random() * 22,
+			random() * math.pi,
+			pick(HILL_TONES)
+		)
 	end
 
 	---------------------------------------------------------------------------------------------------------- checks
@@ -1187,10 +2010,16 @@ local ok, problem = pcall(function()
 			for _, p in item:GetDescendants() do
 				if p:IsA("BasePart") then
 					local c, s = p.CFrame, p.Size
-					local ex = (math.abs(c.RightVector.X * s.X) + math.abs(c.UpVector.X * s.Y) + math.abs(c.LookVector.X * s.Z))
-						/ 2
-					local ez = (math.abs(c.RightVector.Z * s.X) + math.abs(c.UpVector.Z * s.Y) + math.abs(c.LookVector.Z * s.Z))
-						/ 2
+					local ex = (
+						math.abs(c.RightVector.X * s.X)
+						+ math.abs(c.UpVector.X * s.Y)
+						+ math.abs(c.LookVector.X * s.Z)
+					) / 2
+					local ez = (
+						math.abs(c.RightVector.Z * s.X)
+						+ math.abs(c.UpVector.Z * s.Y)
+						+ math.abs(c.LookVector.Z * s.Z)
+					) / 2
 					x0, x1 = math.min(x0, c.Position.X - ex), math.max(x1, c.Position.X + ex)
 					z0, z1 = math.min(z0, c.Position.Z - ez), math.max(z1, c.Position.Z + ez)
 				end
@@ -1216,9 +2045,15 @@ local ok, problem = pcall(function()
 	for _, item in stage:GetDescendants() do
 		if item:IsA("BasePart") and not item:IsDescendantOf(overhead) then
 			local cf, size = item.CFrame, item.Size
-			local ex = math.abs(cf.RightVector.X * size.X) + math.abs(cf.UpVector.X * size.Y) + math.abs(cf.LookVector.X * size.Z)
-			local ez = math.abs(cf.RightVector.Z * size.X) + math.abs(cf.UpVector.Z * size.Y) + math.abs(cf.LookVector.Z * size.Z)
-			local ey = math.abs(cf.RightVector.Y * size.X) + math.abs(cf.UpVector.Y * size.Y) + math.abs(cf.LookVector.Y * size.Z)
+			local ex = math.abs(cf.RightVector.X * size.X)
+				+ math.abs(cf.UpVector.X * size.Y)
+				+ math.abs(cf.LookVector.X * size.Z)
+			local ez = math.abs(cf.RightVector.Z * size.X)
+				+ math.abs(cf.UpVector.Z * size.Y)
+				+ math.abs(cf.LookVector.Z * size.Z)
+			local ey = math.abs(cf.RightVector.Y * size.X)
+				+ math.abs(cf.UpVector.Y * size.Y)
+				+ math.abs(cf.LookVector.Y * size.Z)
 			for _, slot in slots do
 				if slot.built then
 					local overX = math.abs(cf.Position.X - slot.x) < ex / 2 + Config.Table.Length / 2 + 2
@@ -1242,7 +2077,8 @@ local old = workspace:FindFirstChild("Lodge")
 local spawn = workspace:FindFirstChild("SpawnLocation") :: BasePart?
 local testFloor = workspace:FindFirstChild("TestFloor")
 local lamps = workspace:FindFirstChild("Lamps")
-local spawnBefore = spawn and { cframe = spawn.CFrame, color = spawn.Color, material = spawn.Material }
+local spawnBefore = spawn
+	and { cframe = spawn.CFrame, color = spawn.Color, material = spawn.Material, size = spawn.Size }
 local decal = spawn and spawn:FindFirstChildOfClass("Decal")
 local decalBefore = decal and decal.Transparency
 local lampsParentBefore = lamps and lamps.Parent
@@ -1250,8 +2086,10 @@ if ok then
 	ok, problem = pcall(function()
 		stage.Parent = workspace
 		if spawn then
-			spawn.CFrame = CFrame.new(room.spawnX, lodge.FloorTop + spawn.Size.Y / 2, room.spawnZ)
-			spawn.Color = RUG_RED
+			-- Laid flat on the spawn rug's field, thin enough that no side face shows, in the rug's muted rust
+			spawn.Size = Vector3.new(SPAWN_PAD, SPAWN_THICKNESS, SPAWN_PAD)
+			spawn.CFrame = CFrame.new(room.spawnX, planksTop + 0.05 + SPAWN_THICKNESS / 2, room.spawnZ)
+			spawn.Color = RUG_RUST
 			spawn.Material = MATTE
 			if decal then
 				decal.Transparency = 1
@@ -1266,6 +2104,7 @@ if ok then
 	if not ok then
 		stage:Destroy()
 		if spawn and spawnBefore then
+			spawn.Size = spawnBefore.size
 			spawn.CFrame = spawnBefore.cframe
 			spawn.Color = spawnBefore.color
 			spawn.Material = spawnBefore.material

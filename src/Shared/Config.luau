@@ -255,15 +255,26 @@ local Config = {
 		-- Studs from a wall that props beside the tables may reach into the walkway, so it stays at least
 		-- Walkway − WallPropDepth wide
 		WallPropDepth = 2.2,
-		-- The lantern over each table: one PointLight just below its lanterns, 8.7 studs over the felt, so the felt's
-		-- middle is the brightest thing in the room and the light falls off towards the rails. (A SpotLight drew nothing
-		-- in Studio's captures on 2026-12-10, so it's a PointLight.)
-		LanternBrightness = 2.2,
-		LanternRange = 13,
+		-- The lantern over each table: one PointLight under its lanterns, LanternLightHeight over the felt's top, so the
+		-- felt's middle is the brightest thing in the room. Tight and bright (2026-12-10, second pass; was 2.2 and 13 at
+		-- 8.7 over the felt): it fades out past the rails, and the floor between tables stays in the room's shade. (A
+		-- SpotLight drew nothing in Studio's captures on 2026-12-10, so it's a PointLight.)
+		LanternBrightness = 6,
+		LanternRange = 11,
+		LanternLightHeight = 5.5,
+		-- The counter's two pendants and the fire: each leaves its own warm pool in the spawn area
+		PendantBrightness = 2.6,
+		PendantRange = 14,
+		FireBrightness = 3.4,
+		FireRange = 18,
 		SpawnDepth = 24, -- the entrance and spawn area at the west end, before the tables
 		EntranceWidth = 12, -- the openings into the spawn area and on into the tables, both on the aisle
 		DividerHeight = 3, -- the low wall between the spawn area and the tables
-		AisleWidth = 6, -- the runner along the central aisle
+		AisleWidth = 4.2, -- the runner along the central aisle (was 6; narrower and muted so it stays quiet)
+		-- Outside: the porch's railing, and the pines past the door, studs out from the porch's edge
+		PorchRailHeight = 3,
+		PineNear = 15,
+		PineFar = 40,
 		-- Studs above the felt's top: the bottoms of the lanterns over the tables, high enough that a player's normal
 		-- camera beside a table (about 10 studs up) passes under them (was 7)
 		LampHeight = 9.5,

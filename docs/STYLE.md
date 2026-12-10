@@ -48,7 +48,7 @@ Warm golden light, soft shadows, warm color grading, a light haze and gentle blo
 | Technology | Future | Soft shadows and the lanterns' light. Set it by hand in Properties; scripts can't |
 | ClockTime, GeographicLatitude | 16, 30 | A late-afternoon sun: low enough to be golden, high enough that shadows stay short |
 | Brightness, ExposureCompensation | 2.4, 0.1 | |
-| Ambient, OutdoorAmbient | (96, 74, 58), (150, 120, 92) | Shade stays warm, never grey |
+| Ambient, OutdoorAmbient | (72, 54, 42), (150, 120, 92) | Shade stays warm, never grey. Ambient was (96, 74, 58) until 2026-12-10: a little deeper, so the room's shade reads and the lanterns' pools stand out, while avatars at the spawn still read |
 | ColorShift_Top, ColorShift_Bottom | (255, 222, 178), (70, 48, 34) | A golden tint on lit faces |
 | EnvironmentDiffuseScale, EnvironmentSpecularScale | 0.5, 0 | No reflections, so everything stays matte |
 | ShadowSoftness | 0.6 | Soft shadows |
@@ -68,7 +68,9 @@ Warm golden light, soft shadows, warm color grading, a light haze and gentle blo
 
 One cozy lodge room: timber beams, plank floors, plants, and lanterns that throw warm pools of light over each table. Mostly warm reds, oranges and browns, some green from the plants, and the pool felt as the strongest color in the middle of each table.
 
-How it's lit (built 2026-12-10, `docs/MODELS.md` has the parts): the roof shades the room, so the Lighting values above give a warm, dim shade inside, and the light comes from the lanterns, one PointLight over each table, brightest on the felt's middle and falling off towards the rails. Warm amber window panes glow with daylight, and the fireplace and the counter's two pendants add small warm pools in the spawn area. 9 lights in all, only the 6 lanterns casting shadows. Neon only as tiny accents: the lanterns' panes, the pendants' bulbs and the fire's flame. A SpotLight drew nothing in Studio on 2026-12-10, so the lanterns use PointLights. In the top-down view the roof, beams and lanterns hide on your screen, but their light and shade stay, so the table looks the same lit either way.
+How it's lit (built 2026-12-10, `docs/MODELS.md` has the parts): the roof shades the room, so the Lighting values above give a warm, dim shade inside, and the light comes from the lanterns, one PointLight over each table, brightest on the felt's middle and falling off towards the rails. Warm amber window panes glow with daylight, and the fireplace and the counter's two pendants each leave their own warm pool in the spawn area. 9 lights in all, only the 6 lanterns casting shadows. Neon only as small accents: the lanterns' amber panes (`#FFC46A`), the pendants' bulbs and the fire's flames. A SpotLight drew nothing in Studio on 2026-12-10, so the lanterns use PointLights. In the top-down view the roof, beams and lanterns hide on your screen, but their light and shade stay, so the table looks the same lit either way.
+
+**Warm pools, not a flat room** (the second pass, 2026-12-10). The lantern's light sits low (`Config.Lodge.LanternLightHeight`, 5.5 studs over the felt) with a short range and a high brightness (`LanternRange` 11, `LanternBrightness` 6), so it fades out past the rails. The floor planks and the ceiling boards (about `#4A2A18`) are dark enough that the floor midway between tables measures about half the felt centre's brightness or less (felt 175, floor 80 to 93 in an edit capture; 167 against 38 to 47 in Play). Future lighting spreads a local light's bounce well past its range, so dark surfaces, more than a lower Ambient, are what keep the shade. Checked in the top-down view: the felt is the brightest thing on screen, its corners a little darker, and the balls and lines stay crisp. Floor pieces never use side red or gold: the aisle runner is dark rust `#6A2E1E` with thin tan `#C2927B` stripes, and the spawn rug and pad are the same muted rust and umber.
 
 ## Balls
 
