@@ -1,7 +1,8 @@
 --!strict
 -- The settings page: the gear bottom-left of the top-down view opens it, and so does the lobby's Settings button (V).
 -- Music and sound volume, camera glide, the shot camera, screen shake, control hints, UI scale and show stats, each applied at once and
--- saved (Settings). A note says so when this session's changes can't be saved.
+-- saved (Settings). A note says so when this session's changes can't be saved. On the kit (docs/STYLE.md: Panel):
+-- section bands, and rows each with a bold title, a grey line saying what it does, and its toggle, slider or choice.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,39 +15,17 @@ local Ui = require(script.Parent.Ui)
 
 local SettingsPanel = {}
 
+local menu = Theme.Menu
+
 -- The page, once it's built
 local page: Panel.Panel? = nil
 
--- A section's name, small, over its rows
-local function section(text: string, parent: Instance, order: number)
-	local label = Ui.label(text, parent)
-	label.LayoutOrder = order
-	label.Size = UDim2.new(1, 0, 0, Theme.Ui.SettingsSectionTextSize + Theme.Ui.Padding / 2)
-	label.TextSize = Theme.Ui.SettingsSectionTextSize
-	label.TextColor3 = Theme.Colors.ItemLine
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextYAlignment = Enum.TextYAlignment.Bottom
-end
-
--- A row with the setting's name and an On/Off button at its right; returns a function that shows its value
-local function toggleRow(text: string, field: string, parent: Instance, order: number): () -> ()
-	local row = Instance.new("Frame")
-	row.LayoutOrder = order
-	row.Size = UDim2.new(1, 0, 0, Theme.Ui.ButtonHeight)
-	row.BackgroundTransparency = 1
-	row.Parent = parent
-	local name = Ui.label(text, row)
-	name.Size = UDim2.fromScale(1, 1)
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	local button = Ui.accentButton("", Theme.Colors.Button, row)
-	button.AnchorPoint = Vector2.new(1, 0.5)
-	button.Position = UDim2.fromScale(1, 0.5)
-	button.Size = UDim2.new(0, Theme.Ui.ToggleWidth, 1, -Theme.Ui.Padding / 2)
+-- A row with the setting's name, its line and a kit toggle at its right; returns a function that shows its value
+local function toggleRow(text: string, line: string, field: string, parent: Instance, order: number): () -> ()
+	local row = Panel.row(text, line, parent, order, menu.ToggleWidth)
+	local button, paint = Panel.toggle(row.control)
 	local function show()
-		local on = (Settings.get() :: any)[field] == true
-		button.Text = if on then "On" else "Off"
-		button.BackgroundColor3 = if on then Theme.Colors.Button else Theme.Colors.Dark
-		button.TextColor3 = if on then Theme.Colors.Text else Theme.Colors.DarkText
+		paint((Settings.get() :: any)[field] == true)
 	end
 	button.Activated:Connect(function()
 		Settings.set(field, not (Settings.get() :: any)[field])
@@ -55,27 +34,21 @@ local function toggleRow(text: string, field: string, parent: Instance, order: n
 	return show
 end
 
--- A row with the setting's name and a button showing its choice; pressing it moves to the next one. Returns a function
--- that shows its value.
+-- A row with the setting's name and a pastel button showing its choice; pressing it moves to the next one, and the
+-- row's line says what the choice does. Returns a function that shows its value.
 local function choiceRow(
 	text: string,
 	field: string,
 	parent: Instance,
 	order: number,
-	choices: { { value: string, label: string } }
+	choices: { { value: string, label: string, line: string } }
 ): () -> ()
-	local row = Instance.new("Frame")
-	row.LayoutOrder = order
-	row.Size = UDim2.new(1, 0, 0, Theme.Ui.ButtonHeight)
-	row.BackgroundTransparency = 1
-	row.Parent = parent
-	local name = Ui.label(text, row)
-	name.Size = UDim2.fromScale(1, 1)
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	local button = Ui.accentButton("", Theme.Colors.Button, row)
-	button.AnchorPoint = Vector2.new(1, 0.5)
-	button.Position = UDim2.fromScale(1, 0.5)
-	button.Size = UDim2.new(0, Theme.Ui.ChoiceWidth, 1, -Theme.Ui.Padding / 2)
+	local row = Panel.row(text, "", parent, order, menu.ChoiceWidth)
+	local made = Ui.kitButton("", Theme.Kit.Colors.PastelBlue, row.control)
+	made.holder.AnchorPoint = Vector2.new(1, 0.5)
+	made.holder.Position = UDim2.fromScale(1, 0.5)
+	made.holder.Size = UDim2.fromOffset(menu.ChoiceWidth, menu.ChoiceHeight)
+	made.button.TextSize = menu.ChoiceTextSize
 	local function index(): number
 		local now = (Settings.get() :: any)[field]
 		for i, choice in choices do
@@ -86,9 +59,11 @@ local function choiceRow(
 		return 1
 	end
 	local function show()
-		button.Text = choices[index()].label
+		local choice = choices[index()]
+		made.button.Text = `{choice.label}  ›`
+		row.line.Text = choice.line
 	end
-	button.Activated:Connect(function()
+	made.button.Activated:Connect(function()
 		Settings.set(field, choices[index() % #choices + 1].value)
 	end)
 	show()
@@ -97,33 +72,40 @@ end
 
 -- A slider row; returns a function that shows its value
 local function sliderRow(
+	text: string,
+	line: string,
 	field: string,
 	parent: Instance,
 	order: number,
-	range: { min: number, max: number, step: number },
-	label: (number) -> string
+	range: { min: number, max: number, step: number }
 ): () -> ()
-	local row, show = Slider.new({
+	local control, show = Slider.kit({
 		min = range.min,
 		max = range.max,
 		step = range.step,
 		value = (Settings.get() :: any)[field],
-		label = label,
-		onChange = function(value: number)
-			Settings.set(field, value)
+		label = function(value: number): string
+			return `{math.round(value * 100)}%`
 		end,
+		-- The UI scale rescales this very card, which would move the segments under a held mouse, so it's only set
+		-- on letting go; while dragging, the slider just shows the value
+		onChange = if field == "uiScale"
+			then nil
+			else function(value: number)
+				Settings.set(field, value)
+			end,
+		onRelease = if field == "uiScale"
+			then function(value: number)
+				Settings.set(field, value)
+			end
+			else nil,
 	})
-	row.LayoutOrder = order
-	row.Size = UDim2.new(1, 0, 0, Theme.Ui.ButtonHeight)
-	row.Parent = parent
+	local row = Panel.row(text, line, parent, order, control.Size.X.Offset)
+	control.AnchorPoint = Vector2.new(1, 0.5)
+	control.Position = UDim2.fromScale(1, 0.5)
+	control.Parent = row.control
 	return function()
 		show((Settings.get() :: any)[field])
-	end
-end
-
-local function percent(name: string): (number) -> string
-	return function(value: number): string
-		return `{name}   {math.round(value * 100)}%`
 	end
 end
 
@@ -144,42 +126,55 @@ function SettingsPanel.build(gui: ScreenGui, playerGui: Instance)
 	gear.button.TextSize = Theme.Ui.LargeTextSize
 	gear.button.Activated:Connect(SettingsPanel.toggle)
 
-	local made = Panel.new(playerGui, "SettingsPage", "Settings", Theme.Ui.SettingsWidth)
+	local made = Panel.new(playerGui, "SettingsPage", "Settings", menu.SettingsWidth)
 	local list = made.content
 	local volume = { min = 0, max = 1, step = 0.01 }
 	local s = Config.Settings
-	section("Sound", list, 1)
-	section("Camera", list, 4)
-	section("Screen", list, 7)
+	Panel.band("Sound", list, 1)
+	Panel.band("Camera", list, 4)
+	Panel.band("Screen", list, 7)
 	local shows = {
-		sliderRow("music", list, 2, volume, percent("Music")),
-		sliderRow("sound", list, 3, volume, percent("Sound")),
-		toggleRow("Camera glide", "cameraGlide", list, 5),
+		sliderRow("Music", "Background music", "music", list, 2, volume),
+		sliderRow("Sound", "Ball hits, rails and pockets", "sound", list, 3, volume),
+		toggleRow("Camera glide", "Ease between views; off cuts instead", "cameraGlide", list, 5),
 		choiceRow("Shot camera", "shotCamera", list, 6, {
-			{ value = "cinematic", label = "Cinematic" },
-			{ value = "classic", label = "Classic" },
-			{ value = "reduced", label = "Reduced motion" },
+			{ value = "cinematic", label = "Cinematic", line = "Swings down behind the shot" },
+			{ value = "classic", label = "Classic", line = "Stays straight above the table" },
+			{ value = "reduced", label = "Reduced motion", line = "One fixed view, and no menu fades" },
 		}),
-		toggleRow("Screen shake", "screenShake", list, 8),
-		toggleRow("Control hints", "controlHints", list, 9),
+		toggleRow("Screen shake", "A small shake on big hits", "screenShake", list, 8),
+		toggleRow("Control hints", "The controls at the right edge", "controlHints", list, 9),
 		sliderRow(
+			"UI scale",
+			"Buttons, cards and menus",
 			"uiScale",
 			list,
 			10,
-			{ min = s.UiScaleMin, max = s.UiScaleMax, step = s.UiScaleStep },
-			percent("UI scale")
+			{ min = s.UiScaleMin, max = s.UiScaleMax, step = s.UiScaleStep }
 		),
-		toggleRow("Show stats", "showStats", list, 11),
+		toggleRow("Show stats", "Frame rate and ping, bottom left", "showStats", list, 11),
 	}
-	-- Only while changes can't be saved
-	local note = Ui.label("Your saved settings couldn't load, so changes last this session only.", list)
+	-- Only while changes can't be saved: a band-coloured box, so it reads as a note and not a setting
+	local note = Panel.text(
+		"Your saved settings couldn't load, so changes last this session only.",
+		list,
+		menu.RowLineSize,
+		Theme.Kit.Colors.Ink,
+		true
+	)
 	note.LayoutOrder = 12
 	note.Size = UDim2.fromScale(1, 0)
 	note.AutomaticSize = Enum.AutomaticSize.Y
 	note.TextWrapped = true
-	note.TextSize = Theme.Ui.SettingsSectionTextSize
-	note.TextColor3 = Theme.Colors.ItemLine
 	note.TextXAlignment = Enum.TextXAlignment.Left
+	note.BackgroundTransparency = 0
+	note.BackgroundColor3 = Theme.Kit.Colors.Band
+	local inset = Instance.new("UIPadding")
+	inset.PaddingLeft = UDim.new(0, menu.RowInset)
+	inset.PaddingRight = inset.PaddingLeft
+	inset.PaddingTop = UDim.new(0, menu.RowInset / 2)
+	inset.PaddingBottom = inset.PaddingTop
+	inset.Parent = note
 	note.Visible = false
 	Settings.onChanged(function()
 		for _, show in shows do

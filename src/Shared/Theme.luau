@@ -17,6 +17,10 @@ local NEAR_BLACK = Color3.fromRGB(32, 26, 22)
 local ACCENT = Color3.fromRGB(255, 196, 46) -- sunny gold
 local ICE = Color3.fromRGB(150, 215, 255) -- Freeze's icy blue, the one color outside the palette
 local OIL = Color3.fromRGB(66, 50, 42)
+-- The UI kit's colours that the menus reuse (Kit.Colors and Menu share them)
+local KIT_DARK = Color3.fromRGB(23, 21, 19)
+local KIT_BAND = Color3.fromRGB(235, 231, 219)
+local KIT_MINT_BRIGHT = Color3.fromRGB(68, 255, 171)
 
 local Theme = {
 	-- Bold condensed, for every bit of HUD text. It's a Font, so set it as FontFace.
@@ -61,8 +65,6 @@ local Theme = {
 		AvatarBack = Color3.fromRGB(194, 146, 123), -- tan behind a top bar card's headshots...
 		AvatarFigure = Color3.fromRGB(21, 19, 15), -- ...and the ink head and shoulders for Coach, or one still loading
 		TurnArrow = ACCENT, -- the "Turn" card over the shooter's head
-		LobbyButton = NEAR_BLACK, -- the end screen's Back to lobby, with DarkText, so gold Rematch leads
-		WinnerRow = ACCENT, -- behind the winners' lines on the end screen
 		Coach = Color3.fromRGB(150, 150, 150), -- Coach's plain grey body
 		Fill = ACCENT, -- the sliders' fill (ability bars fill AbilityFill)
 		MeterTrack = Color3.fromRGB(23, 21, 19), -- the power meter, on the kit: the dark box's track...
@@ -176,18 +178,6 @@ local Theme = {
 		StatsTextSize = 14, -- Show stats: the frame rate and ping, bottom left...
 		StatsSeconds = 0.5, -- ...counted over this long
 		SettingsSendSeconds = 1, -- a settings change goes to the server this long after, so a slider's drag is one message
-		SettingsWidth = 460, -- the settings page...
-		ToggleWidth = 70, -- ...its On/Off buttons
-		ChoiceWidth = 150, -- ...and its buttons that step through choices, like "Reduced motion"
-		SettingsSectionTextSize = 14, -- ...and its section names
-		PanelScreenShare = 0.92, -- a panel in the middle of the screen shrinks to fit this share of its height
-		ShopWidth = 680, -- the mock shop...
-		ShopTabWidth = 120, -- ...its tabs...
-		ShopLineHeight = 22, -- ...a line of text...
-		ShopCardHeight = 170, -- ...an item's card...
-		ShopFeaturedHeight = 150, -- ...the featured one...
-		ShopPriceTextSize = 14, -- ...prices and kinds...
-		ShopSoonSeconds = 1.5, -- ...and how long a buy button says "Coming soon"
 		TurnArrowWidth = 64, -- the "Turn" card over the shooter's head, in pixels whatever the distance; the narrowest
 		-- it gets, since it widens to fit the shooter's name
 		TurnArrowHeight = 42, -- two lines: "Turn", then the shooter's name
@@ -195,11 +185,6 @@ local Theme = {
 		TurnArrowMaxWidth = 200, -- room for the longest name; only the card and its point show
 		TurnArrowPoint = 10, -- the point under the card, aiming at the head
 		TurnArrowStuds = 2.7, -- studs above the head's center
-		EndScreenWidth = 520, -- the end screen's card, in the middle of the screen
-		EndRowHeight = 28, -- each line of its stats table, and its status and countdown lines
-		EndNameShare = 0.4, -- share of a stats line the player's name gets; the four numbers split the rest
-		EndButtonWidth = 160, -- Rematch and Back to lobby
-		WinnerRowTransparency = 0.6,
 		CardBallSize = 14, -- the group's ball icons on a top bar card
 		TurnGlow = 3, -- pixels, the gold outline on the card whose turn it is and the ring round its shooter's avatar
 		TurnHalo = 6, -- pixels the soft gold glow reaches out round that card
@@ -230,13 +215,6 @@ local Theme = {
 		ItemPopTextSize = 16, -- the "+4" that rises from a bar when it fills...
 		ItemPopRise = 16, -- ...this many pixels...
 		ItemPopSeconds = 0.8, -- ...as it fades out
-		-- The Abilities panel the lobby's Abilities button opens in the middle of the screen, listing every ability.
-		-- Placeholder looks until the GUI pass.
-		AbilitiesPanelWidth = 680, -- room for the longest description on one line
-		AbilitiesCloseWidth = 80,
-		AbilitiesIconSize = 44, -- each ability's icon on its dark box...
-		AbilitiesIconInset = 4, -- ...with this margin
-		AbilitiesLineTextSize = 16, -- its one-line description, under its name at TextSize
 		-- An item's name shown big at the top center as it's used, under the banner (ItemName)
 		ItemNameTextSize = 40, -- in the display font...
 		ItemNameLineTextSize = 18, -- ...with its one-line description under it...
@@ -308,6 +286,146 @@ local Theme = {
 		BottomMargin = 17, -- from the screen's bottom edge to the buttons, the kit's margin
 		-- A screen at least this far forward (an open panel, the end screen) covers the row: it fades out under one
 		CoverDisplayOrder = 5,
+		-- An open panel (Shop, Settings, Abilities) sits one step in front of the end screen, so the gear's Settings opens
+		-- over it
+		PanelDisplayOrder = 6,
+	},
+
+	-- The menus on the kit (steps 3b, 6b, 6c and 6d's look, 2026-12-10): the Shop, Settings and Abilities panels and
+	-- the end screen share one shell (Panel): a cream kit card with tan brackets and dots, a dark header bar with the
+	-- title in cream and a square cream-white close button, and a scrolling body. Pixels on a 1080-pixel-high screen,
+	-- scaled to the real one and the UI scale setting (never below MinScale while it fits), and kept inside
+	-- ScreenShare of the screen; a body too tall for that scrolls.
+	Menu = {
+		DesignHeight = 1080,
+		MinScale = 0.75, -- a small window still gets this much of the 1080 size (times the UI scale), if it fits across
+		ScreenShare = 0.92, -- the card stays inside this share of the screen's width and height
+		Header = 60, -- the dark header bar (Kit.Panel)...
+		TitleSize = 31, -- ...its title in cream...
+		TitleInset = 22, -- ...this far in from the left
+		Close = 36, -- the square cream-white close button, ink cross...
+		CloseMargin = 12, -- ...this far in from the header's right end...
+		CloseCross = 16, -- ...the cross's arms, this long...
+		CloseLine = 3, -- ...and this thick
+		CloseHover = KIT_BAND, -- the close button's fill while hovered (the kit's band)...
+		ClosePress = Color3.fromRGB(214, 206, 188), -- ...and pressed
+		Padding = 26, -- the body's margin inside the card (Kit.Panel)
+		Gap = 10, -- between the body's pieces
+		ScrollBar = 6, -- a tall body's scroll bar: solid tan, square ends (the middle piece of Roblox's own bar art, tinted)
+		ScrollImage = "rbxasset://textures/ui/Scroll/scroll-middle.png",
+		Band = 33, -- a section band: the kit's band colour, its name in warm grey capitals
+		BandTextSize = 16,
+		BandInset = 12, -- the band's name this far in
+		Row = 61, -- a setting's row: a bold title over a grey line, its control at the right
+		RowTitleSize = 23,
+		RowLineSize = 17,
+		RowInset = 12, -- the row's words this far in, lined up with the band's name
+		RowTitleDrop = 1, -- the title's foot this far below the row's middle...
+		RowLineGap = 3, -- ...and the grey line's top this far below it...
+		RowLineSlack = 2, -- ...its box this much taller than its words
+		RowRule = 1, -- the thin line under each row, a step darker than the cream
+		RuleColor = Color3.fromRGB(230, 222, 204),
+		-- The kit toggle: a light track with a square knob, mint on the right when on, ink on the left when off
+		ToggleWidth = 69,
+		ToggleHeight = 34,
+		ToggleKnob = 26,
+		ToggleTextSize = 13, -- "ON" or "OFF", small, in the track's free end...
+		ToggleWordInset = 4, -- ...this far in from the track's end and from the knob
+		ToggleKnobEdge = 1, -- the pale mint edge round the knob while on
+		-- The kit slider: 10 square segments, mint up to the value and ink after, its value in a dark box beside it
+		SliderWidth = 200,
+		SliderHeight = 26,
+		SliderSegments = 10,
+		SliderGap = 3,
+		SliderValueWidth = 58, -- the value's dark box, left of the segments
+		SliderValueSize = 18,
+		SliderInk = Color3.fromRGB(58, 53, 47), -- a segment past the value: the kit's dark, a step lighter
+		ChoiceWidth = 170, -- a button that steps through choices, like "Reduced motion"
+		ChoiceHeight = 38,
+		ChoiceTextSize = 19,
+		-- The tab row: dark tabs in a strip under the header; the hovered tab lightens, the selected one is cream
+		TabHeight = 40,
+		TabWidth = 150,
+		TabTextSize = 19,
+		TabStripPadding = 4, -- round and between the tabs in their strip
+		TabStrip = Color3.fromRGB(38, 35, 31), -- the strip, a step lighter than the header
+		TabIdle = KIT_DARK,
+		TabHover = Color3.fromRGB(60, 55, 48),
+		TabText = Color3.fromRGB(254, 250, 234),
+		-- Opening fades the card in and closing fades it out, where it sits (Kit.Times.PanelIn, PanelOut); with the
+		-- Reduced motion shot camera it just shows and hides
+		ToggleSeconds = 0.08, -- a toggle's knob sliding across
+		-- Main action: mint, top to bottom, with the kit's pale mint edge
+		Mint = ColorSequence.new(KIT_MINT_BRIGHT, Color3.fromRGB(46, 226, 146)),
+		MintEdge = Color3.fromRGB(212, 238, 213),
+		ButtonHeight = 48,
+		ButtonTextSize = 23,
+		SpentTint = Color3.fromRGB(170, 170, 160), -- a main button already pressed, like Rematch: its fill dimmed by this
+		-- The Settings page
+		SettingsWidth = 560,
+		-- The Abilities panel: narrow, so no line runs past about 40 characters
+		AbilitiesWidth = 360,
+		AbilitiesIntroSize = 20, -- how you earn and use them, on a band-coloured box...
+		AbilitiesIntroPadding = 14, -- ...with this margin
+		AbilitiesIcon = 52, -- each ability's icon on a dark square...
+		AbilitiesIconInset = 6, -- ...this far inside it...
+		AbilitiesIconGap = 14, -- ...and this far from its name
+		AbilitiesNameSize = 23,
+		AbilitiesLineSize = 19,
+		-- The mock shop. Nothing in it may look buyable: every price box says "Coming soon" at rest, flat, with no hover
+		ShopWidth = 860,
+		ShopCardGap = 10,
+		ShopCardPadding = 8,
+		ShopCardHeight = 204, -- each of today's items, its body the band colour: a preview tile, its name, its price...
+		ShopPreview = 96, -- ...the tile this tall...
+		ShopNameSize = 20,
+		ShopTextInset = 2, -- the words this far in from the tile's edge...
+		ShopNameGap = 6, -- ...the name this far under the tile...
+		ShopPriceGap = 4, -- ...and the price this far over its box
+		ShopPriceSize = 17, -- the price, plain warm grey words in the regular weight, over the price box
+		ShopBuyHeight = 34, -- the price box: flat band colour, a 1 px tan edge, "Coming soon" in warm grey
+		ShopSoonSize = 16,
+		ShopWideHeight = 168, -- a bundle or pass card: the preview at its left, the words beside it...
+		ShopKindSize = 15, -- ...its kind in warm grey...
+		ShopBuyWidth = 200, -- ...and its price box this wide
+		-- The featured item, across the whole card: its preview tile, its name, kind and line, its price box
+		ShopFeaturedTile = Vector2.new(300, 190),
+		ShopFeaturedPadding = 10,
+		ShopFeaturedNameSize = 28,
+		ShopFeaturedKindSize = 17,
+		ShopFeaturedLineSize = 19,
+		ShopFeaturedBuy = Vector2.new(220, 44),
+		ShopPreviewBack = KIT_DARK, -- the preview tile: the kit's dark box with the item drawn on it
+		ShopBallEdge = 1.5, -- the ink edge round a preview's balls
+		ShopCueThickness = 7, -- a preview's cue, this thick...
+		ShopCueTilt = -18, -- ...and tilted this many degrees
+		ShopFeltRail = 10, -- the felt preview's wooden rail, both sides together
+		ShopGlowTransparency = 0.55, -- the pocket effect's cream glow
+		ShopNoteHeight = 38, -- the preview note: a band...
+		ShopNoteTag = 84, -- ...a dark "PREVIEW" tag...
+		ShopNoteTagHeight = 26,
+		ShopNoteTagSize = 15,
+		ShopNoteSize = 20, -- ...and its line in ink, bold
+		ShopTagSize = 13, -- the kind's small cream tag on a preview
+		ShopTagHeight = 20,
+		ShopTagPadding = 6, -- the tag's words this far in from each end
+		ShopCountdownSize = 16, -- the daily countdown at the right of its band, plain warm grey...
+		ShopCountdownSeconds = 1, -- ...refreshed this often while the shop is open
+		-- The end screen
+		EndWidth = 620,
+		EndHeader = 84, -- the header bar holds the result, the biggest words on it...
+		EndHeadlineSize = 36, -- ...wrapping to two lines if it must
+		EndColumnSize = 14, -- the stats' column names: small warm grey capitals
+		EndColumnHeight = 22,
+		EndRow = 40, -- each player's line
+		EndRowSize = 21,
+		EndNameShare = 0.4, -- the share of a line the name gets; the four numbers split the rest
+		EndCrown = 18, -- the winner's crown, drawn in ink before the name
+		EndSideSquare = 10, -- the red or blue square for each player's side
+		EndWinnerRow = KIT_BAND, -- the winners' lines on the kit's band colour
+		EndStatusSize = 17,
+		EndStatusLeading = 6, -- a status line's box this much taller than its words
+		EndButtonWidth = 200,
 	},
 
 	-- The UI kit's values, measured from Illegal Soccer on 2026-11-12 (docs/audits/ILLEGAL_SOCCER.md, docs/STYLE.md's
@@ -321,12 +439,12 @@ local Theme = {
 			Cream = Color3.fromRGB(254, 250, 234), -- cards, labels, panels' bodies, tooltips
 			CreamWhite = Color3.fromRGB(255, 254, 237), -- key tabs, the close button
 			Ink = Color3.fromRGB(21, 19, 15), -- text on cream
-			Dark = Color3.fromRGB(23, 21, 19), -- key boxes, the timer, header bars, dark labels
+			Dark = KIT_DARK, -- key boxes, the timer, header bars, dark labels
 			Grey = Color3.fromRGB(128, 123, 111), -- second lines
-			Band = Color3.fromRGB(235, 231, 219), -- section bands inside panels
+			Band = KIT_BAND, -- section bands inside panels
 			Tan = Color3.fromRGB(194, 146, 123), -- corner brackets, the dot texture, the timer's digits
 			Mint = Color3.fromRGB(56, 255, 165), -- main action, toggles on, sliders, full bars, big-moment tags
-			MintBright = Color3.fromRGB(68, 255, 171), -- the one main button
+			MintBright = KIT_MINT_BRIGHT, -- the one main button
 			MintEdge = Color3.fromRGB(212, 238, 213), -- the thin border round mint pieces
 			Red = Color3.fromRGB(237, 16, 93), -- side A, warnings, badges
 			Blue = Color3.fromRGB(51, 132, 250), -- side B

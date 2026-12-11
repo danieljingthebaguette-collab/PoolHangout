@@ -2,6 +2,8 @@
 -- The end screen: once a game is decided, its players see who won and why, each player's stats, and Rematch and Back to
 -- lobby, until the server's close time. When every player presses Rematch the server starts the same players again;
 -- Back to lobby closes this screen. A new turn starting, or the table resetting, closes it too. Nobody is moved.
+-- On the kit (docs/STYLE.md: Panel): the result in big cream words on the dark header bar, the stats under it with
+-- small column names, a crown and the band colour on the winners' lines, and Rematch as the one mint button.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,8 +12,9 @@ local RunService = game:GetService("RunService")
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
-local Card = require(script.Parent.Card)
+local Panel = require(script.Parent.Panel)
 local Ui = require(script.Parent.Ui)
+local UiScale = require(script.Parent.UiScale)
 
 -- A seat's line on the end screen, as GameOver sends it
 type Row =
@@ -22,49 +25,123 @@ local EndScreen = {}
 
 local COLUMNS = { "Player", "Accuracy", "Sunk", "Best run", "Fouls" }
 
+local menu = Theme.Menu
+local colors = Theme.Kit.Colors
+
 local gui: ScreenGui? = nil
--- The screen while it's up: its table, its card, the line saying who has answered, the Rematch button, and the
--- countdown's connection
+-- The screen while it's up: its table, its card, the line saying who has answered, the Rematch button's holder, and
+-- the countdown's and the card's fitting connections
 local shown: {
 	model: Model,
-	card: Frame,
+	card: CanvasGroup,
 	status: TextLabel,
-	rematch: TextButton,
-	connection: RBXScriptConnection,
+	rematch: Frame,
+	connections: { RBXScriptConnection },
+	fit: () -> (),
 }? =
 	nil
 
 local function close()
 	if shown then
-		shown.connection:Disconnect()
+		for _, connection in shown.connections do
+			connection:Disconnect()
+		end
 		shown.card:Destroy()
 		shown = nil
 	end
 end
 
--- One line of the stats table: the name takes the first share of the width, the numbers split the rest
-local function statsRow(parent: Instance, cells: { string }, order: number, highlight: boolean): Frame
-	local ui = Theme.Ui
+-- The winner's crown, drawn in ink: a band with three points on it, `size` square, centred in `parent`
+local function crown(parent: Instance, size: number): Frame
+	local holder = Instance.new("Frame")
+	holder.Name = "Crown"
+	holder.Size = UDim2.fromOffset(size, size)
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+	local band = Instance.new("Frame")
+	band.AnchorPoint = Vector2.new(0.5, 1)
+	band.Position = UDim2.fromScale(0.5, 0.9)
+	band.Size = UDim2.fromScale(0.9, 0.38)
+	band.BackgroundColor3 = colors.Ink
+	band.BorderSizePixel = 0
+	band.Parent = holder
+	-- Each point a square turned on its corner, half hidden behind the band
+	for _, point in { { 0.16, 0.5 }, { 0.5, 0.3 }, { 0.84, 0.5 } } do
+		local tip = Instance.new("Frame")
+		tip.AnchorPoint = Vector2.new(0.5, 0.5)
+		tip.Position = UDim2.fromScale(point[1], point[2] + 0.12)
+		tip.Size = UDim2.fromScale(0.34, 0.34)
+		tip.Rotation = 45
+		tip.BackgroundColor3 = colors.Ink
+		tip.BorderSizePixel = 0
+		tip.Parent = holder
+	end
+	return holder
+end
+
+-- One line of the stats table: the name takes the first share of the width, the numbers split the rest. Column
+-- names are small warm grey capitals; a player's line is bold, with their side's square, and a winner's sits on the
+-- band colour with the crown.
+local function statsRow(parent: Instance, cells: { string }, order: number, side: string?, winner: boolean): Frame
+	local heading = side == nil
 	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, 0, 0, ui.EndRowHeight)
-	row.BackgroundColor3 = Theme.Colors.WinnerRow
-	row.BackgroundTransparency = if highlight then ui.WinnerRowTransparency else 1
+	row.Name = if heading then "Columns" else "Row"
+	row.Size = UDim2.new(1, 0, 0, if heading then menu.EndColumnHeight else menu.EndRow)
+	row.BackgroundColor3 = menu.EndWinnerRow
+	row.BackgroundTransparency = if winner then 0 else 1
 	row.BorderSizePixel = 0
 	row.LayoutOrder = order
-	Ui.roundCorners(row)
 	row.Parent = parent
-	local numberShare = (1 - ui.EndNameShare) / (#cells - 1)
+	if not heading then
+		local rule = Instance.new("Frame")
+		rule.AnchorPoint = Vector2.new(0, 1)
+		rule.Position = UDim2.fromScale(0, 1)
+		rule.Size = UDim2.new(1, 0, 0, menu.RowRule)
+		rule.BackgroundColor3 = menu.RuleColor
+		rule.BorderSizePixel = 0
+		rule.Parent = row
+	end
+	-- Before the name: the side's square, and the crown for a winner
+	local lead = 0
+	if side then
+		local square = Instance.new("Frame")
+		square.AnchorPoint = Vector2.new(0, 0.5)
+		square.Position = UDim2.new(0, menu.RowInset, 0.5, 0)
+		square.Size = UDim2.fromOffset(menu.EndSideSquare, menu.EndSideSquare)
+		square.BackgroundColor3 = if side == "A" then colors.Red else colors.Blue
+		square.BorderSizePixel = 0
+		square.Parent = row
+		lead = menu.EndSideSquare + menu.Gap
+		if winner then
+			local mark = crown(row, menu.EndCrown)
+			mark.AnchorPoint = Vector2.new(0, 0.5)
+			mark.Position = UDim2.new(0, menu.RowInset + lead, 0.5, -1)
+			lead += menu.EndCrown + menu.Gap / 2
+		end
+	end
+	local numberShare = (1 - menu.EndNameShare) / (#cells - 1)
 	local x = 0
 	for i, text in cells do
-		local width = if i == 1 then ui.EndNameShare else numberShare
-		local cell = Ui.label(text, row)
-		cell.Position = UDim2.new(x, if i == 1 then ui.Padding else 0, 0, 0)
-		cell.Size = UDim2.new(width, if i == 1 then -ui.Padding else 0, 1, 0)
+		local width = if i == 1 then menu.EndNameShare else numberShare
+		local cell = if heading
+			then Panel.text(string.upper(text), row, menu.EndColumnSize, colors.Grey)
+			else Panel.text(text, row, menu.EndRowSize, colors.Ink)
+		local inset = if i == 1 then menu.RowInset + lead else 0
+		cell.Position = UDim2.new(x, inset, 0, 0)
+		cell.Size = UDim2.new(width, -inset, 1, 0)
 		cell.TextXAlignment = if i == 1 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 		cell.TextTruncate = Enum.TextTruncate.AtEnd
 		x += width
 	end
 	return row
+end
+
+-- A plain line of warm grey words, centred
+local function line(parent: Instance, order: number): TextLabel
+	local label = Panel.text("", parent, menu.EndStatusSize, colors.Grey, true)
+	label.Size = UDim2.new(1, 0, 0, menu.EndStatusSize + menu.EndStatusLeading)
+	label.LayoutOrder = order
+	return label
 end
 
 local function show(
@@ -76,88 +153,68 @@ local function show(
 	closesAt: number
 )
 	close()
-	local ui = Theme.Ui
-	local card = Instance.new("Frame")
-	card.Name = "EndScreen"
-	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	card.Position = UDim2.fromScale(0.5, 0.5)
-	card.Size = UDim2.fromOffset(ui.EndScreenWidth, 0)
-	card.AutomaticSize = Enum.AutomaticSize.Y
-	card.Active = true -- clicks on it don't reach the table
-	Card.style(card)
-	card.Parent = gui
-
-	-- The layout lives in a child frame, since the card's own children are its brackets and dots
-	local content = Instance.new("Frame")
-	content.Name = "Content"
-	content.Size = UDim2.fromScale(1, 0)
-	content.AutomaticSize = Enum.AutomaticSize.Y
-	content.BackgroundTransparency = 1
-	content.ZIndex = 3
-	content.Parent = card
-	local padding = Instance.new("UIPadding")
-	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
-		(padding :: any)[side] = UDim.new(0, 2 * ui.Padding)
+	local screen = gui
+	if not screen then
+		return
 	end
-	padding.Parent = content
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, ui.Padding)
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.Parent = content
+	-- The result is the header bar's title: the biggest words on the card, read first
+	local made = Panel.shell(screen, headline, menu.EndWidth, {
+		headerHeight = menu.EndHeader,
+		titleSize = menu.EndHeadlineSize,
+		wrap = true,
+		noClose = true,
+	})
+	local card = made.card
+	card.Name = "EndScreen"
+	local content = made.content
 
-	local title = Ui.label(headline, content)
-	title.Size = UDim2.fromScale(1, 0)
-	title.AutomaticSize = Enum.AutomaticSize.Y
-	title.TextSize = ui.LargeTextSize
-	title.TextWrapped = true
-	title.LayoutOrder = 1
-
-	statsRow(content, COLUMNS, 2, false)
+	local stats = Instance.new("Frame")
+	stats.Name = "Stats"
+	stats.Size = UDim2.fromScale(1, 0)
+	stats.AutomaticSize = Enum.AutomaticSize.Y
+	stats.BackgroundTransparency = 1
+	stats.LayoutOrder = 1
+	stats.Parent = content
+	Panel.stack(stats, 0)
+	statsRow(stats, COLUMNS, 0, nil, false)
 	for i, row in rows do
 		local accuracy = if row.shots > 0 then `{math.round(row.kept / row.shots * 100)}%` else "–"
 		local cells =
 			{ Seat.name(row.player), accuracy, tostring(row.sunk), tostring(row.bestRun), tostring(row.fouls) }
-		statsRow(content, cells, 2 + i, row.side == winner)
+		statsRow(stats, cells, i, row.side, row.side == winner)
 	end
 
-	local status = Ui.label("", content)
-	status.Size = UDim2.new(1, 0, 0, ui.EndRowHeight)
-	status.LayoutOrder = 10
+	local status = line(content, 10)
 
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
-	buttons.Size = UDim2.new(1, 0, 0, ui.ButtonHeight)
+	buttons.Size = UDim2.new(1, 0, 0, menu.ButtonHeight + 2 * Theme.Kit.HoverGlow)
 	buttons.BackgroundTransparency = 1
 	buttons.LayoutOrder = 11
 	buttons.Parent = content
-	local buttonList = Instance.new("UIListLayout")
-	buttonList.FillDirection = Enum.FillDirection.Horizontal
+	local buttonList = Panel.stack(buttons, menu.Gap * 2, true)
 	buttonList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	buttonList.Padding = UDim.new(0, ui.Padding)
-	buttonList.SortOrder = Enum.SortOrder.LayoutOrder
-	buttonList.Parent = buttons
-	local rematch = Ui.accentButton("Rematch", Theme.Colors.Button, buttons)
-	rematch.Name = "Rematch"
-	rematch.Size = UDim2.fromOffset(ui.EndButtonWidth, ui.ButtonHeight)
-	rematch.Visible = canRematch
-	local lobby = Ui.accentButton("Back to lobby", Theme.Colors.LobbyButton, buttons)
-	lobby.Name = "Lobby"
-	lobby.TextColor3 = Theme.Colors.DarkText
-	lobby.LayoutOrder = 1 -- after Rematch
-	lobby.Size = UDim2.fromOffset(ui.EndButtonWidth, ui.ButtonHeight)
+	buttonList.VerticalAlignment = Enum.VerticalAlignment.Center
+	-- Rematch is the one mint main action; Back to lobby a pastel second-rank button beside it
+	local rematch = Panel.mainButton("Rematch", buttons)
+	rematch.holder.Name = "Rematch"
+	rematch.holder.Size = UDim2.fromOffset(menu.EndButtonWidth, menu.ButtonHeight)
+	rematch.holder.Visible = canRematch
+	local lobby = Ui.kitButton("Back to lobby", colors.PastelBlue, buttons)
+	lobby.holder.Name = "Lobby"
+	lobby.holder.LayoutOrder = 1 -- after Rematch
+	lobby.holder.Size = UDim2.fromOffset(menu.EndButtonWidth, menu.ButtonHeight)
+	lobby.button.TextSize = menu.ButtonTextSize
 
-	local countdown = Ui.label("", content)
-	countdown.Size = UDim2.new(1, 0, 0, ui.EndRowHeight)
-	countdown.LayoutOrder = 12
+	local countdown = line(content, 12)
 
-	rematch.Activated:Connect(function()
+	rematch.button.Activated:Connect(function()
 		-- Pressed once: it dims, and the line above says who's still to answer
-		rematch.Active, rematch.AutoButtonColor = false, false
-		rematch.BackgroundColor3 = Theme.Colors.Track
+		rematch.button.Interactable = false
+		rematch.button.BackgroundColor3 = menu.SpentTint
 		Remotes.Rematch:FireServer(true)
 	end)
-	lobby.Activated:Connect(function()
+	lobby.button.Activated:Connect(function()
 		Remotes.Rematch:FireServer(false)
 		close()
 	end)
@@ -170,13 +227,22 @@ local function show(
 			close()
 		end
 	end
+	local refit = function()
+		made.fit()
+	end
 	shown = {
 		model = model,
 		card = card,
 		status = status,
-		rematch = rematch,
-		connection = RunService.Heartbeat:Connect(tick),
+		rematch = rematch.holder,
+		fit = made.fit,
+		connections = {
+			RunService.Heartbeat:Connect(tick),
+			screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit),
+		},
 	}
+	made.fit()
+	Panel.appear(card)
 	tick()
 end
 
@@ -211,11 +277,17 @@ function EndScreen.start(playerGui: Instance)
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "EndScreen"
 	screen.ResetOnSpawn = false
-	screen.DisplayOrder = 5 -- over the HUD and the banner
+	screen.DisplayOrder = Theme.Lobby.CoverDisplayOrder -- over the HUD and the banner, under an open panel
 	screen.Parent = playerGui
 	gui = screen
 
 	Remotes.GameOver.OnClientEvent:Connect(show)
+	-- The card's own UIScale holds the UI scale setting, so refit it when the setting changes
+	UiScale.onChanged(function()
+		if shown then
+			shown.fit()
+		end
+	end)
 	Remotes.Rematch.OnClientEvent:Connect(showAnswers)
 	-- A new turn (a rematch) or no game on the table any more closes it
 	Remotes.TurnStarted.OnClientEvent:Connect(function(model: Model?, shooter: Player?, _: boolean?, seats: { Player }?)

@@ -1,104 +1,322 @@
 --!strict
--- A panel in the middle of the screen, on its own screen over the rest of the HUD: a cream card with its title and a
--- Close button at the top, and a list under them that the caller fills. Close, Esc (Roblox's menu opening) and the
--- caller's own key close it. The settings page and the shop use it.
+-- The menus' shell and their kit pieces (docs/STYLE.md: Panel, Toggle, Tab row), so the Shop, Settings and
+-- Abilities panels and the end screen look like one game. `Panel.new` makes a panel in the middle of the screen, on its
+-- own screen over the rest of the HUD: a cream kit card with tan brackets and dots, a dark header bar with the title
+-- in cream and a square cream-white close button, and a body under it that the caller fills, scrolling when it's taller
+-- than the screen allows. Opening one panel closes any other; its close button, Esc (Roblox's menu opening) and the
+-- caller's own key close it. Opening fades it in and closing fades it out, where it sits, both skipped with the
+-- Reduced motion shot camera. Sizes are Theme.Menu's, for a 1080-pixel-high screen, scaled to the real one and the UI
+-- scale setting.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
+local Settings = require(script.Parent.Settings)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
 local Panel = {}
 
+local menu = Theme.Menu
+local kit = Theme.Kit
+
 export type Panel = {
 	gui: ScreenGui,
-	card: Frame,
-	-- The list under the title, laid out top to bottom by LayoutOrder; the card grows to fit it
+	card: CanvasGroup,
+	-- The list under the header, laid out top to bottom by LayoutOrder, Theme.Menu.Gap apart
 	content: Frame,
 	toggle: () -> (),
+	open: () -> (),
 	close: () -> (),
 	isOpen: () -> boolean,
+	-- Set by the caller: called as the panel opens and as it closes
+	onOpen: (() -> ())?,
+	onClose: (() -> ())?,
 }
 
-function Panel.new(playerGui: Instance, name: string, title: string, width: number): Panel
-	local ui = Theme.Ui
-	local gui = Instance.new("ScreenGui")
-	gui.Name = name
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 5 -- an open panel covers the rest of the HUD
-	-- Active, so a click on it never reaches the table
-	local card = Instance.new("Frame")
+export type Shell = {
+	card: CanvasGroup,
+	header: Frame,
+	title: TextLabel,
+	-- The close button, if the shell has one
+	shut: TextButton?,
+	-- The scrolling body and the list inside it
+	body: ScrollingFrame,
+	content: Frame,
+	-- Sizes the card to its contents and the screen; call it once the card is on a screen
+	fit: () -> (),
+}
+
+-- Whether motion is cut down: the Reduced motion shot camera also stops the menus' fades
+local function reduced(): boolean
+	return Settings.get().shotCamera == "reduced"
+end
+
+-- Text in the kit's font (bold) or its second-line font (regular)
+function Panel.text(text: string, parent: Instance, size: number, color: Color3, regular: boolean?): TextLabel
+	local label = Ui.label(text, parent)
+	label.TextSize = size
+	label.BorderSizePixel = 0 -- no edge when a caller gives it a background
+	label.TextColor3 = color
+	if regular then
+		label.FontFace = kit.LineFont
+	end
+	return label
+end
+
+-- The square cream-white close button with an ink cross drawn in code, `size` on a side. It lightens on hover and
+-- darkens on a press.
+function Panel.closeButton(parent: Instance, size: number): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = "Close"
+	button.Size = UDim2.fromOffset(size, size)
+	button.BackgroundColor3 = kit.Colors.CreamWhite
+	button.BorderSizePixel = 0
+	button.AutoButtonColor = false
+	button.Text = ""
+	button.Parent = parent
+	for _, angle in { 45, -45 } do
+		local arm = Instance.new("Frame")
+		arm.AnchorPoint = Vector2.new(0.5, 0.5)
+		arm.Position = UDim2.fromScale(0.5, 0.5)
+		arm.Size = UDim2.fromOffset(menu.CloseCross, menu.CloseLine)
+		arm.Rotation = angle
+		arm.BackgroundColor3 = kit.Colors.Ink
+		arm.BorderSizePixel = 0
+		arm.Parent = button
+	end
+	button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local state = button.GuiState
+		button.BackgroundColor3 = if state == Enum.GuiState.Press
+			then menu.ClosePress
+			elseif state == Enum.GuiState.Hover then menu.CloseHover
+			else kit.Colors.CreamWhite
+	end)
+	return button
+end
+
+-- A list of `parent`'s children, top to bottom by LayoutOrder, `gap` apart
+function Panel.stack(parent: Instance, gap: number, horizontal: boolean?): UIListLayout
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, gap)
+	if horizontal then
+		layout.FillDirection = Enum.FillDirection.Horizontal
+	end
+	layout.Parent = parent
+	return layout
+end
+
+export type ShellOptions = { headerHeight: number?, titleSize: number?, wrap: boolean?, noClose: boolean? }
+
+-- The card itself, for a panel or the end screen: `width` wide at 1080p, with a header bar of `headerHeight` holding
+-- `title` (wrapping, with `wrap`) and, unless `noClose`, the close button. Put it on a screen, then call `fit`.
+function Panel.shell(parent: Instance, title: string, width: number, options: ShellOptions?): Shell
+	local opts: ShellOptions = options or {}
+	local headerHeight = opts.headerHeight or menu.Header
+	-- A CanvasGroup, so the whole card fades as one. Active, so a click on it never reaches the table.
+	local card = Instance.new("CanvasGroup")
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Position = UDim2.fromScale(0.5, 0.5)
 	card.Active = true
-	card.Visible = false
-	Card.style(card)
-	card.Parent = gui
-	local inside = Instance.new("Frame")
-	inside.Size = UDim2.fromScale(1, 1)
-	inside.BackgroundTransparency = 1
-	inside.Parent = card
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 2 * ui.Padding)
-	padding.PaddingRight = padding.PaddingLeft
-	padding.PaddingTop = padding.PaddingLeft
-	padding.PaddingBottom = padding.PaddingLeft
-	padding.Parent = inside
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, ui.Padding)
-	layout.Parent = inside
+	Card.style(card, false, true)
+	-- Its own UIScale before it's on a screen, so a screen that scales its children (UiScale.apply) skips it
+	local scale = Instance.new("UIScale")
+	scale.Parent = card
+	card.Parent = parent
 
 	local header = Instance.new("Frame")
-	header.LayoutOrder = -1
-	header.Size = UDim2.new(1, 0, 0, ui.ButtonHeight)
-	header.BackgroundTransparency = 1
-	header.Parent = inside
-	local heading = Ui.label(title, header)
-	heading.Size = UDim2.fromScale(1, 1)
-	heading.TextSize = ui.LargeTextSize
-	heading.TextXAlignment = Enum.TextXAlignment.Left
-	local shut = Ui.accentButton("Close", Theme.Colors.LobbyButton, header)
-	shut.AnchorPoint = Vector2.new(1, 0)
-	shut.Position = UDim2.fromScale(1, 0)
-	shut.Size = UDim2.new(0, ui.AbilitiesCloseWidth, 1, 0)
-	shut.TextColor3 = Theme.Colors.DarkText
+	header.Name = "Header"
+	header.Size = UDim2.new(1, 0, 0, headerHeight)
+	header.BackgroundColor3 = kit.Colors.Dark
+	header.BorderSizePixel = 0
+	header.ZIndex = 3
+	header.Parent = card
+	local closeRoom = if opts.noClose then 0 else menu.Close + 2 * menu.CloseMargin
+	local heading = Panel.text(title, header, opts.titleSize or menu.TitleSize, kit.Colors.Cream)
+	heading.Name = "Title"
+	heading.Position = UDim2.fromOffset(menu.TitleInset, 0)
+	heading.Size = UDim2.new(1, -menu.TitleInset - math.max(closeRoom, menu.TitleInset), 1, 0)
+	heading.TextXAlignment = if opts.noClose then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+	heading.TextWrapped = opts.wrap == true
+	heading.TextTruncate = if opts.wrap then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd
+	heading.ZIndex = 3
+	local shut: TextButton? = nil
+	if not opts.noClose then
+		local button = Panel.closeButton(header, menu.Close)
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.new(1, -menu.CloseMargin, 0.5, 0)
+		button.ZIndex = 4
+		for _, arm in button:GetChildren() do
+			if arm:IsA("GuiObject") then
+				arm.ZIndex = 4
+			end
+		end
+		shut = button
+	end
 
+	local body = Instance.new("ScrollingFrame")
+	body.Name = "Body"
+	body.Position = UDim2.fromOffset(0, headerHeight)
+	body.Size = UDim2.new(1, 0, 1, -headerHeight)
+	body.BackgroundTransparency = 1
+	body.BorderSizePixel = 0
+	body.ScrollingDirection = Enum.ScrollingDirection.Y
+	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	body.CanvasSize = UDim2.new()
+	body.ScrollBarThickness = menu.ScrollBar
+	body.ScrollBarImageColor3 = kit.Colors.Tan
+	body.ScrollBarImageTransparency = 0
+	-- Plain tan bars, not the default rounded art, and the contents kept clear of the bar while it shows
+	body.TopImage = menu.ScrollImage
+	body.MidImage = menu.ScrollImage
+	body.BottomImage = menu.ScrollImage
+	body.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	body.ZIndex = 3
+	body.Parent = card
 	local content = Instance.new("Frame")
+	content.Name = "Content"
 	content.Size = UDim2.fromScale(1, 0)
 	content.AutomaticSize = Enum.AutomaticSize.Y
 	content.BackgroundTransparency = 1
-	content.Parent = inside
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, ui.Padding)
-	list.Parent = content
+	content.Parent = body
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, menu.Padding)
+	padding.PaddingRight = padding.PaddingLeft
+	padding.PaddingTop = UDim.new(0, menu.Padding - menu.Gap / 2)
+	padding.PaddingBottom = UDim.new(0, menu.Padding)
+	padding.Parent = content
+	local layout = Panel.stack(content, menu.Gap)
 
-	-- At the UI scale setting, but never taller than the screen
-	local scale = Instance.new("UIScale")
-	scale.Parent = card
+	-- Its size: as tall as the header and the body's contents, shrunk only by scrolling. Its scale: the UI scale
+	-- setting times the screen's height over 1080 (at least MinScale), and never wider than the screen allows.
 	local function fit()
-		local s = UiScale.get()
-		-- The list's size is measured after this card's own scale, so take it back out
-		local height = layout.AbsoluteContentSize.Y / scale.Scale + 4 * ui.Padding
+		local screen = card.Parent
+		if not (screen and screen:IsA("LayerCollector")) then
+			return
+		end
+		local room = screen.AbsoluteSize
+		if room.Y <= 0 then
+			return
+		end
+		local s = UiScale.get() * math.max(room.Y / menu.DesignHeight, menu.MinScale)
+		s = math.min(s, room.X * menu.ScreenShare / width)
+		-- The contents' size is measured after the card's own scale, so take it back out
+		local contentHeight = layout.AbsoluteContentSize.Y / scale.Scale + menu.Padding * 2 - menu.Gap / 2
+		local tallest = room.Y * menu.ScreenShare / s
+		local height = math.min(headerHeight + contentHeight, tallest)
 		card.Size = UDim2.fromOffset(width, height)
-		scale.Scale = math.min(s, gui.AbsoluteSize.Y * ui.PanelScreenShare / height)
+		scale.Scale = s
+		body.ScrollingEnabled = headerHeight + contentHeight > tallest
 	end
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	UiScale.onChanged(fit)
-	fit()
-	gui.Parent = playerGui
-	fit()
+	card:GetPropertyChangedSignal("Parent"):Connect(fit)
+	return {
+		card = card,
+		header = header,
+		title = heading,
+		shut = shut,
+		body = body,
+		content = content,
+		fit = fit,
+	}
+end
 
-	local function close()
-		card.Visible = false
+-- Shows a shell's card with the kit's short fade where it sits (no slide), or at once with Reduced motion. Returns
+-- the fade, to cancel if it closes first.
+function Panel.appear(card: CanvasGroup): Tween?
+	card.Visible = true
+	if reduced() then
+		card.GroupTransparency = 0
+		return nil
 	end
-	shut.Activated:Connect(close)
+	local info = TweenInfo.new(kit.Times.PanelIn, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	card.GroupTransparency = 1
+	local fade = TweenService:Create(card, info, { GroupTransparency = 0 })
+	fade:Play()
+	return fade
+end
+
+-- Every panel made, so opening one closes the others
+local panels: { Panel } = {}
+
+function Panel.new(playerGui: Instance, name: string, title: string, width: number): Panel
+	local gui = Instance.new("ScreenGui")
+	gui.Name = name
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = Theme.Lobby.PanelDisplayOrder -- an open panel covers the rest of the HUD and the end screen
+	local made = Panel.shell(gui, title, width)
+	local card = made.card
+	card.Visible = false
+	local shown = false
+	local fade: Tween? = nil
+	local function settle(tween: Tween)
+		if fade then
+			fade:Cancel()
+		end
+		fade = tween
+		tween:Play()
+	end
+
+	local self: Panel
+	local function close()
+		if not shown then
+			return
+		end
+		shown = false
+		if self.onClose then
+			self.onClose()
+		end
+		if reduced() then
+			if fade then
+				fade:Cancel()
+			end
+			card.Visible = false
+			return
+		end
+		local tween = TweenService:Create(card, TweenInfo.new(kit.Times.PanelOut), { GroupTransparency = 1 })
+		tween.Completed:Connect(function(state: Enum.PlaybackState)
+			if state == Enum.PlaybackState.Completed and not shown then
+				card.Visible = false
+			end
+		end)
+		settle(tween)
+	end
+	local function open()
+		if shown then
+			return
+		end
+		for _, other in panels do
+			if other ~= self then
+				other.close()
+			end
+		end
+		shown = true
+		made.body.CanvasPosition = Vector2.zero
+		made.fit()
+		if fade then
+			fade:Cancel()
+		end
+		fade = Panel.appear(card)
+		if self.onOpen then
+			self.onOpen()
+		end
+	end
+
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(made.fit)
+	UiScale.onChanged(function()
+		made.fit()
+	end)
+	gui.Parent = playerGui
+	made.fit()
+
+	if made.shut then
+		made.shut.Activated:Connect(close)
+	end
 	-- Esc opens Roblox's menu, which the game can't bind, so close as it opens; and on an Escape press if one arrives
 	GuiService.MenuOpened:Connect(close)
 	UserInputService.InputBegan:Connect(function(input: InputObject)
@@ -106,18 +324,223 @@ function Panel.new(playerGui: Instance, name: string, title: string, width: numb
 			close()
 		end
 	end)
-	return {
+	self = {
 		gui = gui,
 		card = card,
-		content = content,
+		content = made.content,
 		toggle = function()
-			card.Visible = not card.Visible
+			if shown then
+				close()
+			else
+				open()
+			end
 		end,
+		open = open,
 		close = close,
 		isOpen = function(): boolean
-			return card.Visible
+			return shown
 		end,
 	}
+	table.insert(panels, self)
+	return self
+end
+
+-- A section band across the body: the kit's band colour with its name in warm grey capitals
+function Panel.band(text: string, parent: Instance, order: number): Frame
+	local band = Instance.new("Frame")
+	band.Name = "Band"
+	band.LayoutOrder = order
+	band.Size = UDim2.new(1, 0, 0, menu.Band)
+	band.BackgroundColor3 = kit.Colors.Band
+	band.BorderSizePixel = 0
+	band.Parent = parent
+	local label = Panel.text(string.upper(text), band, menu.BandTextSize, kit.Colors.Grey)
+	label.Position = UDim2.fromOffset(menu.BandInset, 0)
+	label.Size = UDim2.new(1, -2 * menu.BandInset, 1, 0)
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	return band
+end
+
+export type Row = { frame: Frame, title: TextLabel, line: TextLabel, control: Frame }
+
+-- A setting's row: its bold title over a grey second line at the left, a thin rule under it, and `control`, a frame
+-- `controlWidth` wide at its right end for the caller's toggle, slider or button
+function Panel.row(title: string, line: string, parent: Instance, order: number, controlWidth: number): Row
+	local row = Instance.new("Frame")
+	row.Name = "Row"
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, 0, 0, menu.Row)
+	row.BackgroundTransparency = 1
+	row.Parent = parent
+	local words = UDim2.new(1, -menu.RowInset - controlWidth - menu.Gap, 0, 0)
+	local name = Panel.text(title, row, menu.RowTitleSize, kit.Colors.Ink)
+	name.Position = UDim2.new(0, menu.RowInset, 0.5, -menu.RowTitleSize + menu.RowTitleDrop)
+	name.Size = words + UDim2.fromOffset(0, menu.RowTitleSize)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.TextTruncate = Enum.TextTruncate.AtEnd
+	local second = Panel.text(line, row, menu.RowLineSize, kit.Colors.Grey, true)
+	second.Position = UDim2.new(0, menu.RowInset, 0.5, menu.RowLineGap)
+	second.Size = words + UDim2.fromOffset(0, menu.RowLineSize + menu.RowLineSlack)
+	second.TextXAlignment = Enum.TextXAlignment.Left
+	second.TextTruncate = Enum.TextTruncate.AtEnd
+	local rule = Instance.new("Frame")
+	rule.AnchorPoint = Vector2.new(0, 1)
+	rule.Position = UDim2.fromScale(0, 1)
+	rule.Size = UDim2.new(1, 0, 0, menu.RowRule)
+	rule.BackgroundColor3 = menu.RuleColor
+	rule.BorderSizePixel = 0
+	rule.Parent = row
+	local control = Instance.new("Frame")
+	control.Name = "Control"
+	control.AnchorPoint = Vector2.new(1, 0.5)
+	control.Position = UDim2.fromScale(1, 0.5)
+	control.Size = UDim2.new(0, controlWidth, 1, 0)
+	control.BackgroundTransparency = 1
+	control.Parent = row
+	return { frame = row, title = name, line = second, control = control }
+end
+
+-- The kit toggle (docs/STYLE.md: Toggle), centred at the right of `parent`: a light track with a square knob, mint
+-- on the right when on, ink on the left when off. Returns the button and a function that shows a value.
+function Panel.toggle(parent: Instance): (TextButton, (on: boolean) -> ())
+	local track = Instance.new("TextButton")
+	track.Name = "Toggle"
+	track.AnchorPoint = Vector2.new(1, 0.5)
+	track.Position = UDim2.fromScale(1, 0.5)
+	track.Size = UDim2.fromOffset(menu.ToggleWidth, menu.ToggleHeight)
+	track.BackgroundColor3 = Color3.new(1, 1, 1)
+	track.BorderSizePixel = 0
+	track.AutoButtonColor = false
+	track.Text = ""
+	track.Parent = parent
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = kit.Colors.ToggleTrack
+	gradient.Rotation = 90
+	gradient.Parent = track
+	local edge = Instance.new("UIStroke")
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Color = kit.Colors.Cream
+	edge.Thickness = kit.Border
+	edge.Parent = track
+	local word = Panel.text("", track, menu.ToggleTextSize, kit.Colors.Grey)
+	word.Size = UDim2.new(1, -menu.ToggleKnob - 2 * menu.ToggleWordInset, 1, 0)
+	local knob = Instance.new("Frame")
+	knob.Name = "Knob"
+	knob.AnchorPoint = Vector2.new(0, 0.5)
+	knob.Size = UDim2.fromOffset(menu.ToggleKnob, menu.ToggleKnob)
+	knob.BorderSizePixel = 0
+	knob.Parent = track
+	local knobEdge = Instance.new("UIStroke")
+	knobEdge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	knobEdge.Color = kit.Colors.MintEdge
+	knobEdge.Thickness = menu.ToggleKnobEdge
+	knobEdge.Parent = knob
+	local inset = (menu.ToggleHeight - menu.ToggleKnob) / 2
+	local current: boolean? = nil
+	local function show(on: boolean)
+		-- Settings.onChanged calls every row's show, so do nothing unless this one's value changed
+		if on == current then
+			return
+		end
+		local first = current == nil
+		current = on
+		local where = if on then UDim2.new(1, -inset - menu.ToggleKnob, 0.5, 0) else UDim2.new(0, inset, 0.5, 0)
+		knob.BackgroundColor3 = if on then kit.Colors.Mint else kit.Colors.Ink
+		knobEdge.Enabled = on
+		word.Text = if on then "ON" else "OFF"
+		word.Position = if on
+			then UDim2.fromOffset(menu.ToggleWordInset, 0)
+			else UDim2.fromOffset(menu.ToggleKnob + menu.ToggleWordInset, 0)
+		if first or reduced() then
+			knob.Position = where
+		else
+			TweenService:Create(knob, TweenInfo.new(menu.ToggleSeconds), { Position = where }):Play()
+		end
+	end
+	-- Hover: the track's edge goes tan, so it reads as clickable
+	track:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local state = track.GuiState
+		edge.Color = if state == Enum.GuiState.Idle or state == Enum.GuiState.NonInteractable
+			then kit.Colors.Cream
+			else kit.Colors.Tan
+	end)
+	return track, show
+end
+
+-- A mint kit button, for the one main action: the kit button with a mint fill and the kit's pale mint edge
+function Panel.mainButton(text: string, parent: Instance): Ui.KitButton
+	local made = Ui.kitButton(text, menu.Mint, parent)
+	made.button.TextSize = menu.ButtonTextSize
+	local edge = made.button:FindFirstChildOfClass("UIStroke")
+	if edge then
+		edge.Color = menu.MintEdge
+	end
+	return made
+end
+
+-- The tab row (docs/STYLE.md: Tab row): dark tabs in a strip; the hovered tab lightens, the selected one turns
+-- cream with ink words, and `onSelect` swaps the content at once. Returns the strip and a function that selects a tab.
+function Panel.tabs(
+	parent: Instance,
+	order: number,
+	names: { string },
+	onSelect: (index: number) -> ()
+): (Frame, (number) -> ())
+	local strip = Instance.new("Frame")
+	strip.Name = "Tabs"
+	strip.LayoutOrder = order
+	strip.Size = UDim2.new(1, 0, 0, menu.TabHeight + 2 * menu.TabStripPadding)
+	strip.BackgroundColor3 = menu.TabStrip
+	strip.BorderSizePixel = 0
+	strip.Parent = parent
+	local inner = Instance.new("UIPadding")
+	inner.PaddingLeft = UDim.new(0, menu.TabStripPadding)
+	inner.PaddingTop = UDim.new(0, menu.TabStripPadding)
+	inner.Parent = strip
+	Panel.stack(strip, menu.TabStripPadding, true)
+	local tabs: { TextButton } = {}
+	local selected = 1
+	local function paint(i: number)
+		local tab = tabs[i]
+		local state = tab.GuiState
+		if i == selected then
+			tab.BackgroundColor3 = kit.Colors.Cream
+			tab.TextColor3 = kit.Colors.Ink
+		else
+			tab.BackgroundColor3 = if state == Enum.GuiState.Hover or state == Enum.GuiState.Press
+				then menu.TabHover
+				else menu.TabIdle
+			tab.TextColor3 = menu.TabText
+		end
+	end
+	local function choose(index: number)
+		selected = index
+		for i in tabs do
+			paint(i)
+		end
+		onSelect(index)
+	end
+	for i, name in names do
+		local tab = Instance.new("TextButton")
+		tab.Name = name
+		tab.LayoutOrder = i
+		tab.Size = UDim2.fromOffset(menu.TabWidth, menu.TabHeight)
+		tab.BorderSizePixel = 0
+		tab.AutoButtonColor = false
+		tab.FontFace = Theme.Font
+		tab.TextSize = menu.TabTextSize
+		tab.Text = name
+		tab.Parent = strip
+		tabs[i] = tab
+		tab:GetPropertyChangedSignal("GuiState"):Connect(function()
+			paint(i)
+		end)
+		tab.Activated:Connect(function()
+			choose(i)
+		end)
+	end
+	choose(1)
+	return strip, choose
 end
 
 return Panel
