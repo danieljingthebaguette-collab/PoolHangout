@@ -31,6 +31,10 @@ for _, slot in TableLayout.slots() do
 	end
 end
 
+-- Step 2b's table look (Theme.Table.Prototype) goes only on these tables until Daniel approves it; then every table
+-- gets it and this goes. (The physics test mode's pocket sliders rebuild Table1 in today's look until then.)
+local PROTOTYPE: { [string]: boolean } = { Table1 = true }
+
 local tables = workspace:WaitForChild("Tables")
 -- Ours only if it starts here; a recording someone else holds is never finished or cancelled by this script
 local recording = ChangeHistoryService:TryBeginRecording("Rebuild tables")
@@ -80,7 +84,7 @@ local ok, problem = pcall(function()
 			movedFrom[built] = felt.Position
 			move(built, spec.position)
 		end
-		local count = TableBuilder.build(built, Config.Table)
+		local count = TableBuilder.build(built, Config.Table, if PROTOTYPE[spec.name] then "prototype" else nil)
 		modeBefore[built] = nil -- built: its new Mode stays
 		movedFrom[built] = nil -- and so does its new spot
 		print(`Rebuilt {spec.name} ({spec.mode}) with {count} parts.`)

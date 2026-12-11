@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
+local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local CUSHION_WIDTH, WOOD_WIDTH = 0.35, 0.75
 -- Heights relative to the felt's top. Rails stay under Config.Aim.CueHeight ball radii, where the cue is drawn.
@@ -25,12 +26,12 @@ local SEAT_OUT, SEAT_DROP = 7.1, 2.4
 local SEAT_SIZE = Vector3.new(4, 0.2, 3)
 local SEAT_SPREAD = 3
 
-local FELT_COLOR = Color3.fromRGB(50, 122, 76)
-local CUSHION_COLOR = Color3.fromRGB(34, 88, 52)
-local WOOD_COLOR = Color3.fromRGB(122, 70, 40) -- painted reddish-brown, darker than the honey floor planks
-local BODY_COLOR = Color3.fromRGB(86, 50, 30)
-local DIAMOND_COLOR = Color3.fromRGB(246, 239, 224) -- the HUD's cream
-local BLACK = Color3.fromRGB(20, 16, 14)
+local FELT_COLOR = Theme.Table.Felt
+local CUSHION_COLOR = Theme.Table.Cushion
+local WOOD_COLOR = Theme.Table.Wood
+local BODY_COLOR = Theme.Table.Body
+local DIAMOND_COLOR = Theme.Table.Diamond
+local BLACK = Theme.Table.Black
 local MATTE = Enum.Material.SmoothPlastic
 
 local TableBuilder = {}
@@ -64,8 +65,12 @@ local function destroy(instance: Instance?)
 	end
 end
 
--- Rebuilds the table around its Felt, where the Felt sits now. Returns how many parts it built.
-function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams): number
+-- Rebuilds the table around its Felt, where the Felt sits now. Returns how many parts it built. `look` "prototype"
+-- builds step 2b's look (Theme.Table.Prototype): plank rails with seams, wooden corner blocks, a head line and foot
+-- spot, a deeper apron with a trim band, tapered legs and a shadow on the floor. Every part the physics or the HUD
+-- lines up with (felt, cushions, rails' outline, pockets, plates' outline) is the same in both looks.
+function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams, look: string?): number
+	local proto = if look == "prototype" then Theme.Table.Prototype else nil
 	local felt = tableModel:FindFirstChild("Felt") :: BasePart
 	assert(felt and felt:IsA("BasePart"), "table is missing its Felt part")
 	local staging = Instance.new("Model")
@@ -80,7 +85,17 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 	local OUT_X, OUT_Z = L / 2 + CUSHION_WIDTH + WOOD_WIDTH, W / 2 + CUSHION_WIDTH + WOOD_WIDTH
 	local CUSHION_BOTTOM, CUSHION_TOP = FELT_TOP - FELT_THICKNESS, FELT_TOP + 0.3
 	local RAIL_BOTTOM, WOOD_TOP, PLATE_TOP = FELT_TOP - 0.6, FELT_TOP + 0.35, FELT_TOP + 0.37
-	local BODY_BOTTOM = FELT_TOP - 0.9
+	local BODY_BOTTOM = FELT_TOP - (if proto then proto.ApronDepth else 0.9)
+	-- The floor under the table (the lodge's planks), where the prototype's feet and shadow stand; 0 if nothing's there
+	local FLOOR = 0
+	if proto then
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { tableModel, staging }
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local hit =
+			workspace:Raycast(Vector3.new(CENTER_X, FELT_TOP, CENTER_Z), Vector3.new(0, -FELT_TOP - 10, 0), params)
+		FLOOR = if hit then hit.Position.Y else 0
+	end
 	-- How far corner plates reach onto the felt, so the plate's inner corner sits on the pocket's edge
 	local INSET = CORNER_MOUTH / (2 * math.sqrt(2))
 	-- Side pocket holes: centered this far past the felt's edge, and just wide enough to pass through the physics'
@@ -245,6 +260,8 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 
 	-- Wooden rails, ending where the corner plates begin so no two parts share a face (shared faces flicker)
 	local railEndX, railEndZ = L / 2 - INSET, W / 2 - INSET
+	-- The prototype paints planks over the rails, so the rail itself is the darker wood showing between and round them
+	local RAIL_COLOR = if proto then proto.Corner else WOOD_COLOR
 	for _, side in { -1, 1 } do
 		local rail = block(
 			"Rail",
@@ -254,7 +271,7 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 			WOOD_TOP,
 			side * (W / 2 + CUSHION_WIDTH),
 			side * OUT_Z,
-			WOOD_COLOR,
+			RAIL_COLOR,
 			MATTE
 		)
 		add(csg(rail, sideHoleCutters(), true))
@@ -267,16 +284,58 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 				WOOD_TOP,
 				-railEndZ,
 				railEndZ,
-				WOOD_COLOR,
+				RAIL_COLOR,
 				MATTE
 			)
 		)
 	end
 
+	-- The prototype's planks: three along each rail, in turn through the tones, with a thin seam between them. On the
+	-- long rails they stop short of the side pocket, so the dark rail wood rings the hole
+	if proto then
+		local count = #proto.Planks
+		local plankWidth = WOOD_WIDTH / count
+		local half = proto.PlankSeam / 2
+		local top = WOOD_TOP + proto.PlankRaise
+		local bottom = WOOD_TOP - 0.05
+		local collar = SIDE_HOLE_RADIUS + proto.SideCollar
+		for _, side in { -1, 1 } do
+			for i = 1, count do
+				local tone = proto.Planks[i]
+				-- Long rails: across from the cushion outward, each in two runs either side of the side pocket
+				local z0 = side * (W / 2 + CUSHION_WIDTH + (i - 1) * plankWidth + half)
+				local z1 = side * (W / 2 + CUSHION_WIDTH + i * plankWidth - half)
+				for _, run in { { -railEndX, -collar }, { collar, railEndX } } do
+					add(block("Plank", run[1], run[2], bottom, top, z0, z1, tone, MATTE))
+				end
+				-- End rails
+				local x0 = side * (L / 2 + CUSHION_WIDTH + (i - 1) * plankWidth + half)
+				local x1 = side * (L / 2 + CUSHION_WIDTH + i * plankWidth - half)
+				add(block("Plank", x0, x1, bottom, top, -railEndZ, railEndZ, proto.Planks[count + 1 - i], MATTE))
+			end
+		end
+		-- The head line across the felt, where the break's cue ball sits, and the foot spot, where the rack's apex sits
+		local lineHalf = proto.HeadLineWidth / 2
+		add(
+			block(
+				"Marking",
+				-L / 4 - lineHalf,
+				-L / 4 + lineHalf,
+				FELT_TOP,
+				FELT_TOP + 0.004,
+				-W / 2,
+				W / 2,
+				proto.Marking
+			)
+		)
+		add(disc("Marking", proto.FootSpotRadius, FELT_TOP, FELT_TOP + 0.004, L / 4, 0, proto.Marking))
+	end
+
 	-- Diamonds, sunk a hair into the rail: every eighth of the length on the long rails, every quarter of the width on
 	-- the ends
 	local function diamond(x: number, z: number)
-		local cframe = CFrame.new(world(x, WOOD_TOP + 0.005, z)) * CFrame.Angles(0, math.rad(45), 0)
+		local raise = if proto then proto.PlankRaise else 0
+		local cframe = CFrame.new(world(x, WOOD_TOP + raise + 0.005, z)) * CFrame.Angles(0, math.rad(45), 0)
 		add(part("Diamond", Vector3.new(0.14, 0.02, 0.14), cframe, DIAMOND_COLOR))
 	end
 	for _, side in { -1, 1 } do
@@ -303,7 +362,7 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 					PLATE_TOP,
 					sz * railEndZ,
 					sz * OUT_Z,
-					BLACK,
+					if proto then proto.Corner else BLACK,
 					MATTE
 				),
 				{
@@ -334,7 +393,7 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 				FELT_TOP - 0.01,
 				0,
 				side * (W / 2 + SIDE_HOLE_OUT),
-				BLACK
+				if proto then proto.PocketCup else BLACK
 			)
 		)
 		add(disc("Pocket", SIDE_MOUTH / 2, FELT_TOP, FELT_TOP + 0.02, 0, side * W / 2, BLACK))
@@ -346,26 +405,71 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 	)
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
-			add(
-				block(
-					"Leg",
-					sx * (L / 2 - 1.5),
-					sx * (L / 2 - 0.5),
-					0,
-					BODY_BOTTOM,
-					sz * (W / 2 - 1.5),
-					sz * (W / 2 - 0.5),
-					BODY_COLOR,
-					MATTE
+			if proto then
+				-- A plain square column on a wider foot block, just inside the apron's face at each corner, so it shows
+				-- from beside the table
+				local inset = 0.3 + proto.FootWidth / 2
+				local cx, cz = sx * (OUT_X - inset), sz * (OUT_Z - inset)
+				local h = proto.LegWidth / 2
+				local top = FLOOR + proto.FootHeight
+				add(block("Leg", cx - h, cx + h, top, BODY_BOTTOM, cz - h, cz + h, proto.Leg, MATTE))
+				local foot = proto.FootWidth / 2
+				add(block("LegFoot", cx - foot, cx + foot, FLOOR, top, cz - foot, cz + foot, proto.Leg, MATTE))
+			else
+				add(
+					block(
+						"Leg",
+						sx * (L / 2 - 1.5),
+						sx * (L / 2 - 0.5),
+						0,
+						BODY_BOTTOM,
+						sz * (W / 2 - 1.5),
+						sz * (W / 2 - 0.5),
+						BODY_COLOR,
+						MATTE
+					)
 				)
-			)
+			end
+		end
+	end
+	if proto then
+		-- A lighter trim band round the foot of the apron, standing a little proud of it
+		local x, z = OUT_X - 0.2 + proto.TrimOut, OUT_Z - 0.2 + proto.TrimOut
+		local y0, y1 = BODY_BOTTOM, BODY_BOTTOM + proto.TrimHeight
+		local inX, inZ = OUT_X - 0.2, OUT_Z - 0.2
+		for _, side in { -1, 1 } do
+			add(block("ApronTrim", -x, x, y0, y1, side * inZ, side * z, proto.Trim, MATTE))
+			add(block("ApronTrim", side * inX, side * x, y0, y1, -inZ, inZ, proto.Trim, MATTE))
+		end
+		-- A soft shadow on the floor under the table: two see-through layers, so its edge fades instead of reading as a rug
+		for _, layer in
+			{
+				{ grow = -proto.ShadowInset, transparency = proto.ShadowInnerTransparency, y = 0.012 },
+				{ grow = proto.ShadowOuterGrow, transparency = proto.ShadowOuterTransparency, y = 0.006 },
+			}
+		do
+			local sx, sz = OUT_X + layer.grow, OUT_Z + layer.grow
+			local shadow = block("FloorShadow", -sx, sx, FLOOR, FLOOR + layer.y, -sz, sz, proto.ShadowColor)
+			shadow.Transparency = layer.transparency
+			add(shadow)
 		end
 	end
 
 	for _, item in built do
-		if item.Name == "Pocket" or item.Name == "Diamond" or item.Name == "SidePocket" then
+		if
+			item.Name == "Pocket"
+			or item.Name == "Diamond"
+			or item.Name == "SidePocket"
+			or item.Name == "Marking"
+			or item.Name == "FloorShadow"
+		then
 			item.CanCollide = false
 			item.CastShadow = false
+		end
+		-- The prototype's flat pieces on the felt and floor: clicks and the aim's raycasts go through them
+		if item.Name == "Marking" or item.Name == "FloorShadow" then
+			item.CanQuery = false
+			item.CanTouch = false
 		end
 	end
 
@@ -402,6 +506,15 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 		Body = 1,
 		Leg = 4,
 	}
+	if proto then
+		-- Each rail's planks (two runs on the long rails), head line and foot spot, feet, trim and two shadow layers
+		local planks = #proto.Planks
+		expectedCounts.Plank = 6 * planks
+		expectedCounts.Marking = 2
+		expectedCounts.LegFoot = 4
+		expectedCounts.ApronTrim = 4
+		expectedCounts.FloorShadow = 2
+	end
 	local counts: { [string]: number } = {}
 	for _, item in built do
 		counts[item.Name] = (counts[item.Name] or 0) + 1

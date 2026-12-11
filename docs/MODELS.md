@@ -47,6 +47,15 @@ The cushion ends are the pockets' jaws. Inside the pocket, anything that looks l
 
 **1v1 and 2v2 tables are the same size.** One builder serves both.
 
+**Step 2b's look, a prototype on Table1 only** (built 2026-12-10, waiting on Daniel's OK; `TableBuilder.build(..., "prototype")`, `tools/BuildTable.luau`'s `PROTOTYPE` list, colors and sizes in `Theme.Table.Prototype`). Every part the physics or the HUD lines up with keeps today's outline: the felt, cushions, rails' footprint, pockets and plates. On top of that:
+- each rail carries three painted planks (`Plank`) in close tones, with thin seams of darker wood (`#5C3420`) between them; on the long rails they stop 0.14 studs past the side pocket's hole, so the same darker wood rings it;
+- the corner plates are that darker wood too, so only the pocket holes are black; the side pockets' cups under the rail are in shade (`#2A1810`), not black;
+- a lighter head line across the felt at a quarter of its length from the head end (the break's cue ball sits on it), and a foot spot where the rack's apex sits (`Marking`, CanQuery off so clicks reach the felt);
+- a deeper apron (1 stud under the felt's top) with a lighter trim band (`ApronTrim`), and square column legs (0.7 studs) on wider foot blocks (`LegFoot`), standing on the floor the builder finds below the table;
+- a soft shadow on the floor (`FloorShadow`): two see-through layers, the inner inset 0.3 studs from the outline, the outer 0.3 studs past it.
+
+The physics test mode's pocket sliders rebuild Table1 in today's look until the prototype is approved for every table.
+
 ## Seats
 
 Players join a table with its "Join table" prompt, which the game makes. When the game starts, each player is moved to their seat's marker, facing the table.

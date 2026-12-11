@@ -704,13 +704,58 @@ local Theme = {
 		EaseSeconds = 0.25, -- into and out of the pose
 		StillSpeed = 1, -- studs/s: slower than this counts as standing still
 		OnTableSeeThrough = 0.6, -- a shooter standing on top of the table is this see-through (40% opaque)...
-		OnTableAccessories = 1, -- ...with their accessories (hair, hats, wings) this see-through: hidden
 	-- While the lodge's roof hides on your screen in the top-down view (Client/TopDownView), your screen's Lighting stands
 	-- in for its shade: the sun at this brightness (the place's is 2.4), and the open sky's ambient the room's Ambient
 	RoofShade = {
 		SunBrightness = 0,
 	},
 
+	-- The table's parts (Server/TableBuilder), matte SmoothPlastic. Sizes are studs; none of them is a physics surface
+	-- (the physics never reads parts). The first block is today's look on every table; Prototype is step 2b's look,
+	-- built on one table only (tools/BuildTable's prototype option) until Daniel approves it.
+	Table = {
+		Felt = Color3.fromRGB(50, 122, 76),
+		Cushion = Color3.fromRGB(34, 88, 52),
+		Wood = Color3.fromRGB(122, 70, 40), -- painted reddish-brown, darker than the honey floor planks
+		Body = Color3.fromRGB(86, 50, 30),
+		Diamond = Color3.fromRGB(246, 239, 224), -- the HUD's cream
+		Black = Color3.fromRGB(20, 16, 14),
+		Prototype = {
+			-- Rails: three painted planks along each rail in close tones, thin seams of darker wood between them,
+			-- ending short of each side pocket so the same darker wood rings the hole like a pocket surround
+			Planks = { Color3.fromRGB(122, 70, 40), Color3.fromRGB(132, 77, 45), Color3.fromRGB(114, 65, 37) },
+			PlankSeam = 0.03, -- the gap between planks
+			PlankRaise = 0.012, -- planks stand this far over the rail, so their tops never share its face
+			SideCollar = 0.14, -- how far past a side pocket's hole the planks stop
+			-- Corner blocks, the rail under the planks and the side-pocket surrounds: a mid-dark wood, well above the
+			-- pocket's black, so only the hole reads black (the art director: #462819 swallowed the holes)
+			Corner = Color3.fromRGB(92, 52, 32),
+			PocketCup = Color3.fromRGB(42, 24, 16), -- the side pockets' cups under the rail, in shade rather than black
+			-- The felt's head line (the break's cue ball sits on it) and foot spot (the rack's apex), a little lighter
+			Marking = Color3.fromRGB(74, 148, 100),
+			HeadLineWidth = 0.035,
+			FootSpotRadius = 0.18,
+			-- Apron: a deeper body under the rails with a lighter trim band along its foot
+			ApronDepth = 1.0, -- the body's bottom, this far under the felt's top (1.25 read as a heavy slab)
+			Trim = Color3.fromRGB(140, 84, 50),
+			TrimHeight = 0.14,
+			TrimOut = 0.05, -- how far the trim stands proud of the body
+			-- Legs: a plain square column on a wider foot block (three stacked steps read as stairs)
+			Leg = Color3.fromRGB(74, 40, 22),
+			LegWidth = 0.7,
+			FootWidth = 1.0,
+			FootHeight = 0.3,
+			-- A soft shadow on the floor under the table, in two see-through layers so its edge fades: the inner one
+			-- inset from the table's outline, the outer one reaching past it
+			ShadowColor = Color3.fromRGB(42, 24, 16),
+			ShadowInset = 0.3, -- the inner layer, this far inside the outline...
+			ShadowInnerTransparency = 0.7,
+			ShadowOuterGrow = 0.3, -- ...the outer, this far outside it
+			ShadowOuterTransparency = 0.85,
+		},
+	},
+
+		OnTableAccessories = 1, -- ...with their accessories (hair, hats, wings) this see-through: hidden
 		-- In the top-down view, that screen's own character, and anyone else standing on a table, is this see-through,
 		-- hidden whole with the face and accessories, so nothing covers the balls
 		TopDownHidden = 1,
