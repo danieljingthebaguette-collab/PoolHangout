@@ -689,6 +689,14 @@ local Theme = {
 		OwnRingHeight = 0.08, -- just over the felt and the ball's shadow, under the turn-start ring
 		OwnRingTransparency = 0, -- solid, with a crisp edge: flat paint, never a glow
 		OwnRingPixels = 120, -- canvas pixels a ball radius, so its edge stays sharp up close in the shot camera
+		-- Everyone playing at a table, on every screen: a flat ring on the floor round their feet in their side's color
+		-- (Kit Red for A, Kit Blue for B; FeetRings). Studs, since it's sized to a character, not a ball
+		FeetRingDiameter = 3.2, -- across its outer edge: just wider than an R6 character's stance
+		FeetRingThickness = 0.2, -- its line
+		FeetRingTransparency = 0.15,
+		FeetRingPixels = 40, -- canvas pixels a stud, so its edge stays sharp
+		FeetRingLift = 0.03, -- over the floor, so it never flickers into the planks
+		FeetRingReach = 8, -- how far under a character's root to look for the floor
 		-- Your balls when your turn starts: a flat ring on the felt round each, that grows and fades out once. It
 		-- follows its ball if you shoot before it's done and goes when the ball drops; the balls keep their own colors
 		PulseSeconds = 2,
