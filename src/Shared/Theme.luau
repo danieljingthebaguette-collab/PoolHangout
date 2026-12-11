@@ -556,7 +556,8 @@ local Theme = {
 		TextureWidth = 512, -- each texture's pixels round the ball; it's half as tall
 		-- Each screen's ink edge, a ring on the ball's outline turned to the camera
 		EdgeDiameter = 2, -- drawn just inside this circle, so the edge doesn't make the ball look bigger
-		EdgeThickness = 0.15, -- about 2.2 px on a ball 30 px wide, the top-down view at 1080p
+		EdgeThickness = 0.15, -- about 2.2 px on a ball 30 px wide, the top-down view at 1080p...
+		MinEdgePixels = 1.5, -- ...and never thinner than this on screen, so it stays a solid line on small balls
 		EdgeRaise = 1.1, -- the edge sits this far in front of the ball's center, so nothing on the ball covers it
 		EdgeLightInfluence = 0, -- unlit, so it stays ink
 		GuiPixels = 50, -- the edge gui's pixels per ball radius

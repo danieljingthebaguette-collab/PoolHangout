@@ -67,7 +67,7 @@ local shadowsShown = false
 local shadowTurn = 1
 local shadowUpdates: { [BasePart]: () -> () } = {}
 -- Each ball's ink edge, by ball part
-type Edge = { part: Part, gui: SurfaceGui }
+type Edge = { part: Part, gui: SurfaceGui, stroke: UIStroke }
 local edges: { [BasePart]: Edge } = {}
 
 -- The table's felt and ball parts, or nil while the table hasn't streamed in
@@ -364,7 +364,7 @@ local function addEdge(ball: BasePart, folder: Folder): Edge
 	ring.Parent = gui
 	gui.Parent = part
 	part.Parent = folder
-	local edge = { part = part, gui = gui }
+	local edge = { part = part, gui = gui, stroke = stroke }
 	edges[ball] = edge
 	ball.Destroying:Connect(function()
 		edges[ball] = nil
@@ -380,6 +380,15 @@ local function placeEdge(ball: BasePart, edge: Edge)
 	local center = ball.Position + (eye - ball.Position).Unit * (Theme.BallMarks.EdgeRaise * ball.Size.X / 2)
 	-- A part's front is the way it looks, which is where the gui is
 	edge.part.CFrame = CFrame.lookAt(center, eye, camera.CFrame.UpVector)
+	-- Never thinner than MinEdgePixels on screen, so a small or far ball keeps a solid line: the ball's radius in
+	-- screen pixels gives the gui pixels a screen pixel covers
+	local marks = Theme.BallMarks
+	local radius = ball.Size.X / 2
+	local middle = camera:WorldToViewportPoint(ball.Position)
+	local side = camera:WorldToViewportPoint(ball.Position + camera.CFrame.RightVector * radius)
+	local radiusPixels = math.max((Vector2.new(side.X, side.Y) - Vector2.new(middle.X, middle.Y)).Magnitude, 1)
+	edge.stroke.Thickness =
+		math.max(marks.EdgeThickness * marks.GuiPixels, marks.MinEdgePixels * marks.GuiPixels / radiusPixels)
 end
 
 -- Every frame, for the camera's moves: turns each edge to the camera
