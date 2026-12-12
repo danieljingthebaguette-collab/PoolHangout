@@ -21,6 +21,7 @@ An intense, item-based pool game: 8-ball, 1v1 or 2v2, at tables in a big, warm w
 
 - 24 players per server and 6 tables in one lodge room: 3 for 1v1 and 3 for 2v2 *(default split)*. Both kinds are the same size.
 - One cozy lodge room, as `docs/STYLE.md` describes: timber beams, plank floors, plants, and lanterns throwing warm light over each table. Players arrive in the lobby: the room's spawn area *(default)*.
+- **The rooftop** (Shubhan, 2026-12-12; waiting on Daniel's OK, and it replaces the lodge above once he approves): the same 6 tables on a luxurious rooftop pool lounge on top of a skyscraper about 460 studs tall, over a big 3D city at golden-hour sunset. A wooden deck with a stone court under the tables, glass railings with a brass handrail round the edge, an elevator lobby where players arrive (the spawn), lounges with sofas and fire tables, a sunset terrace and a bar serving sodas, milkshakes and coffee. Below, streets with moving cars, sidewalks, crosswalks and streetlights; birds, clouds and a distant plane. All of the city is scenery: nothing in it affects a game. Anyone who falls or climbs over the edge is put back at the spawn. The lodge is kept, so it can come back.
 - A counter serving sodas, milkshakes and coffee, and places to sit.
 - Upbeat music and punchy sounds: I pick them.
 - Tables in green felt and painted warm wood: dark green cushions, slim rails with white diamonds, and black pockets.
