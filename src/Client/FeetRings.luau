@@ -55,7 +55,7 @@ end
 -- is found standing over it
 local function refreshRayTargets()
 	local targets: { Instance } = {}
-	for _, name in { "Lodge", "Tables" } do
+	for _, name in { "Lodge", "Rooftop", "Tables" } do
 		local item = workspace:FindFirstChild(name)
 		if item then
 			table.insert(targets, item)

@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ActiveTable = require(script.Parent.ActiveTable)
+local City = require(script.Parent.City)
+local CityLife = require(script.Parent.CityLife)
 local FeetRings = require(script.Parent.FeetRings)
 local Hud = require(script.Parent.Hud)
 local ItemEffects = require(script.Parent.ItemEffects)
@@ -55,3 +57,11 @@ end)
 
 -- Everything listens now, so the server can tell this screen about games already on
 Remotes.ClientReady:FireServer()
+
+-- The tower under the rooftop and the city round it, drawn on this screen only, after everything above is running
+task.spawn(function()
+	if workspace:WaitForChild("Rooftop", 30) then
+		City.start()
+		CityLife.start()
+	end
+end)

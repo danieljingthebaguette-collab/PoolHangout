@@ -25,6 +25,8 @@ end)
 require(script.Parent.PlayerData).start()
 -- Makes every table's balls, which the test mode then uses
 require(script.Parent.TableService).start()
+-- Puts anyone who ends up off the rooftop back on the spawn pad
+require(script.Parent.RooftopGuard).start()
 if Config.Debug.PhysicsTest and (RunService:IsStudio() or Config.Debug.PhysicsTestLive) then
 	require(script.Parent.PhysicsTest).start()
 end

@@ -718,6 +718,153 @@ local Theme = {
 		SunBrightness = 0,
 	},
 
+	-- The rooftop at sunset (tools/BuildRooftop.luau sets the place's Lighting from it; 2026-12-12, waiting on Daniel's
+	-- OK). Golden hour: a low warm sun from the west tints lit faces orange-gold, a dusty peach haze with a violet decay
+	-- keeps the upper sky blue-violet rather than saturated blue, a light glare for a warm halo, no stars, and no rays or
+	-- strong bloom, so the sun is never a blown white disc. The felt and the balls come first, so no strong grade or depth of field.
+	Sunset = {
+		ClockTime = 17.7, -- with GeographicLatitude 41 the sun sits about 5 degrees up (Config.City.SunElevationDegrees), low in the haze
+		GeographicLatitude = 41,
+		Brightness = 2.2,
+		Ambient = Color3.fromRGB(92, 78, 96), -- cool violet in the shade, so sunlit faces read warm against it
+		OutdoorAmbient = Color3.fromRGB(128, 112, 124),
+		ColorShift_Top = Color3.fromRGB(255, 185, 125), -- the golden-hour tint on sunlit faces
+		EnvironmentDiffuseScale = 0.6,
+		EnvironmentSpecularScale = 0, -- no reflections: everything stays matte (STYLE: Materials)
+		ExposureCompensation = 0,
+		ShadowSoftness = 0.25,
+		Atmosphere = {
+			Density = 0.26, -- 0.4 swallowed the city and 0.32 washed it out; 0.26 keeps the backlit towers darker than the sky
+			Offset = 0.45, -- lifts the haze band round the low sun
+			Color = Color3.fromRGB(255, 175, 140),
+			Decay = Color3.fromRGB(125, 85, 150),
+			Glare = 0.4, -- a warm halo round the sun, so it never reads as a hard white disc
+			Haze = 1.4,
+		},
+		Bloom = { Intensity = 0.15, Size = 16, Threshold = 2 },
+		SunRays = { Intensity = 0, Spread = 0.2 }, -- off: rays blew the sun out to a white flare
+		Grade = { Brightness = 0, Contrast = 0.05, Saturation = 0.04, Tint = Color3.fromRGB(255, 228, 200) }, -- warm, pulling the upper sky toward dusty violet
+		-- Dusty pink clouds over much of the sky: Roblox's default skybox is saturated blue up high and has no tint, so
+		-- the clouds carry the sunset's color there
+		Clouds = { Cover = 0.62, Density = 0.5, Color = Color3.fromRGB(226, 176, 178) },
+		Wind = Vector3.new(3, 0, 1.5), -- studs/s: the clouds drift slowly
+		SunAngularSize = 5, -- degrees across: a small soft disc in the haze (11 still read as a blown white disc)
+		StarCount = 0, -- no stars in a sunset sky
+	},
+
+	-- The rooftop deck's colors (tools/BuildRooftop.luau). Matte, like the rest of the game (STYLE: Materials): every part
+	-- is SmoothPlastic except the Neon glows and the railing's glass panes. Wood is painted planks in three warm tones with
+	-- dark seams, the court under the tables warm stone with dark grout, stone cream, and the greenery faceted blocks.
+	Rooftop = {
+		Deck = Color3.fromRGB(106, 58, 34), -- #6A3A22, under the plank strips
+		DeckPlanks = { Color3.fromRGB(94, 50, 28), Color3.fromRGB(106, 58, 34), Color3.fromRGB(122, 70, 40) }, -- #5E321C #6A3A22 #7A4628
+		DeckSeam = Color3.fromRGB(42, 22, 12), -- #2A160C, the gaps between planks
+		PlankWidth = 3, -- studs per plank strip (wide enough to keep the part count down)
+		DeckDark = Color3.fromRGB(78, 44, 26), -- daybed frames, shelves, the pergola's slats
+		Paver = Color3.fromRGB(107, 86, 70), -- #6B5646, the court under the tables
+		PaverJoint = Color3.fromRGB(62, 46, 36), -- #3E2E24 grout
+		Stone = Color3.fromRGB(231, 221, 209), -- #E7DDD1: planters, plinths, bar tops
+		Metal = Color3.fromRGB(38, 40, 44), -- frames, posts, the elevator core
+		Brass = Color3.fromRGB(196, 150, 82),
+		Glass = Color3.fromRGB(196, 222, 226),
+		GlassTransparency = 0.88, -- the railing's panes: barely there, never a mirror
+		DoorGlass = Color3.fromRGB(58, 70, 78), -- the elevator doors' panes, matte
+		Steel = Color3.fromRGB(190, 190, 194), -- the espresso machine
+		Fabric = Color3.fromRGB(226, 214, 192), -- sofa cushions, umbrellas, daybeds
+		FabricAccent = Color3.fromRGB(70, 96, 92), -- deep teal throw cushions
+		Leaf = { Color3.fromRGB(62, 107, 52), Color3.fromRGB(90, 138, 62) }, -- #3E6B34 lower faces, #5A8A3E the tops
+		Trunk = Color3.fromRGB(96, 66, 44),
+		Soil = Color3.fromRGB(62, 44, 32),
+		Rug = Color3.fromRGB(106, 46, 30), -- #6A2E1E, the spawn rug
+		RugTrim = Color3.fromRGB(194, 146, 123), -- #C2927B
+		Glow = Color3.fromRGB(255, 196, 120), -- string lights, the rail's strip, lamps
+		PendantShade = Color3.fromRGB(240, 230, 212), -- the bar's pendant shades, cream, with a small glowing core under each
+		Footrail = Color3.fromRGB(194, 146, 123), -- #C2927B, the bar's footrail
+		SlatWidth = 0.25, -- the pergola's slats, studs
+		SlatSpacing = 2.6, -- studs between slat centres
+		Fire = Color3.fromRGB(255, 150, 60),
+		Drinks = {
+			Cans = { Color3.fromRGB(214, 64, 56), Color3.fromRGB(120, 196, 120), Color3.fromRGB(240, 176, 60) }, -- cola, lime, orange
+			CanTop = Color3.fromRGB(200, 200, 204),
+			Shakes = { Color3.fromRGB(246, 190, 204), Color3.fromRGB(240, 226, 196), Color3.fromRGB(140, 90, 62) }, -- strawberry, vanilla, chocolate
+			Cream = Color3.fromRGB(250, 244, 234),
+			Straw = Color3.fromRGB(214, 64, 56),
+			Cup = Color3.fromRGB(240, 234, 224),
+			Coffee = Color3.fromRGB(86, 56, 38),
+		},
+		Menu = Color3.fromRGB(240, 228, 206), -- the bar's menu card
+		MenuInk = Color3.fromRGB(58, 36, 24),
+		TableLight = Color3.fromRGB(255, 232, 200),
+		StripBrightness = 0.8,
+		StringLightBrightness = 0.6,
+		StringLightRange = 10,
+	},
+
+	-- The city's colors (Client/City), by style and tone. Glass towers in cool teals and blue-greys that catch the sky, offices
+	-- in warm greys and sandstone, homes in brick and cream, the far city a hazy blue-grey that melts into the atmosphere.
+	-- Round 2 (2026-12-12): the city stands backlit against the sunset, so every tone is about 30% darker than the sky
+	-- behind it, spread over four families: dusty plum, brick, slate and a warm mid. Banded towers use two close greys.
+	City = {
+		Glass = {
+			Color3.fromRGB(76, 85, 102), -- slate #4C5566
+			Color3.fromRGB(90, 67, 82), -- dusty plum #5A4352
+			Color3.fromRGB(88, 74, 64), -- bronze glass
+			Color3.fromRGB(58, 70, 84),
+		},
+		Office = {
+			Color3.fromRGB(112, 104, 100), -- the banded style: mid grey against DarkBand's dark grey
+			Color3.fromRGB(90, 67, 82), -- dusty plum
+			Color3.fromRGB(124, 108, 94), -- warm mid
+			Color3.fromRGB(84, 90, 104), -- slate
+		},
+		Residential = {
+			Color3.fromRGB(138, 80, 64), -- brick #8A5040
+			Color3.fromRGB(124, 108, 94), -- warm mid
+			Color3.fromRGB(104, 78, 70),
+			Color3.fromRGB(100, 72, 84), -- plum
+		},
+		Deco = { Color3.fromRGB(140, 122, 102), Color3.fromRGB(122, 106, 92), Color3.fromRGB(150, 132, 110), Color3.fromRGB(110, 96, 90) },
+		Round = { Color3.fromRGB(62, 76, 90), Color3.fromRGB(84, 88, 100), Color3.fromRGB(70, 80, 90), Color3.fromRGB(52, 62, 76) },
+		Band = Color3.fromRGB(122, 118, 116), -- floor slabs on glass towers and balconies: a mid grey, never cream
+		DarkBand = Color3.fromRGB(70, 70, 76), -- window ribbons on offices and homes: dark grey, close to the walls
+		Fin = Color3.fromRGB(50, 52, 58),
+		Roof = Color3.fromRGB(76, 74, 78),
+		Machine = Color3.fromRGB(112, 110, 110),
+		LitWindow = Color3.fromRGB(255, 214, 150),
+		Beacon = Color3.fromRGB(255, 60, 50),
+		-- Darker than before but still lighter than the near city, so the layers read
+		Far = { Color3.fromRGB(100, 96, 114), Color3.fromRGB(110, 104, 120), Color3.fromRGB(94, 92, 110) },
+		Horizon = Color3.fromRGB(118, 110, 132),
+		Tower = Color3.fromRGB(64, 92, 106), -- our tower's glass
+		TowerBand = Color3.fromRGB(196, 188, 176),
+		Street = Color3.fromRGB(58, 58, 62),
+		Ground = Color3.fromRGB(134, 128, 122), -- the city floor between and past the streets
+		Sidewalk = Color3.fromRGB(150, 144, 136),
+		Plaza = Color3.fromRGB(170, 160, 146),
+		Lane = Color3.fromRGB(226, 220, 200),
+		CentreLine = Color3.fromRGB(226, 186, 70),
+		Park = Color3.fromRGB(78, 110, 62),
+		StreetLight = Color3.fromRGB(255, 220, 160),
+		Cars = {
+			Color3.fromRGB(210, 210, 214),
+			Color3.fromRGB(30, 32, 36),
+			Color3.fromRGB(160, 40, 40),
+			Color3.fromRGB(40, 70, 130),
+			Color3.fromRGB(230, 190, 40), -- taxis
+			Color3.fromRGB(120, 124, 128),
+			Color3.fromRGB(230, 190, 40),
+			Color3.fromRGB(70, 110, 80),
+		},
+		CarGlass = Color3.fromRGB(34, 40, 48),
+		Headlight = Color3.fromRGB(255, 236, 200),
+		TailLight = Color3.fromRGB(220, 40, 40),
+		Bird = Color3.fromRGB(40, 36, 40),
+		Plane = Color3.fromRGB(220, 222, 228),
+		WingFlapsPerSecond = 3.2,
+		WingAngle = 35, -- degrees each way
+		BeaconBlinkSeconds = 1.6,
+	},
+
 	-- The table's parts (Server/TableBuilder), matte SmoothPlastic. Sizes are studs; none of them is a physics surface
 	-- (the physics never reads parts). The first block is today's look on every table; Prototype is step 2b's look,
 	-- built on one table only (tools/BuildTable's prototype option) until Daniel approves it.
