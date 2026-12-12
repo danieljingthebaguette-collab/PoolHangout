@@ -32,6 +32,20 @@ return function(test, check)
 		end
 	end)
 
+	test("no two buildings overlap, so no two share faces that flicker", function()
+		local overlaps = 0
+		for i = 1, #buildings do
+			local p = buildings[i]
+			for j = i + 1, #buildings do
+				local q = buildings[j]
+				if math.abs(p.x - q.x) < (p.width + q.width) / 2 and math.abs(p.z - q.z) < (p.depth + q.depth) / 2 then
+					overlaps += 1
+				end
+			end
+		end
+		check.equal(overlaps, 0)
+	end)
+
 	test("no building stands in the plaza round the tower's foot", function()
 		local plaza = CityLayout.plaza()
 		for _, b in buildings do

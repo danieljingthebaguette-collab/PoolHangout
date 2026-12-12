@@ -370,6 +370,15 @@ local Config = {
 		PlaneHeight = 700,
 		PlaneSpeed = 70,
 		BuildPerFrame = 350, -- parts the city makes per frame while it loads
+		-- Roblox stops drawing a part once its nearest point is farther than the graphics level allows (about 500 studs at
+		-- the lowest, 1,200 at level 3, 1,500+ from level 5: measured 2026-12-12). So everything within MergeReach of the
+		-- tower is merged, one square of MergeCell studs at a time, into unions that also hold a small hidden block inside
+		-- the tower's top: each union then reaches the deck and is drawn at every level. A union can't span more than
+		-- 2,048 studs, which sets the reach; beyond it buildings stay plain parts, drawn at higher levels in the haze
+		MergeCell = 300,
+		MergeReach = 1800, -- a multiple of MergeCell, and at most about 1,950
+		MergeLimit = 2000, -- a part reaching farther than this from the tower stays a plain part
+		PaintHeight = 0.3, -- road lines and crossings stand this proud of the asphalt, so the two never fight from the deck
 	},
 
 	Timers = {

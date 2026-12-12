@@ -8,6 +8,7 @@
 -- mid ones a setback and a few bands; far ones a box or two; the horizon ring big, sparse boxes that the
 -- atmosphere's haze softens into a skyline.
 
+local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
@@ -15,6 +16,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 
 local City = {}
+
+local PAINT_HEIGHT = Config.City.PaintHeight
 
 local built = 0
 local function part(
@@ -340,26 +343,30 @@ local function ground(parent: Instance, jobs: { () -> () })
 	local city = Theme.City
 	local street = CityLayout.streetY()
 	local cx, cz = CityLayout.centre()
-	local tile = 2048
-	local reach = Config.City.HorizonRadius + tile
-	-- The ground: a light, warm urban grey, which under the haze reads as more city all the way out
-	for x = -reach, reach, tile do
+	-- The ground, in pieces that meet edge to edge and never overlap, so no two surfaces share a plane. Inside the
+	-- merged square one slab per cell: asphalt inside the street grid's ring, where the raised sidewalks leave only
+	-- the streets showing, and a light, warm urban grey beyond it. Outside the square, big tiles of that grey out past
+	-- the horizon ring, their edges on the square's
+	local cell, reach = Config.City.MergeCell, Config.City.MergeReach
+	for x = -reach, reach - cell, cell do
 		table.insert(jobs, function()
-			for z = -reach, reach, tile do
-				box(parent, cx + x, street - 2, cz + z, tile, 2, tile, city.Ground, Enum.Material.Concrete)
+			for z = -reach, reach - cell, cell do
+				local mx, mz = x + cell / 2, z + cell / 2
+				local inGrid = math.sqrt(mx * mx + mz * mz) < Config.City.MidRadius
+				box(parent, cx + mx, street - 2, cz + mz, cell, 2, cell, if inGrid then city.Street else city.Ground)
 			end
 		end)
 	end
-	-- Dark streets on every grid line out to the mid ring, one strip per line
-	local step = Config.City.BlockSize + Config.City.StreetWidth
-	local mid = Config.City.MidRadius
-	local lines = math.floor(mid / step)
-	for i = -lines, lines - 1 do
-		local offset = (i + 0.5) * step
-		local length = 2 * math.sqrt(math.max(mid * mid - offset * offset, 0))
+	local tile = reach
+	local outer = math.ceil((Config.City.HorizonRadius + tile) / tile) * tile
+	for x = -outer, outer - tile, tile do
 		table.insert(jobs, function()
-			box(parent, cx + offset, street, cz, Config.City.StreetWidth, 0.05, length, city.Street, Enum.Material.Asphalt)
-			box(parent, cx, street, cz + offset, length, 0.05, Config.City.StreetWidth, city.Street, Enum.Material.Asphalt)
+			for z = -outer, outer - tile, tile do
+				if x >= -reach and x + tile <= reach and z >= -reach and z + tile <= reach then
+					continue
+				end
+				box(parent, cx + x + tile / 2, street - 2, cz + z + tile / 2, tile, 2, tile, city.Ground)
+			end
 		end)
 	end
 	local plaza = CityLayout.plaza()
@@ -391,8 +398,8 @@ local function ground(parent: Instance, jobs: { () -> () })
 			local alongX = s.z1 == s.z2
 			local length = math.abs(s.x2 - s.x1) + math.abs(s.z2 - s.z1) - Config.City.StreetWidth
 			for _, offset in { -0.35, 0.35 } do
-				local size = if alongX then Vector3.new(length, 0.1, 0.4) else Vector3.new(0.4, 0.1, length)
-				local at = if alongX then Vector3.new(mx, street + 0.05, mz + offset) else Vector3.new(mx + offset, street + 0.05, mz)
+				local size = if alongX then Vector3.new(length, PAINT_HEIGHT, 0.4) else Vector3.new(0.4, PAINT_HEIGHT, length)
+				local at = if alongX then Vector3.new(mx, street + PAINT_HEIGHT / 2, mz + offset) else Vector3.new(mx + offset, street + PAINT_HEIGHT / 2, mz)
 				part(parent, CFrame.new(at), size, city.CentreLine)
 			end
 			-- Crossings at both ends: five stripes across the street
@@ -401,9 +408,9 @@ local function ground(parent: Instance, jobs: { () -> () })
 					local spread = k * 4
 					local endDistance = length / 2 - 3
 					local at = if alongX
-						then Vector3.new(mx + sign * endDistance, street + 0.05, mz + spread)
-						else Vector3.new(mx + spread, street + 0.05, mz + sign * endDistance)
-					local size = if alongX then Vector3.new(5, 0.1, 2) else Vector3.new(2, 0.1, 5)
+						then Vector3.new(mx + sign * endDistance, street + PAINT_HEIGHT / 2, mz + spread)
+						else Vector3.new(mx + spread, street + PAINT_HEIGHT / 2, mz + sign * endDistance)
+					local size = if alongX then Vector3.new(5, PAINT_HEIGHT, 2) else Vector3.new(2, PAINT_HEIGHT, 5)
 					part(parent, CFrame.new(at), size, city.Lane)
 				end
 			end
@@ -422,8 +429,67 @@ local function ground(parent: Instance, jobs: { () -> () })
 	end
 end
 
+-- A part's axis-aligned bounds, turned or not
+local function bounds(p: BasePart): (Vector3, Vector3)
+	local cf, half = p.CFrame, p.Size / 2
+	local r, u, l = cf.RightVector * half.X, cf.UpVector * half.Y, cf.LookVector * half.Z
+	local extent = Vector3.new(
+		math.abs(r.X) + math.abs(u.X) + math.abs(l.X),
+		math.abs(r.Y) + math.abs(u.Y) + math.abs(l.Y),
+		math.abs(r.Z) + math.abs(u.Z) + math.abs(l.Z)
+	)
+	return cf.Position - extent, cf.Position + extent
+end
+
+-- Merges parts into one union that also holds a small block hidden inside the tower's top, so its bounds reach the
+-- deck and Roblox draws it at every graphics level (Config.City.MergeReach). Matte, or Neon for the lit windows and
+-- lamps. If the merge fails the parts stay as they are, so the city is never missing
+local merged = 0
+local function merge(parts: { BasePart }, neon: boolean, shadow: boolean, parent: Instance)
+	if #parts == 0 then
+		return
+	end
+	local cx, cz = CityLayout.centre()
+	local anchor = Instance.new("Part")
+	anchor.Size = Vector3.one
+	anchor.CFrame = CFrame.new(cx, Config.Lodge.FloorTop - 10, cz)
+	anchor.Color = Theme.City.Tower
+	local ok, result = pcall(function()
+		return GeometryService:UnionAsync(anchor, parts, {
+			SplitApart = false,
+			RenderFidelity = Enum.RenderFidelity.Precise,
+			CollisionFidelity = Enum.CollisionFidelity.Box,
+		})
+	end)
+	anchor:Destroy()
+	local union = if ok and type(result) == "table" then result[1] else nil
+	if union and union:IsA("BasePart") then
+		union.Anchored = true
+		union.CanCollide = false
+		union.CanQuery = false
+		union.CanTouch = false
+		union.CastShadow = shadow
+		union.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		if union:IsA("PartOperation") then
+			union.UsePartColor = false
+		end
+		union.Parent = parent
+		for _, p in parts do
+			p:Destroy()
+		end
+		merged += 1
+	else
+		warn("City: a merge failed, so its " .. #parts .. " parts stay as they are: " .. tostring(result))
+		for _, p in parts do
+			p.Parent = parent
+		end
+	end
+end
+
 local started = false
--- Builds the city a few hundred parts a frame. Safe to call more than once.
+-- Builds the city off screen a few hundred parts a frame, merges it into unions one cell at a time (nearest first,
+-- so the city round the tower shows first), and shows what's left beyond the merged square as plain parts. Safe to
+-- call more than once.
 function City.start()
 	if started then
 		return
@@ -439,8 +505,11 @@ function City.start()
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "City"
+	local names = { "Tower", "Ground", "Near", "Mid", "Far", "Horizon" }
+	local holders: { [string]: Folder } = {}
 	local groups: { [string]: Folder } = {}
-	for _, name in { "Tower", "Ground", "Near", "Mid", "Far", "Horizon" } do
+	for _, name in names do
+		holders[name] = Instance.new("Folder")
 		local group = Instance.new("Folder")
 		group.Name = name
 		group.Parent = folder
@@ -450,19 +519,19 @@ function City.start()
 
 	local jobs: { () -> () } = {}
 	table.insert(jobs, function()
-		tower(groups.Tower)
+		tower(holders.Tower)
 	end)
-	ground(groups.Ground, jobs)
+	ground(holders.Ground, jobs)
 	for _, b in CityLayout.buildings() do
 		table.insert(jobs, function()
 			if b.tier == "near" then
-				nearBuilding(groups.Near, b)
+				nearBuilding(holders.Near, b)
 			elseif b.tier == "mid" then
-				midBuilding(groups.Mid, b)
+				midBuilding(holders.Mid, b)
 			elseif b.tier == "far" then
-				farBuilding(groups.Far, b)
+				farBuilding(holders.Far, b)
 			else
-				farBuilding(groups.Horizon, b)
+				farBuilding(holders.Horizon, b)
 			end
 		end)
 	end
@@ -476,7 +545,81 @@ function City.start()
 				task.wait()
 			end
 		end
-		folder:SetAttribute("Parts", built)
+
+		-- Sort every part into its merge: the tower whole, everything else by the cell its centre is in, while the
+		-- whole part stays within MergeLimit of the tower; beacons blink (CityLife), so they stay parts
+		local cx, cz = CityLayout.centre()
+		local cell, limit = Config.City.MergeCell, Config.City.MergeLimit
+		local nearCells = Config.City.NearRadius + cell
+		type Bucket = { parts: { BasePart }, neon: boolean, shadow: boolean, parent: Folder, distance: number }
+		local buckets: { [string]: Bucket } = {}
+		local loose: { { part: BasePart, parent: Folder } } = {}
+		for _, name in names do
+			for _, item in holders[name]:GetChildren() do
+				if not item:IsA("BasePart") then
+					continue
+				end
+				local low, high = bounds(item)
+				local reach = math.max(
+					math.abs(low.X - cx),
+					math.abs(high.X - cx),
+					math.abs(low.Z - cz),
+					math.abs(high.Z - cz)
+				)
+				if item.Name == "Beacon" or reach > limit then
+					table.insert(loose, { part = item, parent = groups[name] })
+					continue
+				end
+				local neon = item.Material == Enum.Material.Neon
+				local key, distance, shadow
+				if name == "Tower" then
+					key, distance, shadow = "tower", 0, true
+				else
+					local i = math.floor((item.Position.X - cx) / cell)
+					local j = math.floor((item.Position.Z - cz) / cell)
+					key = i .. "," .. j
+					local mx, mz = (i + 0.5) * cell, (j + 0.5) * cell
+					distance = math.sqrt(mx * mx + mz * mz)
+					shadow = distance < nearCells
+				end
+				key ..= if neon then "n" else "s"
+				key ..= name
+				local bucket = buckets[key]
+				if not bucket then
+					bucket = { parts = {}, neon = neon, shadow = shadow, parent = groups[name], distance = distance }
+					buckets[key] = bucket
+				end
+				table.insert(bucket.parts, item)
+			end
+		end
+		local order: { Bucket } = {}
+		for _, bucket in buckets do
+			table.insert(order, bucket)
+		end
+		table.sort(order, function(a, b)
+			return a.distance < b.distance
+		end)
+		for _, bucket in order do
+			merge(bucket.parts, bucket.neon, bucket.shadow, bucket.parent)
+		end
+		-- What's left beyond the merged square shows as plain parts, a few hundred a frame
+		for n, item in loose do
+			item.part.Parent = item.parent
+			if n % budget == 0 then
+				task.wait()
+			end
+		end
+		for _, holder in holders do
+			holder:Destroy()
+		end
+		local shown = 0
+		for _, item in folder:GetDescendants() do
+			if item:IsA("BasePart") then
+				shown += 1
+			end
+		end
+		folder:SetAttribute("Parts", shown)
+		folder:SetAttribute("Merged", merged)
 		folder:SetAttribute("Ready", true)
 	end)
 end

@@ -276,7 +276,28 @@ function CityLayout.buildings(): { Building }
 			seed = hash(i, j, 999),
 		})
 	end
-	return found
+	-- The horizon's coarser grid starts inside the far ring, so a few of its lots land on far buildings: drop those,
+	-- since two buildings in one spot show their shared faces flickering
+	local kept: { Building } = {}
+	for _, b in found do
+		local clash = false
+		if b.tier == "horizon" then
+			for _, other in found do
+				if
+					other.tier ~= "horizon"
+					and math.abs(b.x - other.x) < (b.width + other.width) / 2
+					and math.abs(b.z - other.z) < (b.depth + other.depth) / 2
+				then
+					clash = true
+					break
+				end
+			end
+		end
+		if not clash then
+			table.insert(kept, b)
+		end
+	end
+	return kept
 end
 
 -- The streets where cars drive: every grid line between blocks within TrafficRadius, cut where they'd cross the
