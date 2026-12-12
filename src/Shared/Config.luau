@@ -381,6 +381,67 @@ local Config = {
 		PaintHeight = 0.3, -- road lines and crossings stand this proud of the asphalt, so the two never fight from the deck
 	},
 
+	-- The city's season, on every screen (Client/Season). "Standard" is the sunset city as built; "Christmas" adds snow
+	-- on every upward face, falling snow, winter trees, decorations on the deck and through the city, and a winter
+	-- light. All of it is made on each screen and taken away again cleanly, so the season can change without touching
+	-- the place or the game. On for December 2026 (Shubhan, 2026-12-12; waiting on Daniel's OK); there's no switch by
+	-- date. In a test, setting Workspace's "Season" attribute on the server ("Standard" or "Christmas") switches every
+	-- screen at once.
+	Season = {
+		Theme = "Christmas",
+		-- Snow on the city's tops (Client/WinterKit): a top narrower than SnowMinWidth gets none; the rest a slab inset
+		-- from the edges (so its sides never share a face) between SnowThin and SnowThick deep, thicker on wide roofs,
+		-- with drifts heaped toward the downwind edge on the widest
+		SnowMinWidth = 0.9,
+		SnowThin = 0.12,
+		SnowThick = 0.9,
+		SnowWideRoof = 14, -- studs: a top at least this wide each way gets drifts
+		SnowDrifts = 3, -- at most, on one top
+		-- Street trees along the near streets' sidewalks (Shared/ChristmasLayout), this far in from the kerb, about
+		-- TreeSpacing apart along a street, with a share of spots left empty so they never line up perfectly
+		TreeInset = 3.5,
+		TreeSpacing = 34,
+		TreeSkipChance = 0.3,
+		TreeRadius = 420, -- studs from the tower: street trees only this far out (past it they're too small to see)
+		LitTreeChance = 0.35, -- a street tree with warm lights in it
+		-- The neighbours' festive touches: roof lines of lights, lit corners and rooftop Christmas trees
+		RoofLightChance = 0.22, -- a near or mid building with a line of lights round its roof
+		CornerLightChance = 0.08, -- a near building with strings of lights down its corners
+		RooftopTrees = 7, -- near buildings with a Christmas tree on the roof, the closest low roofs first
+		LitWindowChance = 0.07, -- the share of window cells lit while it's Christmas (Config.City.LitWindowChance otherwise)
+		Vents = 10, -- near roofs with steam rising from a vent
+		LayerPartsPerJob = 30, -- about how many parts one job of a season layer makes, for the build's per-frame budget
+		-- The deck's Christmas tree, west of the spawn, between it and the sunset terrace, facing the spawn
+		TreeX = -79.5,
+		TreeZ = 0,
+		TreeHeight = 26,
+		TreeRadiusBase = 5,
+		-- The plaza's tree at the tower's foot, under the west railing
+		PlazaTreeHeight = 70,
+	},
+
+	-- The opening (Client/Intro): a cinematic flight through the city to the rooftop, the POOL! title and a Play
+	-- button, before the player enters the game. Once per join, never on a respawn or a rematch. Until Play the
+	-- server keeps the player's character parked out of sight (Server/Arrival) and refuses table joins
+	Intro = {
+		Enabled = true,
+		-- Seconds: the flight (Shared/IntroPath's keys add up to this), then the title, then Play
+		FlightSeconds = 10,
+		TitleSeconds = 1.6,
+		PlayDelay = 0.35, -- after the title settles
+		ReducedSeconds = 4, -- the reduced-motion opening: a slow skyline drift then a fade to the menu
+		-- The city has this long to finish loading before the flight starts anyway, and the deck this long to stream in
+		LoadTimeout = 25,
+		-- Play: the server answers within this, or the screen asks again (a lost message never traps anyone)
+		EnterRetrySeconds = 4,
+		EnterRateSeconds = 0.5, -- the server takes at most one Enter a player this often
+		HandBackSeconds = 1.1, -- the camera's ease from the menu view down to behind the character
+		-- Where a character waits until Play: anchored and hidden, under the deck inside the tower
+		ParkDepth = 30,
+		-- The flight keeps at least this far from every building and the tower (checked in Lune against the layout)
+		Clearance = 12,
+	},
+
 	Timers = {
 		CountdownSeconds = 3, -- the "Starting..." banner once every seat is taken, before the game starts
 		-- The Red v Blue coin flip that picks who breaks: the first turn, and its shot clock, start this long after it

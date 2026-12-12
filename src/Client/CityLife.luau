@@ -45,17 +45,34 @@ type Car = {
 	pending: number, -- seconds not yet moved, for cars updated every few frames
 }
 
-local function makeCar(parent: Instance, rng: Random, parked: boolean): { Piece }
+local function makeCar(parent: Instance, rng: Random, parked: boolean, snow: Color3?): { Piece }
 	local city = Theme.City
 	local colors = city.Cars
 	local long = rng:NextNumber() < 0.15 -- a van or a bus now and then
 	local length = if long then 22 else 13
 	local width, height = if long then 7 else 6, if long then 6 else 3.2
-	local body = part(parent, Vector3.new(width, height, length), colors[rng:NextInteger(1, #colors)], Enum.Material.SmoothPlastic)
+	local body = part(
+		parent,
+		Vector3.new(width, height, length),
+		colors[rng:NextInteger(1, #colors)],
+		Enum.Material.SmoothPlastic
+	)
 	local pieces: { Piece } = { { part = body, offset = CFrame.new(0, height / 2 + 0.6, 0) } }
 	if not long then
 		local cabin = part(parent, Vector3.new(width - 0.6, 1.8, length * 0.5), city.CarGlass, Enum.Material.Glass)
 		table.insert(pieces, { part = cabin, offset = CFrame.new(0, height + 1.5, length * 0.05) })
+	end
+	-- Snow on a parked car's roof and bonnet, in the Christmas season
+	if parked and snow then
+		local roofTop = if long then height + 0.6 else height + 2.4
+		local roofLength = if long then length - 1 else length * 0.5 - 0.4
+		local cap = part(parent, Vector3.new(width - 1.2, 0.35, roofLength), snow, Enum.Material.SmoothPlastic)
+		table.insert(pieces, { part = cap, offset = CFrame.new(0, roofTop + 0.17, if long then 0 else length * 0.05) })
+		if not long then
+			local bonnet =
+				part(parent, Vector3.new(width - 1.4, 0.25, length * 0.22), snow, Enum.Material.SmoothPlastic)
+			table.insert(pieces, { part = bonnet, offset = CFrame.new(0, height + 0.72, -length * 0.36) })
+		end
 	end
 	if not parked then
 		local head = part(parent, Vector3.new(width - 1, 0.6, 0.3), city.Headlight, Enum.Material.Neon)
@@ -67,11 +84,18 @@ local function makeCar(parent: Instance, rng: Random, parked: boolean): { Piece 
 end
 
 local started = false
-function CityLife.start()
+local running: RBXScriptConnection? = nil
+-- Starts the traffic, birds and plane. `snow`: a color for snow on the parked cars (the Christmas season). Safe to
+-- call more than once; CityLife.stop() takes it all away so a new season can start it again
+function CityLife.start(snow: Color3?)
 	if started or not workspace:FindFirstChild("Rooftop") then
 		return
 	end
 	started = true
+	local old = workspace:FindFirstChild("CityLife")
+	if old then
+		old:Destroy()
+	end
 	local cityConfig = Config.City
 	local folder = Instance.new("Folder")
 	folder.Name = "CityLife"
@@ -155,7 +179,7 @@ function CityLife.start()
 		local along = rng:NextNumber(0.2, 0.8)
 		local at = a:Lerp(b, along) + right * side * (half - 4)
 		local frame = CFrame.lookAt(at, at + dir)
-		for _, piece in makeCar(folder, rng, true) do
+		for _, piece in makeCar(folder, rng, true, snow) do
 			table.insert(parkedParts, piece.part)
 			table.insert(parkedFrames, frame * piece.offset)
 		end
@@ -264,7 +288,7 @@ function CityLife.start()
 		return CFrame.lookAt(at, at + dir)
 	end
 
-	RunService.Heartbeat:Connect(function(dt: number)
+	running = RunService.Heartbeat:Connect(function(dt: number)
 		clock += dt
 		frame += 1
 		table.clear(moveParts)
@@ -340,6 +364,19 @@ function CityLife.start()
 			plane.light.Transparency = transparency
 		end
 	end)
+end
+
+-- Takes the traffic, birds and plane away
+function CityLife.stop()
+	if running then
+		running:Disconnect()
+		running = nil
+	end
+	started = false
+	local folder = workspace:FindFirstChild("CityLife")
+	if folder then
+		folder:Destroy()
+	end
 end
 
 return CityLife

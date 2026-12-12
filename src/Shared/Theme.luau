@@ -755,6 +755,159 @@ local Theme = {
 	-- The rooftop deck's colors (tools/BuildRooftop.luau). Matte, like the rest of the game (STYLE: Materials): every part
 	-- is SmoothPlastic except the Neon glows and the railing's glass panes. Wood is painted planks in three warm tones with
 	-- dark seams, the court under the tables warm stone with dark grout, stone cream, and the greenery faceted blocks.
+	-- The Christmas season's light (Client/Season, Config.Season): a late winter sunset leaning toward blue hour.
+	-- Cool blue and lavender in the shade, the low sun still gold on what it reaches, so the snow reads cold and the
+	-- deck's lights warm. Same fields as Sunset; applied on each screen and put back when the season ends. Bloom stays
+	-- low and the snow under 1.0 brightness, so nothing white blooms and the cue ball never glows
+	Winter = {
+		ClockTime = 17.85,
+		GeographicLatitude = 41,
+		Brightness = 1.7,
+		Ambient = Color3.fromRGB(80, 84, 114), -- blue-violet shade
+		OutdoorAmbient = Color3.fromRGB(116, 120, 150),
+		ColorShift_Top = Color3.fromRGB(255, 178, 122),
+		EnvironmentDiffuseScale = 0.6,
+		EnvironmentSpecularScale = 0,
+		ExposureCompensation = 0,
+		ShadowSoftness = 0.3,
+		Atmosphere = {
+			Density = 0.29,
+			Offset = 0.42,
+			Color = Color3.fromRGB(222, 184, 196), -- pink-lavender haze...
+			Decay = Color3.fromRGB(92, 100, 150), -- ...going blue with distance
+			Glare = 0.35,
+			Haze = 1.6,
+		},
+		Bloom = { Intensity = 0.22, Size = 18, Threshold = 1.8 },
+		SunRays = { Intensity = 0, Spread = 0.2 },
+		Grade = { Brightness = 0, Contrast = 0.06, Saturation = 0.02, TintColor = Color3.fromRGB(238, 240, 255) },
+		Clouds = { Cover = 0.68, Density = 0.55, Color = Color3.fromRGB(212, 186, 206) },
+		Wind = Vector3.new(3, 0, 1.5),
+		SunAngularSize = 5,
+		StarCount = 0,
+		-- Snow: a cool white, a step darker under the top layer and on the drifts' sides, and duller far out so the
+		-- distant city never washes out in the haze
+		Snow = Color3.fromRGB(238, 242, 250),
+		SnowShade = Color3.fromRGB(212, 220, 238),
+		SnowFar = Color3.fromRGB(200, 206, 222),
+		-- The city's colors that change for winter (Client/City's palette): wet dark streets and snowy open ground
+		City = {
+			Street = Color3.fromRGB(40, 42, 50),
+			Ground = Color3.fromRGB(188, 194, 210),
+			Park = Color3.fromRGB(214, 220, 234),
+		},
+		-- Evergreens: deep greens with a cooler, lighter tip; brown trunks
+		Needles = { Color3.fromRGB(34, 68, 50), Color3.fromRGB(42, 80, 58), Color3.fromRGB(30, 58, 46) },
+		Trunk = Color3.fromRGB(74, 52, 40),
+		-- Falling snow (Client/Snowfall): three layers round the camera, each a ParticleEmitter on an invisible part
+		-- that follows it. Near flakes fill a box round you; mid and far ones start on the faces of bigger boxes, so
+		-- they're always some way off and give the depth. Sizes and boxes in studs, rates per second, lifetimes in
+		-- seconds. In the table's view the near layer stops, so nothing falls between you and the felt
+		Snowfall = {
+			Texture = "rbxasset://textures/particles/smoke_main.dds", -- Roblox's own soft puff: a round, soft flake
+			Color = Color3.fromRGB(236, 240, 252),
+			LightInfluence = 0.55,
+			Brightness = 1.15,
+			Wind = Vector3.new(1.3, 0, 0.6), -- drift, as acceleration
+			Drag = 0.35,
+			Near = {
+				Box = Vector3.new(70, 46, 70),
+				Lift = 8,
+				Surface = false,
+				Rate = 170,
+				Life = { 6, 9 },
+				Size = { 0.1, 0.26 },
+				Speed = { 2.4, 4 },
+				Spread = 25,
+			},
+			Mid = {
+				Box = Vector3.new(190, 170, 190),
+				Lift = 20,
+				Surface = true,
+				Rate = 280,
+				Life = { 9, 12 },
+				Size = { 0.7, 1.4 },
+				Speed = { 3, 5 },
+				Spread = 20,
+			},
+			Far = {
+				Box = Vector3.new(760, 620, 760),
+				Lift = 0,
+				Surface = true,
+				Rate = 320,
+				Life = { 12, 16 },
+				Size = { 3, 6 },
+				Speed = { 4, 7 },
+				Spread = 15,
+			},
+			-- Lower graphics levels get fewer flakes: the rate is scaled by this for levels 1–3, 4–6 and 7 up
+			QualityScale = { 0.35, 0.65, 1 },
+			-- A gust now and then lifts snow off the west railing and blows it across the deck's edge
+			EdgeRate = 14,
+		},
+	},
+
+	-- Christmas decorations (Client/ChristmasDeck, Client/ChristmasCity): warm white, gold, deep red and evergreen, kept
+	-- premium: few colors, matte except the lights, nothing on the felt
+	Christmas = {
+		Red = Color3.fromRGB(146, 26, 36),
+		DeepRed = Color3.fromRGB(110, 20, 30),
+		Gold = Color3.fromRGB(212, 168, 76),
+		Cream = Color3.fromRGB(238, 228, 206),
+		Light = Color3.fromRGB(255, 222, 168), -- warm white bulbs (Neon)
+		LightGold = Color3.fromRGB(255, 196, 110),
+		LightRed = Color3.fromRGB(230, 70, 60),
+		Star = Color3.fromRGB(255, 214, 128),
+		Garland = Color3.fromRGB(38, 74, 52),
+		Ornaments = { Color3.fromRGB(146, 26, 36), Color3.fromRGB(212, 168, 76), Color3.fromRGB(238, 228, 206) },
+		Presents = {
+			{ box = Color3.fromRGB(146, 26, 36), ribbon = Color3.fromRGB(212, 168, 76) },
+			{ box = Color3.fromRGB(212, 168, 76), ribbon = Color3.fromRGB(146, 26, 36) },
+			{ box = Color3.fromRGB(238, 228, 206), ribbon = Color3.fromRGB(146, 26, 36) },
+			{ box = Color3.fromRGB(38, 74, 52), ribbon = Color3.fromRGB(212, 168, 76) },
+			{ box = Color3.fromRGB(110, 20, 30), ribbon = Color3.fromRGB(238, 228, 206) },
+		},
+		Skirt = Color3.fromRGB(110, 20, 30),
+		LanternFrame = Color3.fromRGB(30, 30, 34),
+		Cushion = Color3.fromRGB(128, 26, 34), -- the lounges' throw cushions, deep red for the season
+		-- Lights on the neighbours' roofs and corners, picked per building
+		CityLights = { Color3.fromRGB(255, 222, 168), Color3.fromRGB(255, 196, 110), Color3.fromRGB(230, 70, 60) },
+		Steam = Color3.fromRGB(226, 228, 236),
+		-- The deck's lights breathe gently, never flash: three groups, each fading between full and this share over
+		-- TwinkleSeconds, out of step
+		TwinkleLow = 0.55,
+		TwinkleSeconds = 3.2,
+		StarLight = { Brightness = 1.2, Range = 18 }, -- the one PointLight, in the tree's star
+	},
+
+	-- The opening (Client/Intro): the loading screen, the POOL! title and the menu over the live rooftop. Pixels at
+	-- 1080p, scaled to the screen like the menus (Theme.Menu.DesignHeight)
+	Intro = {
+		Loading = Color3.fromRGB(14, 13, 16), -- the loading screen, near black
+		LoadingBar = { Width = 260, Height = 4 },
+		FadeSeconds = 0.8, -- the loading screen fading into the city
+		TitleSize = 230, -- the letters' height
+		TitleTop = 0.2, -- the title's centre, as a share of the screen's height
+		TitleColor = Color3.fromRGB(254, 250, 234),
+		TitleStroke = 5,
+		TitleShadow = { Offset = 9, Transparency = 0.45 },
+		LetterGap = -6, -- letters overlap a touch, so the word holds together
+		LetterSeconds = 0.55, -- each letter's sweep in...
+		LetterStagger = 0.09, -- ...this long after the one before
+		LetterTravel = 140, -- ...from this far left
+		BangDrop = 90, -- the "!" drops in from above and settles with a small tilt
+		BangSeconds = 0.5,
+		ShineSeconds = 0.9, -- the highlight passing across once the title is set
+		Subtitle = "A ROOFTOP CHRISTMAS",
+		SubtitleSize = 30,
+		SubtitleColor = Color3.fromRGB(232, 196, 120),
+		PlayBottom = 140, -- from the screen's foot to the Play button's foot
+		PlayHint = "Enter",
+		SkipText = "Skip",
+		ButtonSeconds = 0.35,
+		OutSeconds = 0.45, -- the menu sliding away after Play
+	},
+
 	Rooftop = {
 		Deck = Color3.fromRGB(106, 58, 34), -- #6A3A22, under the plank strips
 		DeckPlanks = { Color3.fromRGB(94, 50, 28), Color3.fromRGB(106, 58, 34), Color3.fromRGB(122, 70, 40) }, -- #5E321C #6A3A22 #7A4628
@@ -823,8 +976,18 @@ local Theme = {
 			Color3.fromRGB(104, 78, 70),
 			Color3.fromRGB(100, 72, 84), -- plum
 		},
-		Deco = { Color3.fromRGB(140, 122, 102), Color3.fromRGB(122, 106, 92), Color3.fromRGB(150, 132, 110), Color3.fromRGB(110, 96, 90) },
-		Round = { Color3.fromRGB(62, 76, 90), Color3.fromRGB(84, 88, 100), Color3.fromRGB(70, 80, 90), Color3.fromRGB(52, 62, 76) },
+		Deco = {
+			Color3.fromRGB(140, 122, 102),
+			Color3.fromRGB(122, 106, 92),
+			Color3.fromRGB(150, 132, 110),
+			Color3.fromRGB(110, 96, 90),
+		},
+		Round = {
+			Color3.fromRGB(62, 76, 90),
+			Color3.fromRGB(84, 88, 100),
+			Color3.fromRGB(70, 80, 90),
+			Color3.fromRGB(52, 62, 76),
+		},
 		Band = Color3.fromRGB(122, 118, 116), -- floor slabs on glass towers and balconies: a mid grey, never cream
 		DarkBand = Color3.fromRGB(70, 70, 76), -- window ribbons on offices and homes: dark grey, close to the walls
 		Fin = Color3.fromRGB(50, 52, 58),

@@ -8,8 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ActiveTable = require(script.Parent.ActiveTable)
-local City = require(script.Parent.City)
-local CityLife = require(script.Parent.CityLife)
+local Season = require(script.Parent.Season)
 local FeetRings = require(script.Parent.FeetRings)
 local Hud = require(script.Parent.Hud)
 local ItemEffects = require(script.Parent.ItemEffects)
@@ -42,6 +41,7 @@ local function onView(inView: boolean)
 		PhysicsTestPanel.show(inView and testsHere(tableModel))
 	end
 	TableView.showShadows(inView)
+	Season.setTableView(inView)
 end
 local controls = ShotController.start(tableModel, testsHere(tableModel), onView)
 Hud.start(tableModel)
@@ -58,10 +58,10 @@ end)
 -- Everything listens now, so the server can tell this screen about games already on
 Remotes.ClientReady:FireServer()
 
--- The tower under the rooftop and the city round it, drawn on this screen only, after everything above is running
+-- The tower under the rooftop, the city round it and the season they wear (Client/Season), drawn on this screen
+-- only, after everything above is running
 task.spawn(function()
 	if workspace:WaitForChild("Rooftop", 30) then
-		City.start()
-		CityLife.start()
+		Season.start()
 	end
 end)
