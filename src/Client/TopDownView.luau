@@ -10,7 +10,8 @@
 -- (Config.Camera.Shot) can take over inside the view: "cinematic" eases down low beside the table, behind the shot (it
 -- faces the way the cue ball first rolls) and follows the moving balls (Shared/ShotCamera.luau), "reduced" eases to one
 -- fixed angled view of the whole table from your side, and "classic" stays above. Once it faces the shot it never
--- turns, only pans and zooms smoothly; it stays inside the lodge's walls, holds a moment on the result, then eases back
+-- turns, only pans and zooms smoothly; it keeps in front of the environment (and inside the lodge's walls while the lodge
+-- is the room), holds a moment on the result, then eases back
 -- above. Display only.
 
 local Lighting = game:GetService("Lighting")
@@ -48,8 +49,63 @@ end
 
 local TopDownView = {}
 
--- The lodge's walls (TableLayout.room), which the shot camera stays inside: worked out once
+-- The lodge's walls (TableLayout.room), which the shot camera stays inside while the lodge is the place's room: worked
+-- out once. On the rooftop there are no walls; the shot camera pulls in front of the environment instead (shotFraming)
 local roomBounds: TableLayout.Room? = nil
+
+-- Camera ownership (2026-12-12). Each table has its own view, and only the one that opened last may move the camera
+-- or hand it back to Roblox: a view still easing out when another opens stops at once, and never puts the camera
+-- type back under the new one (found reading the code: both used to write the camera each frame until the old ease
+-- ended, and the old one's end handed the camera to Roblox's for a frame).
+local owner: number? = nil
+
+-- The environment the cameras keep in front of: the lodge's room or the rooftop's deck and its furniture. Characters,
+-- tables and the city drawn on this screen are never in it.
+local environmentParams = RaycastParams.new()
+environmentParams.FilterType = Enum.RaycastFilterType.Include
+local function environment(): { Instance }
+	local found: { Instance } = {}
+	for _, name in { "Lodge", "Rooftop" } do
+		local item = workspace:FindFirstChild(name)
+		if item then
+			table.insert(found, item)
+		end
+	end
+	return found
+end
+-- Where a camera at `to`, looking at `from`, has to stop to stay in front of the environment: like Roblox's own
+-- camera pulling in past a wall, with `room` studs to spare
+local function clearOf(from: Vector3, to: Vector3, room: number): Vector3
+	local list = environment()
+	if #list == 0 then
+		return to
+	end
+	environmentParams.FilterDescendantsInstances = list
+	local hit = workspace:Raycast(from, to - from, environmentParams)
+	if not hit then
+		return to
+	end
+	local along = (to - from).Unit
+	return from + along * math.max(hit.Distance - room, 0.2)
+end
+
+-- Shift Lock (2026-12-12). With it on, Roblox's camera module locks the mouse to the screen's centre and turns the
+-- character to face the camera. While a table view holds the camera (Scriptable), Roblox's camera module has no
+-- camera controller running, so nothing turns the character; but the mouse could still be left locked, which stops
+-- the cursor aiming. So while the view holds the camera, this screen keeps the mouse free every frame. The player's
+-- Shift Lock itself is never switched (a LocalScript can't change Player.DevEnableMouseLock: found 2026-12-12), so
+-- leaving the view hands Roblox's camera back with Shift Lock on or off just as the player left it, and Shift pressed
+-- during the view simply takes effect afterwards.
+local function freeMouse()
+	if UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+end
+
+-- Eases: smootherstep, which starts and stops with no jolt in speed or acceleration
+local function smoother(t: number): number
+	return t * t * t * (t * (t * 6 - 15) + 10)
+end
 
 -- The pockets' middles in table space, which the shot camera leans toward when a ball is about to drop
 local pocketSpots: { ShotCamera.Pocket } = {}
@@ -257,7 +313,10 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			local y = math.sign(look.Y) * Config.Camera.MaxNormalPitch
 			look = flat * math.sqrt(1 - y * y) + Vector3.new(0, y, 0)
 		end
-		return CFrame.lookAt(at - look * state.distance, at), state.fieldOfView
+		-- In front of the floor, walls and furniture, like Roblox's camera keeps itself: looking up from beside a table
+		-- used to ease the camera under the floor before Roblox's took over and popped it back (2026-12-12)
+		local position = clearOf(at, at - look * state.distance, Config.Camera.NormalClearance)
+		return CFrame.lookAt(position, at), state.fieldOfView
 	end
 
 	-- The balls as this screen draws them, in table space, for the shot camera
@@ -315,20 +374,29 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		local look = state.heading * math.cos(pitch) - Vector3.yAxis * math.sin(pitch)
 		local distance = state.distance
 		local position = middle - look * distance
-		-- Inside the lodge's walls: if it would pass one, come in along the same line of sight until it doesn't
-		local room: TableLayout.Room = roomBounds or TableLayout.room()
-		roomBounds = room
-		local wall = settings.WallMargin
-		for _ = 1, 24 do
-			local inside = position.X > room.minX + wall
-				and position.X < room.maxX - wall
-				and position.Z > room.minZ + wall
-				and position.Z < room.maxZ - wall
-			if inside or distance <= settings.MinDistance * 0.5 then
-				break
+		-- Inside the lodge's walls, while the lodge is the room: if it would pass one, come in along the same line of
+		-- sight until it doesn't. The open rooftop has no walls.
+		if workspace:FindFirstChild("Lodge") then
+			local room: TableLayout.Room = roomBounds or TableLayout.room()
+			roomBounds = room
+			local wall = settings.WallMargin
+			for _ = 1, 24 do
+				local inside = position.X > room.minX + wall
+					and position.X < room.maxX - wall
+					and position.Z > room.minZ + wall
+					and position.Z < room.maxZ - wall
+				if inside or distance <= settings.MinDistance * 0.5 then
+					break
+				end
+				distance *= 0.92
+				position = middle - look * distance
 			end
-			distance *= 0.92
-			position = middle - look * distance
+		end
+		-- In front of anything in the environment between the action and the camera (a planter, the bar's canopy),
+		-- along the same line of sight, never nearer than half the closest framing
+		local clear = clearOf(middle, position, settings.WallMargin)
+		if (clear - middle).Magnitude < (position - middle).Magnitude then
+			position = middle - look * math.max((clear - middle).Magnitude, settings.MinDistance * 0.5)
 		end
 		-- Never down among the rails: at least MinHeight above the felt
 		local lowest = felt.Position.Y + felt.Size.Y / 2 + settings.MinHeight
@@ -596,6 +664,20 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 
 	local function update(dt: number)
 		local camera = workspace.CurrentCamera
+		if owner ~= viewId and not saved then
+			-- Another table's view opened while this one eased out: it has the camera now, so stop here without touching
+			-- the camera, and let the roof come back
+			if easing then
+				easing = nil
+				leaving = nil
+				setOverheadHidden(viewId, false)
+			end
+			if bound then
+				RunService:UnbindFromRenderStep(bindName)
+				bound = false
+			end
+			return
+		end
 		if saved then
 			updateShot(dt)
 			updateFades(dt)
@@ -603,7 +685,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		local ease = easing
 		if ease then
 			ease.t = if glide then math.min(ease.t + dt / ease.seconds, 1) else 1
-			local smooth = ease.t * ease.t * (3 - 2 * ease.t)
+			local smooth = smoother(ease.t)
 			local to, toFov = ease.target()
 			if ease.orbit then
 				-- Into or out of the shot camera: aim at the felt the whole way, from the point the old view looks at to
@@ -641,6 +723,10 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		-- even if something else switched it back
 		if (easing or saved) and camera.CameraType ~= Enum.CameraType.Scriptable then
 			camera.CameraType = Enum.CameraType.Scriptable
+		end
+		-- And the mouse stays free to aim, even with Shift Lock on
+		if easing or saved then
+			freeMouse()
 		end
 		-- While the shot camera shows the table from low down, and until the swing back up is nearly overhead, the next
 		-- turn's cue, aim line and hints wait: they're only readable from above
@@ -709,6 +795,8 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 				fieldOfView = camera.FieldOfView,
 			}
 		end
+		owner = viewId
+		freeMouse()
 		camera.CameraType = Enum.CameraType.Scriptable
 		setOverheadHidden(viewId, true)
 		easeTo(framing)
@@ -729,8 +817,12 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		local camera = workspace.CurrentCamera
 		local function finish()
 			leaving = nil
-			camera.CameraType = state.cameraType
 			setOverheadHidden(viewId, false)
+			-- Only the view holding the camera hands it back to Roblox's, with Shift Lock as it was
+			if owner == viewId then
+				owner = nil
+				camera.CameraType = state.cameraType
+			end
 		end
 		if instant then
 			easing = nil
