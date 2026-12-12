@@ -33,6 +33,11 @@ local BODY_COLOR = Theme.Table.Body
 local DIAMOND_COLOR = Theme.Table.Diamond
 local BLACK = Theme.Table.Black
 local MATTE = Enum.Material.SmoothPlastic
+-- Flat pieces stand this far proud of what they lie on (markings, pocket discs and diamonds), and the floor shadow's
+-- layers this far above the floor, clear of the rooftop court's tiles (0.02 tall), so no two surfaces share a plane and
+-- nothing flickers as the camera moves
+local MARK_RAISE = 0.03
+local SHADOW_INNER, SHADOW_OUTER = 0.09, 0.06
 
 local TableBuilder = {}
 
@@ -322,21 +327,21 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 				-L / 4 - lineHalf,
 				-L / 4 + lineHalf,
 				FELT_TOP,
-				FELT_TOP + 0.004,
+				FELT_TOP + MARK_RAISE,
 				-W / 2,
 				W / 2,
 				proto.Marking
 			)
 		)
-		add(disc("Marking", proto.FootSpotRadius, FELT_TOP, FELT_TOP + 0.004, L / 4, 0, proto.Marking))
+		add(disc("Marking", proto.FootSpotRadius, FELT_TOP, FELT_TOP + MARK_RAISE, L / 4, 0, proto.Marking))
 	end
 
 	-- Diamonds, sunk a hair into the rail: every eighth of the length on the long rails, every quarter of the width on
 	-- the ends
 	local function diamond(x: number, z: number)
 		local raise = if proto then proto.PlankRaise else 0
-		local cframe = CFrame.new(world(x, WOOD_TOP + raise + 0.005, z)) * CFrame.Angles(0, math.rad(45), 0)
-		add(part("Diamond", Vector3.new(0.14, 0.02, 0.14), cframe, DIAMOND_COLOR))
+		local cframe = CFrame.new(world(x, WOOD_TOP + raise + MARK_RAISE / 2, z)) * CFrame.Angles(0, math.rad(45), 0)
+		add(part("Diamond", Vector3.new(0.14, MARK_RAISE, 0.14), cframe, DIAMOND_COLOR))
 	end
 	for _, side in { -1, 1 } do
 		for _, step in { -3, -2, -1, 1, 2, 3 } do
@@ -378,7 +383,7 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 			)
 			plate.CastShadow = false
 			add(plate)
-			add(disc("Pocket", CORNER_MOUTH / 2, FELT_TOP, FELT_TOP + 0.02, sx * L / 2, sz * W / 2, BLACK))
+			add(disc("Pocket", CORNER_MOUTH / 2, FELT_TOP, FELT_TOP + MARK_RAISE, sx * L / 2, sz * W / 2, BLACK))
 		end
 	end
 
@@ -396,7 +401,7 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 				if proto then proto.PocketCup else BLACK
 			)
 		)
-		add(disc("Pocket", SIDE_MOUTH / 2, FELT_TOP, FELT_TOP + 0.02, 0, side * W / 2, BLACK))
+		add(disc("Pocket", SIDE_MOUTH / 2, FELT_TOP, FELT_TOP + MARK_RAISE, 0, side * W / 2, BLACK))
 	end
 
 	-- Body under the rails, set in from the edge, and legs
@@ -444,8 +449,8 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 		-- A soft shadow on the floor under the table: two see-through layers, so its edge fades instead of reading as a rug
 		for _, layer in
 			{
-				{ grow = -proto.ShadowInset, transparency = proto.ShadowInnerTransparency, y = 0.012 },
-				{ grow = proto.ShadowOuterGrow, transparency = proto.ShadowOuterTransparency, y = 0.006 },
+				{ grow = -proto.ShadowInset, transparency = proto.ShadowInnerTransparency, y = SHADOW_INNER },
+				{ grow = proto.ShadowOuterGrow, transparency = proto.ShadowOuterTransparency, y = SHADOW_OUTER },
 			}
 		do
 			local sx, sz = OUT_X + layer.grow, OUT_Z + layer.grow

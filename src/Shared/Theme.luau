@@ -880,7 +880,7 @@ local Theme = {
 			-- ending short of each side pocket so the same darker wood rings the hole like a pocket surround
 			Planks = { Color3.fromRGB(122, 70, 40), Color3.fromRGB(132, 77, 45), Color3.fromRGB(114, 65, 37) },
 			PlankSeam = 0.03, -- the gap between planks
-			PlankRaise = 0.012, -- planks stand this far over the rail, so their tops never share its face
+			PlankRaise = 0.03, -- planks stand this far over the rail, so their tops never share its face
 			SideCollar = 0.14, -- how far past a side pocket's hole the planks stop
 			-- Corner blocks, the rail under the planks and the side-pocket surrounds: a mid-dark wood, well above the
 			-- pocket's black, so only the hole reads black (the art director: #462819 swallowed the holes)
@@ -903,7 +903,7 @@ local Theme = {
 			-- A soft shadow on the floor under the table, in two see-through layers so its edge fades: the inner one
 			-- inset from the table's outline, the outer one reaching past it
 			ShadowColor = Color3.fromRGB(42, 24, 16),
-			ShadowInset = 0.3, -- the inner layer, this far inside the outline...
+			ShadowInset = 0.35, -- the inner layer, this far inside the outline...
 			ShadowInnerTransparency = 0.7,
 			ShadowOuterGrow = 0.3, -- ...the outer, this far outside it
 			ShadowOuterTransparency = 0.85,

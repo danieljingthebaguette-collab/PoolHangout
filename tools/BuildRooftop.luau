@@ -236,7 +236,7 @@ local function planter(parent: Instance, x: number, z: number, w: number, d: num
 	local model = group(parent, "Planter")
 	claim("planter", x, z, w, d)
 	box(model, "Box", x, FLOOR, z, w, 2.2, d, look.Stone, Enum.Material.SmoothPlastic)
-	box(model, "Soil", x, FLOOR + 2.2, z, w - 0.6, 0.05, d - 0.6, look.Soil, Enum.Material.SmoothPlastic, false)
+	box(model, "Soil", x, FLOOR + 2.1, z, w - 0.6, 0.2, d - 0.6, look.Soil, Enum.Material.SmoothPlastic, false)
 	-- Faceted bushes: a darker clump with a smaller, lighter one on top
 	local dark, light = look.Leaf[1], look.Leaf[2]
 	local bushes = math.max(2, math.floor(math.max(w, d) / 3))
@@ -277,7 +277,7 @@ local function sofa(parent: Instance, x: number, z: number, w: number, facing: V
 	claim("sofa", x, z, footW, footD)
 	piece("Base", Vector3.new(0, 0.6, 0), Vector3.new(w, 1.2, 2.8), look.Metal, Enum.Material.SmoothPlastic)
 	piece("Seat", Vector3.new(0, 1.45, -0.1), Vector3.new(w - 0.4, 0.5, 2.4), look.Fabric, Enum.Material.SmoothPlastic)
-	piece("Back", Vector3.new(0, 2.3, 1.15), Vector3.new(w - 0.4, 1.8, 0.5), look.Fabric, Enum.Material.SmoothPlastic)
+	piece("Back", Vector3.new(0, 2.3, 1.1), Vector3.new(w - 0.4, 1.8, 0.5), look.Fabric, Enum.Material.SmoothPlastic)
 	piece("ArmL", Vector3.new(-w / 2 + 0.2, 1.6, 0), Vector3.new(0.4, 0.8, 2.8), look.Metal, Enum.Material.SmoothPlastic)
 	piece("ArmR", Vector3.new(w / 2 - 0.2, 1.6, 0), Vector3.new(0.4, 0.8, 2.8), look.Metal, Enum.Material.SmoothPlastic)
 	for k = -1, 1, 2 do
@@ -304,7 +304,7 @@ local function armchair(parent: Instance, x: number, z: number, facing: Vector3)
 	local frame = CFrame.lookAt(Vector3.new(x, FLOOR, z), Vector3.new(x, FLOOR, z) + facing)
 	block(model, "Base", frame * CFrame.new(0, 0.6, 0), Vector3.new(2.8, 1.2, 2.8), look.Metal, Enum.Material.SmoothPlastic)
 	block(model, "Seat", frame * CFrame.new(0, 1.45, -0.1), Vector3.new(2.4, 0.5, 2.4), look.Fabric, Enum.Material.SmoothPlastic)
-	block(model, "Back", frame * CFrame.new(0, 2.3, 1.15), Vector3.new(2.4, 1.8, 0.5), look.Fabric, Enum.Material.SmoothPlastic)
+	block(model, "Back", frame * CFrame.new(0, 2.3, 1.1), Vector3.new(2.4, 1.8, 0.5), look.Fabric, Enum.Material.SmoothPlastic)
 end
 
 -- A daybed facing out over the rail
@@ -365,7 +365,9 @@ local cx, cz = (deck.minX + deck.maxX) / 2, (deck.minZ + deck.maxZ) / 2
 -- The deck: painted planks in three warm tones over a dark base that shows through as the seams, warm stone where the
 -- tables stand. The base stops 0.1 under the floor and the planks fill that last 0.1, so the walking height is unchanged.
 local PLANK_H, SEAM = 0.1, 0.14
-box(floorModel, "Decking", cx, FLOOR - 2, cz, deckW, 2 - PLANK_H, deckD, look.DeckSeam)
+-- The spawn pad, painted as the rug, stands this far above the planks, and its trim on top of it, so neither shares a
+-- plane with what's under it
+local RUG_TOP, RUG_TRIM = FLOOR + 0.12, 0.08
 local paveW, paveD = room.maxX - room.dividerX, room.maxZ - room.minZ
 local paveX = (room.dividerX + room.maxX) / 2
 -- Planks run east-west. Rows beside the court stop at its edges; the others break once, at a staggered butt joint.
@@ -389,21 +391,39 @@ for row = 0, rows - 1 do
 		plank(joint, deck.maxX, z, row, 1)
 	end
 end
-box(floorModel, "Pavers", paveX, FLOOR, cz, paveW, 0.02, paveD, look.Paver)
--- Grout lines every 6 studs, flush with the court's top
+-- The court where the tables stand: stone tiles 6 studs square over a grout-coloured bed, with brass inlay tiles round
+-- its edge, every top at the same height. Nothing lies on top of anything else, so no two surfaces share a plane and
+-- nothing flickers from across the deck
+local COURT_TOP, INLAY = FLOOR + 0.02, 0.3
+local function slab(name: string, x1: number, x2: number, z1: number, z2: number, bottom: number, top: number, color: Color3)
+	if x2 - x1 > 0.01 and z2 - z1 > 0.01 then
+		box(floorModel, name, (x1 + x2) / 2, bottom, (z1 + z2) / 2, x2 - x1, top - bottom, z2 - z1, color)
+	end
+end
+-- The dark base under the planks, round the court (it shows through as their seams)
+slab("Decking", deck.minX, room.dividerX, deck.minZ, deck.maxZ, FLOOR - 2, FLOOR - PLANK_H, look.DeckSeam)
+slab("Decking", room.maxX, deck.maxX, deck.minZ, deck.maxZ, FLOOR - 2, FLOOR - PLANK_H, look.DeckSeam)
+slab("Decking", room.dividerX, room.maxX, deck.minZ, room.minZ, FLOOR - 2, FLOOR - PLANK_H, look.DeckSeam)
+slab("Decking", room.dividerX, room.maxX, room.maxZ, deck.maxZ, FLOOR - 2, FLOOR - PLANK_H, look.DeckSeam)
+slab("CourtBed", room.dividerX, room.maxX, room.minZ, room.maxZ, FLOOR - 2, FLOOR - PLANK_H, look.PaverJoint)
+local xs, zs = { room.dividerX + INLAY }, { room.minZ + INLAY }
 for x = room.dividerX + 6, room.maxX - 3, 6 do
-	box(floorModel, "Joint", x, FLOOR + 0.02, cz, 0.14, 0.01, paveD, look.PaverJoint, nil, false)
+	table.insert(xs, x)
 end
+table.insert(xs, room.maxX - INLAY)
 for z = room.minZ + 6, room.maxZ - 3, 6 do
-	box(floorModel, "Joint", paveX, FLOOR + 0.02, z, paveW, 0.01, 0.14, look.PaverJoint, nil, false)
+	table.insert(zs, z)
 end
--- A brass inlay framing the table area
-for _, edge in { { paveX, room.minZ, paveW, 0.3 }, { paveX, room.maxZ, paveW, 0.3 } } do
-	box(floorModel, "Inlay", edge[1], FLOOR + 0.02, edge[2], edge[3], 0.02, edge[4], look.Brass, Enum.Material.SmoothPlastic, false)
+table.insert(zs, room.maxZ - INLAY)
+for i = 1, #xs - 1 do
+	for j = 1, #zs - 1 do
+		slab("Paver", xs[i] + SEAM / 2, xs[i + 1] - SEAM / 2, zs[j] + SEAM / 2, zs[j + 1] - SEAM / 2, FLOOR - PLANK_H, COURT_TOP, look.Paver)
+	end
 end
-for _, x in { room.dividerX, room.maxX } do
-	box(floorModel, "Inlay", x, FLOOR + 0.02, cz, 0.3, 0.02, paveD, look.Brass, Enum.Material.SmoothPlastic, false)
-end
+slab("Inlay", room.dividerX, room.maxX, room.minZ, room.minZ + INLAY, FLOOR - PLANK_H, COURT_TOP, look.Brass)
+slab("Inlay", room.dividerX, room.maxX, room.maxZ - INLAY, room.maxZ, FLOOR - PLANK_H, COURT_TOP, look.Brass)
+slab("Inlay", room.dividerX, room.dividerX + INLAY, room.minZ + INLAY, room.maxZ - INLAY, FLOOR - PLANK_H, COURT_TOP, look.Brass)
+slab("Inlay", room.maxX - INLAY, room.maxX, room.minZ + INLAY, room.maxZ - INLAY, FLOOR - PLANK_H, COURT_TOP, look.Brass)
 
 -- The edge: fascia, a warm strip, posts, glass, the handrail and the guard wall
 local inset = 0.6
@@ -499,7 +519,7 @@ local canopyGlow = box(lobbyModel, "CanopyGlow", coreX, FLOOR + 10.9, doorFace +
 canopyGlow.CastShadow = false
 glow(canopyGlow, 1.2, 14, look.Glow)
 for _, side in { -1, 1 } do
-	box(lobbyModel, "CanopyPost", coreX + side * (coreW / 2 + 1.6), FLOOR, doorFace + canopyD - 0.5, 0.4, 11, 0.4, look.Metal, Enum.Material.SmoothPlastic)
+	box(lobbyModel, "CanopyPost", coreX + side * (coreW / 2 + 1.6), FLOOR, doorFace + canopyD - 0.9, 0.4, 11, 0.4, look.Metal, Enum.Material.SmoothPlastic)
 end
 local sign = box(lobbyModel, "Sign", coreX, FLOOR + 11.6, doorFace + canopyD - 0.1, 12, 2.2, 0.2, look.Metal, Enum.Material.SmoothPlastic, false)
 local gui = Instance.new("SurfaceGui")
@@ -531,7 +551,7 @@ for _, strip in {
 	{ spawnX - padW / 2 + trimIn, spawnZ, trimW, padW - trimIn * 2 - trimW },
 	{ spawnX + padW / 2 - trimIn, spawnZ, trimW, padW - trimIn * 2 - trimW },
 } do
-	local trim = box(lobbyModel, "RugTrim", strip[1], FLOOR + 0.02, strip[2], strip[3], 0.02, strip[4], look.RugTrim, nil, false)
+	local trim = box(lobbyModel, "RugTrim", strip[1], RUG_TOP, strip[2], strip[3], RUG_TRIM, strip[4], look.RugTrim, nil, false)
 	trim.CastShadow = false
 end
 
@@ -627,7 +647,7 @@ for g, groupZ in { -10, -1, 8 } do
 	for k = -1, 1 do
 		local z = groupZ + k * 0.85
 		cylinder(barModel, "Can", shelfX, lower, z, 0.7, 1.05, drinks.Cans[1 + (g + k + 1) % #drinks.Cans], nil, false)
-		cylinder(barModel, "CanTop", shelfX, lower + 1.05, z, 0.56, 0.05, drinks.CanTop, nil, false)
+		cylinder(barModel, "CanTop", shelfX, lower + 0.97, z, 0.56, 0.15, drinks.CanTop, nil, false)
 	end
 end
 for k, z in { -12, -8.5, -5, -1.5, 2, 5.5, 9, 12.5 } do
@@ -648,14 +668,14 @@ for k, z in { -12, -8.5, -5, -1.5, 2, 5.5, 9, 12.5 } do
 	else
 		-- A coffee cup: the cup, the coffee showing at its top, and a handle facing the room
 		cylinder(barModel, "Cup", shelfX, upper, z, 0.75, 0.6, drinks.Cup, nil, false)
-		cylinder(barModel, "Coffee", shelfX, upper + 0.6, z, 0.6, 0.03, drinks.Coffee, nil, false)
+		cylinder(barModel, "Coffee", shelfX, upper + 0.5, z, 0.6, 0.16, drinks.Coffee, nil, false)
 		box(barModel, "Handle", shelfX - 0.45, upper + 0.15, z, 0.18, 0.32, 0.14, drinks.Cup, nil, false)
 	end
 end
 -- A small menu card standing on the back counter, facing the tables
 local menuX = backX - 0.5
 box(barModel, "MenuBack", menuX + 0.04, FLOOR + 3.6, 6, 0.08, 1.4, 3.6, look.MenuInk, nil, false)
-local menu = box(barModel, "Menu", menuX, FLOOR + 3.68, 6, 0.06, 1.24, 3.44, look.Menu, nil, false)
+local menu = box(barModel, "Menu", menuX - 0.06, FLOOR + 3.68, 6, 0.06, 1.24, 3.44, look.Menu, nil, false)
 local menuGui = Instance.new("SurfaceGui")
 menuGui.Face = Enum.NormalId.Left
 menuGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -821,7 +841,7 @@ local ok, err = pcall(function()
 	if keep:GetAttribute("SpawnCFrame") == nil then
 		keep:SetAttribute("SpawnCFrame", pad.CFrame)
 	end
-	pad.CFrame = CFrame.lookAt(Vector3.new(spawnX, FLOOR - pad.Size.Y / 2 + 0.02, spawnZ), Vector3.new(spawnX - 1, FLOOR - pad.Size.Y / 2 + 0.02, spawnZ))
+	pad.CFrame = CFrame.lookAt(Vector3.new(spawnX, RUG_TOP - pad.Size.Y / 2, spawnZ), Vector3.new(spawnX - 1, RUG_TOP - pad.Size.Y / 2, spawnZ))
 	-- The pad becomes the rust rug: its paint saved once, its stock decal hidden (kept, not deleted)
 	local paint = padPaint(pad)
 	paintBefore = paint
