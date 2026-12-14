@@ -519,8 +519,10 @@ local Config = {
 			{ t = 3.4, at = { 430, 42, 91 }, look = { 40, 170, 30 }, from = "street" },
 			{ t = 5.8, at = { 150, 130, 88 }, look = { 30, 330, 20 }, from = "street" },
 			{ t = 8, at = { 110, 22, 66 }, look = { -40, 6, 0 }, from = "deck" },
-			-- The reveal: above the bar's end, looking west down the deck to the sunset, the sky behind the title
-			{ t = 10, at = { 150, 75, 0 }, look = { -140, 0, 0 }, from = "deck" },
+			-- The reveal: over the deck's east edge, looking west down the tables to the tree and the sunset, the sky
+			-- behind the title. The tables are about 70, 90 and 130 pixels wide at 1080p, far to near (2026-12-14; from
+			-- 150 studs back and 75 up they were about 45)
+			{ t = 10, at = { 95, 46, 0 }, look = { -70, -4, 0 }, from = "deck" },
 		},
 		Samples = 400, -- points along the flight the clearance test checks
 	},
