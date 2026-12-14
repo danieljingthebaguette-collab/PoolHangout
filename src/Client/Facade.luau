@@ -395,6 +395,27 @@ local function section(
 								else Vector3.new(look.DoorProud / 2, litHeight, litWidth)
 							local lit = kit.part(parent, CFrame.new(litAt), litSize, look.StoreGlow, Enum.Material.Neon)
 							lit.Name = "Ledge"
+							-- A dark counter across its foot and a mullion up its middle, so it reads as a lit room
+							-- behind glass, not a glowing board
+							local inFront = out * side * look.DoorProud / 2
+							local counter = kit.part(
+								parent,
+								CFrame.new(litAt - Vector3.new(0, litHeight / 2 - look.CounterHeight / 2, 0) + inFront),
+								if along.X ~= 0
+									then Vector3.new(litWidth, look.CounterHeight, look.DoorProud / 2)
+									else Vector3.new(look.DoorProud / 2, look.CounterHeight, litWidth),
+								look.StoreDark
+							)
+							counter.Name = "Ledge"
+							local mullion = kit.part(
+								parent,
+								CFrame.new(litAt + inFront),
+								if along.X ~= 0
+									then Vector3.new(look.StoreMullion, litHeight, look.DoorProud / 2)
+									else Vector3.new(look.DoorProud / 2, litHeight, look.StoreMullion),
+								look.StoreDark
+							)
+							mullion.Name = "Ledge"
 						end
 					end
 					-- An awning over most bays, tilted down and out

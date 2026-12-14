@@ -448,14 +448,14 @@ local Config = {
 		SignalArm = 10,
 		GarlandBulbs = 18,
 		GarlandSag = 3,
-		-- Snowbanks along the kerb: long, low drifts, each a sunken cylinder of BankRadius whose top stands BankHeight
-		-- above the road, times 0.6 to 1.4...
-		BankRadius = 2,
-		BankHeight = 1.5,
-		BankMin = 10, -- ...between these lengths...
-		BankMax = 26,
-		BankGapMin = 4, -- ...and these gaps apart, clear of the crossings
-		BankGapMax = 12,
+		-- Snowbanks along the kerb: short, low wedges sloping down to the road, BankHeight tall times 0.6 to 1.4 and
+		-- BankWidth across...
+		BankHeight = 0.9,
+		BankWidth = 2.4,
+		BankMin = 3, -- ...between these lengths...
+		BankMax = 6,
+		BankGapMin = 1, -- ...and these gaps apart, clear of the crossings
+		BankGapMax = 4,
 		SlushWidth = 1.5, -- the grey slush strip along each kerb, in winter
 		TrackWidth = 1.6, -- the worn wheel tracks in each lane, in winter...
 		TrackSpread = 1.6, -- ...each this far either side of the lane's centre

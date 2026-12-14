@@ -283,7 +283,8 @@ function Intro.start()
 	play.holder.Visible = false
 	play.button.TextColor3 = Theme.Kit.Colors.Ink
 	play.button.FontFace = Theme.DisplayFont
-	local hint = Ui.keyTab(look.PlayHint, play.button, 0, 0)
+	-- On the holder, not the button: the button clips its children and tints them with its gradient
+	local hint = Ui.keyTab(look.PlayHint, play.holder, 0, 0)
 	hint.Name = "Hint"
 
 	-- Every size from the screen's height

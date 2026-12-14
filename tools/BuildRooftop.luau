@@ -478,8 +478,8 @@ local function railing(x1: number, z1: number, x2: number, z2: number)
 		edgeModel,
 		"Handrail",
 		CFrame.lookAt(Vector3.new(mid.X, FLOOR + roof.RailHeight + 0.15, mid.Z), Vector3.new(to.X, FLOOR + roof.RailHeight + 0.15, to.Z)),
-		Vector3.new(0.4, 0.3, length + 0.4),
-		look.Brass,
+		Vector3.new(look.HandrailSize.X, look.HandrailSize.Y, length + 0.4),
+		look.Handrail,
 		Enum.Material.SmoothPlastic
 	)
 	local guard = block(

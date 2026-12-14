@@ -293,8 +293,8 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 					)
 				end
 				-- Long, low snowbanks along both kerbs, uneven and broken up, clear of the crossings (inside the near
-				-- ring Client/ChristmasCity banks the kerbs already). Each is a cylinder sunk into the road, so only a
-				-- low rounded drift shows
+				-- ring Client/ChristmasCity banks the kerbs already). Each is a short wedge, tall against the kerb and
+				-- sloping down to the road
 				if not inNear then
 					for _, side in { -1, 1 } do
 						local along = -length / 2 + 10
@@ -304,16 +304,20 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 							local piece = cfg.BankMin + (cfg.BankMax - cfg.BankMin) * roll(seed, 500 + n * 2 + side)
 							piece = math.min(piece, length / 2 - 10 - along)
 							local rise = cfg.BankHeight * (0.6 + 0.8 * roll(seed, 700 + n * 2 + side))
-							local r = cfg.BankRadius
-							local bank = kit.part(
-								holder,
-								at(along + piece / 2, side * (half - cfg.SlushWidth * 0.6), rise - r),
-								Vector3.new(piece, 2 * r, 2 * r),
-								look.Snow,
-								Enum.Material.Snow
-							)
-							bank.Shape = Enum.PartType.Cylinder
+							local bank = Instance.new("WedgePart")
 							bank.Name = "Ledge"
+							bank.Anchored = true
+							bank.CanCollide = false
+							bank.CanQuery = false
+							bank.CanTouch = false
+							bank.CastShadow = false
+							bank.Material = Enum.Material.Snow
+							bank.Color = look.Snow
+							bank.Size = Vector3.new(piece, rise, cfg.BankWidth)
+							-- A wedge's tall end is its +Z face, which the street's frame points across at +side
+							bank.CFrame = at(along + piece / 2, side * (half - cfg.BankWidth / 2), rise / 2)
+								* (if side < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity)
+							bank.Parent = holder
 							along += piece + cfg.BankGapMin + (cfg.BankGapMax - cfg.BankGapMin) * roll(seed, 600 + n)
 						end
 					end

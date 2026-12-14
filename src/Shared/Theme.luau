@@ -808,6 +808,8 @@ local Theme = {
 		City = {
 			Street = Color3.fromRGB(52, 52, 60), -- wet asphalt, lighter than black so the street reads at kerb height
 			Ground = Color3.fromRGB(188, 194, 210),
+			-- Packed snow on the pavements, warm so the twilight's lavender doesn't turn them lilac
+			Sidewalk = Color3.fromRGB(207, 195, 184),
 			Park = Color3.fromRGB(214, 220, 234),
 		},
 		-- Evergreens: deep greens with a cooler, lighter tip; brown trunks
@@ -899,7 +901,7 @@ local Theme = {
 		LightRed = Color3.fromRGB(230, 70, 60),
 		-- The bulbs scalloped along the railing, this far apart: at 0.85 they were the biggest, brightest marks in the
 		-- deck's view of the city (the art director, 2026-12-14)
-		RailBulbSpacing = 1.7,
+		RailBulbSpacing = 2.8,
 		Star = Color3.fromRGB(255, 214, 128),
 		Garland = Color3.fromRGB(38, 74, 52),
 		-- Deep red, cream and amber (the art director: amber, not the UI's gold)
@@ -1010,6 +1012,9 @@ local Theme = {
 		Stone = Color3.fromRGB(231, 221, 209), -- #E7DDD1: planters, plinths, bar tops
 		Metal = Color3.fromRGB(38, 40, 44), -- frames, posts, the elevator core
 		Brass = Color3.fromRGB(196, 150, 82),
+		-- The railing's handrail: a muted brass, so it never reads as yellow plastic across the view of the city
+		Handrail = Color3.fromRGB(184, 137, 74),
+		HandrailSize = Vector2.new(0.28, 0.21), -- across and tall
 		Glass = Color3.fromRGB(196, 222, 226),
 		GlassTransparency = 0.88, -- the railing's panes: barely there, never a mirror
 		DoorGlass = Color3.fromRGB(58, 70, 78), -- the elevator doors' panes, matte
@@ -1087,8 +1092,13 @@ local Theme = {
 		-- The storefront storey: dark shop glass deep behind stone piers, a door in each bay and warm lit interiors in
 		-- most, a rust sign band, canvas awnings
 		StoreGlass = Color3.fromRGB(42, 46, 56),
-		StoreGlow = Color3.fromRGB(118, 90, 64), -- Neon: muted, since Neon glows past its color and pushes warm ones to orange
-		StoreLitShare = 0.7,
+		-- Neon, kept dim and pale: it glows well past its color and saturates it, so (118, 90, 64) and (88, 70, 46)
+		-- read as orange boards from the street
+		StoreGlow = Color3.fromRGB(70, 62, 48),
+		StoreLitShare = 0.65,
+		StoreDark = Color3.fromRGB(21, 19, 15), -- a lit shop's counter and mullion
+		CounterHeight = 2.2,
+		StoreMullion = 0.5,
 		StoreLitHeight = 0.6, -- of the shop window's height
 		Door = Color3.fromRGB(24, 24, 28),
 		DoorWidth = 3.2,
@@ -1161,9 +1171,7 @@ local Theme = {
 		FairyLight = Color3.fromRGB(240, 196, 130),
 		GarlandColors = {
 			Color3.fromRGB(255, 196, 106),
-			Color3.fromRGB(200, 54, 58),
-			Color3.fromRGB(63, 138, 76),
-			Color3.fromRGB(255, 196, 106),
+			Color3.fromRGB(184, 50, 42),
 		},
 		Snow = Color3.fromRGB(236, 232, 228),
 		WheelTrack = Color3.fromRGB(69, 69, 78), -- worn, wetter tracks in each lane, in winter
