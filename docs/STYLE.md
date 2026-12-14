@@ -82,6 +82,19 @@ A luxurious rooftop pool lounge at golden hour, on top of a skyscraper over a bi
 - **The bar** serves sodas, milkshakes and coffee, and looks it: cans, shakes with straws, cups, and a "Sodas · Shakes · Coffee" menu card. Nothing bottle-shaped.
 - **Not yet:** the sky overhead is Roblox's default and stays fairly blue; a custom painted sunset skybox (peach to rose to dusty violet) would fix it but needs an upload, which is Daniel's call.
 
+### The Christmas season (2026-12-13, waiting on Daniel's OK)
+
+The same rooftop at a winter sunset (`Theme.Winter`, `Theme.Christmas`; `Client/Season` applies them and puts the standard light back when it's switched off).
+
+- **Light:** the sun a touch higher than Standard (`ClockTime` 17.72) so it still sits over the skyline as a warm glow; a peach haze round it fading to lavender and blue away from it (Density 0.27, Haze 2.1, a wide Glare 0.85), gold light, a cool violet shade, a faint warm sun-ray fan (0.03), soft bloom and a warm grade. No moon (`MoonAngularSize` 0 in both seasons).
+- **Snow:** warm cream in the light (`#FAF6EC`), cool blue-grey in the shade; resting on tops with soft edges and drifts, never as plain white blocks on thin ledges (sub-pixel ledge snow is what flickered). Falling snow in three layers, cream and a little self-lit, small at every distance (0.08–0.17 studs near, 0.16–0.3 mid); none in the top-down view.
+- **The tree:** a full fir of drooping branch tiers in two greens (`#2F6B3A`, `#3F8A4C`) round a darker core, thin snow strips on about half the branches, about 22 small ornaments in deep red, cream and amber (`#FFC46A`), a spiral of warm lights, a painted (not neon) five-point star, presents on a red skirt and a soft warm light at its foot.
+- **The city:** snowy roofs, lit street trees, a few roofs with strings of warm bulbs (never solid neon outlines, which read as selection boxes), a few more lit windows.
+
+### The opening (2026-12-13, waiting on Daniel's OK)
+
+`Theme.Intro`. A near-black loading screen with the POOL! word in Luckiest Guy and a thin cream bar; the flight; then the title over the rooftop, seen from above the bar looking west down the deck to the sunset so the title sits on the sky: POOL! in Luckiest Guy, cream with an ink stroke and a soft ink shadow, the letters sweeping in from the left one after another with a small overshoot and the "!" dropping in tilted and settling; "A ROOFTOP CHRISTMAS" under it in ink on a cream kit card, during the Christmas season only; and the one mint main button, PLAY, with an "Enter" key tab. Skip is a dark kit button top right. With Reduced motion the letters fade in instead.
+
 ## Balls
 
 Flat, matte and numbered, built in step 2a. Each ball is one sphere with its paint in one texture, like a real pool ball: its color, the band on stripes, its numbers and the cue ball's dots. The textures are made in code by `tools/BallTextures.py` from `Theme.BallColors`, `Theme.Colors` and `Theme.BallMarks` (sizes in ball radii, so the look scales with `Config.Table.BallRadius`), then uploaded; `docs/MODELS.md` says how. The sphere is SmoothPlastic.
