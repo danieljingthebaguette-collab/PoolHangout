@@ -73,6 +73,12 @@ local function winterLight()
 		{ SunAngularSize = winter.SunAngularSize, StarCount = winter.StarCount }
 	)
 	remember(workspace, { GlobalWind = winter.Wind })
+	-- The winter-sunset skybox and the thinner haze it allows, once its images are uploaded
+	local skybox = winter.Skybox
+	if skybox then
+		remember(Lighting:FindFirstChildOfClass("Sky"), skybox)
+		remember(Lighting:FindFirstChildOfClass("Atmosphere"), winter.SkyAtmosphere)
+	end
 end
 
 local function restoreLight()

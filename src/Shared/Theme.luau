@@ -787,6 +787,14 @@ local Theme = {
 		SunRays = { Intensity = 0.03, Spread = 0.55 }, -- a faint warm fan round the sun, nothing like a flare
 		Grade = { Brightness = 0.02, Contrast = 0.08, Saturation = 0.1, TintColor = Color3.fromRGB(255, 238, 222) },
 		Clouds = { Cover = 0.58, Density = 0.42, Color = Color3.fromRGB(255, 214, 206) },
+		-- The winter-sunset skybox (tools/SkyBox.js; previews in PoolHangout-Validation/overhaul-20261213/sky): its six
+		-- uploaded image ids, keyed by the Sky's properties (SkyboxBk = "rbxassetid://...", and Dn, Ft, Lf, Rt, Up).
+		-- Empty until Daniel approves the upload; Roblox's default sky, blue overhead, shows until then
+		Skybox = nil :: { [string]: string }?,
+		-- With the skybox in, the haze can thin so the city shows from the deck (measured 2026-12-14: 0.27 and 2.1
+		-- turn the city into a mauve wash from the deck; 0.22 and 1.2 keep the backlit towers dark against the sky
+		-- and show their windows). Without it, the thick haze hides the default sky's blue
+		SkyAtmosphere = { Density = 0.22, Haze = 1.2 },
 		Wind = Vector3.new(3, 0, 1.5),
 		SunAngularSize = 5,
 		StarCount = 0,
