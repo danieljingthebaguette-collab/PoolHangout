@@ -921,29 +921,69 @@ local Theme = {
 	-- The opening (Client/Intro): the loading screen, the POOL! title and the menu over the live rooftop. Pixels at
 	-- 1080p, scaled to the screen like the menus (Theme.Menu.DesignHeight)
 	Intro = {
+		DisplayOrder = 50, -- over every other screen
 		Loading = Color3.fromRGB(14, 13, 16), -- the loading screen, near black
+		LoadingWordSize = 120, -- the POOL! word over the bar
 		LoadingBar = { Width = 260, Height = 4 },
-		FadeSeconds = 0.8, -- the loading screen fading into the city
+		LoadingTrack = Color3.fromRGB(52, 48, 44), -- the bar's empty part
+		LoadingText = "Building the city",
+		SkippedText = "Building the city, then straight to the menu", -- after Skip while it loads
+		LoadingTextSize = 24,
+		LoadingTextColor = Color3.fromRGB(170, 160, 146),
+		FadeSeconds = 0.8, -- the loading screen fading into the city...
+		LoadingFadeShare = 0.6, -- ...its word, bar and line going in this share of that
+		-- Where the loading screen's pieces sit: the word's centre and the bar's top as shares of the screen's height,
+		-- the word's box in its text size, the line under the bar; and each title letter's box height in its text size
+		Layout = {
+			LoadingWordTop = 0.45,
+			WordBox = Vector2.new(4, 1.2),
+			LoadingBarTop = 0.56,
+			StatusGap = 14,
+			StatusWidth = 560,
+			LineHeight = 1.4,
+			LetterHeight = 1.15,
+		},
+		Margin = 28, -- Skip's distance from the screen's right edge
+		SkipTop = 200, -- ...and from its top, under Roblox's top bar and its player popup
+		SkipSize = Vector2.new(150, 48),
+		SkipTextSize = 24,
+		SkipText = "Skip",
 		TitleSize = 230, -- the letters' height
 		TitleTop = 0.2, -- the title's centre, as a share of the screen's height
 		TitleColor = Color3.fromRGB(254, 250, 234),
 		TitleStroke = 5,
+		TitleStrokeColor = Color3.fromRGB(21, 19, 15), -- ink, like the kit
 		TitleShadow = { Offset = 9, Transparency = 0.45 },
+		TitleShadowColor = Color3.fromRGB(21, 19, 15),
+		LetterWidths = { 0.62, 0.66, 0.66, 0.56, 0.3 }, -- each letter's box, as a share of its height: P O O L !
 		LetterGap = -6, -- letters overlap a touch, so the word holds together
 		LetterSeconds = 0.55, -- each letter's sweep in...
+		LetterFadeShare = 0.5, -- ...fading in over this share of it...
 		LetterStagger = 0.09, -- ...this long after the one before
 		LetterTravel = 140, -- ...from this far left
-		BangDrop = 90, -- the "!" drops in from above and settles with a small tilt
+		BangDrop = 90, -- the "!" drops in from above...
+		BangTilt = 14, -- ...tilted this many degrees, and settles upright
 		BangSeconds = 0.5,
-		ShineSeconds = 0.9, -- the highlight passing across once the title is set
+		TitleSettleSeconds = 0.9, -- from the first letter moving to the whole title set
+		-- Under the title, only while it's Christmas: ink on a cream kit card (text over the world sits on a card)
 		Subtitle = "A ROOFTOP CHRISTMAS",
-		SubtitleSize = 30,
-		SubtitleColor = Color3.fromRGB(232, 196, 120),
+		SubtitleSize = 27,
+		SubtitleCard = Vector2.new(360, 50),
+		SubtitleGap = 12, -- under the letters' boxes
+		PlayText = "PLAY",
+		PlaySize = Vector2.new(300, 78),
+		PlayTextSize = 46,
 		PlayBottom = 140, -- from the screen's foot to the Play button's foot
-		PlayHint = "Enter",
-		SkipText = "Skip",
+		PlayRise = 40, -- Play rises into place from this far below...
+		PlayDrop = 160, -- ...and drops this far as it goes after a press
+		PlayHint = "Enter", -- on a key tab over the button
+		HintSize = Vector2.new(84, 32),
+		HintTextSize = 22,
 		ButtonSeconds = 0.35,
 		OutSeconds = 0.45, -- the menu sliding away after Play
+		ReducedDrift = 14, -- reduced motion: studs the camera drifts in toward the rooftop
+		-- Play's hand-back ends this far behind and above the character, looking at this height over its feet
+		HandBack = { Distance = 12, Height = 5, LookHeight = 1.5 },
 	},
 
 	Rooftop = {

@@ -433,26 +433,33 @@ local Config = {
 		PlazaTreeHeight = 70,
 	},
 
-	-- The opening (Client/Intro): a cinematic flight through the city to the rooftop, the POOL! title and a Play
-	-- button, before the player enters the game. Once per join, never on a respawn or a rematch. Until Play the
-	-- server keeps the player's character parked out of sight (Server/Arrival) and refuses table joins
+	-- The opening (Client/Intro): a loading screen while the city builds, a cinematic flight down a city street, up
+	-- beside the tower and over the rooftop, the POOL! title and a Play button. Once per join (a LocalScript in
+	-- StarterPlayerScripts), never on a respawn or a rematch. Until Play this screen holds the character still,
+	-- keeps the table prompts off and swallows the game's keys; the character waits at the spawn
 	Intro = {
 		Enabled = true,
-		-- Seconds: the flight (Shared/IntroPath's keys add up to this), then the title, then Play
-		FlightSeconds = 10,
-		TitleSeconds = 1.6,
 		PlayDelay = 0.35, -- after the title settles
-		ReducedSeconds = 4, -- the reduced-motion opening: a slow skyline drift then a fade to the menu
-		-- The city has this long to finish loading before the flight starts anyway, and the deck this long to stream in
+		ReducedSeconds = 4, -- reduced motion: a slow drift toward the rooftop, then the menu
+		-- The flight starts once the city is built, or after this long anyway
 		LoadTimeout = 25,
-		-- Play: the server answers within this, or the screen asks again (a lost message never traps anyone)
-		EnterRetrySeconds = 4,
-		EnterRateSeconds = 0.5, -- the server takes at most one Enter a player this often
 		HandBackSeconds = 1.1, -- the camera's ease from the menu view down to behind the character
-		-- Where a character waits until Play: anchored and hidden, under the deck inside the tower
-		ParkDepth = 30,
-		-- The flight keeps at least this far from every building and the tower (checked in Lune against the layout)
+		CharacterWait = 5, -- Play waits this long for a character to ease down to, then hands back without the ease
+		-- If the menu hasn't come this long after joining (a stall nobody foresaw), the game is handed back anyway
+		Deadline = 60,
+		-- The flight keeps at least this far from every building and the tower (tests/intropath.spec.luau)
 		Clearance = 12,
+		-- The flight's keys (Shared/IntroPath): seconds, where the camera is and what it looks at, in world studs, with
+		-- each y counted up from the street or from the deck's top. A smooth curve passes through them
+		Keys = {
+			{ t = 0, at = { 950, 30, 91 }, look = { 650, 55, 91 }, from = "street" },
+			{ t = 3.4, at = { 430, 42, 91 }, look = { 40, 170, 30 }, from = "street" },
+			{ t = 5.8, at = { 150, 130, 88 }, look = { 30, 330, 20 }, from = "street" },
+			{ t = 8, at = { 110, 22, 66 }, look = { -40, 6, 0 }, from = "deck" },
+			-- The reveal: above the bar's end, looking west down the deck to the sunset, the sky behind the title
+			{ t = 10, at = { 150, 75, 0 }, look = { -140, 0, 0 }, from = "deck" },
+		},
+		Samples = 400, -- points along the flight the clearance test checks
 	},
 
 	Timers = {

@@ -154,19 +154,16 @@ local function decorationLayer(): City.Layer
 			-- Street trees: simple three-tier evergreens, some lit
 			for _, t in ChristmasLayout.streetTrees() do
 				table.insert(jobs, function()
-					WinterKit.tree(
-						into,
-						{
-							x = t.x,
-							z = t.z,
-							bottom = t.bottom,
-							height = t.height,
-							seed = t.seed,
-							lit = t.lit,
-							decorated = false,
-							tiers = 3,
-						}
-					)
+					WinterKit.tree(into, {
+						x = t.x,
+						z = t.z,
+						bottom = t.bottom,
+						height = t.height,
+						seed = t.seed,
+						lit = t.lit,
+						decorated = false,
+						tiers = 3,
+					})
 				end)
 			end
 			-- The plaza: the big tree with presents round it, and the spruces
@@ -209,19 +206,16 @@ local function decorationLayer(): City.Layer
 			-- Rooftop Christmas trees on the nearest low roofs
 			for _, t in ChristmasLayout.rooftopTrees(buildings) do
 				table.insert(jobs, function()
-					WinterKit.tree(
-						into,
-						{
-							x = t.x,
-							z = t.z,
-							bottom = t.bottom,
-							height = t.height,
-							seed = t.seed,
-							lit = true,
-							decorated = true,
-							tiers = 5,
-						}
-					)
+					WinterKit.tree(into, {
+						x = t.x,
+						z = t.z,
+						bottom = t.bottom,
+						height = t.height,
+						seed = t.seed,
+						lit = true,
+						decorated = true,
+						tiers = 5,
+					})
 				end)
 			end
 			-- Lights round some roofs, hung just outside the cap's sides, and down some near buildings' corners
@@ -245,27 +239,27 @@ local function decorationLayer(): City.Layer
 						if b.tier == "near" then 0.3 else 0.6,
 						City.feature(b.x, b.z, street, street + b.height, b.width / 2, b.depth / 2)
 					)
+					-- A string of bulbs, not a solid line (a solid neon line read as a selection box):
+					-- each bulb and each gap at least the readable width, so none blinks from the deck
+					local bulb = thick * season.RoofBulbLength
+					local pitch = bulb * 2
+					local function run(from: Vector3, along: Vector3, length: number)
+						local n = math.max(1, math.floor(length / pitch))
+						local step = length / n
+						for k = 0, n - 1 do
+							WinterKit.part(
+								into,
+								CFrame.new(from + along * (step * (k + 0.5))),
+								along * bulb + (Vector3.one - along) * thick,
+								color,
+								Enum.Material.Neon
+							)
+						end
+					end
 					if roofLights then
 						local w, d = ChristmasLayout.top(b)
 						local top = street + b.height + 1.2
 						local capW, capD = w + 0.8, d + 0.8
-						-- A string of bulbs, not a solid line (a solid neon line round a roof read as a selection box):
-						-- each bulb and each gap at least the readable width, so none blinks from the deck
-						local bulb = thick * season.RoofBulbLength
-						local pitch = bulb * 2
-						local function run(from: Vector3, along: Vector3, length: number)
-							local n = math.max(1, math.floor(length / pitch))
-							local step = length / n
-							for k = 0, n - 1 do
-								WinterKit.part(
-									into,
-									CFrame.new(from + along * (step * (k + 0.5))),
-									along * bulb + (Vector3.one - along) * thick,
-									color,
-									Enum.Material.Neon
-								)
-							end
-						end
 						for _, sign in { -1, 1 } do
 							run(
 								Vector3.new(b.x - capW / 2, top - 0.3, b.z + sign * (capD / 2 + thick / 2)),
@@ -284,16 +278,10 @@ local function decorationLayer(): City.Layer
 						local w, d = b.width, b.depth
 						for _, sx in { -1, 1 } do
 							for _, sz in { -1, 1 } do
-								WinterKit.part(
-									into,
-									CFrame.new(
-										b.x + sx * (w / 2 + 0.45),
-										street + 20 + (h - 22) / 2,
-										b.z + sz * (d / 2 + 0.45)
-									),
-									Vector3.new(thick, h - 22, thick),
-									color,
-									Enum.Material.Neon
+								run(
+									Vector3.new(b.x + sx * (w / 2 + 0.45), street + 20, b.z + sz * (d / 2 + 0.45)),
+									Vector3.yAxis,
+									h - 22
 								)
 							end
 						end

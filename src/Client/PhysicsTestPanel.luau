@@ -14,6 +14,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
+local Intro = require(script.Parent.Intro)
 local Settings = require(script.Parent.Settings)
 local Slider = require(script.Parent.Slider)
 local TopDownView = require(script.Parent.TopDownView)
@@ -183,7 +184,8 @@ function PhysicsTestPanel.start()
 	end
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-		if gameProcessed then
+		-- Not during the opening (Client/Intro), which owns the keys until Play
+		if gameProcessed or Intro.active() then
 			return
 		elseif input.KeyCode == Enum.KeyCode.R then
 			Remotes.TestRack:FireServer()
