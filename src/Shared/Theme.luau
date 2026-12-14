@@ -761,38 +761,41 @@ local Theme = {
 	-- Cool blue and lavender in the shade, the low sun still gold on what it reaches, so the snow reads cold and the
 	-- deck's lights warm. Same fields as Sunset; applied on each screen and put back when the season ends. Bloom stays
 	-- low and the snow under 1.0 brightness, so nothing white blooms and the cue ball never glows
+	-- Round 2 (2026-12-13, after the art director: "lavender-grey, not a sunset"): the sun a little higher, so it
+	-- still sits above the skyline as a warm glow; a peach haze round it turning lavender and blue away from it; the
+	-- shade a cool violet, the light gold, and the grade warm, so the scene reads as a winter sunset, not a dusk
 	Winter = {
-		ClockTime = 17.85,
+		ClockTime = 17.72,
 		GeographicLatitude = 41,
-		Brightness = 1.7,
-		Ambient = Color3.fromRGB(80, 84, 114), -- blue-violet shade
-		OutdoorAmbient = Color3.fromRGB(116, 120, 150),
-		ColorShift_Top = Color3.fromRGB(255, 178, 122),
+		Brightness = 2.5,
+		Ambient = Color3.fromRGB(92, 86, 118), -- violet shade
+		OutdoorAmbient = Color3.fromRGB(138, 120, 140),
+		ColorShift_Top = Color3.fromRGB(255, 186, 128), -- gold on everything the sun reaches
 		EnvironmentDiffuseScale = 0.6,
 		EnvironmentSpecularScale = 0,
-		ExposureCompensation = 0,
+		ExposureCompensation = 0.1,
 		ShadowSoftness = 0.3,
 		Atmosphere = {
-			Density = 0.29,
-			Offset = 0.42,
-			Color = Color3.fromRGB(222, 184, 196), -- pink-lavender haze...
-			Decay = Color3.fromRGB(92, 100, 150), -- ...going blue with distance
-			Glare = 0.35,
-			Haze = 1.6,
+			Density = 0.27,
+			Offset = 0.3,
+			Color = Color3.fromRGB(255, 192, 158), -- peach haze, gold toward the sun...
+			Decay = Color3.fromRGB(118, 108, 168), -- ...lavender and blue away from it
+			Glare = 0.85, -- a wide warm glow round the low sun, so it reads as a sunset, not a disc
+			Haze = 2.1,
 		},
-		Bloom = { Intensity = 0.22, Size = 18, Threshold = 1.8 },
-		SunRays = { Intensity = 0, Spread = 0.2 },
-		Grade = { Brightness = 0, Contrast = 0.06, Saturation = 0.02, TintColor = Color3.fromRGB(238, 240, 255) },
-		Clouds = { Cover = 0.68, Density = 0.55, Color = Color3.fromRGB(212, 186, 206) },
+		Bloom = { Intensity = 0.28, Size = 22, Threshold = 1.7 },
+		SunRays = { Intensity = 0.03, Spread = 0.55 }, -- a faint warm fan round the sun, nothing like a flare
+		Grade = { Brightness = 0.02, Contrast = 0.08, Saturation = 0.1, TintColor = Color3.fromRGB(255, 238, 222) },
+		Clouds = { Cover = 0.58, Density = 0.42, Color = Color3.fromRGB(255, 214, 206) },
 		Wind = Vector3.new(3, 0, 1.5),
 		SunAngularSize = 5,
 		StarCount = 0,
 		MoonAngularSize = 0,
 		-- Snow: a cool white, a step darker under the top layer and on the drifts' sides, and duller far out so the
 		-- distant city never washes out in the haze
-		Snow = Color3.fromRGB(238, 242, 250),
-		SnowShade = Color3.fromRGB(212, 220, 238),
-		SnowFar = Color3.fromRGB(200, 206, 222),
+		Snow = Color3.fromRGB(250, 246, 236), -- a warm cream in the light...
+		SnowShade = Color3.fromRGB(214, 220, 238), -- ...a cool blue in the shade
+		SnowFar = Color3.fromRGB(206, 206, 222),
 		-- The city's colors that change for winter (Client/City's palette): wet dark streets and snowy open ground
 		City = {
 			Street = Color3.fromRGB(40, 42, 50),
@@ -802,24 +805,50 @@ local Theme = {
 		-- Evergreens: deep greens with a cooler, lighter tip; brown trunks
 		Needles = { Color3.fromRGB(34, 68, 50), Color3.fromRGB(42, 80, 58), Color3.fromRGB(30, 58, 46) },
 		Trunk = Color3.fromRGB(74, 52, 40),
+		-- The deck's Christmas tree (WinterKit.fir): tiers of drooping branches in two greens, a darker core, snow on
+		-- the branches' tops, ornaments near the tips and a spiral of warm lights. Sizes in studs, angles in degrees
+		Fir = {
+			Greens = { Color3.fromRGB(47, 107, 58), Color3.fromRGB(63, 138, 76), Color3.fromRGB(40, 94, 51) }, -- #2F6B3A #3F8A4C
+			Core = Color3.fromRGB(26, 62, 36),
+			Trunk = Color3.fromRGB(78, 54, 40),
+			Tiers = 10,
+			BranchesLow = 13, -- branches round the lowest tier...
+			BranchesHigh = 6, -- ...and the highest
+			DroopLow = 24, -- the lowest branches slope this far below level...
+			DroopHigh = 40, -- ...the top ones more steeply
+			SnowShare = 0.45, -- branches with snow on top
+			SnowThick = 0.12,
+			SnowWidth = 0.34, -- a snow strip's share of its branch's width...
+			SnowLength = 0.42, -- ...and of its slope, toward the tip
+			Ornaments = 22,
+			OrnamentSize = { 0.55, 0.75 },
+			Bulbs = 72,
+			BulbSize = 0.34,
+			Turns = 5, -- the light spiral's turns from bottom to top
+			StarSize = 3.2,
+			BaseLight = { Brightness = 1, Range = 16 }, -- a warm glow at the foot, over the presents
+		},
 		-- Falling snow (Client/Snowfall): three layers round the camera, each a ParticleEmitter on an invisible part
 		-- that follows it. Near flakes fill a box round you; mid and far ones start on the faces of bigger boxes, so
 		-- they're always some way off and give the depth. Sizes and boxes in studs, rates per second, lifetimes in
 		-- seconds. In the table's view the near layer stops, so nothing falls between you and the felt
 		Snowfall = {
+			-- Round 2 (2026-12-13): cream, a little self-lit, and small at every distance; the old mid flakes (up to
+			-- 1.4 studs) read as grey blobs bigger than a ball when they drifted near the camera
 			Texture = "rbxasset://textures/particles/smoke_main.dds", -- Roblox's own soft puff: a round, soft flake
-			Color = Color3.fromRGB(236, 240, 252),
-			LightInfluence = 0.55,
-			Brightness = 1.15,
+			Color = Color3.fromRGB(255, 251, 242),
+			LightInfluence = 0.45,
+			LightEmission = 0.4,
+			Brightness = 1.1,
 			Wind = Vector3.new(1.3, 0, 0.6), -- drift, as acceleration
 			Drag = 0.35,
 			Near = {
 				Box = Vector3.new(70, 46, 70),
 				Lift = 8,
 				Surface = false,
-				Rate = 170,
+				Rate = 210,
 				Life = { 6, 9 },
-				Size = { 0.1, 0.26 },
+				Size = { 0.08, 0.17 },
 				Speed = { 2.4, 4 },
 				Spread = 25,
 			},
@@ -827,9 +856,9 @@ local Theme = {
 				Box = Vector3.new(190, 170, 190),
 				Lift = 20,
 				Surface = true,
-				Rate = 280,
+				Rate = 320,
 				Life = { 9, 12 },
-				Size = { 0.7, 1.4 },
+				Size = { 0.16, 0.3 },
 				Speed = { 3, 5 },
 				Spread = 20,
 			},
@@ -837,9 +866,9 @@ local Theme = {
 				Box = Vector3.new(760, 620, 760),
 				Lift = 0,
 				Surface = true,
-				Rate = 320,
+				Rate = 360,
 				Life = { 12, 16 },
-				Size = { 3, 6 },
+				Size = { 0.8, 1.6 },
 				Speed = { 4, 7 },
 				Spread = 15,
 			},
@@ -862,7 +891,13 @@ local Theme = {
 		LightRed = Color3.fromRGB(230, 70, 60),
 		Star = Color3.fromRGB(255, 214, 128),
 		Garland = Color3.fromRGB(38, 74, 52),
-		Ornaments = { Color3.fromRGB(146, 26, 36), Color3.fromRGB(212, 168, 76), Color3.fromRGB(238, 228, 206) },
+		-- Deep red, cream and amber (the art director: amber, not the UI's gold)
+		Ornaments = {
+			Color3.fromRGB(160, 28, 40),
+			Color3.fromRGB(242, 232, 210),
+			Color3.fromRGB(160, 28, 40),
+			Color3.fromRGB(255, 196, 106),
+		},
 		Presents = {
 			{ box = Color3.fromRGB(146, 26, 36), ribbon = Color3.fromRGB(212, 168, 76) },
 			{ box = Color3.fromRGB(212, 168, 76), ribbon = Color3.fromRGB(146, 26, 36) },

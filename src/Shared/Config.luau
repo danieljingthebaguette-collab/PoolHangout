@@ -416,8 +416,9 @@ local Config = {
 		TreeRadius = 420, -- studs from the tower: street trees only this far out (past it they're too small to see)
 		LitTreeChance = 0.35, -- a street tree with warm lights in it
 		-- The neighbours' festive touches: roof lines of lights, lit corners and rooftop Christmas trees
-		RoofLightChance = 0.22, -- a near or mid building with a line of lights round its roof
-		CornerLightChance = 0.08, -- a near building with strings of lights down its corners
+		RoofLightChance = 0.1, -- a near or mid building with a string of lights round its roof
+		RoofBulbLength = 2, -- each bulb on it, in its thickness (gaps the same length)
+		CornerLightChance = 0.05, -- a near building with strings of lights down its corners
 		RooftopTrees = 7, -- near buildings with a Christmas tree on the roof, the closest low roofs first
 		LitWindowChance = 0.07, -- the share of window cells lit while it's Christmas (Config.City.LitWindowChance otherwise)
 		Vents = 10, -- near roofs with steam rising from a vent
@@ -426,7 +427,8 @@ local Config = {
 		TreeX = -79.5,
 		TreeZ = 0,
 		TreeHeight = 26,
-		TreeRadiusBase = 5,
+		TreeRadiusBase = 5, -- the skirt, presents and collider
+		TreeReach = 6.5, -- the lowest branches' reach
 		-- The plaza's tree at the tower's foot, under the west railing
 		PlazaTreeHeight = 70,
 	},

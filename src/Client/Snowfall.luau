@@ -4,7 +4,7 @@
 -- camera; the flakes it lets go stay where they are in the world, so they drift past as you move. Near flakes fill a
 -- box round you; mid and far ones start on the faces of bigger boxes, so they're always some way off (Theme.Winter.
 -- Snowfall). A gust now and then lifts snow off the deck's west railing. Fewer flakes at lower graphics levels.
--- While a table's view is on (`setTableView`), the near layer stops, so nothing falls between you and the felt.
+-- While a table's view is on (`setTableView`), all snowfall stops and clears, so nothing speckles the felt.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -47,9 +47,13 @@ end
 
 local function applyRates()
 	local scale = qualityScale()
-	for name, layer in layers do
-		local on = not (tableView and name == "Near")
-		layer.emitter.Rate = if on then layer.rate * scale else 0
+	for _, layer in layers do
+		-- Over the table no snow falls at all, and what was falling goes: a flake seen from above is the size of a
+		-- ball and reads as dust on the felt (the art director, 2026-12-13)
+		layer.emitter.Rate = if tableView then 0 else layer.rate * scale
+		if tableView then
+			layer.emitter:Clear()
+		end
 	end
 end
 
@@ -69,6 +73,7 @@ local function makeLayer(parent: Instance, name: string, spec: any): Layer
 	emitter.Texture = look.Texture
 	emitter.Color = ColorSequence.new(look.Color)
 	emitter.LightInfluence = look.LightInfluence
+	emitter.LightEmission = look.LightEmission
 	emitter.Brightness = look.Brightness
 	emitter.Shape = Enum.ParticleEmitterShape.Box
 	emitter.ShapeStyle = if spec.Surface
@@ -184,7 +189,7 @@ function Snowfall.start()
 	end
 end
 
--- While a table's view is on, the near flakes stop
+-- While a table's view is on, no snow falls
 function Snowfall.setTableView(on: boolean)
 	tableView = on
 	applyRates()

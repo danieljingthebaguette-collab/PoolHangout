@@ -326,6 +326,209 @@ function WinterKit.tree(parent: Instance, spec: TreeSpec, lights: Instance?): nu
 	return WinterKit.count - start
 end
 
+-- The hero fir ------------------------------------------------------------------------------------------------------
+
+export type FirSpec = {
+	x: number,
+	z: number,
+	bottom: number,
+	height: number,
+	radius: number, -- the lowest branches' reach
+	seed: number,
+	facing: Vector3, -- the star faces this way (toward where people stand)
+}
+
+-- A branch: a wedge whose thick end sits at the trunk and whose top slopes down to the tip, `length` long, at
+-- `angle` degrees below level, `width` across. Returns the wedge, its slope's middle and the slope's up normal
+local function branch(
+	parent: Instance,
+	root: Vector3,
+	outward: Vector3,
+	length: number,
+	angle: number,
+	width: number,
+	color: Color3
+): (BasePart, CFrame, Vector3)
+	local thick = length * math.tan(math.rad(angle))
+	local centre = root + outward * (length / 2) - Vector3.yAxis * (thick / 2)
+	local wedge = Instance.new("WedgePart")
+	wedge.Anchored = true
+	wedge.CanCollide = false
+	wedge.CanQuery = false
+	wedge.CanTouch = false
+	wedge.CastShadow = false
+	wedge.Material = MATTE
+	wedge.Color = color
+	wedge.Size = Vector3.new(width, thick, length)
+	-- A wedge's tall end is its +Z face: looking outward puts it at the trunk
+	wedge.CFrame = CFrame.lookAt(centre, centre + outward)
+	wedge.Parent = parent
+	WinterKit.count += 1
+	local normal = wedge.CFrame:VectorToWorldSpace(Vector3.new(0, length, -thick).Unit)
+	return wedge, wedge.CFrame, normal
+end
+
+-- A flat five-point star in the plane facing `facing`, `size` from tip to tip, each point two back-to-back wedges;
+-- painted, not neon, so it never blooms (the tree's star PointLight still lights it)
+local function star(parent: Instance, centre: Vector3, facing: Vector3, size: number, color: Color3)
+	local frame = CFrame.lookAt(centre, centre + facing) * CFrame.Angles(0, math.rad(90), 0)
+	local core = size * 0.12
+	local point = size / 2 - core
+	local base = size * 0.24
+	local depth = size * 0.1
+	for k = 0, 4 do
+		local turn = frame * CFrame.Angles(math.rad(72 * k), 0, 0)
+		for _, side in { -1, 1 } do
+			local wedge = Instance.new("WedgePart")
+			wedge.Anchored = true
+			wedge.CanCollide = false
+			wedge.CanQuery = false
+			wedge.CanTouch = false
+			wedge.CastShadow = false
+			wedge.Material = Enum.Material.SmoothPlastic
+			wedge.Color = color
+			wedge.Size = Vector3.new(depth, point, base / 2)
+			-- The wedge's upright back edge runs along the point's middle; the other half is the same turned round
+			wedge.CFrame = turn
+				* CFrame.new(0, core + point / 2, side * base / 4)
+				* (if side > 0 then CFrame.Angles(0, math.rad(180), 0) else CFrame.new())
+			wedge.Name = "Star"
+			wedge.Parent = parent
+			WinterKit.count += 1
+		end
+	end
+	local disc = WinterKit.part(
+		parent,
+		frame * CFrame.Angles(0, 0, 0),
+		Vector3.new(depth * 1.1, core * 2.6, core * 2.6),
+		color,
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Cylinder
+	)
+	disc.Name = "Star"
+end
+
+-- The deck's Christmas tree: a full fir of drooping branches in tiers, each tier turned from the last, with snow on
+-- the branches' tops, a dark core so no gap shows the sky, ornaments hung near the tips, a spiral of warm lights and a
+-- star. Theme.Winter.Fir sets its colors. Branches, snow and ornaments go in `parent`; lights and the star in `lights`
+function WinterKit.fir(parent: Instance, spec: FirSpec, lights: Instance): number
+	local look = Theme.Winter.Fir
+	local christmas = Theme.Christmas
+	local start = WinterKit.count
+	local height, radius = spec.height, spec.radius
+	local trunkH = height * 0.1
+	local trunk = WinterKit.part(
+		parent,
+		CFrame.new(spec.x, spec.bottom + trunkH / 2, spec.z),
+		Vector3.new(radius * 0.18, trunkH, radius * 0.18),
+		look.Trunk
+	)
+	trunk.Name = "Trunk"
+	-- The dark core: a tall, narrow pyramid inside the branches
+	WinterKit.pyramid(
+		parent,
+		CFrame.new(spec.x, spec.bottom + trunkH * 0.6, spec.z),
+		radius * 0.9,
+		height * 0.93,
+		look.Core
+	)
+	local tiers = look.Tiers
+	local axis = Vector3.new(spec.x, 0, spec.z)
+	local reaches: { { y: number, reach: number } } = {}
+	local tips: { { at: Vector3, normal: Vector3, outward: Vector3 } } = {}
+	for t = 0, tiers - 1 do
+		local f = t / (tiers - 1)
+		local y = spec.bottom + trunkH + (height * 0.86 - trunkH) * f ^ 0.95
+		local reach = radius * (1 - f) ^ 0.9 + 0.8
+		local angle = look.DroopLow + (look.DroopHigh - look.DroopLow) * f
+		local count = math.max(5, math.floor(look.BranchesLow - (look.BranchesLow - look.BranchesHigh) * f + 0.5))
+		local width = math.clamp(2 * math.pi * reach / count * 0.72, 0.7, 3.2)
+		local spin = t * 137.5 + WinterKit.roll(spec.seed, t) * 20
+		table.insert(reaches, { y = y, reach = reach })
+		for k = 1, count do
+			local salt = t * 50 + k
+			local yaw = math.rad(spin + k / count * 360 + (WinterKit.roll(spec.seed, 100 + salt) - 0.5) * 14)
+			local outward = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
+			local length = reach * (0.86 + 0.24 * WinterKit.roll(spec.seed, 200 + salt))
+			local greens = look.Greens
+			local color = greens[1 + math.floor(WinterKit.roll(spec.seed, 300 + salt) * #greens)]
+			local root = axis + Vector3.new(0, y + length * math.tan(math.rad(angle)) * 0.5, 0)
+			local _, frame, normal = branch(parent, root, outward, length, angle, width, color)
+			-- Snow on the branch's top, from its middle out toward the tip, on most branches
+			local slope = math.sqrt(length * length + (length * math.tan(math.rad(angle))) ^ 2)
+			if WinterKit.roll(spec.seed, 400 + salt) < look.SnowShare then
+				local along = frame:VectorToWorldSpace(Vector3.new(0, math.tan(math.rad(angle)), 1).Unit)
+				local onSlope = frame.Position - along * (slope * 0.24)
+				local snowThick = look.SnowThick
+				local snow = WinterKit.part(
+					parent,
+					CFrame.fromMatrix(
+						onSlope + normal * (snowThick / 2 + 0.03),
+						frame.RightVector,
+						normal
+					),
+					Vector3.new(width * look.SnowWidth, snowThick, slope * look.SnowLength),
+					Theme.Winter.Snow
+				)
+				snow.Name = "Snow"
+			end
+			table.insert(tips, {
+				at = frame.Position - frame:VectorToWorldSpace(Vector3.new(0, math.tan(math.rad(angle)), 1).Unit) * (slope * 0.38),
+				normal = normal,
+				outward = outward,
+			})
+		end
+	end
+	-- Ornaments hung under branches near their tips
+	local colors = christmas.Ornaments
+	local hung = 0
+	for n, tip in tips do
+		if hung >= look.Ornaments then
+			break
+		end
+		if WinterKit.roll(spec.seed, 600 + n) < look.Ornaments / #tips * 1.15 then
+			hung += 1
+			local size = look.OrnamentSize[1] + (look.OrnamentSize[2] - look.OrnamentSize[1]) * WinterKit.roll(spec.seed, 700 + n)
+			local ball = WinterKit.part(
+				parent,
+				CFrame.new(tip.at + tip.outward * 0.15 - Vector3.yAxis * (size * 0.55)),
+				Vector3.one * size,
+				colors[1 + (n + spec.seed) % #colors],
+				Enum.Material.SmoothPlastic,
+				Enum.PartType.Ball
+			)
+			ball.Name = "Ornament"
+		end
+	end
+	-- A spiral of warm lights round the tree, just inside the branch tips
+	local bulbs = look.Bulbs
+	for n = 0, bulbs - 1 do
+		local u = n / bulbs
+		local y = spec.bottom + trunkH + (height * 0.84 - trunkH) * u
+		local reach = radius
+		for i = 1, #reaches - 1 do
+			local a, b = reaches[i], reaches[i + 1]
+			if y >= a.y and y <= b.y then
+				reach = a.reach + (b.reach - a.reach) * (y - a.y) / (b.y - a.y)
+				break
+			end
+		end
+		local turn = u * look.Turns * math.pi * 2
+		local at = axis + Vector3.new(math.cos(turn) * reach * 0.82, y + 0.1, math.sin(turn) * reach * 0.82)
+		local bulb = WinterKit.part(
+			lights,
+			CFrame.new(at),
+			Vector3.one * look.BulbSize,
+			christmas.Light,
+			Enum.Material.Neon,
+			Enum.PartType.Ball
+		)
+		bulb.Name = "Bulb"
+	end
+	star(lights, Vector3.new(spec.x, spec.bottom + height + look.StarSize * 0.3, spec.z), spec.facing, look.StarSize, christmas.Star)
+	return WinterKit.count - start
+end
+
 -- Small festive pieces ---------------------------------------------------------------------------------------------
 
 -- A wrapped present standing on `bottom`: a box with a ribbon each way and a bow

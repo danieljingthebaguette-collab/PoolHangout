@@ -144,17 +144,34 @@ local function tree(into: Instance, lights: { Instance })
 	local season = Config.Season
 	local christmas = Theme.Christmas
 	local x, z = season.TreeX, season.TreeZ
-	WinterKit.tree(into, {
+	-- The star faces the spawn, where everyone arrives
+	local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
+	local facing = Vector3.xAxis
+	if spawn then
+		local toward = Vector3.new(spawn.Position.X - x, 0, spawn.Position.Z - z)
+		if toward.Magnitude > 1 then
+			facing = toward.Unit
+		end
+	end
+	WinterKit.fir(into, {
 		x = x,
 		z = z,
 		bottom = FLOOR,
 		height = season.TreeHeight,
+		radius = season.TreeReach,
 		seed = 1225,
-		lit = true,
-		decorated = true,
-		tiers = 7,
-		shadow = true,
+		facing = facing,
 	}, lights[1])
+	-- A warm glow at its foot, over the presents
+	local foot = WinterKit.part(into, CFrame.new(x, FLOOR + 2, z), Vector3.one * 0.5, christmas.Star)
+	foot.Name = "FootGlow"
+	foot.Transparency = 1
+	local footLight = Instance.new("PointLight")
+	footLight.Color = christmas.Light
+	footLight.Brightness = Theme.Winter.Fir.BaseLight.Brightness
+	footLight.Range = Theme.Winter.Fir.BaseLight.Range
+	footLight.Shadows = false
+	footLight.Parent = foot
 	-- The star's warm glow, the deck's one extra light
 	local star =
 		WinterKit.part(into, CFrame.new(x, FLOOR + season.TreeHeight + 0.5, z), Vector3.one * 0.5, christmas.Star)
