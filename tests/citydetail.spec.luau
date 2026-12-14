@@ -58,6 +58,40 @@ return function(test, check)
 		check.truthy(near >= 2, near .. " buildings by the street")
 	end)
 
+
+	test("the street kit covers the streets the flight passes low over, and only a few", function()
+		local corridor = CityDetail.corridor()
+		local segments = CityLayout.roads().segments
+		local count = 0
+		for i in corridor do
+			count += 1
+			check.truthy(segments[i] ~= nil, "street " .. i .. " doesn't exist")
+		end
+		check.truthy(count >= 3 and count <= 30, count .. " corridor streets")
+		-- Most of the flight's low run, inside the street grid, is over one of them
+		local streetY = CityLayout.streetY()
+		local low, over = 0, 0
+		for n = 0, 200 do
+			local p = IntroPath.at(IntroPath.duration() * n / 200)
+			local inGrid = false
+			local covered = false
+			for i, s in segments do
+				local minX, maxX = math.min(s.x1, s.x2) - 20, math.max(s.x1, s.x2) + 20
+				local minZ, maxZ = math.min(s.z1, s.z2) - 20, math.max(s.z1, s.z2) + 20
+				if p.x >= minX and p.x <= maxX and p.z >= minZ and p.z <= maxZ then
+					inGrid = true
+					covered = covered or corridor[i] == true
+				end
+			end
+			if inGrid and p.y - streetY < 40 then
+				low += 1
+				if covered then
+					over += 1
+				end
+			end
+		end
+		check.truthy(low > 0 and over >= low * 0.8, over .. " of " .. low .. " low samples over the kit")
+	end)
 	test("the choice is the same every time", function()
 		local again = CityDetail.heroes()
 		for i in heroes do

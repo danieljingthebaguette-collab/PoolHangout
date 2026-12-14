@@ -111,6 +111,7 @@ local function apply(name: string)
 			palette = Theme.Winter.City,
 			litWindowChance = Config.Season.LitWindowChance,
 			layers = ChristmasCity.layers(),
+			christmas = true,
 		})
 		CityLife.start(Theme.Winter.Snow)
 	else

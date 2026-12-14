@@ -17,6 +17,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local CityLOD = require(script.Parent.CityLOD)
 local Facade = require(script.Parent.Facade)
+local Street = require(script.Parent.Street)
 
 local City = {}
 
@@ -701,6 +702,7 @@ export type Options = {
 	palette: { [string]: any }?, -- Theme.City colors to replace (Theme.Winter.City)
 	litWindowChance: number?, -- Config.City.LitWindowChance otherwise
 	layers: { Layer }?,
+	christmas: boolean?, -- the street kit's Christmas dressing (Client/Street)
 }
 
 local started = false
@@ -758,6 +760,7 @@ function City.start(options: Options?)
 		tower(holders.Tower)
 	end)
 	ground(holders.Ground, jobs)
+	Street.build(holders.Ground, { part = part }, chosen.christmas == true, jobs)
 	-- The most visible buildings get the full facade (Shared/CityDetail, Client/Facade); deco and round towers keep
 	-- their own build, at near detail wherever they are
 	local heroes = CityDetail.heroes()
@@ -871,7 +874,10 @@ function City.start(options: Options?)
 		for _, name in names do
 			local items: { Instance } = holders[name]:GetChildren()
 			for _, group in holders[name]:GetChildren() do
-				if group:IsA("Folder") and group.Name == "Hero" then
+				if group:IsA("Folder") and group.Name == "Fine" then
+					-- The street kit's close-up detail (Client/Street): shown and hidden by Client/CityLOD
+					group.Parent = groups[name]
+				elseif group:IsA("Folder") and group.Name == "Hero" then
 					heroCount += 1
 					for _, item in group:GetChildren() do
 						if item:IsA("Folder") and item.Name == "Fine" then

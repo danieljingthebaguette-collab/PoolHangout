@@ -421,6 +421,38 @@ local Config = {
 	-- the place or the game. On for December 2026 (Shubhan, 2026-12-12; waiting on Daniel's OK); there's no switch by
 	-- date. In a test, setting Workspace's "Season" attribute on the server ("Standard" or "Christmas") switches every
 	-- screen at once.
+	-- The street kit along the opening's corridor (Client/Street), in studs at real sizes (a lane about 10 studs, an R6
+	-- character 5 tall)
+	Street = {
+		CorridorSamples = 200, -- points along the opening's flight checked against each street
+		CorridorHeight = 140, -- a street gets the kit if the flight passes this low over it...
+		CorridorReach = 90, -- ...within this far of its centre line
+		LaneEdge = 9, -- the dashed white line between each side's traffic lane and its parking lane, from the centre line
+		DashLength = 8,
+		DashGap = 10,
+		StopBack = 5, -- stop lines this far back from a crossing's edge
+		ZebraPitch = 2.4, -- a zebra crossing's stripe spacing
+		Manholes = 2, -- per street
+		KerbInset = 1.5, -- poles stand this far in from the kerb's edge, on the pavement
+		LampSpacing = 60,
+		LampHeight = 18,
+		LampArm = 5,
+		TreeSpacing = 36,
+		TreeBack = 4, -- trees stand this far behind the kerb
+		TreeHeight = 16,
+		Branches = 6,
+		BulbsPerBranch = 3,
+		Benches = 1, -- per side
+		ShelterShare = 0.5, -- the share of a street's sides with a bus shelter
+		SignalHeight = 16,
+		SignalArm = 10,
+		GarlandBulbs = 18,
+		GarlandSag = 3,
+		BankWidth = 3, -- snowbanks along the kerb: how wide and tall...
+		BankMin = 8, -- ...each piece between these lengths...
+		BankMax = 20,
+		BankGap = 6, -- ...and about this far apart
+	},
 	Season = {
 		Theme = "Christmas",
 		-- Snow on the city's tops (Client/WinterKit): a top narrower than SnowMinWidth gets none; the rest a slab inset

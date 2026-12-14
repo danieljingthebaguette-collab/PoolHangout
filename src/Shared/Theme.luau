@@ -1116,6 +1116,36 @@ local Theme = {
 		BalconyShare = 0.6,
 	},
 
+	-- The street kit (Client/Street)
+	Street = {
+		Line = 0.4, -- road paint's width: the thinnest part, so it sets how near the camera must be to show it
+		Pole = 0.6, -- lamp and signal poles
+		StopLine = 1.2,
+		CentreLine = Color3.fromRGB(214, 172, 74),
+		LaneLine = Color3.fromRGB(226, 220, 206),
+		Manhole = Color3.fromRGB(58, 56, 54),
+		Metal = Color3.fromRGB(44, 48, 50), -- poles, lamp heads, shelters and bench legs
+		LampGlow = Color3.fromRGB(230, 176, 112),
+		TreeGrate = Color3.fromRGB(40, 40, 40),
+		Bark = Color3.fromRGB(70, 56, 46),
+		Wood = Color3.fromRGB(120, 86, 58),
+		ShelterGlass = Color3.fromRGB(120, 140, 150),
+		Poster = Color3.fromRGB(210, 196, 170),
+		Bollard = Color3.fromRGB(52, 52, 54),
+		SignalHousing = Color3.fromRGB(34, 36, 36),
+		SignalOff = Color3.fromRGB(46, 44, 40),
+		SignalGreen = Color3.fromRGB(96, 200, 130),
+		Wreath = Color3.fromRGB(46, 84, 52),
+		Bow = Color3.fromRGB(170, 40, 40),
+		FairyLight = Color3.fromRGB(240, 196, 130),
+		GarlandColors = {
+			Color3.fromRGB(236, 190, 120),
+			Color3.fromRGB(200, 70, 60),
+			Color3.fromRGB(90, 160, 110),
+			Color3.fromRGB(236, 190, 120),
+		},
+		Snow = Color3.fromRGB(236, 232, 228),
+	},
 	City = {
 		Glass = {
 			Color3.fromRGB(76, 85, 102), -- slate #4C5566

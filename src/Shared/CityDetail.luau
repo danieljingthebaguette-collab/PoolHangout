@@ -60,6 +60,36 @@ function CityDetail.heroes(): { [number]: boolean }
 	return chosen
 end
 
+-- The opening's street corridor, by index in CityLayout.roads().segments: the streets the flight passes low over
+-- (within Config.Street.CorridorHeight of the street and CorridorReach of the street's centre line, at any sampled
+-- moment). These get the full street kit (Client/Street)
+function CityDetail.corridor(): { [number]: boolean }
+	local street = Config.Street
+	local streetY = CityLayout.streetY()
+	local total = IntroPath.duration()
+	local samples: { IntroPath.Point } = {}
+	for n = 0, street.CorridorSamples do
+		local p = IntroPath.at(total * n / street.CorridorSamples)
+		if p.y - streetY <= street.CorridorHeight then
+			table.insert(samples, p)
+		end
+	end
+	local chosen: { [number]: boolean } = {}
+	for i, s in CityLayout.roads().segments do
+		local dx, dz = s.x2 - s.x1, s.z2 - s.z1
+		local length2 = dx * dx + dz * dz
+		for _, p in samples do
+			local u = if length2 > 0 then math.clamp(((p.x - s.x1) * dx + (p.z - s.z1) * dz) / length2, 0, 1) else 0
+			local qx, qz = s.x1 + dx * u - p.x, s.z1 + dz * u - p.z
+			if qx * qx + qz * qz <= street.CorridorReach * street.CorridorReach then
+				chosen[i] = true
+				break
+			end
+		end
+	end
+	return chosen
+end
+
 -- The second tier, by index: buildings that aren't heroes but fill at least FacadeShare of the screen in the flight
 -- or from the deck, inside the merged square and not in the horizon ring. They get the facade without its small
 -- detail (Client/Facade)
