@@ -61,14 +61,19 @@ local function snowLayer(): City.Layer
 			return { detail = true }
 		elseif group == "Tower" then
 			return { detail = math.min(p.Size.X, p.Size.Z) > 20 }
-		elseif group == "Near" then
-			return { detail = math.min(p.Size.X, p.Size.Z) >= 6 }
-		elseif group == "Mid" then
-			-- The mid city's bands are too thin to see from the deck: only its roofs and setbacks
-			if sameColor(color, plain.Band) or sameColor(color, plain.DarkBand) then
-				return nil
+		elseif group == "Near" or group == "Mid" then
+			-- Roofs and setbacks only: never the facade's ledges (bands, window ribbons, balconies, fins, piers). From
+			-- the deck a ledge's snowy top is seen almost edge on, a bright line under a pixel tall that blinks as the
+			-- camera moves (measured 2026-12-13: the balconies' snow was the worst flicker on the near towers)
+			for _, ledge in { plain.Band, plain.DarkBand, plain.Fin, Theme.Rooftop.Brass } do
+				if sameColor(color, ledge) then
+					return nil
+				end
 			end
-			return {}
+			if group == "Mid" then
+				return {}
+			end
+			return { detail = math.min(p.Size.X, p.Size.Z) >= 6 }
 		elseif group == "Far" or group == "Horizon" then
 			return { color = winter.SnowFar }
 		end
@@ -235,7 +240,11 @@ local function decorationLayer(): City.Layer
 				table.insert(jobs, function()
 					local colors = christmas.CityLights
 					local color = colors[1 + math.floor(CityLayout.roll(b.seed, 403) * #colors)]
-					local thick = if b.tier == "near" then 0.3 else 0.6
+					-- At least a readable width from the deck, so a far roof's line never blinks (Config.City.FeaturePixels)
+					local thick = math.max(
+						if b.tier == "near" then 0.3 else 0.6,
+						City.feature(b.x, b.z, street, street + b.height, b.width / 2, b.depth / 2)
+					)
 					if roofLights then
 						local w, d = ChristmasLayout.top(b)
 						local top = street + b.height + 1.2

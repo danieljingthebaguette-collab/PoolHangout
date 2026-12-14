@@ -143,6 +143,11 @@ function Season.start()
 		return
 	end
 	started = true
+	-- No moon in either season, whatever the place's Sky holds (its default moon rose opposite the sunset)
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if sky then
+		sky.MoonAngularSize = Theme.Sunset.MoonAngularSize
+	end
 	apply(Season.wanted())
 	workspace:GetAttributeChangedSignal("Season"):Connect(function()
 		Season.switch(Season.wanted())

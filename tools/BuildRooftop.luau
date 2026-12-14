@@ -104,6 +104,10 @@ if RESTORE then
 	if sky and typeof(stars) == "number" then
 		sky.StarCount = stars
 	end
+	local moon = folder:GetAttribute("SkyMoonAngularSize")
+	if sky and typeof(moon) == "number" then
+		sky.MoonAngularSize = moon
+	end
 	local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
 	local spawnFrame = folder:GetAttribute("SpawnCFrame")
 	if spawn and typeof(spawnFrame) == "CFrame" then
@@ -833,6 +837,10 @@ local ok, err = pcall(function()
 			keep:SetAttribute("SkyStarCount", sky.StarCount)
 		end
 		sky.StarCount = sunset.StarCount
+		if keep:GetAttribute("SkyMoonAngularSize") == nil then
+			keep:SetAttribute("SkyMoonAngularSize", sky.MoonAngularSize)
+		end
+		sky.MoonAngularSize = sunset.MoonAngularSize
 	end
 	workspace.GlobalWind = sunset.Wind
 	-- The spawn pad, facing west over the sunset terrace

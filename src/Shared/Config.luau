@@ -378,7 +378,18 @@ local Config = {
 		MergeCell = 300,
 		MergeReach = 1800, -- a multiple of MergeCell, and at most about 1,950
 		MergeLimit = 2000, -- a part reaching farther than this from the tower stays a plain part
+		MergeWorkers = 8, -- merges running at once while the city loads
 		PaintHeight = 0.3, -- road lines and crossings stand this proud of the asphalt, so the two never fight from the deck
+		-- No facade line thinner than a pixel or two (2026-12-13). Seen from the deck, a band, fin, mast or road line
+		-- narrower than one pixel falls between the screen's samples and blinks on and off as the camera moves, so whole
+		-- buildings seem to flicker (measured: toggling pixels on the banded towers in a slow sideways move; a 0.05-stud
+		-- step in front of a wall never fought at any distance, so it isn't depth precision). Every thin, repeated detail
+		-- is at least FeaturePixels pixels across, at FeatureScreenHeight pixels tall and Roblox's 70 degree view, from
+		-- the deck: about 1.6 studs at 600 studs away and 3.9 at 1,500. Spacing widens with it, so a facade keeps its look
+		FeaturePixels = 2,
+		FeatureScreenHeight = 1080,
+		FeatureFieldOfView = 70,
+		FeatureGapShare = 4, -- a repeated detail's spacing is at least this many times its thickness
 	},
 
 	-- The city's season, on every screen (Client/Season). "Standard" is the sunset city as built; "Christmas" adds snow

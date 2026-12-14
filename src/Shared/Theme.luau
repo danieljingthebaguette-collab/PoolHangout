@@ -750,6 +750,8 @@ local Theme = {
 		Wind = Vector3.new(3, 0, 1.5), -- studs/s: the clouds drift slowly
 		SunAngularSize = 5, -- degrees across: a small soft disc in the haze (11 still read as a blown white disc)
 		StarCount = 0, -- no stars in a sunset sky
+		-- No moon: Roblox's default moon (11 degrees across) rose opposite the sunset as a huge pale disc (2026-12-13)
+		MoonAngularSize = 0,
 	},
 
 	-- The rooftop deck's colors (tools/BuildRooftop.luau). Matte, like the rest of the game (STYLE: Materials): every part
@@ -785,6 +787,7 @@ local Theme = {
 		Wind = Vector3.new(3, 0, 1.5),
 		SunAngularSize = 5,
 		StarCount = 0,
+		MoonAngularSize = 0,
 		-- Snow: a cool white, a step darker under the top layer and on the drifts' sides, and duller far out so the
 		-- distant city never washes out in the haze
 		Snow = Color3.fromRGB(238, 242, 250),

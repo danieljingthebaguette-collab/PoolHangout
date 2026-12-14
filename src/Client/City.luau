@@ -24,6 +24,30 @@ local PAINT_HEIGHT = Config.City.PaintHeight
 local palette: typeof(Theme.City) = Theme.City
 local litWindowChance = Config.City.LitWindowChance
 
+-- The thinnest detail that stays readable at a spot, in studs: FeaturePixels pixels at its distance from the deck
+-- (Config.City.FeaturePixels). x, z and the height range give a box; its nearest point to the deck counts
+local studsPerPixel = 2
+	* math.tan(math.rad(Config.City.FeatureFieldOfView / 2))
+	/ Config.City.FeatureScreenHeight
+local function feature(x: number, z: number, low: number, high: number, halfW: number?, halfD: number?): number
+	local cx, cz = CityLayout.centre()
+	local eyeY = Config.Lodge.FloorTop + 5
+	local dx = math.max(0, math.abs(x - cx) - (halfW or 0))
+	local dz = math.max(0, math.abs(z - cz) - (halfD or 0))
+	local dy = if eyeY > high then eyeY - high elseif eyeY < low then low - eyeY else 0
+	return Config.City.FeaturePixels * studsPerPixel * math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+-- A detail's thickness at a spot: its own, or the feature size there if that's bigger
+local function thick(base: number, x: number, z: number, low: number, high: number, halfW: number?, halfD: number?): number
+	return math.max(base, feature(x, z, low, high, halfW, halfD))
+end
+
+-- A repeated detail's spacing for a thickness: its own, or a whole multiple of it wide enough to keep the gaps open
+local function spaced(base: number, thickness: number): number
+	return base * math.max(1, math.ceil(thickness * Config.City.FeatureGapShare / base))
+end
+
 local built = 0
 local function part(
 	parent: Instance,
@@ -170,7 +194,8 @@ local function crown(parent: Instance, b: CityLayout.Building, top: number, w: n
 	end
 	if top - CityLayout.streetY() > 330 then
 		local mast = 18 + 30 * CityLayout.roll(b.seed, 7)
-		box(parent, b.x, top + 1.2, b.z, 0.8, mast, 0.8, city.Fin, Enum.Material.Metal)
+		local mastWidth = thick(0.8, b.x, b.z, top, top + mast)
+		box(parent, b.x, top + 1.2, b.z, mastWidth, mast, mastWidth, city.Fin, Enum.Material.Metal)
 		local beacon = box(parent, b.x, top + 1.2 + mast, b.z, 1.6, 1.6, 1.6, city.Beacon, Enum.Material.Neon)
 		beacon.Name = "Beacon"
 	end
@@ -188,13 +213,17 @@ local function section(
 )
 	local city = palette
 	local floor = Config.Rooftop.FloorHeight
+	-- The detail's smallest readable size on this section, from the deck (Config.City.FeaturePixels)
+	local least = feature(b.x, b.z, bottom, bottom + height, w / 2, d / 2)
 	if b.style == "glass" then
 		local body = box(parent, b.x, bottom, b.z, w, height, d, color, Enum.Material.Glass, true)
 		body.Reflectance = 0.08
-		for y = bottom + floor * 2, bottom + height - floor, floor * 2 do
-			box(parent, b.x, y, b.z, w + 0.6, 0.9, d + 0.6, city.Band, Enum.Material.Concrete)
+		local band = math.max(0.9, least)
+		for y = bottom + floor * 2, bottom + height - floor, spaced(floor * 2, band) do
+			box(parent, b.x, y, b.z, w + 0.6, band, d + 0.6, city.Band, Enum.Material.Concrete)
 		end
-		local spacing = Config.Rooftop.FinSpacing * 2
+		local fin = math.max(0.6, least)
+		local spacing = spaced(Config.Rooftop.FinSpacing * 2, fin)
 		for _, side in { -1, 1 } do
 			for x = -w / 2 + spacing / 2, w / 2 - spacing / 4, spacing do
 				box(
@@ -202,7 +231,7 @@ local function section(
 					b.x + x,
 					bottom,
 					b.z + side * (d / 2 + 0.25),
-					0.6,
+					fin,
 					height,
 					0.5,
 					city.Fin,
@@ -217,7 +246,7 @@ local function section(
 					b.z + z,
 					0.5,
 					height,
-					0.6,
+					fin,
 					city.Fin,
 					Enum.Material.Metal
 				)
@@ -227,15 +256,22 @@ local function section(
 		local material = if b.style == "office" then Enum.Material.Concrete else Enum.Material.Brick
 		box(parent, b.x, bottom, b.z, w, height, d, color, material, true)
 		-- Window ribbons: one dark glass band per storey, just proud of the wall
+		-- (the ribbons are a storey's share tall, so they only grow, and spread out, on a far section)
 		local ribbon = if b.style == "office" then floor * 0.5 else floor * 0.38
-		for y = bottom + floor * 0.35, bottom + height - floor * 0.6, floor do
+		local ribbonEvery = floor
+		if least > ribbon then
+			ribbon = least
+			ribbonEvery = spaced(floor, least * 0.5)
+		end
+		for y = bottom + floor * 0.35, bottom + height - floor * 0.6, ribbonEvery do
 			local band = box(parent, b.x, y, b.z, w + 0.3, ribbon, d + 0.3, city.DarkBand, Enum.Material.Glass)
 			band.Reflectance = 0.06
 		end
 		if b.style == "residential" then
 			-- Balcony slabs every other storey on the long faces
-			for y = bottom + floor * 2, bottom + height - floor, floor * 2 do
-				box(parent, b.x, y, b.z, w + 2.4, 0.5, d * 0.7, city.Band, Enum.Material.Concrete)
+			local slab = math.max(0.5, least)
+			for y = bottom + floor * 2, bottom + height - floor, spaced(floor * 2, slab) do
+				box(parent, b.x, y, b.z, w + 2.4, slab, d * 0.7, city.Band, Enum.Material.Concrete)
 			end
 		end
 	end
@@ -254,12 +290,13 @@ local function nearBuilding(parent: Instance, b: CityLayout.Building)
 			local h = b.height * s.share
 			local w = b.width * s.scale
 			box(parent, b.x, at, b.z, w, h, w, color, Enum.Material.Limestone, true)
+			local pier = thick(1.2, b.x, b.z, at, at + h, w / 2, w / 2)
 			for k = -2, 2 do
 				local offset = k * w / 6
-				box(parent, b.x + offset, at, b.z - w / 2 - 0.2, 1.2, h, 0.4, city.DarkBand, Enum.Material.Glass)
-				box(parent, b.x + offset, at, b.z + w / 2 + 0.2, 1.2, h, 0.4, city.DarkBand, Enum.Material.Glass)
-				box(parent, b.x - w / 2 - 0.2, at, b.z + offset, 0.4, h, 1.2, city.DarkBand, Enum.Material.Glass)
-				box(parent, b.x + w / 2 + 0.2, at, b.z + offset, 0.4, h, 1.2, city.DarkBand, Enum.Material.Glass)
+				box(parent, b.x + offset, at, b.z - w / 2 - 0.2, pier, h, 0.4, city.DarkBand, Enum.Material.Glass)
+				box(parent, b.x + offset, at, b.z + w / 2 + 0.2, pier, h, 0.4, city.DarkBand, Enum.Material.Glass)
+				box(parent, b.x - w / 2 - 0.2, at, b.z + offset, 0.4, h, pier, city.DarkBand, Enum.Material.Glass)
+				box(parent, b.x + w / 2 + 0.2, at, b.z + offset, 0.4, h, pier, city.DarkBand, Enum.Material.Glass)
 			end
 			box(parent, b.x, at + h - 1.5, b.z, w + 1.4, 1.5, w + 1.4, Theme.Rooftop.Brass, Enum.Material.Metal)
 			at += h
@@ -290,7 +327,8 @@ local function nearBuilding(parent: Instance, b: CityLayout.Building)
 			Enum.Material.Metal,
 			true
 		)
-		local tip = box(parent, b.x, at + spire, b.z, 0.8, 26, 0.8, city.Fin, Enum.Material.Metal)
+		local tipWidth = thick(0.8, b.x, b.z, at + spire, at + spire + 26)
+		local tip = box(parent, b.x, at + spire, b.z, tipWidth, 26, tipWidth, city.Fin, Enum.Material.Metal)
 		tip.Name = "Spire"
 		local beacon = box(parent, b.x, at + spire + 26, b.z, 1.6, 1.6, 1.6, city.Beacon, Enum.Material.Neon)
 		beacon.Name = "Beacon"
@@ -300,11 +338,13 @@ local function nearBuilding(parent: Instance, b: CityLayout.Building)
 	if b.style == "round" then
 		local body = drum(parent, b.x, street, b.z, b.width, b.height, color, Enum.Material.Glass, true)
 		body.Reflectance = 0.1
-		for y = street + 24, street + b.height - 12, 24 do
-			drum(parent, b.x, y, b.z, b.width + 0.8, 0.9, city.Band, Enum.Material.Concrete)
+		local band = thick(0.9, b.x, b.z, street, street + b.height, b.width / 2, b.width / 2)
+		for y = street + 24, street + b.height - 12, spaced(24, band) do
+			drum(parent, b.x, y, b.z, b.width + 0.8, band, city.Band, Enum.Material.Concrete)
 		end
 		drum(parent, b.x, street + b.height, b.z, b.width * 0.7, 6, city.Roof, Enum.Material.Concrete, true)
-		box(parent, b.x, street + b.height + 6, b.z, 0.8, 30, 0.8, city.Fin, Enum.Material.Metal)
+		local mast = thick(0.8, b.x, b.z, street + b.height, street + b.height + 36)
+		box(parent, b.x, street + b.height + 6, b.z, mast, 30, mast, city.Fin, Enum.Material.Metal)
 		local beacon = box(parent, b.x, street + b.height + 36, b.z, 1.6, 1.6, 1.6, city.Beacon, Enum.Material.Neon)
 		beacon.Name = "Beacon"
 		return
@@ -349,10 +389,11 @@ local function midBuilding(parent: Instance, b: CityLayout.Building)
 	end
 	-- A few bands, so a tower reads as storeys from across the city
 	local bandColor = if material == Enum.Material.Glass then palette.Band else palette.DarkBand
-	for y = street + 48, street + top - 24, 48 do
+	local band = thick(1.2, b.x, b.z, street, street + top, b.width / 2, b.depth / 2)
+	for y = street + 48, street + top - 24, spaced(48, band) do
 		local inBase = b.setback and y < street + b.setback.height
 		local bw, bd = if inBase then b.width else w, if inBase then b.depth else d
-		box(parent, b.x, y, b.z, bw + 0.6, 1.2, bd + 0.6, bandColor, Enum.Material.Concrete)
+		box(parent, b.x, y, b.z, bw + 0.6, band, bd + 0.6, bandColor, Enum.Material.Concrete)
 	end
 	crown(parent, b, street + top, w, d, false)
 end
@@ -513,10 +554,12 @@ local function ground(parent: Instance, jobs: { () -> () })
 		table.insert(jobs, function()
 			local alongX = s.z1 == s.z2
 			local length = math.abs(s.x2 - s.x1) + math.abs(s.z2 - s.z1) - Config.City.StreetWidth
-			for _, offset in { -0.35, 0.35 } do
+			-- The double centre line: each line at least a readable width from the deck, with a gap as wide between
+			local line = thick(0.4, mx, mz, street, street)
+			for _, offset in { -line, line } do
 				local size = if alongX
-					then Vector3.new(length, PAINT_HEIGHT, 0.4)
-					else Vector3.new(0.4, PAINT_HEIGHT, length)
+					then Vector3.new(length, PAINT_HEIGHT, line)
+					else Vector3.new(line, PAINT_HEIGHT, length)
 				local at = if alongX
 					then Vector3.new(mx, street + PAINT_HEIGHT / 2, mz + offset)
 					else Vector3.new(mx + offset, street + PAINT_HEIGHT / 2, mz)
@@ -541,7 +584,8 @@ local function ground(parent: Instance, jobs: { () -> () })
 					local at = if alongX
 						then Vector3.new(mx + along * length, street, mz + sign * kerb)
 						else Vector3.new(mx + sign * kerb, street, mz + along * length)
-					box(parent, at.X, at.Y, at.Z, 0.5, 14, 0.5, palette.Fin, Enum.Material.Metal)
+					local pole = thick(0.5, at.X, at.Z, at.Y, at.Y + 14)
+					box(parent, at.X, at.Y, at.Z, pole, 14, pole, palette.Fin, Enum.Material.Metal)
 					box(parent, at.X, at.Y + 14, at.Z, 1.4, 0.6, 1.4, city.StreetLight, Enum.Material.Neon)
 				end
 			end
@@ -689,6 +733,7 @@ function City.start(options: Options?)
 		end)
 	end
 	task.spawn(function()
+		local buildStart = os.clock()
 		local budget = Config.City.BuildPerFrame
 		local function current(): boolean
 			return mine == generation and folder.Parent ~= nil
@@ -733,7 +778,6 @@ function City.start(options: Options?)
 		-- so they stay parts
 		local cx, cz = CityLayout.centre()
 		local cell, limit = Config.City.MergeCell, Config.City.MergeLimit
-		local nearCells = Config.City.NearRadius + cell
 		type Bucket = { parts: { BasePart }, neon: boolean, shadow: boolean, parent: Folder, distance: number }
 		local buckets: { [string]: Bucket } = {}
 		local loose: { { part: BasePart, parent: Folder } } = {}
@@ -759,7 +803,11 @@ function City.start(options: Options?)
 					key = i .. "," .. j
 					local mx, mz = (i + 0.5) * cell, (j + 0.5) * cell
 					distance = math.sqrt(mx * mx + mz * mz)
-					shadow = distance < nearCells
+					-- No shadows from the merged city (2026-12-13): each union's bounds reach the deck, so every
+					-- shadow cascade drew all of them, even in the table's view: 1.2 million shadow triangles and
+					-- about 780 draw calls a frame at the top graphics level, for shading too faint to see from the
+					-- deck (a 0.6 mean pixel change)
+					shadow = false
 				end
 				key ..= if neon then "n" else "s"
 				key ..= name
@@ -778,13 +826,31 @@ function City.start(options: Options?)
 		table.sort(order, function(a, b)
 			return a.distance < b.distance
 		end)
-		for n, bucket in order do
-			merge(bucket.parts, bucket.neon, bucket.shadow, bucket.parent)
-			if not current() then
-				return
-			end
-			folder:SetAttribute("Progress", 0.55 + 0.43 * n / #order)
+		-- Seconds spent making the parts (city and season layers), for measuring the load
+		folder:SetAttribute("PartsSeconds", os.clock() - buildStart)
+		-- A few merges at once (Config.City.MergeWorkers): each waits on the engine, so they overlap, nearest first
+		local taken, finished, workers = 0, 0, Config.City.MergeWorkers
+		local mergeStart = os.clock()
+		for _ = 1, workers do
+			task.spawn(function()
+				while current() and taken < #order do
+					taken += 1
+					local bucket = order[taken]
+					merge(bucket.parts, bucket.neon, bucket.shadow, bucket.parent)
+					if current() then
+						folder:SetAttribute("Progress", 0.55 + 0.43 * merged / #order)
+					end
+				end
+				finished += 1
+			end)
 		end
+		while finished < workers do
+			task.wait()
+		end
+		if not current() then
+			return
+		end
+		folder:SetAttribute("MergeSeconds", os.clock() - mergeStart)
 		-- What's left beyond the merged square shows as plain parts, a few hundred a frame
 		for n, item in loose do
 			item.part.Parent = item.parent
@@ -825,5 +891,7 @@ end
 -- The city's part maker and box helper, for a season's layers to build with the same counting
 City.part = part
 City.box = box
+-- The smallest readable detail at a spot, from the deck (Config.City.FeaturePixels)
+City.feature = feature
 
 return City
