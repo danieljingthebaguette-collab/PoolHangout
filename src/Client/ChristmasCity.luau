@@ -44,7 +44,7 @@ local function snowLayer(): City.Layer
 		if p.Material == Enum.Material.Neon or p.Material == Enum.Material.Glass or p.Transparency > 0.5 then
 			return nil
 		end
-		if p.Name == "Beacon" or p.Name == "Spire" then
+		if p.Name == "Beacon" or p.Name == "Spire" or p.Name == "Ledge" or p.Name == "Core" then
 			return nil
 		end
 		local color = p.Color
@@ -88,7 +88,7 @@ local function snowLayer(): City.Layer
 				if not holder then
 					continue
 				end
-				local parts = holder:GetChildren()
+				local parts = holder:GetDescendants()
 				for first = 1, #parts, PER_JOB do
 					table.insert(jobs, function()
 						for n = first, math.min(first + PER_JOB - 1, #parts) do

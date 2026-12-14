@@ -390,6 +390,22 @@ local Config = {
 		FeatureScreenHeight = 1080,
 		FeatureFieldOfView = 70,
 		FeatureGapShare = 4, -- a repeated detail's spacing is at least this many times its thickness
+		-- Whether the hero buildings' facade detail casts shadows (its unions have tight bounds, so only the cascades near
+		-- it draw them)
+		HeroShadows = false,
+		-- Whether each hero's facade detail is merged into a few unions (fewer instances, a longer load) or left as
+		-- plain parts, drawn by their own distance over the merged glass core
+		HeroMerge = false,
+		-- The hero buildings (Shared/CityDetail, Client/Facade): the ones filling at least FlightShare of the screen's
+		-- height at some moment of the opening's flight, or DeckShare seen from the deck, get the full facade. The
+		-- flight is sampled Samples times at Roblox's FieldOfView and a 16:9 screen
+		Hero = {
+			FlightShare = 0.4,
+			DeckShare = 0.4,
+			Samples = 200,
+			FieldOfView = 70,
+			Aspect = 16 / 9,
+		},
 	},
 
 	-- The city's season, on every screen (Client/Season). "Standard" is the sunset city as built; "Christmas" adds snow

@@ -116,4 +116,39 @@ function IntroPath.clearance(samples: number): (number, number)
 	return least, when
 end
 
+-- How much of the screen each building fills at its biggest during the flight, as a share of the screen's height
+-- (0 when it's never in view), keyed by its index in CityLayout.buildings(). A building counts while any of its
+-- bounding sphere is inside a cone round the view's centre `fieldOfView` degrees across (the screen's diagonal), and
+-- its share is the sphere's angular size over the vertical field of view. Rough on purpose: it ranks buildings for
+-- detail (Shared/CityDetail), it doesn't draw anything
+function IntroPath.coverage(samples: number, fieldOfView: number, aspect: number): { [number]: number }
+	local street = CityLayout.streetY()
+	local buildings = CityLayout.buildings()
+	local total = IntroPath.duration()
+	local vertical = math.rad(fieldOfView)
+	local halfDiagonal = math.atan(math.tan(vertical / 2) * math.sqrt(1 + aspect * aspect))
+	local shares: { [number]: number } = {}
+	for n = 0, samples do
+		local p, look = IntroPath.at(total * n / samples)
+		local fx, fy, fz = look.x - p.x, look.y - p.y, look.z - p.z
+		local fl = math.sqrt(fx * fx + fy * fy + fz * fz)
+		fx, fy, fz = fx / fl, fy / fl, fz / fl
+		for i, b in buildings do
+			local cy = street + b.height / 2
+			local dx, dy, dz = b.x - p.x, cy - p.y, b.z - p.z
+			local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+			local radius = 0.5 * math.sqrt(b.width * b.width + b.depth * b.depth + b.height * b.height)
+			local angular = if distance <= radius then math.pi else 2 * math.asin(radius / distance)
+			local off = math.acos(math.clamp((dx * fx + dy * fy + dz * fz) / distance, -1, 1))
+			if off - angular / 2 < halfDiagonal then
+				local share = math.min(angular / vertical, 1)
+				if share > (shares[i] or 0) then
+					shares[i] = share
+				end
+			end
+		end
+	end
+	return shares
+end
+
 return IntroPath

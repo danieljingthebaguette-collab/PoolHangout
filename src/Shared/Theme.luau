@@ -1035,6 +1035,70 @@ local Theme = {
 	-- in warm greys and sandstone, homes in brick and cream, the far city a hazy blue-grey that melts into the atmosphere.
 	-- Round 2 (2026-12-12): the city stands backlit against the sunset, so every tone is about 30% darker than the sky
 	-- behind it, spread over four families: dusty plum, brick, slate and a warm mid. Banded towers use two close greys.
+	-- The hero buildings' facades (Client/Facade): frames, glass, storefronts and roofs, by facade style. Sizes in studs
+	Facade = {
+		Frame = {
+			curtain = { Color3.fromRGB(46, 50, 58), Color3.fromRGB(72, 74, 80), Color3.fromRGB(96, 86, 74) },
+			grid = {
+				Color3.fromRGB(170, 162, 152),
+				Color3.fromRGB(148, 142, 136),
+				Color3.fromRGB(184, 172, 156),
+				Color3.fromRGB(122, 120, 122),
+			},
+			brick = {
+				Color3.fromRGB(134, 72, 56),
+				Color3.fromRGB(116, 62, 50),
+				Color3.fromRGB(148, 94, 72),
+				Color3.fromRGB(104, 68, 60),
+			},
+			stone = { Color3.fromRGB(198, 186, 166), Color3.fromRGB(178, 166, 148), Color3.fromRGB(162, 152, 138) },
+		} :: { [string]: { Color3 } },
+		Glass = {
+			curtain = {
+				Color3.fromRGB(72, 90, 106),
+				Color3.fromRGB(84, 94, 100),
+				Color3.fromRGB(98, 88, 76),
+				Color3.fromRGB(62, 80, 88),
+			},
+			grid = { Color3.fromRGB(44, 50, 58), Color3.fromRGB(54, 58, 64) },
+			brick = { Color3.fromRGB(40, 44, 50), Color3.fromRGB(52, 50, 54) },
+			stone = { Color3.fromRGB(42, 46, 52) },
+		} :: { [string]: { Color3 } },
+		Lit = { Color3.fromRGB(255, 206, 140), Color3.fromRGB(255, 226, 180), Color3.fromRGB(240, 190, 120) },
+		Sill = Color3.fromRGB(190, 180, 164),
+		Rail = Color3.fromRGB(40, 42, 46),
+		Plant = Color3.fromRGB(128, 124, 120),
+		Louvre = Color3.fromRGB(92, 94, 98),
+		Tank = Color3.fromRGB(110, 82, 58),
+		-- The storefront storey: warm lit glass deep behind stone piers, a dark sign band, canvas awnings
+		StoreGlow = Color3.fromRGB(104, 92, 78), -- Neon: a near-neutral warm color, since Neon pushes saturated ones to orange
+		SignBand = Color3.fromRGB(38, 36, 40),
+		StorePier = Color3.fromRGB(168, 156, 140),
+		Awnings = {
+			Color3.fromRGB(128, 36, 36),
+			Color3.fromRGB(36, 74, 52),
+			Color3.fromRGB(40, 50, 84),
+			Color3.fromRGB(196, 176, 140),
+		},
+		StoreHeight = 14,
+		StoreInset = 1.2, -- the storefront glass sits this much deeper than the windows above
+		PierProud = 0.2, -- piers stand this far past the spandrels, so no two faces share a plane
+		StoreBay = 11,
+		AwningShare = 0.55,
+		AwningTilt = 22, -- degrees down from level
+		AwningDepth = 4.5,
+		Parapet = 3.5,
+		ScreenWall = 7, -- a glass tower's parapet: its glass carried up past the roof
+		MastHeight = 260, -- studs above the street a roof needs for masts
+		LitScale = 1.6, -- lit windows, against Config.City.LitWindowChance
+		LitMax = 24,
+		StoneMaxHeight = 170, -- offices and homes up to this tall may be older stone buildings
+		StoneShare = 0.55,
+		RoundShare = 0.35, -- glass and brick towers with rounded corners
+		RoundCorner = 0.12, -- a rounded corner's radius, as a share of the narrower side
+		BalconyShare = 0.6,
+	},
+
 	City = {
 		Glass = {
 			Color3.fromRGB(76, 85, 102), -- slate #4C5566
@@ -1086,6 +1150,9 @@ local Theme = {
 		CentreLine = Color3.fromRGB(226, 186, 70),
 		Park = Color3.fromRGB(78, 110, 62),
 		StreetLight = Color3.fromRGB(255, 220, 160),
+		-- How shiny each material's merged city is (Client/City's unions): glass catches a little of the sky, the rest is
+		-- matte. A material not listed has none
+		Reflectance = { Glass = 0.1, Metal = 0.04 } :: { [string]: number },
 		Cars = {
 			Color3.fromRGB(210, 210, 214),
 			Color3.fromRGB(30, 32, 36),

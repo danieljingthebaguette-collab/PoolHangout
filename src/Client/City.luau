@@ -11,9 +11,11 @@
 local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CityDetail = require(ReplicatedStorage.Shared.CityDetail)
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Facade = require(script.Parent.Facade)
 
 local City = {}
 
@@ -606,26 +608,45 @@ local function bounds(p: BasePart): (Vector3, Vector3)
 end
 
 -- Merges parts into one union that also holds a small block hidden inside the tower's top, so its bounds reach the
--- deck and Roblox draws it at every graphics level (Config.City.MergeReach). Matte, or Neon for the lit windows and
--- lamps. If the merge fails the parts stay as they are, so the city is never missing
+-- deck and Roblox draws it at every graphics level (Config.City.MergeReach). Every part in one merge shares a material
+-- (Concrete, Brick, Glass, Neon for the lit windows and lamps...), which the union keeps, with its reflectance from
+-- Theme.City.Reflectance. If the merge fails the parts stay as they are, so the city is never missing.
+--
+-- Without reachDeck the union keeps its own tight bounds: a hero building's facade detail (Client/Facade), merged one
+-- building at a time. Its thin, close-set parts need the precision: stretched to reach the deck, CSG rounds them into
+-- slivers bridging the windows (seen 2026-12-13). Such a union is drawn like any part, by its distance from the camera,
+-- over its hero's glass core, which does reach the deck, so the building itself never disappears
 local merged = 0
-local function merge(parts: { BasePart }, neon: boolean, shadow: boolean, parent: Instance)
+local function merge(parts: { BasePart }, material: Enum.Material, shadow: boolean, parent: Instance, reachDeck: boolean)
 	if #parts == 0 then
 		return
 	end
-	local cx, cz = CityLayout.centre()
-	local anchor = Instance.new("Part")
-	anchor.Size = Vector3.one
-	anchor.CFrame = CFrame.new(cx, Config.Lodge.FloorTop - 10, cz)
-	anchor.Color = palette.Tower
+	local anchor: BasePart
+	local rest = parts
+	if reachDeck then
+		local cx, cz = CityLayout.centre()
+		local block = Instance.new("Part")
+		block.Size = Vector3.one
+		block.CFrame = CFrame.new(cx, Config.Lodge.FloorTop - 10, cz)
+		block.Color = palette.Tower
+		anchor = block
+	elseif #parts == 1 then
+		parts[1].Parent = parent
+		return
+	else
+		anchor = parts[1]
+		rest = table.move(parts, 2, #parts, 1, {})
+	end
 	local ok, result = pcall(function()
-		return GeometryService:UnionAsync(anchor, parts, {
+		return GeometryService:UnionAsync(anchor, rest, {
 			SplitApart = false,
 			RenderFidelity = Enum.RenderFidelity.Precise,
 			CollisionFidelity = Enum.CollisionFidelity.Box,
 		})
 	end)
-	anchor:Destroy()
+	if reachDeck then
+		anchor:Destroy()
+	end
 	local union = if ok and type(result) == "table" then result[1] else nil
 	if union and union:IsA("BasePart") then
 		union.Anchored = true
@@ -633,7 +654,8 @@ local function merge(parts: { BasePart }, neon: boolean, shadow: boolean, parent
 		union.CanQuery = false
 		union.CanTouch = false
 		union.CastShadow = shadow
-		union.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		union.Material = material
+		union.Reflectance = palette.Reflectance[material.Name] or 0
 		if union:IsA("PartOperation") then
 			union.UsePartColor = false
 		end
@@ -719,9 +741,28 @@ function City.start(options: Options?)
 		tower(holders.Tower)
 	end)
 	ground(holders.Ground, jobs)
-	for _, b in CityLayout.buildings() do
+	-- The most visible buildings get the full facade (Shared/CityDetail, Client/Facade); deco and round towers keep
+	-- their own build, at near detail wherever they are
+	local heroes = CityDetail.heroes()
+	local kit: Facade.Kit = {
+		box = box,
+		part = part,
+		feature = feature,
+		spaced = spaced,
+		palette = palette,
+		litChance = litWindowChance,
+	}
+	for i, b in CityLayout.buildings() do
 		table.insert(jobs, function()
-			if b.tier == "near" then
+			local holder = if b.tier == "near" then holders.Near else holders.Mid
+			if heroes[i] and (b.style == "deco" or b.style == "round") then
+				nearBuilding(holder, b)
+			elseif heroes[i] then
+				local heroFolder = Instance.new("Folder")
+				heroFolder.Name = "Hero"
+				heroFolder.Parent = holder
+				Facade.hero(heroFolder, kit, b)
+			elseif b.tier == "near" then
 				nearBuilding(holders.Near, b)
 			elseif b.tier == "mid" then
 				midBuilding(holders.Mid, b)
@@ -778,11 +819,55 @@ function City.start(options: Options?)
 		-- so they stay parts
 		local cx, cz = CityLayout.centre()
 		local cell, limit = Config.City.MergeCell, Config.City.MergeLimit
-		type Bucket = { parts: { BasePart }, neon: boolean, shadow: boolean, parent: Folder, distance: number }
+		type Bucket = {
+			parts: { BasePart },
+			material: Enum.Material,
+			shadow: boolean,
+			parent: Folder,
+			distance: number,
+			reachDeck: boolean,
+		}
 		local buckets: { [string]: Bucket } = {}
 		local loose: { { part: BasePart, parent: Folder } } = {}
+		-- Each hero building's detail merges on its own (see merge), all but its glass core
+		local heroCount = 0
+		local function heroBucket(item: BasePart, hero: number, name: string)
+			local i = math.floor((item.Position.X - cx) / cell)
+			local j = math.floor((item.Position.Z - cz) / cell)
+			local key = "hero" .. hero .. item.Material.Name
+			local bucket = buckets[key]
+			if not bucket then
+				bucket = {
+					parts = {},
+					material = item.Material,
+					shadow = Config.City.HeroShadows,
+					parent = groups[name],
+					distance = math.sqrt(((i + 0.5) * cell) ^ 2 + ((j + 0.5) * cell) ^ 2),
+					reachDeck = false,
+				}
+				buckets[key] = bucket
+			end
+			table.insert(bucket.parts, item)
+		end
 		for _, name in names do
-			for _, item in holders[name]:GetChildren() do
+			local items: { Instance } = holders[name]:GetChildren()
+			for _, group in holders[name]:GetChildren() do
+				if group:IsA("Folder") and group.Name == "Hero" then
+					heroCount += 1
+					for _, item in group:GetChildren() do
+						if item:IsA("BasePart") then
+							if item.Name == "Core" then
+								table.insert(items, item)
+							elseif item.Name == "Beacon" or not Config.City.HeroMerge then
+								table.insert(loose, { part = item, parent = groups[name] })
+							else
+								heroBucket(item, heroCount, name)
+							end
+						end
+					end
+				end
+			end
+			for _, item in items do
 				if not item:IsA("BasePart") then
 					continue
 				end
@@ -793,7 +878,7 @@ function City.start(options: Options?)
 					table.insert(loose, { part = item, parent = groups[name] })
 					continue
 				end
-				local neon = item.Material == Enum.Material.Neon
+				local material = item.Material
 				local key, distance, shadow
 				if name == "Tower" then
 					key, distance, shadow = "tower", 0, true
@@ -809,11 +894,17 @@ function City.start(options: Options?)
 					-- deck (a 0.6 mean pixel change)
 					shadow = false
 				end
-				key ..= if neon then "n" else "s"
-				key ..= name
+				key ..= material.Name .. name
 				local bucket = buckets[key]
 				if not bucket then
-					bucket = { parts = {}, neon = neon, shadow = shadow, parent = groups[name], distance = distance }
+					bucket = {
+						parts = {},
+						material = material,
+						shadow = shadow,
+						parent = groups[name],
+						distance = distance,
+						reachDeck = true,
+					}
 					buckets[key] = bucket
 				end
 				table.insert(bucket.parts, item)
@@ -836,7 +927,7 @@ function City.start(options: Options?)
 				while current() and taken < #order do
 					taken += 1
 					local bucket = order[taken]
-					merge(bucket.parts, bucket.neon, bucket.shadow, bucket.parent)
+					merge(bucket.parts, bucket.material, bucket.shadow, bucket.parent, bucket.reachDeck)
 					if current() then
 						folder:SetAttribute("Progress", 0.55 + 0.43 * merged / #order)
 					end
