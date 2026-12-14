@@ -265,7 +265,7 @@ local function railingLights(into: Instance, lights: { Instance })
 	local function scallops(from: Vector3, to: Vector3, inward: Vector3)
 		local length = (to - from).Magnitude
 		local along = (to - from).Unit
-		local period, depth, spacing = 6, 0.55, 0.85
+		local period, depth, spacing = 6, 0.55, christmas.RailBulbSpacing
 		local steps = math.floor(length / spacing)
 		for n = 0, steps do
 			local d = n * spacing

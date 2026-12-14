@@ -798,7 +798,7 @@ local Theme = {
 		SnowFar = Color3.fromRGB(206, 206, 222),
 		-- The city's colors that change for winter (Client/City's palette): wet dark streets and snowy open ground
 		City = {
-			Street = Color3.fromRGB(40, 42, 50),
+			Street = Color3.fromRGB(52, 52, 60), -- wet asphalt, lighter than black so the street reads at kerb height
 			Ground = Color3.fromRGB(188, 194, 210),
 			Park = Color3.fromRGB(214, 220, 234),
 		},
@@ -889,6 +889,9 @@ local Theme = {
 		Light = Color3.fromRGB(255, 222, 168), -- warm white bulbs (Neon)
 		LightGold = Color3.fromRGB(255, 196, 110),
 		LightRed = Color3.fromRGB(230, 70, 60),
+		-- The bulbs scalloped along the railing, this far apart: at 0.85 they were the biggest, brightest marks in the
+		-- deck's view of the city (the art director, 2026-12-14)
+		RailBulbSpacing = 1.7,
 		Star = Color3.fromRGB(255, 214, 128),
 		Garland = Color3.fromRGB(38, 74, 52),
 		-- Deep red, cream and amber (the art director: amber, not the UI's gold)
@@ -1071,9 +1074,17 @@ local Theme = {
 		Plant = Color3.fromRGB(128, 124, 120),
 		Louvre = Color3.fromRGB(92, 94, 98),
 		Tank = Color3.fromRGB(110, 82, 58),
-		-- The storefront storey: warm lit glass deep behind stone piers, a dark sign band, canvas awnings
-		StoreGlow = Color3.fromRGB(104, 92, 78), -- Neon: a near-neutral warm color, since Neon pushes saturated ones to orange
-		SignBand = Color3.fromRGB(38, 36, 40),
+		-- The storefront storey: dark shop glass deep behind stone piers, a door in each bay and warm lit interiors in
+		-- most, a rust sign band, canvas awnings
+		StoreGlass = Color3.fromRGB(42, 46, 56),
+		StoreGlow = Color3.fromRGB(118, 90, 64), -- Neon: muted, since Neon glows past its color and pushes warm ones to orange
+		StoreLitShare = 0.7,
+		StoreLitHeight = 0.6, -- of the shop window's height
+		Door = Color3.fromRGB(24, 24, 28),
+		DoorWidth = 3.2,
+		DoorHeight = 7.5,
+		DoorProud = 0.3,
+		SignBand = Color3.fromRGB(106, 46, 30),
 		StorePier = Color3.fromRGB(168, 156, 140),
 		Awnings = {
 			Color3.fromRGB(128, 36, 36),
@@ -1139,12 +1150,14 @@ local Theme = {
 		Bow = Color3.fromRGB(170, 40, 40),
 		FairyLight = Color3.fromRGB(240, 196, 130),
 		GarlandColors = {
-			Color3.fromRGB(236, 190, 120),
-			Color3.fromRGB(200, 70, 60),
-			Color3.fromRGB(90, 160, 110),
-			Color3.fromRGB(236, 190, 120),
+			Color3.fromRGB(255, 196, 106),
+			Color3.fromRGB(200, 54, 58),
+			Color3.fromRGB(63, 138, 76),
+			Color3.fromRGB(255, 196, 106),
 		},
 		Snow = Color3.fromRGB(236, 232, 228),
+		WheelTrack = Color3.fromRGB(69, 69, 78), -- worn, wetter tracks in each lane, in winter
+		Slush = Color3.fromRGB(142, 138, 136), -- grey slush along the kerbs
 	},
 	City = {
 		Glass = {

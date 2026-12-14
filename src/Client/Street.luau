@@ -34,13 +34,13 @@ export type Kit = {
 
 local studsPerPixel = 2 * math.tan(math.rad(Config.City.FeatureFieldOfView / 2)) / Config.City.FeatureScreenHeight
 
--- A Fine folder for Client/CityLOD round a segment, shown within the reach its thinnest part allows
-local function fineFolder(parent: Instance, center: Vector3, radius: number, thinnest: number): Folder
+-- A Fine folder for Client/CityLOD round a segment, shown within the reach its thinnest part allows, or `reach`
+local function fineFolder(parent: Instance, center: Vector3, radius: number, thinnest: number, reach: number?): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "Fine"
 	folder:SetAttribute("Center", center)
 	folder:SetAttribute("Radius", radius)
-	folder:SetAttribute("Reach", thinnest / (Config.City.FinePixels * studsPerPixel))
+	folder:SetAttribute("Reach", reach or thinnest / (Config.City.FinePixels * studsPerPixel))
 	folder.Parent = parent
 	return folder
 end
@@ -66,11 +66,12 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 			local mid = Vector3.new((s.x1 + s.x2) / 2, streetY, (s.z1 + s.z2) / 2)
 			local length = math.abs(s.x2 - s.x1) + math.abs(s.z2 - s.z1) - cityCfg.StreetWidth
 			local dir = if alongX then Vector3.xAxis else Vector3.zAxis
-			local across = if alongX then Vector3.zAxis else Vector3.xAxis
 			-- A frame on the segment: x along it, z across it, y up, at the street's centre
-			local frame = CFrame.fromMatrix(mid, dir, Vector3.yAxis, -across)
+			-- Right-handed: x along the street, y up, z to the right of traffic heading along +x (a mirrored frame turns
+			-- cylinders inside out)
+			local frame = CFrame.fromMatrix(mid, dir, Vector3.yAxis)
 			local function at(along: number, side: number, up: number): CFrame
-				return frame * CFrame.new(along, up, -side)
+				return frame * CFrame.new(along, up, side)
 			end
 			local inNear = math.sqrt((mid.X - cx) ^ 2 + (mid.Z - cz) ^ 2) <= cityCfg.NearRadius
 			local seed = i * 7919
@@ -108,7 +109,7 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 				-- Stop line across the lanes coming into each crossing, on their own side
 				put(
 					small,
-					at(side * (length / 2 - cfg.StopBack), -side * half / 2, lineY),
+					at(side * (length / 2 - cfg.StopBack), side * half / 2, lineY),
 					Vector3.new(look.StopLine, paint, half - 1),
 					look.LaneLine
 				)
@@ -154,9 +155,8 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 						local wreath = at(along, side * (kerb - look.Pole / 2 - 0.3), cfg.LampHeight * 0.62)
 						local w = put(small, wreath, Vector3.new(0.5, 2.2, 2.2), look.Wreath, Enum.Material.Grass)
 						w.Shape = Enum.PartType.Cylinder
-						if alongX then
-							w.CFrame = wreath * CFrame.Angles(0, math.rad(90), 0)
-						end
+						-- A cylinder's axis is its x: turn it to face across the street
+						w.CFrame = wreath * CFrame.Angles(0, math.rad(90), 0)
 						put(small, wreath * CFrame.new(0, -1.1, 0), Vector3.new(0.6, 0.7, 0.6), look.Bow, Enum.Material.Fabric)
 					end
 				end
@@ -193,7 +193,7 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 				for n = 1, cfg.Benches do
 					local along = (roll(seed, 300 + n + side) - 0.5) * (length - 30)
 					local spot = at(along, side * (kerb + 2.4), 0)
-					local facing = if side > 0 then CFrame.Angles(0, math.rad(180), 0) else CFrame.identity
+					local facing = if side < 0 then CFrame.Angles(0, math.rad(180), 0) else CFrame.identity
 					put(small, spot * facing * CFrame.new(0, 1.6, 0), Vector3.new(4.5, 0.35, 1.4), look.Wood, Enum.Material.WoodPlanks)
 					put(small, spot * facing * CFrame.new(0, 2.5, 0.65), Vector3.new(4.5, 1.2, 0.3), look.Wood, Enum.Material.WoodPlanks)
 					for _, e in { -1.9, 1.9 } do
@@ -206,12 +206,12 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 					local spot = at(along, side * (kerb + 3.4), 0)
 					local back = side * 1.4
 					put(large, spot * CFrame.new(0, 7.3, 0), Vector3.new(9, 0.6, 3.6), look.Metal, Enum.Material.Metal)
-					put(large, spot * CFrame.new(0, 3.6, -back), Vector3.new(8.4, 6.6, 0.3), look.ShelterGlass, Enum.Material.Glass)
+					put(large, spot * CFrame.new(0, 3.6, back), Vector3.new(8.4, 6.6, 0.3), look.ShelterGlass, Enum.Material.Glass)
 					for _, e in { -4.3, 4.3 } do
 						put(large, spot * CFrame.new(e, 3.6, 0), Vector3.new(0.5, 7.2, 3.2), look.Metal, Enum.Material.Metal)
 					end
-					put(small, spot * CFrame.new(3.4, 3.8, -back + side * 0.25), Vector3.new(1.6, 3.4, 0.2), look.Poster, Enum.Material.Neon)
-					put(small, spot * CFrame.new(-1, 1.6, -back + side * 0.8), Vector3.new(5, 0.35, 1.2), look.Wood, Enum.Material.WoodPlanks)
+					put(small, spot * CFrame.new(3.4, 3.8, back - side * 0.25), Vector3.new(1.6, 3.4, 0.2), look.Poster, Enum.Material.Neon)
+					put(small, spot * CFrame.new(-1, 1.6, back - side * 0.8), Vector3.new(5, 0.35, 1.2), look.Wood, Enum.Material.WoodPlanks)
 				end
 			end
 
@@ -223,19 +223,20 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 						put(small, at(along - endSign * k * 2.2, side * (kerb - 0.2), 1.1), Vector3.new(0.6, 2.2, 0.6), look.Bollard, Enum.Material.Metal)
 					end
 				end
-				-- Traffic coming into this crossing drives on the side -endSign (right-hand traffic)
-				local side = -endSign
+				-- Traffic coming into this crossing drives on the side endSign (right-hand traffic: +z is the right of
+				-- travel along +x)
+				local side = endSign
 				local pole = at(along - endSign * 3, side * kerb, 0)
 				put(large, pole * CFrame.new(0, cfg.SignalHeight / 2, 0), Vector3.new(look.Pole, cfg.SignalHeight, look.Pole), look.Metal, Enum.Material.Metal)
 				put(
 					large,
-					pole * CFrame.new(0, cfg.SignalHeight - 0.4, side * cfg.SignalArm / 2),
+					pole * CFrame.new(0, cfg.SignalHeight - 0.4, -side * cfg.SignalArm / 2),
 					Vector3.new(look.Pole * 0.8, look.Pole * 0.8, cfg.SignalArm),
 					look.Metal,
 					Enum.Material.Metal
 				)
 				for _, reach in { cfg.SignalArm * 0.45, cfg.SignalArm * 0.9 } do
-					local head = pole * CFrame.new(0, cfg.SignalHeight - 2.4, side * reach)
+					local head = pole * CFrame.new(0, cfg.SignalHeight - 2.4, -side * reach)
 					put(large, head, Vector3.new(1.0, 3.2, 1.0), look.SignalHousing, Enum.Material.Metal)
 					-- Lights face the oncoming traffic; this axis shows green
 					local face = -endSign * 0.55
@@ -268,8 +269,29 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 					)
 					bulb.Shape = Enum.PartType.Ball
 				end
-				-- Rounded snowbanks along both kerbs, broken up, clear of the crossings (inside the near ring
-				-- Client/ChristmasCity banks the kerbs already)
+				-- Winter's road surface, shown only close up: worn, wetter wheel tracks in each lane and grey slush along
+				-- each kerb
+				local surface = fineFolder(holder, center, radius, 0, cfg.SurfaceReach)
+				for _, side in { -1, 1 } do
+					for _, spread in { -cfg.TrackSpread, cfg.TrackSpread } do
+						put(
+							surface,
+							at(0, side * cityCfg.LaneOffset + spread, paint / 4),
+							Vector3.new(length, paint / 2, cfg.TrackWidth),
+							look.WheelTrack
+						)
+					end
+					put(
+						surface,
+						at(0, side * (half - cfg.SlushWidth / 2), paint / 4),
+						Vector3.new(length, paint / 2, cfg.SlushWidth),
+						look.Slush,
+						Enum.Material.Snow
+					)
+				end
+				-- Long, low snowbanks along both kerbs, uneven and broken up, clear of the crossings (inside the near
+				-- ring Client/ChristmasCity banks the kerbs already). Each is a cylinder sunk into the road, so only a
+				-- low rounded drift shows
 				if not inNear then
 					for _, side in { -1, 1 } do
 						local along = -length / 2 + 10
@@ -278,18 +300,18 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 							n += 1
 							local piece = cfg.BankMin + (cfg.BankMax - cfg.BankMin) * roll(seed, 500 + n * 2 + side)
 							piece = math.min(piece, length / 2 - 10 - along)
+							local rise = cfg.BankHeight * (0.6 + 0.8 * roll(seed, 700 + n * 2 + side))
+							local r = cfg.BankRadius
 							local bank = kit.part(
 								holder,
-								at(along + piece / 2, side * (half - cfg.BankWidth * 0.3), cfg.BankWidth * 0.12)
-									* CFrame.Angles(0, math.rad(90), 0)
-									* CFrame.Angles(0, math.rad(90), 0),
-								Vector3.new(piece, cfg.BankWidth, cfg.BankWidth),
+								at(along + piece / 2, side * (half - cfg.SlushWidth * 0.6), rise - r),
+								Vector3.new(piece, 2 * r, 2 * r),
 								look.Snow,
 								Enum.Material.Snow
 							)
 							bank.Shape = Enum.PartType.Cylinder
 							bank.Name = "Ledge"
-							along += piece + cfg.BankGap * (0.5 + roll(seed, 600 + n))
+							along += piece + cfg.BankGapMin + (cfg.BankGapMax - cfg.BankGapMin) * roll(seed, 600 + n)
 						end
 					end
 				end

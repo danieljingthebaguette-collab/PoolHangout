@@ -315,13 +315,23 @@ local function section(
 		lit.Name = "Ledge"
 	end
 
-	-- The storefront storey: warm lit glass set deep behind stone piers, a sign band and canvas awnings
+	-- The storefront storey: dark shop glass set deep behind stone piers, each bay with a door and, in most, a warm
+	-- lit interior; a sign band and canvas awnings over it
 	if storefront then
 		local store = look.StoreHeight
 		local inset = r + look.StoreInset
-		local glow =
-			kit.box(parent, x, bottom, z, w - 2 * inset, store - 2, d - 2 * inset, look.StoreGlow, Enum.Material.Neon)
-		glow.Name = "Core"
+		local glass = kit.box(
+			parent,
+			x,
+			bottom,
+			z,
+			w - 2 * inset,
+			store - 2,
+			d - 2 * inset,
+			look.StoreGlass,
+			Enum.Material.SmoothPlastic
+		)
+		glass.Name = "Core"
 		local band = kit.box(
 			parent,
 			x,
@@ -358,6 +368,35 @@ local function section(
 						else Vector3.new(inset, store - 2.4, storePier)
 					local p = kit.part(parent, CFrame.new(at), size, look.StorePier, Enum.Material.Limestone)
 					p.Name = "Ledge"
+					-- The bay to this pier's right: a door at its left end, and a lit interior across the rest in
+					-- most of them, just proud of the dark glass
+					if k < count2 then
+						local open = step - storePier
+						local front = out * side * (across / 2 - inset)
+						local doorWidth = math.min(look.DoorWidth, open * 0.35)
+						local doorAt = Vector3.new(x, bottom + look.DoorHeight / 2, z)
+							+ along * (offset + storePier / 2 + 0.3 + doorWidth / 2)
+							+ front
+							+ out * side * look.DoorProud / 2
+						local doorSize = if along.X ~= 0
+							then Vector3.new(doorWidth, look.DoorHeight, look.DoorProud)
+							else Vector3.new(look.DoorProud, look.DoorHeight, doorWidth)
+						local door = kit.part(parent, CFrame.new(doorAt), doorSize, look.Door, Enum.Material.SmoothPlastic)
+						door.Name = "Ledge"
+						if roll(b, 300 + k * 4 + (side + 1) + (if along.X ~= 0 then 0 else 2)) < look.StoreLitShare then
+							local litWidth = open - doorWidth - 1.2
+							local litHeight = (store - 2.4) * look.StoreLitHeight
+							local litAt = Vector3.new(x, bottom + 1 + litHeight / 2, z)
+								+ along * (offset + storePier / 2 + 0.6 + doorWidth + litWidth / 2)
+								+ front
+								+ out * side * look.DoorProud / 4
+							local litSize = if along.X ~= 0
+								then Vector3.new(litWidth, litHeight, look.DoorProud / 2)
+								else Vector3.new(look.DoorProud / 2, litHeight, litWidth)
+							local lit = kit.part(parent, CFrame.new(litAt), litSize, look.StoreGlow, Enum.Material.Neon)
+							lit.Name = "Ledge"
+						end
+					end
 					-- An awning over most bays, tilted down and out
 					if full and k < count2 and roll(b, 200 + k * 4 + (side + 1)) < look.AwningShare then
 						local mid = offset + step / 2

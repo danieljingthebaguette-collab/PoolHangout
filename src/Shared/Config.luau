@@ -448,10 +448,18 @@ local Config = {
 		SignalArm = 10,
 		GarlandBulbs = 18,
 		GarlandSag = 3,
-		BankWidth = 3, -- snowbanks along the kerb: how wide and tall...
-		BankMin = 8, -- ...each piece between these lengths...
-		BankMax = 20,
-		BankGap = 6, -- ...and about this far apart
+		-- Snowbanks along the kerb: long, low drifts, each a sunken cylinder of BankRadius whose top stands BankHeight
+		-- above the road, times 0.6 to 1.4...
+		BankRadius = 2,
+		BankHeight = 1.5,
+		BankMin = 10, -- ...between these lengths...
+		BankMax = 26,
+		BankGapMin = 4, -- ...and these gaps apart, clear of the crossings
+		BankGapMax = 12,
+		SlushWidth = 1.5, -- the grey slush strip along each kerb, in winter
+		TrackWidth = 1.6, -- the worn wheel tracks in each lane, in winter...
+		TrackSpread = 1.6, -- ...each this far either side of the lane's centre
+		SurfaceReach = 350, -- slush and tracks show only this close, so the deck never sees their edges
 	},
 	Season = {
 		Theme = "Christmas",
