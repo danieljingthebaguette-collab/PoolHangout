@@ -1234,6 +1234,19 @@ local Theme = {
 		CarGlass = Color3.fromRGB(34, 40, 48),
 		Headlight = Color3.fromRGB(255, 236, 200),
 		TailLight = Color3.fromRGB(220, 40, 40),
+		-- A car's build (Client/CityLife), in studs
+		Car = {
+			Clearance = 0.9, -- the body's underside above the street
+			CabinHeight = 1.5,
+			RoofThickness = 0.25,
+			BandHeight = 1.5, -- a van or bus's band of windows
+			Wheel = 2,
+			WheelWidth = 0.9,
+			Tyre = Color3.fromRGB(28, 28, 30),
+			Trim = Color3.fromRGB(46, 48, 52),
+			HeadlightOff = Color3.fromRGB(196, 196, 186),
+			TailLightOff = Color3.fromRGB(110, 30, 30),
+		},
 		Bird = Color3.fromRGB(40, 36, 40),
 		Plane = Color3.fromRGB(220, 222, 228),
 		WingFlapsPerSecond = 3.2,

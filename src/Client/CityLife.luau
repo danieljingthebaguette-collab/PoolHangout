@@ -45,40 +45,93 @@ type Car = {
 	pending: number, -- seconds not yet moved, for cars updated every few frames
 }
 
+-- A car at real size (an R6 character is 5 studs tall): a body on four wheels with bumpers, a glass cabin under a
+-- roof, and a pair of head and tail lights, lit only while it drives. Now and then a van or a bus: a tall body with
+-- a band of windows down each side. The car's front is -z
 local function makeCar(parent: Instance, rng: Random, parked: boolean, snow: Color3?): { Piece }
 	local city = Theme.City
+	local look = city.Car
 	local colors = city.Cars
 	local long = rng:NextNumber() < 0.15 -- a van or a bus now and then
 	local length = if long then 22 else 13
-	local width, height = if long then 7 else 6, if long then 6 else 3.2
-	local body = part(
-		parent,
-		Vector3.new(width, height, length),
-		colors[rng:NextInteger(1, #colors)],
-		Enum.Material.SmoothPlastic
-	)
-	local pieces: { Piece } = { { part = body, offset = CFrame.new(0, height / 2 + 0.6, 0) } }
-	if not long then
-		local cabin = part(parent, Vector3.new(width - 0.6, 1.8, length * 0.5), city.CarGlass, Enum.Material.Glass)
-		table.insert(pieces, { part = cabin, offset = CFrame.new(0, height + 1.5, length * 0.05) })
+	local width = if long then 7 else 6
+	local clear = look.Clearance
+	local bodyHeight = if long then 5.4 else 1.9
+	local color = colors[rng:NextInteger(1, #colors)]
+	local pieces: { Piece } = {}
+	local function add(size: Vector3, offset: CFrame, tint: Color3, material: Enum.Material?): BasePart
+		local p = part(parent, size, tint, material)
+		table.insert(pieces, { part = p, offset = offset })
+		return p
+	end
+	add(Vector3.new(width, bodyHeight, length), CFrame.new(0, clear + bodyHeight / 2, 0), color)
+	local top = clear + bodyHeight
+	if long then
+		-- A band of windows down both sides and across the front, a little proud of the body
+		add(
+			Vector3.new(width + 0.1, look.BandHeight, length - 3),
+			CFrame.new(0, top - look.BandHeight / 2 - 0.6, 0.6),
+			city.CarGlass,
+			Enum.Material.Glass
+		)
+	else
+		local cabin = length * 0.46
+		add(
+			Vector3.new(width - 0.5, look.CabinHeight, cabin),
+			CFrame.new(0, top + look.CabinHeight / 2, length * 0.06),
+			city.CarGlass,
+			Enum.Material.Glass
+		)
+		add(
+			Vector3.new(width - 0.4, look.RoofThickness, cabin - 1),
+			CFrame.new(0, top + look.CabinHeight + look.RoofThickness / 2, length * 0.06),
+			color
+		)
+		top += look.CabinHeight + look.RoofThickness
+	end
+	-- Four wheels, each a cylinder across the car
+	local wheel = if long then look.Wheel * 1.2 else look.Wheel
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			local w = add(
+				Vector3.new(look.WheelWidth, wheel, wheel),
+				CFrame.new(x * (width / 2 - look.WheelWidth / 2 + 0.05), wheel / 2, z * length * 0.32),
+				look.Tyre
+			)
+			;(w :: Part).Shape = Enum.PartType.Cylinder
+		end
+	end
+	-- Bumpers front and back
+	for _, z in { -1, 1 } do
+		add(Vector3.new(width + 0.1, 0.6, 0.4), CFrame.new(0, clear + 0.4, z * (length / 2 + 0.15)), look.Trim)
+	end
+	-- Head and tail lights at the corners: lit while driving, dark when parked
+	for _, x in { -1, 1 } do
+		local at = x * (width / 2 - width * 0.14)
+		add(
+			Vector3.new(width * 0.18, 0.5, 0.2),
+			CFrame.new(at, clear + bodyHeight * (if long then 0.25 else 0.6), -length / 2 - 0.1),
+			if parked then look.HeadlightOff else city.Headlight,
+			if parked then Enum.Material.SmoothPlastic else Enum.Material.Neon
+		)
+		add(
+			Vector3.new(width * 0.18, 0.5, 0.2),
+			CFrame.new(at, clear + bodyHeight * (if long then 0.25 else 0.6), length / 2 + 0.1),
+			if parked then look.TailLightOff else city.TailLight,
+			if parked then Enum.Material.SmoothPlastic else Enum.Material.Neon
+		)
 	end
 	-- Snow on a parked car's roof and bonnet, in the Christmas season
 	if parked and snow then
-		local roofTop = if long then height + 0.6 else height + 2.4
-		local roofLength = if long then length - 1 else length * 0.5 - 0.4
-		local cap = part(parent, Vector3.new(width - 1.2, 0.35, roofLength), snow, Enum.Material.SmoothPlastic)
-		table.insert(pieces, { part = cap, offset = CFrame.new(0, roofTop + 0.17, if long then 0 else length * 0.05) })
+		local roofLength = if long then length - 1 else length * 0.46 - 1.4
+		add(
+			Vector3.new(width - 1.2, 0.35, roofLength),
+			CFrame.new(0, top + 0.17, if long then 0 else length * 0.06),
+			snow
+		)
 		if not long then
-			local bonnet =
-				part(parent, Vector3.new(width - 1.4, 0.25, length * 0.22), snow, Enum.Material.SmoothPlastic)
-			table.insert(pieces, { part = bonnet, offset = CFrame.new(0, height + 0.72, -length * 0.36) })
+			add(Vector3.new(width - 1.4, 0.25, length * 0.2), CFrame.new(0, clear + bodyHeight + 0.12, -length * 0.36), snow)
 		end
-	end
-	if not parked then
-		local head = part(parent, Vector3.new(width - 1, 0.6, 0.3), city.Headlight, Enum.Material.Neon)
-		table.insert(pieces, { part = head, offset = CFrame.new(0, height * 0.6, -length / 2 - 0.1) })
-		local tail = part(parent, Vector3.new(width - 1, 0.6, 0.3), city.TailLight, Enum.Material.Neon)
-		table.insert(pieces, { part = tail, offset = CFrame.new(0, height * 0.6, length / 2 + 0.1) })
 	end
 	return pieces
 end
