@@ -35,11 +35,11 @@ export type Kit = {
 local studsPerPixel = 2 * math.tan(math.rad(Config.City.FeatureFieldOfView / 2)) / Config.City.FeatureScreenHeight
 
 -- A Fine folder for Client/CityLOD round a segment, shown within the reach its thinnest part allows, or `reach`
-local function fineFolder(parent: Instance, center: Vector3, radius: number, thinnest: number, reach: number?): Folder
+local function fineFolder(parent: Instance, center: Vector3, half: Vector3, thinnest: number, reach: number?): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "Fine"
 	folder:SetAttribute("Center", center)
-	folder:SetAttribute("Radius", radius)
+	folder:SetAttribute("Half", half)
 	folder:SetAttribute("Reach", reach or thinnest / (Config.City.FinePixels * studsPerPixel))
 	folder.Parent = parent
 	return folder
@@ -76,9 +76,12 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 			local inNear = math.sqrt((mid.X - cx) ^ 2 + (mid.Z - cz) ^ 2) <= cityCfg.NearRadius
 			local seed = i * 7919
 			local center = mid + Vector3.new(0, 8, 0)
-			local radius = length / 2 + half + 12
-			local small = fineFolder(holder, center, radius, look.Line)
-			local large = fineFolder(holder, center, radius, look.Pole)
+			-- The kit's box: the street, its pavements and its tallest poles
+			local extent = if alongX
+				then Vector3.new(length / 2 + 12, 10, half + 12)
+				else Vector3.new(half + 12, 10, length / 2 + 12)
+			local small = fineFolder(holder, center, extent, look.Line)
+			local large = fineFolder(holder, center, extent, look.Pole)
 			local function put(into: Instance, cf: CFrame, size: Vector3, color: Color3, material: Enum.Material?): Part
 				local p = kit.part(into, cf, size, color, material)
 				p.Name = "Ledge"
@@ -271,7 +274,7 @@ function Street.build(holder: Instance, kit: Kit, christmas: boolean, jobs: { ()
 				end
 				-- Winter's road surface, shown only close up: worn, wetter wheel tracks in each lane and grey slush along
 				-- each kerb
-				local surface = fineFolder(holder, center, radius, 0, cfg.SurfaceReach)
+				local surface = fineFolder(holder, center, extent, 0, cfg.SurfaceReach)
 				for _, side in { -1, 1 } do
 					for _, spread in { -cfg.TrackSpread, cfg.TrackSpread } do
 						put(

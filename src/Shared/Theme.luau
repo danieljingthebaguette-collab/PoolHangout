@@ -1000,11 +1000,13 @@ local Theme = {
 	Rooftop = {
 		Deck = Color3.fromRGB(106, 58, 34), -- #6A3A22, under the plank strips
 		DeckPlanks = { Color3.fromRGB(94, 50, 28), Color3.fromRGB(106, 58, 34), Color3.fromRGB(122, 70, 40) }, -- #5E321C #6A3A22 #7A4628
-		DeckSeam = Color3.fromRGB(42, 22, 12), -- #2A160C, the gaps between planks
+		-- The gaps between planks and the court's grout: soft enough that butt joints seen edge on from eye height blend
+		-- rather than shimmer (2026-12-14; at (42, 22, 12) and (62, 46, 36) they toggled in a slow camera move)
+		DeckSeam = Color3.fromRGB(72, 40, 22),
 		PlankWidth = 3, -- studs per plank strip (wide enough to keep the part count down)
 		DeckDark = Color3.fromRGB(78, 44, 26), -- daybed frames, shelves, the pergola's slats
 		Paver = Color3.fromRGB(107, 86, 70), -- #6B5646, the court under the tables
-		PaverJoint = Color3.fromRGB(62, 46, 36), -- #3E2E24 grout
+		PaverJoint = Color3.fromRGB(84, 66, 52),
 		Stone = Color3.fromRGB(231, 221, 209), -- #E7DDD1: planters, plinths, bar tops
 		Metal = Color3.fromRGB(38, 40, 44), -- frames, posts, the elevator core
 		Brass = Color3.fromRGB(196, 150, 82),

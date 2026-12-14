@@ -549,7 +549,7 @@ function Facade.hero(parent: Instance, kit: Kit, b: CityLayout.Building, full: b
 		local folder = Instance.new("Folder")
 		folder.Name = "Fine"
 		folder:SetAttribute("Center", Vector3.new(b.x, street + b.height / 2, b.z))
-		folder:SetAttribute("Radius", 0.5 * math.sqrt(b.width ^ 2 + b.depth ^ 2 + b.height ^ 2))
+		folder:SetAttribute("Half", Vector3.new(b.width / 2, b.height / 2, b.depth / 2))
 		local studsPerPixel = 2
 			* math.tan(math.rad(Config.City.FeatureFieldOfView / 2))
 			/ Config.City.FeatureScreenHeight
