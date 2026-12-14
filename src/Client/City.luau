@@ -15,6 +15,7 @@ local CityDetail = require(ReplicatedStorage.Shared.CityDetail)
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local CityLOD = require(script.Parent.CityLOD)
 local Facade = require(script.Parent.Facade)
 
 local City = {}
@@ -343,6 +344,22 @@ local function nearBuilding(parent: Instance, b: CityLayout.Building)
 		local band = thick(0.9, b.x, b.z, street, street + b.height, b.width / 2, b.width / 2)
 		for y = street + 24, street + b.height - 12, spaced(24, band) do
 			drum(parent, b.x, y, b.z, b.width + 0.8, band, city.Band, Enum.Material.Concrete)
+		end
+		-- Vertical fins all the way round, so the drum reads as a glazed facade, not a plain cylinder
+		local fin = thick(0.9, b.x, b.z, street, street + b.height, b.width / 2, b.width / 2)
+		local count = math.floor(math.pi * b.width / spaced(Config.Rooftop.FinSpacing, fin))
+		for k = 1, count do
+			local angle = 2 * math.pi * k / count
+			local p = part(
+				parent,
+				CFrame.new(b.x, street + b.height / 2, b.z)
+					* CFrame.Angles(0, angle, 0)
+					* CFrame.new(0, 0, b.width / 2 + 0.2),
+				Vector3.new(fin, b.height, 0.6),
+				city.Fin,
+				Enum.Material.Metal
+			)
+			p.Name = "Ledge"
 		end
 		drum(parent, b.x, street + b.height, b.z, b.width * 0.7, 6, city.Roof, Enum.Material.Concrete, true)
 		local mast = thick(0.8, b.x, b.z, street + b.height, street + b.height + 36)
@@ -744,6 +761,7 @@ function City.start(options: Options?)
 	-- The most visible buildings get the full facade (Shared/CityDetail, Client/Facade); deco and round towers keep
 	-- their own build, at near detail wherever they are
 	local heroes = CityDetail.heroes()
+	local facades = CityDetail.facades()
 	local kit: Facade.Kit = {
 		box = box,
 		part = part,
@@ -755,13 +773,14 @@ function City.start(options: Options?)
 	for i, b in CityLayout.buildings() do
 		table.insert(jobs, function()
 			local holder = if b.tier == "near" then holders.Near else holders.Mid
-			if heroes[i] and (b.style == "deco" or b.style == "round") then
+			local detailed = heroes[i] or facades[i]
+			if detailed and (b.style == "deco" or b.style == "round") then
 				nearBuilding(holder, b)
-			elseif heroes[i] then
+			elseif detailed then
 				local heroFolder = Instance.new("Folder")
 				heroFolder.Name = "Hero"
 				heroFolder.Parent = holder
-				Facade.hero(heroFolder, kit, b)
+				Facade.hero(heroFolder, kit, b, heroes[i] == true)
 			elseif b.tier == "near" then
 				nearBuilding(holders.Near, b)
 			elseif b.tier == "mid" then
@@ -855,7 +874,10 @@ function City.start(options: Options?)
 				if group:IsA("Folder") and group.Name == "Hero" then
 					heroCount += 1
 					for _, item in group:GetChildren() do
-						if item:IsA("BasePart") then
+						if item:IsA("Folder") and item.Name == "Fine" then
+							-- Close-up detail: shown and hidden by Client/CityLOD, never merged
+							item.Parent = groups[name]
+						elseif item:IsA("BasePart") then
 							if item.Name == "Core" then
 								table.insert(items, item)
 							elseif item.Name == "Beacon" or not Config.City.HeroMerge then
@@ -965,12 +987,14 @@ function City.start(options: Options?)
 		folder:SetAttribute("Merged", merged)
 		folder:SetAttribute("Progress", 1)
 		folder:SetAttribute("Ready", true)
+		CityLOD.watch(folder)
 	end)
 end
 
 -- Takes the city away, stopping a build still running, so City.start can build it again (a season change)
 function City.stop()
 	generation += 1
+	CityLOD.stop()
 	started = false
 	merged = 0
 	local folder = workspace:FindFirstChild("City")

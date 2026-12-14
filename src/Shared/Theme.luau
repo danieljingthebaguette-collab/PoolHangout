@@ -1046,26 +1046,27 @@ local Theme = {
 				Color3.fromRGB(122, 120, 122),
 			},
 			brick = {
-				Color3.fromRGB(134, 72, 56),
-				Color3.fromRGB(116, 62, 50),
-				Color3.fromRGB(148, 94, 72),
-				Color3.fromRGB(104, 68, 60),
+				Color3.fromRGB(135, 72, 58),
+				Color3.fromRGB(110, 60, 50),
+				Color3.fromRGB(150, 95, 72),
+				Color3.fromRGB(124, 70, 58),
 			},
 			stone = { Color3.fromRGB(198, 186, 166), Color3.fromRGB(178, 166, 148), Color3.fromRGB(162, 152, 138) },
 		} :: { [string]: { Color3 } },
 		Glass = {
 			curtain = {
-				Color3.fromRGB(72, 90, 106),
-				Color3.fromRGB(84, 94, 100),
-				Color3.fromRGB(98, 88, 76),
-				Color3.fromRGB(62, 80, 88),
+				Color3.fromRGB(72, 92, 118),
+				Color3.fromRGB(84, 98, 112),
+				Color3.fromRGB(96, 90, 84),
+				Color3.fromRGB(64, 84, 100),
 			},
 			grid = { Color3.fromRGB(44, 50, 58), Color3.fromRGB(54, 58, 64) },
 			brick = { Color3.fromRGB(40, 44, 50), Color3.fromRGB(52, 50, 54) },
 			stone = { Color3.fromRGB(42, 46, 52) },
 		} :: { [string]: { Color3 } },
-		Lit = { Color3.fromRGB(255, 206, 140), Color3.fromRGB(255, 226, 180), Color3.fromRGB(240, 190, 120) },
-		Sill = Color3.fromRGB(190, 180, 164),
+		-- Neon glows well past its color, so these sit darker than the light they show
+		Lit = { Color3.fromRGB(214, 146, 92), Color3.fromRGB(226, 164, 112), Color3.fromRGB(200, 134, 84) },
+		Sill = Color3.fromRGB(165, 145, 125),
 		Rail = Color3.fromRGB(40, 42, 46),
 		Plant = Color3.fromRGB(128, 124, 120),
 		Louvre = Color3.fromRGB(92, 94, 98),
@@ -1090,8 +1091,24 @@ local Theme = {
 		Parapet = 3.5,
 		ScreenWall = 7, -- a glass tower's parapet: its glass carried up past the roof
 		MastHeight = 260, -- studs above the street a roof needs for masts
-		LitScale = 1.6, -- lit windows, against Config.City.LitWindowChance
-		LitMax = 24,
+		-- Lit windows: this share of them, in runs of 2 to 5 bays (one panel a run), each LitHeight of its window's
+		-- height, at most LitMax runs a section
+		LitShare = 0.15,
+		LitRunAverage = 3.5,
+		LitHeight = 0.7,
+		LitMax = 70,
+		-- Glass towers: the core in CurtainTints stacked tints, lifting toward CurtainTop by CurtainLift at the top, a
+		-- dark band at the floors
+		CurtainTints = 3,
+		CurtainTop = Color3.fromRGB(150, 170, 192),
+		CurtainLift = 0.25,
+		CurtainSpandrel = Color3.fromRGB(50, 55, 65),
+		-- Fine detail, shown close up only (Client/CityLOD): a glass tower's band at every storey and its mullions, and
+		-- brick and stone sills, in studs
+		FineSpandrel = 0.6,
+		FineMullion = 0.35,
+		MullionSpacing = 5,
+		FineSill = 0.3,
 		StoneMaxHeight = 170, -- offices and homes up to this tall may be older stone buildings
 		StoneShare = 0.55,
 		RoundShare = 0.35, -- glass and brick towers with rounded corners
@@ -1152,7 +1169,7 @@ local Theme = {
 		StreetLight = Color3.fromRGB(255, 220, 160),
 		-- How shiny each material's merged city is (Client/City's unions): glass catches a little of the sky, the rest is
 		-- matte. A material not listed has none
-		Reflectance = { Glass = 0.1, Metal = 0.04 } :: { [string]: number },
+		Reflectance = { Glass = 0.18, Metal = 0.04 } :: { [string]: number },
 		Cars = {
 			Color3.fromRGB(210, 210, 214),
 			Color3.fromRGB(30, 32, 36),

@@ -14,6 +14,22 @@ local IntroPath = require("./IntroPath")
 local CityDetail = {}
 
 local heroes: { [number]: boolean }? = nil
+local facades: { [number]: boolean }? = nil
+local flightShares: { [number]: number }? = nil
+
+local function flight(): { [number]: number }
+	if not flightShares then
+		local hero = Config.City.Hero
+		flightShares = IntroPath.coverage(hero.Samples, hero.FieldOfView, hero.Aspect)
+	end
+	return flightShares :: { [number]: number }
+end
+
+local function inside(b: CityLayout.Building): boolean
+	local cx, cz = CityLayout.centre()
+	local outer = math.max(math.abs(b.x - cx) + b.width / 2, math.abs(b.z - cz) + b.depth / 2)
+	return b.tier ~= "horizon" and outer <= Config.City.MergeReach
+end
 
 -- How much of the screen's height a building fills seen from the deck's centre at eye height, whichever way you look
 function CityDetail.deckShare(b: CityLayout.Building): number
@@ -33,23 +49,38 @@ function CityDetail.heroes(): { [number]: boolean }
 		return heroes
 	end
 	local hero = Config.City.Hero
-	local flight = IntroPath.coverage(hero.Samples, hero.FieldOfView, hero.Aspect)
-	local cx, cz = CityLayout.centre()
-	local reach = Config.City.MergeReach
+	local shares = flight()
 	local chosen: { [number]: boolean } = {}
 	for i, b in CityLayout.buildings() do
-		if b.tier == "horizon" then
-			continue
-		end
-		local outer = math.max(math.abs(b.x - cx) + b.width / 2, math.abs(b.z - cz) + b.depth / 2)
-		if outer > reach then
-			continue
-		end
-		if (flight[i] or 0) >= hero.FlightShare or CityDetail.deckShare(b) >= hero.DeckShare then
+		if inside(b) and ((shares[i] or 0) >= hero.FlightShare or CityDetail.deckShare(b) >= hero.DeckShare) then
 			chosen[i] = true
 		end
 	end
 	heroes = chosen
+	return chosen
+end
+
+-- The second tier, by index: buildings that aren't heroes but fill at least FacadeShare of the screen in the flight
+-- or from the deck, inside the merged square and not in the horizon ring. They get the facade without its small
+-- detail (Client/Facade)
+function CityDetail.facades(): { [number]: boolean }
+	if facades then
+		return facades
+	end
+	local hero = Config.City.Hero
+	local shares = flight()
+	local top = CityDetail.heroes()
+	local chosen: { [number]: boolean } = {}
+	for i, b in CityLayout.buildings() do
+		if
+			not top[i]
+			and inside(b)
+			and ((shares[i] or 0) >= hero.FacadeShare or CityDetail.deckShare(b) >= hero.FacadeShare)
+		then
+			chosen[i] = true
+		end
+	end
+	facades = chosen
 	return chosen
 end
 

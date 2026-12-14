@@ -65,7 +65,7 @@ local STYLES: { [string]: Style } = {
 		recess = 0.6,
 		bay = 6,
 		pier = 0.6,
-		spandrel = 0.1,
+		spandrel = 0.05,
 		frameMaterial = Enum.Material.Metal,
 		glassMaterial = Enum.Material.Glass,
 	},
@@ -134,7 +134,9 @@ local function section(
 	d: number,
 	bottom: number,
 	top: number,
-	storefront: boolean
+	storefront: boolean,
+	full: boolean,
+	fine: Instance?
 )
 	local look = Theme.Facade
 	local style = STYLES[kind]
@@ -155,59 +157,73 @@ local function section(
 	-- Rounded corners: a glass column at each corner, and everything else stops where it meets them, so a wrap is two
 	-- crossed boxes instead of one (their overlap merges away in the union)
 	local corner = if rounded then math.min(w, d) * look.RoundCorner else 0
-	local function wrap(bottomAt: number, h: number, ww: number, dd: number, color: Color3, material: Enum.Material): Part
+	local function wrap(
+		into: Instance,
+		bottomAt: number,
+		h: number,
+		ww: number,
+		dd: number,
+		color: Color3,
+		material: Enum.Material
+	): Part
 		if corner > 0 then
-			kit.box(parent, x, bottomAt, z, ww - 2 * corner, h, dd, color, material).Name = "Ledge"
+			kit.box(into, x, bottomAt, z, ww - 2 * corner, h, dd, color, material).Name = "Ledge"
 			-- the second box is a hair shorter, so the two never share a top or bottom face (shared planes inside a union
 			-- come out as dark slivers)
-			return kit.box(parent, x, bottomAt + 0.04, z, ww, h - 0.08, dd - 2 * corner, color, material)
+			return kit.box(into, x, bottomAt + 0.04, z, ww, h - 0.08, dd - 2 * corner, color, material)
 		end
-		return kit.box(parent, x, bottomAt, z, ww, h, dd, color, material)
+		return kit.box(into, x, bottomAt, z, ww, h, dd, color, material)
 	end
 
-	-- The core: the glass the windows show, set back behind the frame
-	local core = wrap(base, height, w - 2 * r, d - 2 * r, glassColor, style.glassMaterial)
-	core.CastShadow = true
-	core.Name = "Core"
+	-- The core: the glass the windows show, set back behind the frame. A glass tower's is a few stacked tints, lighter
+	-- toward the top, where a curtain wall catches more of the sky
+	local tints = if kind == "curtain" then look.CurtainTints else 1
+	for k = 0, tints - 1 do
+		local tint = if tints > 1 then glassColor:Lerp(look.CurtainTop, look.CurtainLift * k / (tints - 1)) else glassColor
+		local h = height / tints
+		local core = wrap(parent, base + k * h, h, w - 2 * r, d - 2 * r, tint, style.glassMaterial)
+		core.CastShadow = true
+		core.Name = "Core"
+	end
 
-	-- Spandrels: one wrap round the building per storey (or every few, where the feature size needs it)
+	-- Spandrels: one wrap round the building per storey, or every few where the feature size from the deck needs it
 	local spandrel = math.max(floor * style.spandrel, least)
 	local every = kit.spaced(floor, spandrel * 0.6)
+	local spandrelColor = if kind == "curtain" then look.CurtainSpandrel else frameColor
 	for y = base + floor - spandrel, top - floor * 0.5, every do
-		wrap(y, spandrel, w, d, frameColor, style.frameMaterial).Name = "Ledge"
-	end
-	-- Stone sills under the windows of brick and stone fronts, a little proud of the frame
-	if kind == "brick" or kind == "stone" then
-		local sill = math.max(0.5, least)
-		for y = base + floor - spandrel - sill, top - floor * 0.5, kit.spaced(floor, sill) do
-			wrap(y, sill, w + 0.5, d + 0.5, look.Sill, Enum.Material.Limestone).Name = "Ledge"
-		end
+		wrap(parent, y, spandrel, w, d, spandrelColor, style.frameMaterial).Name = "Ledge"
 	end
 
-	-- Piers on each face, full height, from the core to the frame's face, never past the corners
+	-- Piers on each face, full height, from the core to the frame's face, never past the corners. A glass tower has
+	-- none: its slim mullions are fine detail, shown close up only
 	local pier = math.max(style.pier, least)
 	local spacing = kit.spaced(style.bay, pier)
-	local function piers(length: number, along: Vector3, out: Vector3)
-		local span = length - 2 * corner - pier
-		local count = math.max(1, math.floor(span / spacing))
+	local function piers(into: Instance, thickness: number, gap: number, depth: number, length: number, along: Vector3, out: Vector3, color: Color3, material: Enum.Material)
+		local span = length - 2 * corner - thickness
+		local count = math.max(1, math.floor(span / gap))
 		local step = span / count
 		for k = 0, count do
 			local offset = -span / 2 + k * step
 			local at = Vector3.new(x, base + height / 2, z) + along * offset + out
 			local size = if along.X ~= 0
-				then Vector3.new(pier, height, r + look.PierProud)
-				else Vector3.new(r + look.PierProud, height, pier)
-			local p = kit.part(parent, CFrame.new(at), size, frameColor, style.frameMaterial)
-			p.Name = "Ledge"
+				then Vector3.new(thickness, height, depth)
+				else Vector3.new(depth, height, thickness)
+			kit.part(into, CFrame.new(at), size, color, material).Name = "Ledge"
 		end
 	end
-	-- Piers stand PierProud past the spandrels, so their faces never share a plane
-	local reach = (r + look.PierProud) / 2 - r
-	piers(w, Vector3.xAxis, Vector3.new(0, 0, d / 2 + reach))
-	piers(w, Vector3.xAxis, Vector3.new(0, 0, -(d / 2 + reach)))
-	piers(d, Vector3.zAxis, Vector3.new(w / 2 + reach, 0, 0))
-	piers(d, Vector3.zAxis, Vector3.new(-(w / 2 + reach), 0, 0))
-	-- Rounded corners: a column at each corner, the frame's color
+	local function allFaces(into: Instance, thickness: number, gap: number, depth: number, outer: number, color: Color3, material: Enum.Material)
+		-- outer: how far the parts' outer faces stand from the frame's face (negative: behind it)
+		local mid = outer - depth / 2
+		piers(into, thickness, gap, depth, w, Vector3.xAxis, Vector3.new(0, 0, d / 2 + mid), color, material)
+		piers(into, thickness, gap, depth, w, Vector3.xAxis, Vector3.new(0, 0, -(d / 2 + mid)), color, material)
+		piers(into, thickness, gap, depth, d, Vector3.zAxis, Vector3.new(w / 2 + mid, 0, 0), color, material)
+		piers(into, thickness, gap, depth, d, Vector3.zAxis, Vector3.new(-(w / 2 + mid), 0, 0), color, material)
+	end
+	if kind ~= "curtain" then
+		-- Piers stand PierProud past the spandrels, so their faces never share a plane
+		allFaces(parent, pier, spacing, r + look.PierProud, look.PierProud, frameColor, style.frameMaterial)
+	end
+	-- Rounded corners: a glass column at each corner
 	if rounded then
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
@@ -226,8 +242,25 @@ local function section(
 		end
 	end
 
+	-- Fine detail, shown only while the camera is close (Client/CityLOD): a glass tower's band at every storey and
+	-- slim mullions; brick and stone sills under every window. All of it a little behind the coarse frame's faces or
+	-- in front of them by a clear step, never on the same plane
+	if fine then
+		if kind == "curtain" then
+			for y = base + floor - look.FineSpandrel, top - floor * 0.5, floor do
+				wrap(fine, y, look.FineSpandrel, w - 0.1, d - 0.1, look.CurtainSpandrel, Enum.Material.Metal).Name = "Ledge"
+			end
+			allFaces(fine, look.FineMullion, look.MullionSpacing, r - 0.1, -0.1, frameColor, Enum.Material.Metal)
+		elseif kind == "brick" or kind == "stone" then
+			local sill = look.FineSill
+			for y = base + floor - spandrel - sill, top - floor * 0.5, floor do
+				wrap(fine, y, sill, w + 0.5, d + 0.5, look.Sill, Enum.Material.Limestone).Name = "Ledge"
+			end
+		end
+	end
+
 	-- Balconies on some brick fronts: a slab and a dark rail panel every other storey on the long faces
-	if kind == "brick" and roll(b, 5) < look.BalconyShare then
+	if full and kind == "brick" and roll(b, 5) < look.BalconyShare then
 		local slab = math.max(0.6, least)
 		local long = w >= d
 		for y = base + floor * 2, top - floor, kit.spaced(floor * 2, slab) do
@@ -250,22 +283,33 @@ local function section(
 		end
 	end
 
-	-- Lights on in a few windows, on the faces turned from the sun (east, north and south), in the recesses
-	local bayInner = spacing - pier - 0.4
-	local count = math.min(math.floor(height / floor * (w + d) / spacing * kit.litChance * look.LitScale), look.LitMax)
+	-- Lights on along runs of windows on the faces turned from the sun (east, north and south): one warm panel spanning
+	-- a few bays, just in front of the glass, that the piers in front split into separate windows. LitShare of the
+	-- windows, in runs of 2 to 5 bays, so a few dozen parts light a tower
+	local window = floor * (1 - style.spandrel)
+	local floors = math.max(1, math.floor(height / floor))
+	local bays = math.max(1, (w + d) / 2 / spacing)
+	local count = math.min(math.floor(floors * 3 * bays * look.LitShare / look.LitRunAverage), look.LitMax)
 	for n = 1, count do
 		local face = 1 + math.floor(roll(b, 40 + n) * 3)
-		local level = base + floor * math.floor(roll(b, 60 + n) * math.max(1, height / floor - 1)) + floor * 0.45
-		local share = roll(b, 80 + n) - 0.5
-		local size = Vector3.new(bayInner, floor * 0.5, 0.12)
+		local storey = math.floor(roll(b, 60 + n) * floors)
+		local level = base + storey * floor + window / 2
+		local run = 2 + math.floor(roll(b, 70 + n) * 4)
+		local length = if face == 1 then d else w
+		local width = math.min(run * spacing - pier - 0.4, length - 2 * r - 2 * corner - 1)
+		if width <= 0 then
+			continue
+		end
+		local room = length - 2 * r - 2 * corner - width
+		local along = (roll(b, 80 + n) - 0.5) * room
+		local size = Vector3.new(width, window * look.LitHeight, 0.12)
 		local cf
 		if face == 1 then
-			cf = CFrame.new(x + w / 2 - r + 0.08, level, z + share * (d - 2 * r - bayInner))
-				* CFrame.Angles(0, math.rad(90), 0)
+			cf = CFrame.new(x + w / 2 - r + 0.08, level, z + along) * CFrame.Angles(0, math.rad(90), 0)
 		elseif face == 2 then
-			cf = CFrame.new(x + share * (w - 2 * r - bayInner), level, z - d / 2 + r - 0.08)
+			cf = CFrame.new(x + along, level, z - d / 2 + r - 0.08)
 		else
-			cf = CFrame.new(x + share * (w - 2 * r - bayInner), level, z + d / 2 - r + 0.08)
+			cf = CFrame.new(x + along, level, z + d / 2 - r + 0.08)
 		end
 		local lit = kit.part(parent, cf, size, pick(look.Lit, b, 90 + n), Enum.Material.Neon)
 		lit.Name = "Ledge"
@@ -315,7 +359,7 @@ local function section(
 					local p = kit.part(parent, CFrame.new(at), size, look.StorePier, Enum.Material.Limestone)
 					p.Name = "Ledge"
 					-- An awning over most bays, tilted down and out
-					if k < count2 and roll(b, 200 + k * 4 + (side + 1)) < look.AwningShare then
+					if full and k < count2 and roll(b, 200 + k * 4 + (side + 1)) < look.AwningShare then
 						local mid = offset + step / 2
 						local width = step - storePier - 0.6
 						local tilt = math.rad(look.AwningTilt)
@@ -452,22 +496,40 @@ local function roof(
 	end
 end
 
--- Builds a hero building (glass, office or residential; deco and round towers keep Client/City's own build)
-function Facade.hero(parent: Instance, kit: Kit, b: CityLayout.Building)
+-- Builds a hero building (glass, office or residential; deco and round towers keep Client/City's own build). With
+-- `full` it gets everything: storefront awnings, balconies, roof plant and the fine detail in a "Fine" folder that
+-- Client/CityLOD shows only within its Reach (Config.City.FinePixels: the fine parts never draw thinner than that).
+-- Without, it's the second tier, for buildings seen mostly from the deck: the frame, lit windows and a parapet
+function Facade.hero(parent: Instance, kit: Kit, b: CityLayout.Building, full: boolean)
+	local look = Theme.Facade
 	local street = CityLayout.streetY()
 	local kind, rounded = Facade.styleOf(b)
 	local top = street + b.height
+	local fine: Folder? = nil
+	if full then
+		local folder = Instance.new("Folder")
+		folder.Name = "Fine"
+		folder:SetAttribute("Center", Vector3.new(b.x, street + b.height / 2, b.z))
+		folder:SetAttribute("Radius", 0.5 * math.sqrt(b.width ^ 2 + b.depth ^ 2 + b.height ^ 2))
+		local studsPerPixel = 2
+			* math.tan(math.rad(Config.City.FeatureFieldOfView / 2))
+			/ Config.City.FeatureScreenHeight
+		local thinnest = math.min(look.FineMullion, look.FineSill, look.FineSpandrel)
+		folder:SetAttribute("Reach", thinnest / (Config.City.FinePixels * studsPerPixel))
+		folder.Parent = parent
+		fine = folder
+	end
 	local setback = b.setback
 	if setback then
 		local lower = street + setback.height
-		section(parent, kit, b, kind, rounded, b.x, b.z, b.width, b.depth, street, lower, true)
+		section(parent, kit, b, kind, rounded, b.x, b.z, b.width, b.depth, street, lower, true, full, fine)
 		roof(parent, kit, b, kind, b.x, b.z, b.width, b.depth, lower, false)
 		local w, d = b.width - setback.inset * 2, b.depth - setback.inset * 2
-		section(parent, kit, b, kind, rounded, b.x, b.z, w, d, lower + 1, top, false)
-		roof(parent, kit, b, kind, b.x, b.z, w, d, top, true)
+		section(parent, kit, b, kind, rounded, b.x, b.z, w, d, lower + 1, top, false, full, fine)
+		roof(parent, kit, b, kind, b.x, b.z, w, d, top, full)
 	else
-		section(parent, kit, b, kind, rounded, b.x, b.z, b.width, b.depth, street, top, true)
-		roof(parent, kit, b, kind, b.x, b.z, b.width, b.depth, top, true)
+		section(parent, kit, b, kind, rounded, b.x, b.z, b.width, b.depth, street, top, true, full, fine)
+		roof(parent, kit, b, kind, b.x, b.z, b.width, b.depth, top, full)
 	end
 end
 

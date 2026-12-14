@@ -396,12 +396,19 @@ local Config = {
 		-- Whether each hero's facade detail is merged into a few unions (fewer instances, a longer load) or left as
 		-- plain parts, drawn by their own distance over the merged glass core
 		HeroMerge = false,
+		-- Fine facade detail (Client/CityLOD) shows only while its thinnest part is at least this many pixels across
+		FinePixels = 1.5,
+		FineHysteresis = 1.15, -- fine detail hides only this many times farther than it shows
+		FineCheckSeconds = 0.15, -- how often each screen checks the camera against the fine detail
 		-- The hero buildings (Shared/CityDetail, Client/Facade): the ones filling at least FlightShare of the screen's
 		-- height at some moment of the opening's flight, or DeckShare seen from the deck, get the full facade. The
 		-- flight is sampled Samples times at Roblox's FieldOfView and a 16:9 screen
 		Hero = {
 			FlightShare = 0.4,
 			DeckShare = 0.4,
+			-- The second tier: buildings filling at least FacadeShare in the flight or from the deck get the facade
+			-- without its storefront awnings, balconies, roof plant and fine detail
+			FacadeShare = 0.2,
 			Samples = 200,
 			FieldOfView = 70,
 			Aspect = 16 / 9,
