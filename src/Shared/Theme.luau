@@ -483,6 +483,7 @@ local Theme = {
 		EndWinnerRow = KIT_BAND, -- the winners' lines on the kit's band colour
 		EndStatusSize = 17,
 		EndStatusLeading = 6, -- a status line's box this much taller than its words
+		EndCoinsFresh = 5, -- seconds: a game's Coins arriving this soon before its end screen still show on it
 		EndButtonWidth = 200,
 	},
 

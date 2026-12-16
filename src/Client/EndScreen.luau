@@ -13,6 +13,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Panel = require(script.Parent.Panel)
+local Progress = require(script.Parent.Progress)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
@@ -35,6 +36,7 @@ local shown: {
 	model: Model,
 	card: CanvasGroup,
 	status: TextLabel,
+	coins: TextLabel,
 	rematch: Frame,
 	connections: { RBXScriptConnection },
 	fit: () -> (),
@@ -144,6 +146,44 @@ local function line(parent: Instance, order: number): TextLabel
 	return label
 end
 
+-- The last game's payment, kept a moment in case it arrives before the end screen opens
+local paid: { coins: number, why: { string }, at: number }? = nil
+
+-- Why a game paid nothing, in words for the player (Shared/Progress/Rewards' reasons)
+local NO_COINS = {
+	bot = "No Coins from games with Coach",
+	short = "No Coins: the game was too short",
+	left = "No Coins: you left the game",
+	idle = "No Coins: take a few shots to earn Coins",
+	cap = "You've earned today's most Coins. More tomorrow!",
+}
+
+-- The Coins line: what the game paid, or why it paid nothing
+local function showCoins(coins: number, why: { string })
+	local screen = shown
+	if not screen then
+		return
+	end
+	local text
+	if coins > 0 then
+		text = `+{coins} Coins`
+		if table.find(why, "cap") then
+			text ..= " (today's limit reached)"
+		end
+	else
+		text = "No Coins this game"
+		for _, reason in why do
+			if NO_COINS[reason] then
+				text = NO_COINS[reason]
+				break
+			end
+		end
+	end
+	screen.coins.Text = text
+	screen.coins.Visible = true
+	screen.fit()
+end
+
 local function show(
 	model: Model,
 	headline: string,
@@ -184,6 +224,10 @@ local function show(
 		statsRow(stats, cells, i, row.side, row.side == winner)
 	end
 
+	-- What this game paid, once the server says (Server/Progression; it may arrive just before GameOver)
+	local coins = line(content, 9)
+	coins.TextColor3 = colors.Ink
+	coins.Visible = false
 	local status = line(content, 10)
 
 	local buttons = Instance.new("Frame")
@@ -234,6 +278,7 @@ local function show(
 		model = model,
 		card = card,
 		status = status,
+		coins = coins,
 		rematch = rematch.holder,
 		fit = made.fit,
 		connections = {
@@ -241,6 +286,9 @@ local function show(
 			screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit),
 		},
 	}
+	if paid and workspace:GetServerTimeNow() - paid.at < menu.EndCoinsFresh then
+		showCoins(paid.coins, paid.why)
+	end
 	made.fit()
 	Panel.appear(card)
 	tick()
@@ -289,6 +337,10 @@ function EndScreen.start(playerGui: Instance)
 		end
 	end)
 	Remotes.Rematch.OnClientEvent:Connect(showAnswers)
+	Progress.onCoins(function(coins: number, why: { string })
+		paid = { coins = coins, why = why, at = workspace:GetServerTimeNow() }
+		showCoins(coins, why)
+	end)
 	-- A new turn (a rematch) or no game on the table any more closes it
 	Remotes.TurnStarted.OnClientEvent:Connect(function(model: Model?, shooter: Player?, _: boolean?, seats: { Player }?)
 		if shown and model == shown.model and (shooter ~= nil or seats == nil) then
