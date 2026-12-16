@@ -1,0 +1,124 @@
+--!strict
+-- This player's progression as the server last sent it (ProgressState): Coins, the abilities they own, their
+-- loadout, the unlock odds and prices. The collection, the shop and the reveal read it here and ask the server through
+-- it; nothing here decides anything.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Theme = require(ReplicatedStorage.Shared.Theme)
+
+local Progress = {}
+
+export type State = {
+	coins: number,
+	abilities: { string },
+	loadout: { string },
+	slots: number,
+	saving: boolean,
+	odds: { { id: string, chance: number } },
+	rollCost: number,
+	prices: { [string]: number | false },
+	rollAllowed: boolean,
+}
+export type Result = { kind: string, id: string?, duplicate: boolean?, refund: number?, why: string? }
+
+local state: State? = nil
+local changedListeners: { (State) -> () } = {}
+local resultListeners: { (Result) -> () } = {}
+local coinListeners: { (number, { string }) -> () } = {}
+
+-- While a reveal plays, the state that arrived after its result, shown once it's done
+local holding: {}? = nil
+local heldState: State? = nil
+
+local function apply(next: State)
+	state = next
+	for _, listener in changedListeners do
+		task.spawn(listener, next)
+	end
+end
+
+-- The reveal is done (or skipped, or closed): show the state the server sent meanwhile
+function Progress.release()
+	holding = nil
+	local next = heldState
+	heldState = nil
+	if next then
+		apply(next)
+	end
+end
+
+function Progress.get(): State?
+	return state
+end
+
+function Progress.owns(id: string): boolean
+	return state ~= nil and table.find(state.abilities, id) ~= nil
+end
+
+function Progress.equipped(id: string): boolean
+	return state ~= nil and table.find(state.loadout, id) ~= nil
+end
+
+function Progress.onChanged(listener: (State) -> ())
+	table.insert(changedListeners, listener)
+	if state then
+		task.spawn(listener, state)
+	end
+end
+
+function Progress.onResult(listener: (Result) -> ())
+	table.insert(resultListeners, listener)
+end
+
+function Progress.onCoins(listener: (number, { string }) -> ())
+	table.insert(coinListeners, listener)
+end
+
+function Progress.equip(ids: { string })
+	Remotes.EquipLoadout:FireServer(ids)
+end
+
+function Progress.unlock(id: string)
+	Remotes.UnlockAbility:FireServer(id)
+end
+
+function Progress.roll()
+	Remotes.RollAbility:FireServer()
+end
+
+function Progress.start()
+	Remotes.ProgressState.OnClientEvent:Connect(function(next: State)
+		if holding then
+			-- A reveal is playing: the shop and collection keep showing the state before it, so they can't give the
+			-- result away early
+			heldState = next
+			return
+		end
+		apply(next)
+	end)
+	Remotes.ProgressResult.OnClientEvent:Connect(function(result: Result)
+		if result.kind == "roll" or result.kind == "unlock" then
+			-- The server sends the result before the state that follows it; hold that state for the reveal, never longer
+			-- than Theme.Menu.RevealHoldSeconds
+			local token = {}
+			holding = token
+			task.delay(Theme.Menu.RevealHoldSeconds, function()
+				if holding == token then
+					Progress.release()
+				end
+			end)
+		end
+		for _, listener in resultListeners do
+			task.spawn(listener, result)
+		end
+	end)
+	Remotes.CoinsEarned.OnClientEvent:Connect(function(coins: number, why: { string })
+		for _, listener in coinListeners do
+			task.spawn(listener, coins, why)
+		end
+	end)
+end
+
+return Progress

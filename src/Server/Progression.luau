@@ -12,6 +12,7 @@ local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SaveData = require(ReplicatedStorage.Shared.SaveData)
 local Abilities = require(ReplicatedStorage.Shared.Progress.Abilities)
@@ -218,6 +219,15 @@ function Progression.start()
 		roll(player)
 	end)
 	Match.onFinished(paid)
+	-- Testers only (the physics test mode's owner check): Coins to test unlocks with, logged in the ledger as "test"
+	Remotes.TestCoins.OnServerEvent:Connect(function(player: Player)
+		local record = admit(player)
+		if record and PhysicsTestAccess.canTest(player) then
+			Ledger.pay(record, txId("test"), Config.Debug.TestCoins, "test", os.time())
+			PlayerData.changed(player)
+			send(player)
+		end
+	end)
 end
 
 return Progression

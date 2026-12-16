@@ -119,6 +119,76 @@ local DRAWINGS: { [string]: (Frame) -> () } = {
 		shape(root, c.LidEdge, 0.5, 0.5, 0.92 + 2 * e, 0.24 + 2 * e, -8, true)
 		shape(root, c.Lid, 0.5, 0.5, 0.92, 0.24, -8, true)
 	end,
+	-- The storyboard's 9: first drawings, for the collection and the shop until the art pass
+	-- A plank wall with a crack through it, since it breaks after two hits
+	barriers = function(root: Frame)
+		local c = Theme.ItemIcons
+		shape(root, c.Wall, 0.5, 0.5, 0.84, 0.3, -12, false)
+		shape(root, c.WallCrack, 0.48, 0.5, 0.05, 0.3, 20, false)
+	end,
+	-- A cream pad with a gold coil standing out of it
+	springPad = function(root: Frame)
+		local c = Theme.ItemIcons
+		shape(root, c.Pad, 0.5, 0.8, 0.8, 0.14, 0, true)
+		for k = 0, 3 do
+			shape(root, c.Spring, 0.5, 0.66 - 0.13 * k, 0.5, 0.08, if k % 2 == 0 then 12 else -12, true)
+		end
+	end,
+	-- Two flames side by side: twice the power
+	shot200 = function(root: Frame)
+		local c = Theme.ItemIcons
+		drop(root, c.Double, 0.32, 0.6, 0.38, -8, 0)
+		drop(root, c.Double, 0.68, 0.6, 0.38, 8, 0)
+		shape(root, c.FlameCore, 0.32, 0.66, 0.12, 0.12, 0, true)
+		shape(root, c.FlameCore, 0.68, 0.66, 0.12, 0.12, 0, true)
+	end,
+	-- Rings closing on a dark core, each a little turned
+	vortex = function(root: Frame)
+		local c = Theme.ItemIcons
+		for k = 0, 2 do
+			local d = 0.84 - 0.24 * k
+			shape(root, c.Swirl, 0.5 + 0.03 * k, 0.5, d, d * 0.8, 15 * k, true)
+			shape(root, c.SwirlCore, 0.5 + 0.03 * k, 0.5, d - 0.1, d * 0.8 - 0.1, 15 * k, true)
+		end
+		shape(root, c.Swirl, 0.56, 0.5, 0.1, 0.1, 0, true)
+	end,
+	-- A flat icy patch with a cream glint
+	freezeSpace = function(root: Frame)
+		local c = Theme.ItemIcons
+		shape(root, c.IcePatch, 0.5, 0.58, 0.86, 0.5, 0, true)
+		shape(root, c.IceCore, 0.36, 0.5, 0.22, 0.06, -10, true)
+		shape(root, c.IceCore, 0.62, 0.66, 0.12, 0.05, -10, true)
+	end,
+	-- A shield with a cream band across it
+	parry = function(root: Frame)
+		local c = Theme.ItemIcons
+		shape(root, c.Shield, 0.5, 0.42, 0.62, 0.5, 0, false)
+		shape(root, c.Shield, 0.5, 0.66, 0.44, 0.44, 45, false)
+		shape(root, c.ShieldBand, 0.5, 0.44, 0.62, 0.1, 0, false)
+	end,
+	-- A ball with a gold marker line across it, where it would split
+	ratio = function(root: Frame)
+		local c = Theme.ItemIcons
+		shape(root, c.Split, 0.5, 0.5, 0.7, 0.7, 0, true)
+		shape(root, c.SplitMark, 0.56, 0.5, 0.06, 0.86, 0, false)
+	end,
+	-- A dark ball with a cream glint and a gold spark on its fuse
+	bombBall = function(root: Frame)
+		local c = Theme.ItemIcons
+		shape(root, c.BombShine, 0.46, 0.58, 0.66 + 2 * c.Edge, 0.66 + 2 * c.Edge, 0, true)
+		shape(root, c.Bomb, 0.46, 0.58, 0.66, 0.66, 0, true)
+		shape(root, c.BombShine, 0.36, 0.48, 0.1, 0.16, 30, true)
+		shape(root, c.Wall, 0.72, 0.26, 0.2, 0.06, -45, true)
+		shape(root, c.BombFuse, 0.8, 0.18, 0.14, 0.14, 45, false)
+	end,
+	-- A cream cue ball inside a violet ring
+	infiniteSpin = function(root: Frame)
+		local c = Theme.ItemIcons
+		shape(root, c.Orbit, 0.5, 0.5, 0.86, 0.86, 0, true)
+		shape(root, c.SwirlCore, 0.5, 0.5, 0.7, 0.7, 0, true)
+		shape(root, c.OrbitBall, 0.5, 0.5, 0.42, 0.42, 0, true)
+		shape(root, c.Orbit, 0.84, 0.3, 0.14, 0.14, 0, true)
+	end,
 }
 
 -- Fills `parent`, a square of any size, with `item`'s icon, replacing any icon drawn there before. An item it doesn't

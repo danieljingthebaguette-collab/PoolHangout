@@ -1,5 +1,6 @@
 --!strict
--- A mock shop, from Illegal Soccer's structure with our own items: the lobby's Shop button (C) opens it. Three tabs:
+-- A mock shop, from Illegal Soccer's structure with our own items: the lobby's Shop button (C) opens it. First the Abilities tab (AbilityShop),
+-- which really unlocks abilities with Coins; then three mock tabs:
 -- Daily Shop (a row of today's items, which leave at midnight UTC, and a bigger featured one), Bundles, and Passes.
 -- Prices are in coins, and every buy button just says "Coming soon": nothing is for sale (GAME_SPEC), and a note at
 -- the top says it's a preview. On the kit (docs/STYLE.md: Panel, Tab row): each item a kit card with a band-coloured body, a small
@@ -8,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local AbilityShop = require(script.Parent.AbilityShop)
 local Card = require(script.Parent.Card)
 local Panel = require(script.Parent.Panel)
 
@@ -352,14 +354,15 @@ function ShopPanel.build(playerGui: Instance)
 		bodies[order] = frame
 		return frame
 	end
-	Panel.tabs(made.content, 1, { "Daily Shop", "Bundles", "Passes" }, function(index: number)
+	-- The preview note: a dark tag and a plain line, so nobody expects to buy anything yet. It's about the mock tabs;
+	-- abilities really unlock, so it hides on theirs.
+	local note = Instance.new("Frame")
+	Panel.tabs(made.content, 1, { "Abilities", "Daily Shop", "Bundles", "Passes" }, function(index: number)
 		for i, frame in bodies do
 			frame.Visible = i == index
 		end
+		note.Visible = index ~= 1
 	end)
-
-	-- The preview note: a dark tag and a plain line, so nobody expects to buy anything yet
-	local note = Instance.new("Frame")
 	note.Name = "Note"
 	note.LayoutOrder = 2
 	note.Size = UDim2.new(1, 0, 0, menu.ShopNoteHeight)
@@ -382,7 +385,10 @@ function ShopPanel.build(playerGui: Instance)
 	line.TextXAlignment = Enum.TextXAlignment.Left
 
 	-- Daily Shop: today's row, then the featured item
-	local daily = body(1)
+	-- Abilities: really unlocked with Coins (AbilityShop)
+	AbilityShop.build(body(1))
+
+	local daily = body(2)
 	-- The band names the row; the countdown sits at its right end in plain warm grey
 	local today = Panel.band("Today's items", daily, 1)
 	local countdown = Panel.text(leavesIn(), today, menu.ShopCountdownSize, colors.Grey, true)
@@ -402,7 +408,7 @@ function ShopPanel.build(playerGui: Instance)
 	featuredCard(FEATURED, featuredRow, 1, UDim.new(1, 0))
 
 	-- Bundles and Passes: wide cards, two to a row
-	for order, offers in { [2] = BUNDLES, [3] = PASSES } do
+	for order, offers in { [3] = BUNDLES, [4] = PASSES } do
 		local frame = body(order)
 		local cards = row(frame, 1, menu.ShopWideHeight)
 		for i, offer in offers do

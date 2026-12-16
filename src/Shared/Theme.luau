@@ -245,6 +245,24 @@ local Theme = {
 		Lid = ACCENT, -- ...with a gold lid across it...
 		LidEdge = INK, -- ...edged in ink
 		Edge = 0.05, -- the edges, as a share of the icon's width
+		-- The storyboard's 9 (docs/ABILITIES.md), first drawings for the collection and shop until the art pass
+		Wall = Color3.fromRGB(196, 140, 84), -- Barriers: a plank wall with a crack
+		WallCrack = INK,
+		Spring = ACCENT, -- Spring Pad: a gold coil on a cream pad
+		Pad = CREAM,
+		Double = ORANGE, -- 200% Shot: two flames side by side
+		Swirl = Color3.fromRGB(150, 110, 235), -- Vortex: rings closing on a dark core
+		SwirlCore = INK,
+		IcePatch = ICE, -- Freeze Space: a flat icy patch with a cream glint
+		Shield = Color3.fromRGB(120, 180, 240), -- Parry: a shield with a cream band
+		ShieldBand = CREAM,
+		Split = CREAM, -- Ratio: a ball with a gold marker line across it
+		SplitMark = ACCENT,
+		Bomb = INK, -- Bomb Ball: a dark ball with a cream glint and a gold spark on its fuse
+		BombFuse = ACCENT,
+		BombShine = CREAM,
+		Orbit = Color3.fromRGB(186, 104, 240), -- Infinite Spin: a cream cue ball inside a violet ring
+		OrbitBall = CREAM,
 	},
 
 	-- Bottom center of the screen, sized for a 1080-pixel-high screen and scaled to the real one (UIScale). At a table
@@ -372,6 +390,46 @@ local Theme = {
 		AbilitiesIconGap = 14, -- ...and this far from its name
 		AbilitiesNameSize = 23,
 		AbilitiesLineSize = 19,
+		-- The Abilities panel as the collection (docs/PROGRESSION.md): wider, with the loadout's squares at the top, the
+		-- filters, then a row per ability with its rarity tag and its button (Equip, Equipped, Locked, Coming soon)
+		CollectionWidth = 640,
+		CoinsSize = 22, -- "1,240 Coins" at the top
+		LoadoutSlot = 76, -- each loadout square...
+		LoadoutSlotGap = 12,
+		LoadoutKeySize = 15, -- ...with its number on a tab
+		FilterHeight = 34, -- the rarity and category filters, small dark tabs
+		FilterWidth = 104,
+		FilterTextSize = 16,
+		RarityTagSize = 14, -- "COMMON", in the rarity's colour on a dark tag
+		RarityTag = Vector2.new(92, 22),
+		RowButton = Vector2.new(130, 38),
+		RowButtonTextSize = 17,
+		LockedTint = Color3.fromRGB(120, 112, 100), -- a locked ability's icon and name, greyed
+		NoticeSize = 17, -- "Change your loadout after the game", "Not enough Coins"
+		-- The shop's Abilities tab: the random unlock's card with its odds, then each ability to unlock directly
+		ShopOddsSize = 16,
+		ShopRollButton = Vector2.new(260, 48),
+		-- Each rarity's colour: its tag, the reveal's glow and the collection's row edge
+		Rarity = {
+			Common = Color3.fromRGB(190, 182, 166),
+			Uncommon = Color3.fromRGB(86, 196, 120),
+			Rare = Color3.fromRGB(70, 150, 245),
+			Epic = Color3.fromRGB(186, 104, 240),
+		},
+		-- The unlock reveal (AbilityReveal): a capsule shakes, glows in the result's rarity, opens, and the ability
+		-- rises out with its name, rarity, line and "New!"; the server picked it before any of this plays
+		RevealScrim = 0.35, -- the dark cover's transparency
+		RevealHoldSeconds = 8, -- the shop and collection wait at most this long for the reveal before updating
+		RevealShakeSeconds = 0.9,
+		RevealGlowSeconds = 0.5,
+		RevealOpenSeconds = 0.35,
+		RevealIcon = 180, -- the ability's icon, on a dark square
+		RevealCapsule = 170,
+		RevealNameSize = 44,
+		RevealRaritySize = 20,
+		RevealLineSize = 21,
+		RevealCardWidth = 520,
+		RevealNewSize = 22, -- "NEW!" or "Duplicate: +50 Coins back"
 		-- The mock shop. Nothing in it may look buyable: every price box says "Coming soon" at rest, flat, with no hover
 		ShopWidth = 860,
 		ShopCardGap = 10,

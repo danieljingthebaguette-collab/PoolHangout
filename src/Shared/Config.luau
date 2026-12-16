@@ -643,6 +643,7 @@ local Config = {
 		-- solo play. Like the test mode, it also works in published servers for the owner while PhysicsTestLive is on.
 		Coach = true,
 		LogShots = true,
+		TestCoins = 500, -- the test panel's Give Coins button, for testers only (PhysicsTestAccess)
 		PhysicsTest = true, -- R racks Table1, the shot controls work on it, sliders tune the physics live
 		-- Also runs the physics test mode in published servers, for the place's owner only. Off before launch.
 		PhysicsTestLive = true,

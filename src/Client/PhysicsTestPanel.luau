@@ -182,6 +182,10 @@ function PhysicsTestPanel.start()
 		end).Parent =
 			panel
 	end
+	-- Gives you Coins, to test unlocks (Server/Progression: testers only)
+	button("Give 500 Coins", #Config.Debug.TestSliders + 2 + #Config.Items.List, function()
+		Remotes.TestCoins:FireServer()
+	end).Parent = panel
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		-- Not during the opening (Client/Intro), which owns the keys until Play

@@ -138,6 +138,8 @@ return {
 	TestTune = remote("TestTune"),
 	-- client → server: (item name), puts that item in the sender's first empty slot in their game
 	GiveItem = remote("GiveItem"),
+	-- client → server: (), gives the sender Config.Debug.TestCoins Coins, to test unlocks (Server/Progression)
+	TestCoins = remote("TestCoins"),
 	-- client → server: (). The server prints the sliders' values, so they show in Studio's Output in any playtest
 	-- and under Server in a published server's console (F9)
 	TestPrint = remote("TestPrint"),
