@@ -38,7 +38,12 @@ How the code fits together. Follow it. If something here is wrong or gets in the
 | `Server/Match.luau` | One game: seats, turn order, shot clock, ball in hand, items (through `Items.luau`), leaving and takeovers (every way of leaving goes through its `vacate` and `Shared/Rules/Leaving.luau`), end-screen data |
 | `Shared/Rules/Leaving.luau` | GAME_SPEC's leaving rules, pure: each seat "in", "left" (Leave), "open" (left the server or timed out too often, takeable, the game waits on its turn) or "gone" (wait over, still takeable), who shoots for a seat, when that decides the game or resets the table, the seat a taker gets, timeouts in a row. Tested in `tests/leaving.spec.luau` |
 | `Shared/BallSync.luau` | Which ball messages a screen applies: only numbers newer than the last it applied at that table, so an old replay never draws over a newer rack. Tested in `tests/ballsync.spec.luau` |
-| `Server/StatsService.luau` | Lifetime stats. The only module that touches DataStores |
+| `Server/Progression.luau` | Coins, the ability collection and loadouts (docs/PROGRESSION.md): pays each decided game once (`Match.onFinished`, `Rewards`), equips, unlocks and rolls through `Ledger`, gives `Match` each player's loadout (`Match.setLoadouts`), checks `PolicyService` for random unlocks, and sends `ProgressState` and `ProgressResult` |
+| `Shared/Progress/*.luau` | Pure and tested (`tests/progress.spec.luau`): `Abilities` (the catalog), `Loadout` (checks and cleaning), `Unlock` (odds, rolls, prices), `Rewards` (Coins per game, anti-farming), `Ledger` (every change to a record, once per transaction id) |
+| `Client/Progress.luau` | The player's progression as last sent, change and result listeners, and the requests; holds a new state back while an unlock's reveal plays |
+| `Client/AbilitiesPanel.luau` | The collection (Z): Coins, the loadout's squares, filters and every ability with Equip, Unequip, Unlock in Shop or Coming soon |
+| `Client/AbilityShop.luau` | The shop's Abilities tab: the random unlock with its odds, and direct unlocks |
+| `Client/AbilityReveal.luau` | The unlock reveal: capsule, rarity glow, the ability, NEW! or the refund; Skip and Reduced motion |
 | `Server/PhysicsTest.luau` | Physics test mode on Table1 (Studio, or the owner in a published server): rack and test shots while no game is on, and the sliders |
 | `Server/TableBuilder.luau` | Builds a greybox table's cushions, rails, plates, pockets, body and legs around its `Felt`, from table params. `tools/BuildTable.luau` runs it in edit mode from Config; the test mode runs it live when a pocket slider moves |
 | `Client/Main.local.luau` | Starts the controllers |
@@ -283,6 +288,13 @@ The disk (`src/`, in git) is the source of truth for code. The place is a Team C
 | `TestTune` | client → server, and server → client | Physics test mode: a slider's name and value. Its attributes hold every slider's current value. Back to one client, with nothing, when the server turned its change down, so its panel shows the kept values |
 | `TestPrint` | client → server | Physics test mode: the server prints every slider's value to the Output |
 | `GiveItem` | client → server | Test panel, testers only: an item name, put in the sender's first empty slot in their game |
+| `ProgressState` | server → client | This player's progression after any change (`Progression.view`): Coins, owned abilities, loadout, slots, saving, roll odds, roll cost, prices, whether random unlocks are allowed |
+| `EquipLoadout` | client → server | A list of ability ids to equip; checked by `Loadout.check`, refused while joined to a table or playing |
+| `UnlockAbility` | client → server | An ability id to unlock directly with Coins |
+| `RollAbility` | client → server | A random unlock with Coins |
+| `ProgressResult` | server → client | What a request did: `{ kind = "unlock" \| "roll" \| "equip" \| "refused", id?, duplicate?, refund?, why? }`, decided before the reveal plays |
+| `CoinsEarned` | server → client | The Coins a finished game paid and why (`Rewards.forGame`) |
+| `TestCoins` | client → server | Test panel, testers only: `Config.Debug.TestCoins` Coins, logged as "test" |
 
 ## Tutorial (Phase 4, planned)
 
@@ -293,8 +305,8 @@ The disk (`src/`, in git) is the source of truth for code. The place is a Team C
 
 ## Saving and analytics
 
-- `StatsService` is the only module that touches DataStores. Use ProfileStore for session locking, copied into `src/Server/Packages/` once I approve adding it.
-- Saved per player: `{ version = 1, gamesPlayed, wins, shots, successfulShots, ballsSunk, fouls, bestRun }`. Bump `version` and migrate old data when the shape changes.
+- `Server/PlayerData` is the only module that touches DataStores, with its own session lock (no third-party code): see docs/PROGRESSION.md, Safety. The record's shape and migrations are `Shared/SaveData` (version 2: settings, Coins, abilities, loadout, cosmetics, boxes, tutorial, stats, the day's Coins, the ledger, the lock).
+- Lifetime game stats beyond games and wins (shots, balls sunk, fouls, best run) aren't saved yet. Bump `version` and migrate old data when the shape changes.
 - If saving fails, the game carries on. For saving to work in Studio playtests, I turn on Game Settings → Security → Enable Studio Access to API Services.
 - Analytics (Phase 4): server-side `AnalyticsService:LogOnboardingFunnelStepEvent` with steps: joined, then each tutorial step finished (or the tutorial skipped), then first game started, first game finished and second game started. It only reports from published games.
 

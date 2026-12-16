@@ -6,7 +6,7 @@ Markers: no marker = decided by me. *(default)* = Claude's proposal I haven't co
 
 ## The game
 
-An intense, item-based pool game: 8-ball, 1v1 or 2v2, at tables in a big, warm wooden arena. Each player's item bar fills as they take turns and as balls drop, theirs or the other side's, and gives a gadget each time it's full. They use them before a shot. Items bend the physics but never the rules. Between turns players walk around and talk on voice chat. How it looks is in `docs/STYLE.md`, in the spirit of Illegal Soccer's style only. The heart of it is still the shot: a top-down view, the cue following your mouse (or your finger on phones), an aim lock, and a slingshot pull for power. Mechanics come first. 8-ball only, 1v1 and 2v2 only for now, and a game lasts 3–5 minutes. Progression comes after items (see Progression and money), and nothing is for sale. After launch, small updates every week.
+An intense, item-based pool game: 8-ball, 1v1 or 2v2, at tables in a big, warm wooden arena. Each player's item bar fills as they take turns and as balls drop, theirs or the other side's, and gives a gadget each time it's full. They use them before a shot. Items bend the physics but never the rules. Between turns players walk around and talk on voice chat. How it looks is in `docs/STYLE.md`, in the spirit of Illegal Soccer's style only. The heart of it is still the shot: a top-down view, the cue following your mouse (or your finger on phones), an aim lock, and a slingshot pull for power. Mechanics come first. 8-ball only, 1v1 and 2v2 only for now, and a game lasts 3–5 minutes. Abilities are collected with Coins earned by playing (see Progression and money), and nothing is for sale. After launch, small updates every week.
 
 ## Audience and platform
 
@@ -186,7 +186,7 @@ Each player has one item bar. At 12 points it gives an item, and leftover points
 | +2 | For each ball the other side sinks that earns them +4, when the balls stop. In 2v2 it all goes to the opponent who shoots next |
 
 - Break pots, foul pots and the 8 give no points to anyone. Neither does a ball from the other side's group that you sink.
-- Each item is random from the 5, each equally likely. Nobody starts with one.
+- Each item is random from the abilities in your loadout (see Progression and money), each equally likely; Coach draws from all 5. Nobody starts a game with one.
 - Each player holds up to 2 items, in slots 1 and 2. A new item goes in the first empty slot. If the bar fills while both slots are full, it stops at full and shimmers with a moving rainbow, and the item arrives as soon as you use one. Points past full are lost.
 - `Config.Items.SinkItemsWaitForTurnEnd` (off by default): when it's on, an item that your own sink fills arrives when your turn ends, not right away.
 - Every other player's card shows their 2 slots with the item bar under them, and yours are at the bottom of your screen, so everyone sees everyone's. Each fill shows a small pop on the bar, like "+4", so players learn what fills it. The exact look waits for the GUI pass.
@@ -238,7 +238,8 @@ Each player has one item bar. At 12 points it gives an item, and leftover points
 
 ## Progression and money
 
-- Progression is one of the first updates after launch (see BUILD_PLAN): XP levels you up, and coins buy loot crates. Crates give cosmetics, like cues, cloth colors and ball sets, and unlock new items, which then show up in matches the normal way, through the item bar. What earns XP and coins, what's in each crate and how unlocks work stay open until we design progression.
+- **The ability collection** (Shubhan's brief, 2026-12-16, with Daniel's agreement to build it now; details and open questions in `docs/PROGRESSION.md`): players earn **Coins** by playing real games (finishing, winning, sinking their own balls), never against Coach and with limits that stop farming. Coins unlock abilities for good, either directly or at random with every chance shown. Each player equips a **loadout** of up to 3 owned abilities between games, and their item bar only gives abilities from the loadout they had when the game started. New players own 3 starters *(default: Power Shot, Freeze, Oil Slick)*. Every amount is a placeholder until Daniel approves it. The storyboard's 9 abilities are proposals in `docs/ABILITIES.md`, shown as "Coming soon" until approved and built.
+- Cosmetics (cues, ball sets, emotes, effects), boxes, the daily shop and XP levels come later in the same plan. What's in each box stays open.
 - Free private servers. No paid boosters. $0 budget: free tools and assets only.
 - Nothing is for sale. Don't build any purchases; see "Raised but not decided".
 
@@ -305,7 +306,7 @@ The planned updates after launch, parties and progression first and extras like 
 - Item boxes on the felt: players earn items instead.
 - Shooting from the normal view.
 - My fading aim line (shown only near the end of a forward stroke): the slingshot pull has no forward stroke.
-- An economy, cosmetics or ranked mode before the mechanics are done.
+- Ranked mode before the mechanics are done. (The economy and cosmetics moved ahead on 2026-12-16: see Progression and money.)
 
 ## Raised but not decided (don't build)
 

@@ -1,0 +1,68 @@
+# The storyboard's abilities: proposed specs
+
+Proposals from Claude (2026-12-16) for Daniel and Shubhan to approve, change or replace with the official ability design document. Nothing here is built into games yet: each ability shows in the collection as "Coming soon" (`live = false` in `Shared/Progress/Abilities.luau`) until its spec is approved, then it's built, tested and switched on. Today's 5 abilities keep working meanwhile. Every number would live in `Config`.
+
+**Balance aim:** rarer means more unusual, not stronger. Each ability has a situation where it's the best pick, a cost or risk, and an answer the other side can play. Commons are simple and reliable; Epics are strong but take skill or timing to pay off. Items still never change what counts as a foul or a win (GAME_SPEC).
+
+**Storyboard rules kept for all of them:** pressing 1 or 2 selects (a white highlight) without using; pressing it again deselects; a left-click uses it. The storyboard also asks for an animation of about 3 seconds on use that doesn't count against the shot clock, and for slot 2 to move up into slot 1 once slot 1 is used.
+- **Recommendation:** keep the use animation to 1 second or less. 3 seconds paused on every use adds up over a 3–5 minute game, and its notes say it doesn't like big pop-ups.
+- **Decision needed:** whether these two rules replace today's (instant use, slots stay put).
+
+## Placements (objects on the table)
+
+### Barriers (Common)
+A wall placed anywhere on the felt; it breaks after being hit twice by any ball.
+- **Proposed:** 3 ball widths long, turned to follow the mouse wheel or by 45° steps. It can't overlap a ball, a pocket mouth or another barrier. Balls bounce off it like a rail (about 73%). It lasts until 2 hits or the end of the other side's next turn.
+- **Counter:** it blocks both sides' shots, and two hits break it.
+- **Questions:** can it be placed touching a cushion? Does the cue ball hitting it first count as "nothing hit" (a foul)? Proposed: yes, like a rail.
+
+### Spring Pad (Common)
+A pad on a cushion that launches whatever ball hits it at 100% extra speed, twice, then breaks. Placed by moving an outline that snaps to the nearest point on a cushion. It can't sit over a pocket's mouth, and must fit completely on one cushion.
+- **Proposed:** 2 ball widths long. A ball leaving it keeps its bounce angle at twice its speed, capped at full-power speed so it never breaks the physics' step size. It cracks after the first hit and breaks after the second, with a short crumble and a spring popping out. It lasts until 2 hits or the end of the other side's next turn.
+- **Questions the storyboard asks Claude to raise:**
+  1. Does any ball trigger it, or only object balls? Proposed: any ball, so the cue ball can use it for position, and both sides can use it.
+  2. "100% additional": double the speed it arrived with (proposed), or a fixed launch speed? Doubling rewards hard shots; a fixed speed makes soft banks wild.
+  3. Two pads at once, from both sides? Proposed: at most one per side on the table.
+  4. Should the aim line show the boost? Proposed: yes, the bounce line through the pad, since the aim line already shows rails.
+- **Visual references to gather:** a trampoline or pinball bumper (Daniel picks, for tone only).
+
+### Vortex (Uncommon)
+A swirl on the felt that pulls passing balls toward its middle.
+- **Proposed:** a circle 4 ball widths across. Balls inside are pulled toward the centre at about 30% of the normal slowdown rate. The pull is a gentle bend, not a stop. The ball resting inside isn't moved until something hits it. It lasts until the end of the other side's next turn.
+- **Counter:** it bends the other side's shots too, and a ball can be banked around it.
+- **Physics note:** a pull needs care to stay deterministic (no `sin`/`cos`; only arithmetic and `sqrt`), so the native check still matches.
+
+### Freeze Space (Uncommon)
+An area with no friction: balls keep their speed across it.
+- **Proposed:** a patch 5 ball widths across. Inside, balls don't slow at all. Today's Oil Slick (balls slow at a quarter) is the gentler version.
+- **Recommendation:** Freeze Space replaces Oil Slick once it's built, so the two don't overlap.
+
+## Enhancers (change how the cue or balls behave)
+
+### 200% Shot (Common)
+- **Proposed:** for one shot, the meter fills to 200% at 2× the full pull, and speed rises in step. Power Shot (150%, the whole turn) becomes this. Trade-off: twice the power on one shot, instead of 1.5× all turn.
+- **Physics note:** a 200% shot is 50 studs/s, still inside one physics step (the break is 62.5), so no physics change is needed.
+
+### Parry (Uncommon)
+- **Proposed:** a reaction ability. Used on your turn, it sets a guard that lasts until the end of the other side's next turn. The first ability they use against you fails, and both are spent. It's useless if they use nothing.
+- **Counter:** they can wait it out by holding their ability.
+
+### Ratio (Rare)
+Mark a ball; time a moving marker on it; when it's hit, it splits where the marker stopped.
+- **Proposed:** the ball splits into two half-size balls of the same number that each count as that ball. Sinking either counts, and both must go down. The split happens on the first hit.
+- **Questions:** does a split ball need both halves sunk? (Proposed: yes, which makes it a cost to use on your own ball and an attack on theirs.) Can the 8 be marked? (Proposed: no, like Freeze.)
+- **Hard part:** changing the number of balls mid-shot touches the physics and rules more than any other ability. It's the last to build, with its own tests and native check.
+
+### Bomb Ball (Rare)
+- **Proposed:** the cue ball bursts on its first hit, pushing every ball within 4 ball widths away from it. Blast Ball pushes from the hit ball; Bomb Ball pushes from the cue ball, reaches further and pushes harder (60% of full speed at contact). Blast Ball becomes this.
+
+### Infinite Spin (Epic)
+- **Proposed:** for one shot the spin never fades: side spin keeps changing the angle at every cushion, and draw or follow lasts the whole roll. It's strong for position, but takes skill to use, since the spin selector is already there.
+- **Note:** builds on the existing spin physics (`Config.Spin`). It needs the spin decay switched off for that shot only, so shots without it keep today's fingerprint.
+
+## Order to build, once approved
+1. Spring Pad (the storyboard's worked example)
+2. 200% Shot and Barriers (Commons, so the starters can switch)
+3. Freeze Space and Vortex
+4. Parry, Bomb Ball and Infinite Spin
+5. Ratio, last
