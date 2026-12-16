@@ -1,0 +1,223 @@
+--!strict
+-- Coins, the ability collection and loadouts on the server (docs/PROGRESSION.md). Pays each finished game's rewards
+-- once, unlocks abilities (direct or random) and equips loadouts, all on the player's record through the pure
+-- Shared/Progress/Ledger, then saves it straight away and tells their screen (ProgressState, ProgressResult).
+--
+-- Clients only ask: every request is rate-limited, every argument checked, and the server alone decides prices,
+-- rolls and rewards. The loadout can't change while the player is joined to a table or playing.
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SaveData = require(ReplicatedStorage.Shared.SaveData)
+local Abilities = require(ReplicatedStorage.Shared.Progress.Abilities)
+local Ledger = require(ReplicatedStorage.Shared.Progress.Ledger)
+local Rewards = require(ReplicatedStorage.Shared.Progress.Rewards)
+local Unlock = require(ReplicatedStorage.Shared.Progress.Unlock)
+local Match = require(script.Parent.Match)
+local PlayerData = require(script.Parent.PlayerData)
+local TableService = require(script.Parent.TableService)
+
+local Progression = {}
+
+local random = Random.new()
+local lastRequest: { [Player]: number } = {}
+-- Whether random unlocks may be shown to each player. They're bought with Coins earned by playing only, never Robux,
+-- so Roblox's paid random item rules don't apply today; checking anyway keeps a later paid path honest.
+local rollsAllowed: { [Player]: boolean } = {}
+-- Recent games per player (user id): the opponents' ids joined, and when, for Rewards' repeat rule. Kept for this
+-- server only.
+local recent: { [number]: { { opponents: string, at: number } } } = {}
+
+-- What the player's screen shows: their Coins, collection, loadout, the odds and prices, and whether saving is on
+local function view(player: Player, record: SaveData.Record, saving: boolean): { [string]: any }
+	local owned = SaveData.owned(record.abilities)
+	local prices = {}
+	for _, ability in Abilities.LIST do
+		prices[ability.id] = Unlock.price(ability.id) or false
+	end
+	return {
+		coins = record.coins,
+		abilities = record.abilities,
+		loadout = record.loadout,
+		slots = Config.Progress.Loadout.Slots,
+		saving = saving,
+		odds = Unlock.odds(owned),
+		rollCost = Config.Progress.Unlock.RollCost,
+		prices = prices,
+		rollAllowed = rollsAllowed[player] ~= false,
+	}
+end
+
+local function send(player: Player)
+	local record, saving = PlayerData.get(player)
+	if record then
+		Remotes.ProgressState:FireClient(player, view(player, record, saving))
+	end
+end
+
+-- Takes a request if the player's record is loaded and their last request was long enough ago
+local function admit(player: Player): SaveData.Record?
+	local now = os.clock()
+	if now - (lastRequest[player] or -math.huge) < Config.Progress.RequestCooldown then
+		return nil
+	end
+	lastRequest[player] = now
+	return (PlayerData.get(player))
+end
+
+local function refuse(player: Player, why: string?)
+	Remotes.ProgressResult:FireClient(player, { kind = "refused", why = why or "Can't do that now" })
+end
+
+local function txId(kind: string): string
+	return kind .. ":" .. HttpService:GenerateGUID(false)
+end
+
+local function equip(player: Player, raw: unknown)
+	local record = admit(player)
+	if not record then
+		return
+	end
+	if TableService.busy(player) then
+		refuse(player, "Change your loadout after the game")
+		return
+	end
+	local ok, why = Ledger.equip(record, raw)
+	if not ok then
+		refuse(player, why)
+		send(player)
+		return
+	end
+	PlayerData.changed(player, true)
+	Remotes.ProgressResult:FireClient(player, { kind = "equip" })
+	send(player)
+end
+
+local function buy(player: Player, id: unknown)
+	local record = admit(player)
+	if not record or type(id) ~= "string" then
+		return
+	end
+	local ok, why = Ledger.buyAbility(record, id, txId("unlock"), os.time())
+	if not ok then
+		refuse(player, why)
+		return
+	end
+	PlayerData.changed(player, true)
+	Remotes.ProgressResult:FireClient(player, { kind = "unlock", id = id })
+	send(player)
+end
+
+local function roll(player: Player)
+	local record = admit(player)
+	if not record then
+		return
+	end
+	if rollsAllowed[player] == false then
+		refuse(player, "Random unlocks aren't available for you; unlock abilities directly")
+		return
+	end
+	-- Decided here, before any reveal plays
+	local rolled, why = Ledger.rollAbility(record, random:NextNumber(), txId("roll"), os.time())
+	if not rolled then
+		refuse(player, why)
+		return
+	end
+	PlayerData.changed(player, true)
+	Remotes.ProgressResult:FireClient(
+		player,
+		{ kind = "roll", id = rolled.id, duplicate = rolled.duplicate, refund = rolled.refund }
+	)
+	send(player)
+end
+
+-- A decided game: pays each player who earned Coins, once per game
+local function paid(finished: Match.Finished)
+	local c = Config.Progress.Coins
+	local now = os.time()
+	local seats: { Rewards.Seat } = {}
+	local history: { [number]: Rewards.History } = {}
+	for _, seat in finished.seats do
+		local id = seat.player.UserId
+		local opponents = {}
+		for _, other in finished.seats do
+			if other.side ~= seat.side then
+				table.insert(opponents, other.player.UserId)
+			end
+		end
+		table.sort(opponents)
+		local key = table.concat(opponents, ",")
+		local list = recent[id] or {}
+		local repeats = 0
+		for i = #list, 1, -1 do
+			if now - list[i].at > c.RepeatWindowSeconds then
+				table.remove(list, i)
+			elseif list[i].opponents == key then
+				repeats += 1
+			end
+		end
+		table.insert(list, { opponents = key, at = now })
+		recent[id] = list
+		local record = PlayerData.get(seat.player)
+		history[id] = { earnedToday = if record then Ledger.earnedToday(record, now) else 0, repeats = repeats }
+		table.insert(
+			seats,
+			{ id = id, side = seat.side, shots = seat.shots, sunk = seat.sunk, present = seat.present }
+		)
+	end
+	local rewards = Rewards.forGame(
+		{ seconds = finished.seconds, winner = finished.winner, bot = finished.bot, seats = seats },
+		history
+	)
+	for _, seat in finished.seats do
+		local record = PlayerData.get(seat.player)
+		local reward = rewards[seat.player.UserId]
+		if not (record and reward and seat.present) then
+			continue
+		end
+		record.stats.games += 1
+		if seat.side == finished.winner then
+			record.stats.wins += 1
+		end
+		if reward.coins > 0 then
+			Ledger.pay(record, "game:" .. finished.id, reward.coins, "match", now)
+		end
+		PlayerData.changed(seat.player, reward.coins > 0)
+		Remotes.CoinsEarned:FireClient(seat.player, reward.coins, reward.why)
+		send(seat.player)
+	end
+end
+
+-- Whether Roblox lets this player see paid random items. Ours aren't paid, but a restricted player gets direct
+-- unlocks only, so nothing has to change if that ever does.
+local function checkPolicy(player: Player)
+	local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+	if ok and type(info) == "table" and info.ArePaidRandomItemsRestricted == true then
+		rollsAllowed[player] = false
+	end
+	send(player)
+end
+
+function Progression.start()
+	PlayerData.onLoaded(function(player: Player)
+		send(player)
+		checkPolicy(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastRequest[player] = nil
+		rollsAllowed[player] = nil
+	end)
+	Remotes.EquipLoadout.OnServerEvent:Connect(equip)
+	Remotes.UnlockAbility.OnServerEvent:Connect(buy)
+	Remotes.RollAbility.OnServerEvent:Connect(function(player: Player)
+		roll(player)
+	end)
+	Match.onFinished(paid)
+end
+
+return Progression

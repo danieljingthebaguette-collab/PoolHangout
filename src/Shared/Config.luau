@@ -587,6 +587,41 @@ local Config = {
 		UiScaleStep = 0.05, -- 10 steps from min to max
 	},
 
+	-- Progression: Coins, the permanent ability collection, loadouts and unlocks (docs/PROGRESSION.md). Every amount
+	-- and price here is a placeholder until Daniel approves the economy; the code enforces the rules around them.
+	Progress = {
+		Coins = {
+			Complete = 20, -- finishing a game you played in meaningfully, win or lose
+			Win = 15, -- on top, for the winning side, when the losing side played meaningfully too
+			PerPot = 2, -- each of your group's balls you sank on a shot that wasn't a foul...
+			PotCap = 7, -- ...counting at most this many a game
+			Tutorial = 50, -- once per player, for finishing the tutorial (skipping pays nothing)
+			DailyCap = 600, -- match Coins per UTC day; the tutorial doesn't count
+			MinShots = 3, -- a player who took fewer shots than this in a game earns nothing from it
+			MinGameSeconds = 60, -- a game decided sooner pays nobody (quick forfeits, arranged losses)
+			RepeatWindowSeconds = 1800, -- games against the same opponents within this...
+			RepeatLimit = 3, -- ...pay in full this many times...
+			RepeatShare = 0.25, -- ...and this share of it after that
+		},
+		Loadout = {
+			Slots = 3, -- abilities a player brings into a game (2, 3 and 4 to be tried: docs/PROGRESSION.md)
+			Min = 1, -- a loadout can't be emptied below this
+		},
+		Unlock = {
+			RollCost = 100, -- a random ability unlock, from Coins earned by playing only
+			-- A direct unlock of one chosen ability, by its rarity
+			DirectCost = { Common = 150, Uncommon = 300, Rare = 600, Epic = 1200 },
+			-- A roll picks a rarity by these weights among the rarities it can still give, then an ability of it
+			Weights = { Common = 60, Uncommon = 28, Rare = 10, Epic = 2 },
+			-- An ability the player already owns: "exclude" rolls only abilities they don't own; "refund" rolls any and
+			-- gives back RefundShare of the roll's cost on a duplicate
+			Duplicates = "exclude",
+			RefundShare = 0.5,
+		},
+		Ledger = 40, -- the last this many transactions are kept in the record, so a repeated one is caught
+		RequestCooldown = 0.4, -- the server ignores a player's shop and loadout requests closer together than this
+	},
+
 	-- The saved player record (SaveData, Server/PlayerData)
 	Data = {
 		StoreName = "PlayerData",
@@ -595,6 +630,11 @@ local Config = {
 		RetrySeconds = 2, -- ...this far apart
 		AutosaveSeconds = 120, -- changed records are saved this often, and when the player leaves
 		SaveCooldown = 0.5, -- the server takes a player's settings at most this often
+		-- Session lock: a server holds a player's record while they're in it, renewed at every save. A lock older than
+		-- this belongs to a server that died, and can be taken over.
+		LockSeconds = 900,
+		LockWaits = 5, -- a record locked by a live server is tried again this many times...
+		LockWaitSeconds = 6, -- ...this far apart, before the player plays this session without saving
 	},
 
 	Debug = {

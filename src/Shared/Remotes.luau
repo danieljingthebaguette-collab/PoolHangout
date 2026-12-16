@@ -70,6 +70,22 @@ return {
 	-- client → server: (settings), the whole settings page after a change. The server cleans every field
 	-- (SaveData.cleanSettings) and takes one at most every Config.Data.SaveCooldown.
 	SaveSettings = remote("SaveSettings"),
+	-- server → client: (state), this player's progression after any change (Server/Progression.view): { coins,
+	-- abilities owned, loadout, slots, saving, odds { id, chance }, roll cost, prices by ability id (false: not sold),
+	-- roll allowed }
+	ProgressState = remote("ProgressState"),
+	-- client → server: (ids), the loadout to equip, a list of ability ids. Checked (Loadout.check) and refused during a
+	-- game
+	EquipLoadout = remote("EquipLoadout"),
+	-- client → server: (id), a direct unlock of one ability with Coins
+	UnlockAbility = remote("UnlockAbility"),
+	-- client → server: (), a random ability unlock with Coins
+	RollAbility = remote("RollAbility"),
+	-- server → client: (result), what a request did: { kind = "unlock" | "roll" | "equip" | "refused", id?, duplicate?,
+	-- refund?, why? }. The server decides it before the reveal plays, and the reveal only shows it.
+	ProgressResult = remote("ProgressResult"),
+	-- server → client: (coins, reasons), the Coins a finished game paid this player and why (Rewards.forGame's why)
+	CoinsEarned = remote("CoinsEarned"),
 	-- client → server: (), the Leave button. Off the table this player joined, calling off its start, or out of
 	-- their game: the server decides which.
 	LeaveTable = remote("LeaveTable"),

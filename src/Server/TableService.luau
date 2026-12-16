@@ -59,6 +59,11 @@ local function isWaiting(player: Player): boolean
 	return false
 end
 
+-- Joined to a table or playing at one: the loadout is locked until they're off it (Server/Progression)
+function TableService.busy(player: Player): boolean
+	return inGame(player) or isWaiting(player)
+end
+
 -- How many seats the table has, from its Mode, not from its seat markers, so a table still opens with one missing
 local function seatCount(tableModel: Model): number
 	return TableFlow.seatCount(tableModel:GetAttribute("Mode"))

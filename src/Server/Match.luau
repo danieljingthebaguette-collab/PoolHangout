@@ -12,6 +12,7 @@
 -- teammate plays for it, or in 1v1 the other player wins. Leave is a choice to give up: that seat stays empty. Every
 -- way of leaving goes through `vacate` and Shared/Rules/Leaving.luau, which decides who shoots and who wins.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -89,6 +90,9 @@ export type Match = {
 	closed: boolean,
 	-- Called once the end screen closes, for TableService to start the rematch or end the game and re-rack
 	onEnd: (rematch: boolean) -> (),
+	-- A unique id for this game, so its rewards are paid once (Server/Progression), and when it started (os.clock)
+	id: string,
+	startedAt: number,
 }
 
 export type Hooks = {
@@ -96,6 +100,18 @@ export type Hooks = {
 	offTable: (player: Player) -> (),
 	reset: () -> (),
 }
+
+-- A decided game, for Server/Progression: each seat's player as it ended, with their side, shots, balls sunk on
+-- shots that weren't fouls, and whether they were still in the game
+export type Finished = {
+	id: string,
+	seconds: number,
+	winner: EightBall.Side,
+	bot: boolean,
+	seats: { { player: Player, side: EightBall.Side, shots: number, sunk: number, present: boolean } },
+}
+
+local finishedListeners: { (Finished) -> () } = {}
 
 local Match = {}
 
@@ -561,6 +577,31 @@ local function finish(match: Match, winner: EightBall.Side, why: string)
 		end
 	end
 	task.delay(Config.Timers.EndScreenSeconds, close, match, false)
+	-- Rewards (Server/Progression): every seat as the game ended, bots marked so a game with one pays nobody
+	local finished: Finished = {
+		id = match.id,
+		seconds = os.clock() - match.startedAt,
+		winner = winner,
+		bot = false,
+		seats = {},
+	}
+	for seat, player in match.seats do
+		if Seat.isBot(player) then
+			finished.bot = true
+		elseif typeof(player) == "Instance" and player:IsA("Player") then
+			local stats = match.stats[player]
+			table.insert(finished.seats, {
+				player = player,
+				side = TableFlow.sideOf(seat),
+				shots = if stats then stats.shots else 0,
+				sunk = if stats then stats.sunk else 0,
+				present = match.states[seat] == "in" and player.Parent ~= nil,
+			})
+		end
+	end
+	for _, listener in finishedListeners do
+		task.spawn(listener, finished)
+	end
 	-- Coach always wants a rematch
 	for _, seat in match.seats do
 		if Seat.isBot(seat) then
@@ -755,6 +796,11 @@ end
 -- to n. `onEnd` is called once a finished game's end screen closes, with whether every player pressed Rematch; it isn't
 -- called for Match.destroy. `hooks` tell TableService when the seats change, a player is off the table, or nobody is
 -- left (the table resets).
+-- Calls `listener` with each game as it's decided (Server/Progression pays rewards from it)
+function Match.onFinished(listener: (Finished) -> ())
+	table.insert(finishedListeners, listener)
+end
+
 function Match.new(
 	tableModel: Model,
 	seats: { Seat.Seat },
@@ -805,6 +851,8 @@ function Match.new(
 		votes = {},
 		closed = false,
 		onEnd = onEnd,
+		id = HttpService:GenerateGUID(false),
+		startedAt = os.clock(),
 	}
 	for _, player in seats do
 		match.stats[player] = EightBall.newStats()

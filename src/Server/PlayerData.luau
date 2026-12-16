@@ -1,16 +1,21 @@
 --!strict
--- Each player's saved record (SaveData): loaded when they join and sent to their screen, kept up to date from their
--- settings page, and saved when it changed, every few minutes, when they leave and when the server shuts down. Every
--- DataStore call in the game is here, wrapped in pcall, tried a few times, and never holding up play.
+-- Each player's saved record (SaveData): loaded when they join and sent to their screen, changed by their settings page
+-- and by Server/Progression, and saved when it changed, every few minutes, right after a purchase, when they leave
+-- and when the server shuts down. Every DataStore call in the game is here, wrapped in pcall, tried a few times, and
+-- never holding up play.
 --
--- If a player's record can't be loaded they play on the defaults, their screen is told saving is off, and nothing is
--- saved for them that session, so a hiccup can't wipe their real record.
--- ponytail: no session locking; a player in two servers at once could have one server's save overwrite the other's.
--- Add it with progression, when coins make that matter.
+-- Session lock (docs/PROGRESSION.md): loading claims the record for this server, every save renews the claim, and
+-- leaving lets it go, so two servers can never both change one player's Coins. A record another live server holds is
+-- waited for a little (the player just switched servers); if it's still held, or can't be loaded at all, the player
+-- plays on a fresh record, their screen is told saving is off, and nothing is saved for them that session, so a
+-- hiccup can't wipe or duplicate their real record. A lock that hasn't been renewed for Config.Data.LockSeconds
+-- belongs to a server that died, and is taken over.
 
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -21,9 +26,13 @@ local PlayerData = {}
 type Entry = { record: SaveData.Record, canSave: boolean, dirty: boolean, lastTake: number }
 
 local entries: { [Player]: Entry } = {}
+local loadedListeners: { (Player, SaveData.Record, boolean) -> () } = {}
 local store: DataStore? = nil
 -- Saves under way, which shutting down waits for
 local inFlight = 0
+-- This server's name in the lock. Studio playtests all share one, so a playtest stopped without saving doesn't lock
+-- the tester out of their own record.
+local job = if RunService:IsStudio() then "studio" else (if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false))
 
 local function key(player: Player): string
 	return Config.Data.KeyPrefix .. player.UserId
@@ -44,42 +53,96 @@ local function try(call: () -> any): (boolean, any)
 	return ok, result
 end
 
-local function load(player: Player)
-	local ok, raw = false, nil
-	if store then
-		local dataStore = store
-		ok, raw = try(function()
-			return dataStore:GetAsync(key(player))
+-- Claims the stored record for this server. Returns whether the DataStore answered, and the record if this server
+-- now holds it (nil when another live server does).
+local function claim(player: Player, dataStore: DataStore): (boolean, SaveData.Record?)
+	local claimed: SaveData.Record? = nil
+	local ok, problem = try(function()
+		claimed = nil
+		return dataStore:UpdateAsync(key(player), function(old: unknown)
+			local now = os.time()
+			if not SaveData.canClaim(old, job, now) then
+				return nil
+			end
+			local record = SaveData.migrate(old)
+			record.lock = { job = job, at = now }
+			claimed = record
+			return record, { player.UserId }
 		end)
-	end
-	if not player.Parent then
-		return
-	end
+	end)
 	if not ok then
-		warn(`[PlayerData] couldn't load {player.Name}'s record, so nothing is saved for them this session: {raw}`)
+		warn(`[PlayerData] couldn't load {player.Name}'s record: {problem}`)
 	end
-	local entry =
-		{ record = if ok then SaveData.migrate(raw) else SaveData.new(), canSave = ok, dirty = false, lastTake = 0 }
-	entries[player] = entry
-	Remotes.PlayerDataLoaded:FireClient(player, entry.record.settings, entry.canSave)
+	return ok, claimed
 end
 
--- Writes a player's record if it changed. Fields another server added since are kept; the settings are this one's.
-local function save(player: Player, entry: Entry)
+local function load(player: Player)
+	local record: SaveData.Record? = nil
+	if store then
+		local dataStore = store
+		for attempt = 1, Config.Data.LockWaits do
+			local answered, claimed = claim(player, dataStore)
+			if not answered or claimed or not player.Parent then
+				record = claimed
+				break
+			end
+			if attempt < Config.Data.LockWaits then
+				task.wait(Config.Data.LockWaitSeconds)
+			else
+				warn(`[PlayerData] {player.Name}'s record is held by another server, so nothing is saved this session`)
+			end
+		end
+	end
+	if not player.Parent then
+		-- Gone while loading: let the claim go
+		if record and store then
+			local dataStore = store
+			task.spawn(try, function()
+				return dataStore:UpdateAsync(key(player), function(old: unknown)
+					if type(old) == "table" and type((old :: any).lock) == "table" and (old :: any).lock.job == job then
+						(old :: any).lock = nil
+						return old, { player.UserId }
+					end
+					return nil
+				end)
+			end)
+		end
+		return
+	end
+	local canSave = record ~= nil
+	local entry = { record = record or SaveData.new(), canSave = canSave, dirty = false, lastTake = 0 }
+	entries[player] = entry
+	Remotes.PlayerDataLoaded:FireClient(player, entry.record.settings, entry.canSave)
+	for _, listener in loadedListeners do
+		task.spawn(listener, player, entry.record, entry.canSave)
+	end
+end
+
+-- Writes a player's record if it changed (or `force`), renewing the lock, or letting it go when `release`. Never
+-- writes over a record another server has taken over. Settings fields a newer server added are kept.
+local function save(player: Player, entry: Entry, release: boolean?, force: boolean?)
 	local dataStore = store
-	if not (dataStore and entry.canSave and entry.dirty) then
+	if not (dataStore and entry.canSave and (entry.dirty or force or release)) then
 		return
 	end
 	entry.dirty = false
 	inFlight += 1
-	local settings = entry.record.settings
 	local ok, problem = try(function()
 		return dataStore:UpdateAsync(key(player), function(old: unknown)
-			local merged = SaveData.migrate(old)
-			-- Settings a newer server added stay, so an update rolling out doesn't lose them
+			local now = os.time()
+			if type(old) == "table" then
+				local lock = (old :: any).lock
+				if type(lock) == "table" and lock.job ~= job and not SaveData.canClaim(old, job, now) then
+					-- Another server holds it now: this one's copy is stale
+					entry.canSave = false
+					return nil
+				end
+			end
+			local record = table.clone(entry.record) :: any
 			local stored = if type(old) == "table" then (old :: any).settings else nil
-			merged.settings = SaveData.keepUnknown(stored, settings)
-			return merged
+			record.settings = SaveData.keepUnknown(stored, entry.record.settings)
+			record.lock = if release then nil else { job = job, at = now }
+			return record, { player.UserId }
 		end)
 	end)
 	inFlight -= 1
@@ -87,6 +150,8 @@ local function save(player: Player, entry: Entry)
 		-- Tried again at the next autosave, or when they leave
 		entry.dirty = true
 		warn(`[PlayerData] couldn't save {player.Name}'s record: {problem}`)
+	elseif not entry.canSave then
+		warn(`[PlayerData] {player.Name}'s record was taken over by another server; this one stopped saving it`)
 	end
 end
 
@@ -102,6 +167,31 @@ local function takeSettings(player: Player, raw: unknown)
 	entry.dirty = true
 end
 
+-- The player's record once it's loaded (nil before, and after they leave), and whether it's being saved
+function PlayerData.get(player: Player): (SaveData.Record?, boolean)
+	local entry = entries[player]
+	return if entry then entry.record else nil, if entry then entry.canSave else false
+end
+
+-- Marks the record changed, so the next autosave writes it; `now` saves it straight away (purchases)
+function PlayerData.changed(player: Player, now: boolean?)
+	local entry = entries[player]
+	if entry then
+		entry.dirty = true
+		if now then
+			task.spawn(save, player, entry)
+		end
+	end
+end
+
+-- Calls `listener(player, record, saving)` once each player's record is loaded, including players loaded already
+function PlayerData.onLoaded(listener: (Player, SaveData.Record, boolean) -> ())
+	table.insert(loadedListeners, listener)
+	for player, entry in entries do
+		task.spawn(listener, player, entry.record, entry.canSave)
+	end
+end
+
 function PlayerData.start()
 	local ok, found = pcall(DataStoreService.GetDataStore, DataStoreService, Config.Data.StoreName)
 	store = if ok then found else nil
@@ -115,22 +205,24 @@ function PlayerData.start()
 		local entry = entries[player]
 		entries[player] = nil
 		if entry then
-			save(player, entry)
+			save(player, entry, true)
 		end
 	end)
 	Remotes.SaveSettings.OnServerEvent:Connect(takeSettings)
 	task.spawn(function()
 		while true do
 			task.wait(Config.Data.AutosaveSeconds)
+			-- Every record is written, changed or not, so its lock stays fresh
 			for player, entry in entries do
-				task.spawn(save, player, entry)
+				task.spawn(save, player, entry, false, true)
 			end
 		end
 	end)
-	-- Shutting down: save everyone still here, all at once, and wait for every save under way, leavers' included
+	-- Shutting down: save and let go of everyone still here, all at once, and wait for every save under way
 	game:BindToClose(function()
 		for player, entry in entries do
-			task.spawn(save, player, entry)
+			entries[player] = nil
+			task.spawn(save, player, entry, true)
 		end
 		task.wait()
 		while inFlight > 0 do

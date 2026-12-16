@@ -2,14 +2,18 @@
 -- Each player's saved record, in one DataStore key: what's in it, its defaults, and turning an older or damaged
 -- record into today's. Pure, so Lune can test it; Server/PlayerData does the saving.
 --
--- Version 1 holds the settings page. The tutorial (finished or skipped), XP, coins and owned items go at the top level
--- when they're built, each with a version bump and a step in `migrate`, so older records keep working.
+-- Version 1 held the settings page. Version 2 (2026-12-16) adds progression (docs/PROGRESSION.md): Coins, the abilities
+-- owned and the loadout, cosmetics owned and equipped, unopened boxes, the tutorial, lifetime stats, the day's match
+-- Coins, the last transactions (so a repeated one is caught) and the session lock. Each later version bumps VERSION
+-- and adds a step in `migrate`, so older records keep working.
 
 local Config = require("./Config")
+local Abilities = require("./Progress/Abilities")
+local Loadout = require("./Progress/Loadout")
 
 local SaveData = {}
 
-SaveData.VERSION = 1
+SaveData.VERSION = 2
 
 export type Settings = {
 	music: number,
@@ -31,7 +35,28 @@ SaveData.SHOT_CAMERA_MODES = { "cinematic", "classic", "reduced" }
 -- At most this many settings fields a newer server added, kept by an older one when it saves (keepUnknown)
 local MAX_KEPT_FIELDS = 32
 
-export type Record = { version: number, settings: Settings }
+-- One transaction: its id (a game's reward, a purchase), what it was, the Coins it moved and the item, and when
+export type Entry = { id: string, kind: string, coins: number, item: string?, at: number }
+-- The server holding this record: its JobId and when it last renewed the lock (os.time)
+export type Lock = { job: string, at: number }
+export type Record = {
+	version: number,
+	settings: Settings,
+	coins: number,
+	-- Ability ids owned, for good; the loadout is the ones equipped, in slot order
+	abilities: { string },
+	loadout: { string },
+	-- Cosmetic ids owned, the one equipped in each kind ("cue", "ball", ...), and unopened boxes by box id
+	cosmetics: { string },
+	equipped: { [string]: string },
+	boxes: { [string]: number },
+	tutorial: { done: boolean, paid: boolean },
+	stats: { games: number, wins: number, coinsEarned: number },
+	-- The UTC day (Rewards.day) and the match Coins earned on it, for the daily cap
+	daily: { day: number, coins: number },
+	ledger: { Entry },
+	lock: Lock?,
+}
 
 function SaveData.defaultSettings(): Settings
 	local s = Config.Settings
@@ -48,8 +73,43 @@ function SaveData.defaultSettings(): Settings
 	}
 end
 
+-- Every starter ability, owned from the first join
+local function starters(): { string }
+	local list = {}
+	for _, ability in Abilities.LIST do
+		if ability.unlock == "starter" then
+			table.insert(list, ability.id)
+		end
+	end
+	return list
+end
+
+-- Ids as a set
+function SaveData.owned(list: { string }): { [string]: boolean }
+	local set = {}
+	for _, id in list do
+		set[id] = true
+	end
+	return set
+end
+
 function SaveData.new(): Record
-	return { version = SaveData.VERSION, settings = SaveData.defaultSettings() }
+	local abilities = starters()
+	return {
+		version = SaveData.VERSION,
+		settings = SaveData.defaultSettings(),
+		coins = 0,
+		abilities = abilities,
+		loadout = Loadout.starter(SaveData.owned(abilities)),
+		cosmetics = {},
+		equipped = {},
+		boxes = {},
+		tutorial = { done = false, paid = false },
+		stats = { games = 0, wins = 0, coinsEarned = 0 },
+		daily = { day = 0, coins = 0 },
+		ledger = {},
+		lock = nil,
+	}
 end
 
 local function isNumber(value: unknown): boolean
@@ -119,6 +179,28 @@ function SaveData.keepUnknown(stored: unknown, settings: Settings): Settings
 	return merged
 end
 
+-- A whole number of at least 0, or 0
+local function count(value: unknown): number
+	return if isNumber(value) then math.max(0, math.floor(value :: number)) else 0
+end
+
+-- A list of distinct strings, at most `limit` long
+local function ids(value: unknown, limit: number): { string }
+	local list, seen = {}, {}
+	if type(value) == "table" then
+		for _, id in value :: { any } do
+			if #list >= limit then
+				break
+			end
+			if type(id) == "string" and #id <= 64 and not seen[id] then
+				seen[id] = true
+				table.insert(list, id)
+			end
+		end
+	end
+	return list
+end
+
 -- A record as loaded, nothing for a new player, turned into today's version. Fields this version doesn't know are
 -- kept, so a newer server's data survives an older one.
 function SaveData.migrate(raw: unknown): Record
@@ -128,7 +210,80 @@ function SaveData.migrate(raw: unknown): Record
 	local record = table.clone(raw :: { [string]: any })
 	record.settings = SaveData.cleanSettings(record.settings)
 	record.version = math.max(if isNumber(record.version) then record.version else 0, SaveData.VERSION)
+	record.coins = count(record.coins)
+	-- Owned abilities: kept even if this version doesn't know them (a newer server's), plus every starter, so an
+	-- ability once owned is never lost
+	local abilities = ids(record.abilities, 256)
+	local have = SaveData.owned(abilities)
+	for _, id in starters() do
+		if not have[id] then
+			have[id] = true
+			table.insert(abilities, id)
+		end
+	end
+	record.abilities = abilities
+	record.loadout = Loadout.clean(record.loadout, have)
+	record.cosmetics = ids(record.cosmetics, 1024)
+	local equipped = {}
+	if type(record.equipped) == "table" then
+		for kind, id in record.equipped :: { [any]: any } do
+			if type(kind) == "string" and type(id) == "string" then
+				equipped[kind] = id
+			end
+		end
+	end
+	record.equipped = equipped
+	local boxes = {}
+	if type(record.boxes) == "table" then
+		for box, n in record.boxes :: { [any]: any } do
+			if type(box) == "string" and count(n) > 0 then
+				boxes[box] = count(n)
+			end
+		end
+	end
+	record.boxes = boxes
+	local tutorial = if type(record.tutorial) == "table" then record.tutorial else {}
+	record.tutorial = { done = flag(tutorial.done, false), paid = flag(tutorial.paid, false) }
+	local stats = if type(record.stats) == "table" then record.stats else {}
+	record.stats = { games = count(stats.games), wins = count(stats.wins), coinsEarned = count(stats.coinsEarned) }
+	local daily = if type(record.daily) == "table" then record.daily else {}
+	record.daily = { day = count(daily.day), coins = count(daily.coins) }
+	local ledger = {}
+	if type(record.ledger) == "table" then
+		for _, entry in record.ledger :: { any } do
+			if type(entry) == "table" and type(entry.id) == "string" and type(entry.kind) == "string" then
+				table.insert(ledger, {
+					id = entry.id,
+					kind = entry.kind,
+					coins = if isNumber(entry.coins) then math.floor(entry.coins) else 0,
+					item = if type(entry.item) == "string" then entry.item else nil,
+					at = count(entry.at),
+				})
+			end
+		end
+	end
+	while #ledger > Config.Progress.Ledger do
+		table.remove(ledger, 1)
+	end
+	record.ledger = ledger
+	local lock = record.lock
+	record.lock = if type(lock) == "table" and type(lock.job) == "string" and isNumber(lock.at)
+		then { job = lock.job, at = lock.at }
+		else nil
 	return record :: any
+end
+
+-- Whether server `job` may hold this stored record at `now` (os.time): nobody holds it, this server holds it already,
+-- or the server holding it hasn't renewed the lock for Config.Data.LockSeconds, so it died
+function SaveData.canClaim(raw: unknown, job: string, now: number): boolean
+	if type(raw) ~= "table" then
+		return true
+	end
+	local lock = (raw :: any).lock
+	if type(lock) ~= "table" or type(lock.job) ~= "string" or not isNumber(lock.at) then
+		return true
+	end
+	return lock.job == job or now - lock.at >= Config.Data.LockSeconds
 end
 
 return SaveData
