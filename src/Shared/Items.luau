@@ -28,6 +28,9 @@ export type Lasting = { side: EightBall.Side, started: boolean }
 export type State = {
 	-- Every seat's bar, in turn order
 	bars: { Bar },
+	-- What each seat's bar can give: its player's equipped loadout, taken when the game started or they took the seat
+	-- (docs/PROGRESSION.md). A seat with none (Coach) draws from every item.
+	pools: { [number]: { Item } },
 	-- An item was used on this shot
 	used: boolean,
 	-- The seat whose Power Shot is on, for the rest of its turn
@@ -66,7 +69,8 @@ Items.LINES = {
 -- What each item needs picked before it's used: a ball, a spot on the felt or a pocket. The others act at once.
 Items.TARGETS = { freeze = "ball", oilSlick = "spot", pocketBlock = "pocket" } :: { [Item]: string }
 
-function Items.new(seatCount: number): State
+-- A game's items for `seatCount` seats, each seat's bar giving only the items in its pool, if it has one
+function Items.new(seatCount: number, pools: { [number]: { Item } }?): State
 	local bars = {}
 	for seat = 1, seatCount do
 		local slots: { Item | false } = {}
@@ -77,6 +81,7 @@ function Items.new(seatCount: number): State
 	end
 	return {
 		bars = bars,
+		pools = pools or {},
 		used = false,
 		powerShot = nil,
 		blast = false,
@@ -106,11 +111,18 @@ function Items.give(state: State, seat: number, item: Item): boolean
 	return slot ~= nil
 end
 
--- A full bar gives a random item for each BarPoints, into the first empty slot, keeping what's left over. With no empty
--- slot it stays full, and gives its item once a slot frees: call this again then.
+-- What a seat's bar can give: its pool, or every item when it has none
+function Items.pool(state: State, seat: number): { Item }
+	local pool = state.pools[seat]
+	return if pool and #pool > 0 then pool else Config.Items.List
+end
+
+-- A full bar gives a random item from its seat's pool for each BarPoints, each equally likely, into the first empty
+-- slot, keeping what's left over. With no empty slot it stays full, and gives its item once a slot frees: call this
+-- again then.
 function Items.award(state: State, seat: number, roll: () -> number)
 	local bar = state.bars[seat]
-	local list = Config.Items.List
+	local list = Items.pool(state, seat)
 	while bar.points >= Config.Items.BarPoints and emptySlot(bar) do
 		bar.points -= Config.Items.BarPoints
 		Items.give(state, seat, list[math.clamp(math.floor(roll() * #list) + 1, 1, #list)] :: Item)

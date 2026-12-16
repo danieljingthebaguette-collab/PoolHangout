@@ -219,6 +219,11 @@ function Progression.start()
 		roll(player)
 	end)
 	Match.onFinished(paid)
+	-- Each game takes its players' loadouts as it starts
+	Match.setLoadouts(function(player: Player): { string }?
+		local record = PlayerData.get(player)
+		return if record then table.clone(record.loadout) else nil
+	end)
 	-- Testers only (the physics test mode's owner check): Coins to test unlocks with, logged in the ledger as "test"
 	Remotes.TestCoins.OnServerEvent:Connect(function(player: Player)
 		local record = admit(player)

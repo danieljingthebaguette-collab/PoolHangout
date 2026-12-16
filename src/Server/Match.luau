@@ -801,6 +801,33 @@ function Match.onFinished(listener: (Finished) -> ())
 	table.insert(finishedListeners, listener)
 end
 
+-- Each player's equipped loadout, from Server/Progression; nil for a player whose record isn't loaded
+local loadoutOf: (Player) -> { string }? = function(_player: Player)
+	return nil
+end
+function Match.setLoadouts(provider: (Player) -> { string }?)
+	loadoutOf = provider
+end
+
+-- A copy of a seat's player's loadout as it is now, kept for the game (only items the game has), so changing it
+-- later can't change this game. Nil for Coach, or a loadout that couldn't be read: their bar draws from every item.
+local function snapshot(player: Seat.Seat): { Items.Item }?
+	if Seat.isBot(player) or not (typeof(player) == "Instance" and player:IsA("Player")) then
+		return nil
+	end
+	local loadout = loadoutOf(player)
+	if not loadout then
+		return nil
+	end
+	local pool = {}
+	for _, id in loadout do
+		if table.find(Config.Items.List, id) then
+			table.insert(pool, id)
+		end
+	end
+	return if #pool > 0 then pool else nil
+end
+
 function Match.new(
 	tableModel: Model,
 	seats: { Seat.Seat },
@@ -814,8 +841,11 @@ function Match.new(
 	local winner: EightBall.Side = TableFlow.coinSide(pick(2))
 	local breaker = TableFlow.coinBreaker(winner)
 	local states: { [number]: Leaving.State } = {}
-	for seat in seats do
+	-- Each seat's loadout as the game starts: what its bar can give for the whole game
+	local pools: { [number]: { Items.Item } } = {}
+	for seat, player in seats do
 		states[seat] = "in"
+		pools[seat] = snapshot(player) or {}
 	end
 	local match: Match = {
 		tableModel = tableModel,
@@ -846,7 +876,7 @@ function Match.new(
 		aimConnection = nil,
 		lastAim = -math.huge,
 		stats = {},
-		items = Items.new(#seats),
+		items = Items.new(#seats, pools),
 		pops = {},
 		votes = {},
 		closed = false,
@@ -870,8 +900,9 @@ function Match.new(
 		give(match, player, item)
 	end)
 	local names = {}
-	for _, player in seats do
-		table.insert(names, player.Name)
+	for seat, player in seats do
+		local pool = pools[seat]
+		table.insert(names, `{player.Name} [{if #pool > 0 then table.concat(pool, " ") else "every item"}]`)
 	end
 	log(match, `game started: {table.concat(names, ", ")}. Coin: {winner}, {seats[breaker].Name} breaks.`)
 	-- The coin flip plays on every screen at the table; the break, the breaker's first turn, starts once it's over. A
@@ -1008,6 +1039,8 @@ function Match.takeSeat(match: Match, player: Player): number?
 	match.states[seat] = "in"
 	match.windows[seat], match.closesAt[seat] = nil, nil
 	match.stats[player] = EightBall.newStats()
+	-- The seat's items and bar stay; what it gives from now on is the taker's own loadout
+	match.items.pools[seat] = snapshot(player) or {}
 	log(match, `{player.Name} takes {before.Name}'s seat {TableFlow.SEAT_NAMES[seat]}`)
 	Remotes.Banner:FireAllClients(
 		match.tableModel,
