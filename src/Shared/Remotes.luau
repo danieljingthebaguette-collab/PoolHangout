@@ -127,6 +127,23 @@ return {
 	-- server → the shooter: (table model, slot, why), their item's target was turned down, with why in words, like
 	-- "Can't freeze the 8"
 	ItemRefused = remote("ItemRefused"),
+	-- The storyboard's ability flow (development: Config.Abilities, Items.activate). client → server: (slot), the
+	-- shooter activates the ability in slot 1 or 2 they had selected
+	ActivateAbility = remote("ActivateAbility"),
+	-- client → server: (target), the place for their activated ability: for a Spring Pad the mouse point { x, y } in
+	-- table space, which the server snaps to a cushion and checks itself (Items.place)
+	PlaceAbility = remote("PlaceAbility"),
+	-- client → server: (), the shooter backs out of placing it (Config.Abilities.PlacementCancel)
+	CancelAbility = remote("CancelAbility"),
+	-- server → clients: (table model, seat, item, waits, clock ends at, animation ends at), an ability was activated:
+	-- its use animation plays until `animation ends at` (server time) while the shot clock stops, so the clock now ends
+	-- at `clock ends at`; `waits` when it then needs a place
+	AbilityActivated = remote("AbilityActivated"),
+	-- server → clients: (table model, seat, item, target), the activated ability got its place: for a Spring Pad the
+	-- snapped Placement.CushionSpot. Its effect comes in ItemsChanged.
+	AbilityPlaced = remote("AbilityPlaced"),
+	-- server → clients: (table model, seat, item, refunded), the shooter backed out of placing it, or its shot ended
+	AbilityCancelled = remote("AbilityCancelled"),
 	-- server → clients: (table model, bars, pops, effects), each seat's item bar in turn order as Items.Bar (its points
 	-- and its slots, each an item name or false when empty), pops the { seat, points } earned since the last message,
 	-- for each bar's "+4", and the effects on the table now (Simulate.Effects: lists of frozen ball ids, blocked pocket

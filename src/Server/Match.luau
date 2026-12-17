@@ -78,6 +78,10 @@ export type Match = {
 	aimConnection: RBXScriptConnection?,
 	useConnection: RBXScriptConnection?,
 	giveConnection: RBXScriptConnection?,
+	-- The storyboard abilities' ActivateAbility, PlaceAbility and CancelAbility connections (development)
+	abilityConnections: { RBXScriptConnection },
+	-- Until when (server time) an activated ability's use animation plays: no shot before it ends
+	animationEndsAt: number,
 	lastAim: number,
 	-- Each player's stats for the end screen
 	stats: { [Seat.Seat]: EightBall.Stats },
@@ -440,6 +444,20 @@ local function botTurn(match: Match, clock: {})
 	end)
 end
 
+-- Backs the turn's seat out of placing its ability (Items.cancel) and tells every screen
+local function dropPending(match: Match)
+	local seat = match.items.pending and match.items.pending.seat
+	if not seat then
+		return
+	end
+	local item, refunded = Items.cancel(match.items, seat)
+	if item then
+		log(match, `{Items.NAMES[item]} {if refunded then "put back" else "lost"}`)
+		Remotes.AbilityCancelled:FireAllClients(match.tableModel, seat, item, refunded)
+		sendItems(match)
+	end
+end
+
 -- Starts a shot's clock and tells every screen. `fresh` when a new turn starts, a new player's visit to the table,
 -- rather than a shot the same player keeps: its seat's bar gets TurnPoints. `sameShot` when the shot under way carries
 -- on with someone else (its shooter left): it isn't a new shot, so an item used on it stays used, Blast Ball included.
@@ -450,6 +468,8 @@ function startTurn(match: Match, fresh: boolean, sameShot: boolean?)
 		-- Nobody may play this seat yet: wait for someone to take it (or its wait to end). Its clock stops, and the turn
 		-- starts, with its bar points if it's a new one, once someone plays it.
 		match.waiting = true
+		-- An ability its shooter was placing goes back (or is lost, per PlacementCancel): nobody is there to place it
+		dropPending(match)
 		match.pendingFresh = match.pendingFresh or fresh
 		match.pendingSameShot = (match.pendingSameShot or sameShot == true) and not match.pendingFresh
 		match.clock = nil
@@ -468,7 +488,13 @@ function startTurn(match: Match, fresh: boolean, sameShot: boolean?)
 		table.insert(match.pops, pop)
 	end
 	if not sameShot then
+		-- An ability still waiting for its place when its shot's clock ran out is spent (Items.newShot)
+		local stale = match.items.pending
 		Items.newShot(match.items, match.turnSeat, fresh)
+		if stale then
+			Remotes.AbilityCancelled:FireAllClients(match.tableModel, stale.seat, stale.item, false)
+		end
+		match.animationEndsAt = 0
 	end
 	-- Tells the shooter's screen to start the shot at break power before the server's copy arrives. Display only.
 	match.tableModel:SetAttribute("BreakNext", match.isBreak)
@@ -657,6 +683,10 @@ function shoot(
 	then
 		return
 	end
+	-- Not while an ability's use animation plays, or while it waits to be placed
+	if match.items.pending or workspace:GetServerTimeNow() < match.animationEndsAt then
+		return
+	end
 
 	-- The shot goes, so the clock stops, and the shooter's run of timeouts is over
 	match.clock = nil
@@ -675,6 +705,8 @@ function shoot(
 	match.isBreak = false
 	local before = Balls.get(tableModel)
 	local sim = Balls.shoot(tableModel, shot, params, Items.effects(match.items))
+	-- Spring Pads keep the hits they took, and the broken ones leave (the screens see it in the next ItemsChanged)
+	Items.afterShot(match.items, sim.padHits)
 	local outcome = EightBall.resolveShot(match.groups, side, {
 		isBreak = shot.isBreak == true,
 		firstHit = sim.firstHit,
@@ -780,7 +812,7 @@ local function give(match: Match, player: Player, item: unknown)
 		match.ended
 		or not seat
 		or type(item) ~= "string"
-		or not table.find(Config.Items.List, item)
+		or not (table.find(Config.Items.List, item) or Items.isDev(item))
 		or not PhysicsTestAccess.canTest(player)
 	then
 		return
@@ -789,6 +821,97 @@ local function give(match: Match, player: Player, item: unknown)
 		log(match, `{player.Name} gave themself {item}`)
 		sendItems(match)
 	end
+end
+
+-- The shot clock stops for `seconds` (an ability's use animation, which doesn't count against it): it now runs out that
+-- much later, with a fresh token, so the old timer does nothing
+local function pauseClock(match: Match, seconds: number)
+	local clock = {}
+	match.clock = clock
+	match.clockEndsAt += seconds
+	task.delay(math.max(0, match.clockEndsAt - workspace:GetServerTimeNow()), function()
+		if match.clock == clock then
+			timeOut(match)
+		end
+	end)
+end
+
+-- Whether `player` may act on the storyboard abilities now: the shooter, while their clock runs, inside the rate
+-- limit. Storyboard abilities are development only: testers alone, while Config.Abilities.DevOnly is on.
+local function mayAct(match: Match, player: Seat.Seat): boolean
+	local now = os.clock()
+	if
+		match.ended
+		or not match.clock
+		or player ~= match.shooter
+		or not player:IsA("Player")
+		or (Config.Abilities.DevOnly and not PhysicsTestAccess.canTest(player :: Player))
+		or Balls.isRolling(match.tableModel)
+		or now - (match.lastUse[player] or -math.huge) < Config.Abilities.ActivateCooldown
+	then
+		return false
+	end
+	match.lastUse[player] = now
+	return true
+end
+
+-- The shooter activates the storyboard ability in `slot` (Items.activate): it's spent, the slots move up, its use
+-- animation plays on every screen for ActivationSeconds while the clock stops, and then, if it needs a place, it waits
+-- for PlaceAbility
+local function activateAbility(match: Match, player: Seat.Seat, slot: unknown)
+	if not mayAct(match, player) then
+		return
+	end
+	local item, waits, why = Items.activate(match.items, match.turnSeat, slot, roll)
+	if not item then
+		if why then
+			Remotes.ItemRefused:FireClient(player :: Player, match.tableModel, slot, why)
+		end
+		return
+	end
+	local seconds = Config.Abilities.ActivationSeconds
+	pauseClock(match, seconds)
+	match.animationEndsAt = workspace:GetServerTimeNow() + seconds
+	log(match, `{player.Name} activates {Items.NAMES[item]}{if waits then ", placing it" else ""}`)
+	Remotes.AbilityActivated:FireAllClients(
+		match.tableModel,
+		match.turnSeat,
+		item,
+		waits,
+		match.clockEndsAt,
+		match.animationEndsAt
+	)
+	sendItems(match)
+end
+
+-- The shooter places their activated ability: the server snaps and checks the point itself (Items.place)
+local function placeAbility(match: Match, player: Seat.Seat, target: unknown)
+	if not mayAct(match, player) or workspace:GetServerTimeNow() < match.animationEndsAt then
+		return
+	end
+	local item, checked, why = Items.place(
+		match.items,
+		match.turnSeat,
+		target,
+		Balls.get(match.tableModel),
+		PhysicsTestAccess.params().Table,
+		match.groups
+	)
+	if item then
+		log(match, `{player.Name} places {Items.NAMES[item]}`)
+		Remotes.AbilityPlaced:FireAllClients(match.tableModel, match.turnSeat, item, checked)
+		sendItems(match)
+	elseif why then
+		Remotes.ItemRefused:FireClient(player :: Player, match.tableModel, nil, why)
+	end
+end
+
+-- The shooter backs out of placing it
+local function cancelAbility(match: Match, player: Seat.Seat)
+	if match.ended or player ~= match.shooter or not match.items.pending then
+		return
+	end
+	dropPending(match)
 end
 
 -- Racks the table and starts a game. A coin flip picks the side that breaks (Red is side A, Blue side B), shown to
@@ -874,6 +997,8 @@ function Match.new(
 		ended = false,
 		connection = nil,
 		aimConnection = nil,
+		abilityConnections = {},
+		animationEndsAt = 0,
 		lastAim = -math.huge,
 		stats = {},
 		items = Items.new(#seats, pools),
@@ -896,6 +1021,24 @@ function Match.new(
 	match.useConnection = Remotes.UseItem.OnServerEvent:Connect(function(player: Player, slot: unknown, target: unknown)
 		useItem(match, player, slot, target)
 	end)
+	table.insert(
+		match.abilityConnections,
+		Remotes.ActivateAbility.OnServerEvent:Connect(function(player: Player, slot: unknown)
+			activateAbility(match, player, slot)
+		end)
+	)
+	table.insert(
+		match.abilityConnections,
+		Remotes.PlaceAbility.OnServerEvent:Connect(function(player: Player, target: unknown)
+			placeAbility(match, player, target)
+		end)
+	)
+	table.insert(
+		match.abilityConnections,
+		Remotes.CancelAbility.OnServerEvent:Connect(function(player: Player)
+			cancelAbility(match, player)
+		end)
+	)
 	match.giveConnection = Remotes.GiveItem.OnServerEvent:Connect(function(player: Player, item: unknown)
 		give(match, player, item)
 	end)
@@ -1117,6 +1260,10 @@ function Match.destroy(match: Match)
 	if match.giveConnection then
 		match.giveConnection:Disconnect()
 	end
+	for _, connection in match.abilityConnections do
+		connection:Disconnect()
+	end
+	table.clear(match.abilityConnections)
 	Remotes.TurnStarted:FireAllClients(match.tableModel, nil, false)
 	Remotes.ItemsChanged:FireAllClients(match.tableModel, nil)
 end

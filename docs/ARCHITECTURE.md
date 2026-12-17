@@ -286,6 +286,12 @@ The disk (`src/`, in git) is the source of truth for code. The place is a Team C
 | `ItemsChanged` | server → clients | Each seat's item bar in turn order: its points and its slots (an item name, or false when empty), the `{ seat, points }` pops earned since the last message, and the effects on the table (`Items.effects`: frozen ball ids, blocked pocket ids, oil spots). Sent after each `TurnStarted` and whenever slots change; none when the game ends, which clears them |
 | `ItemUsed` | server → clients | The seat, the item and its checked target, for the big name and the effect |
 | `ItemRefused` | server → the shooter | The slot and why its target was turned down, in words for the player (from `Items.use`), shown on that slot's row |
+| `ActivateAbility` | client → server | Slot 1 or 2: the shooter activates the storyboard ability they selected (development, testers only while `Config.Abilities.DevOnly`). At most one per `Config.Abilities.ActivateCooldown` |
+| `PlaceAbility` | client → server | Where they pointed, `{ x, y }` in table space; the server snaps and checks it itself (`Items.place`, `Placement.cushion`) |
+| `CancelAbility` | client → server | Nothing: back out of placing it (`Config.Abilities.PlacementCancel`) |
+| `AbilityActivated` | server → clients | Table, seat, ability, whether it waits for a place, when the paused shot clock now ends and when its use animation ends (server time). No shot is accepted before then, or while it waits |
+| `AbilityPlaced` | server → clients | Table, seat, ability and its checked place (a `Placement.CushionSpot` for a Spring Pad) |
+| `AbilityCancelled` | server → clients | Table, seat, ability and whether it went back into a slot |
 | `CoinFlip` | server → clients | A new game's coin flip: table, winning side ("A" Red or "B" Blue), seats in turn order, server start time, seconds; the first turn and its clock start once it's over (`Match.new`, `Config.Timers.CoinFlipSeconds`) |
 | `ShotStarted` | server → clients | Start balls, shot (with the cue ball's starting speed the server worked out), item effects, physics params to replay, and the table's next message number |
 | `ShotResolved` | server → clients | Balls at rest (a shot's result or a fresh rack, with each ball's spin for a rack) and the table's next message number; a screen applies only numbers newer than the last it applied (`Shared/BallSync.luau`) |
