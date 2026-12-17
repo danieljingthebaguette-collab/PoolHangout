@@ -66,3 +66,14 @@ Rules the opening must keep: the result never shows before the lid opens, nothin
 - The look of every cosmetic, the box and the opening (all placeholders).
 - Sounds for the opening and the reveal card.
 - Whether ball sets should go further than the edge and glow (textured sets), within the rules above.
+- Rarity colours: Uncommon's green sits next to mint (equipped, the main action) and Rare's blue next to side blue. The art director recommends tan `#C2927B` for Uncommon.
+
+## The art director's first look (2026-12-16)
+
+Not built yet; for the art pass. Worst first:
+
+1. **Readability.** The rarity line ("COMMON · Cues"), "NEW!" and locked tile names are too pale. `Theme.Menu.Rarity.Common` to `#5E594F`, rarity words bold 17 px, "NEW!" as a mint tag with ink text, tile names always cream and 13 px or more, with locked shown by a dark veil over the icon.
+2. **The opening's stage.** The shop shows through a grey veil under the box. Fade the shop out, put the ViewportFrame on an opaque `#171513` stage with tan corner brackets, a glow ring in the rarity's colour, and boxes with tan trim, never gold (Style Box: Body `#D6AFDE`, Lid `#E5D1DA`), with the 2D box icons drawn from the same colours and sparkles in the rarity's colour.
+3. **The Inventory's detail area.** "Equipped" should be a dark 220 × 44 box (a mint Equip button when owned and not equipped); mark the equipped tile with a mint corner check instead of an outline that looks like Uncommon's; frame the preview cue to fill about 85% of its tile.
+
+Also: the result card should use `Panel.shell`'s card (tan brackets, dot texture); the Clap icon reads as a restroom sign; the Boxes tab's buy buttons should be pastel beige so mint stays the one main action (Open).
