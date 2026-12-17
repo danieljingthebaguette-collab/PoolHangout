@@ -170,6 +170,12 @@ function PlayerData.changed(player: Player, now: boolean?)
 	end
 end
 
+-- Studio's in-memory store while Config.Debug.TestStore is on, for the test panel's save-failure tools; nil otherwise,
+-- so nothing can reach a real DataStore through it
+function PlayerData.testStore(): TestStore.Store?
+	return if RunService:IsStudio() and Config.Debug.TestStore and store then store :: TestStore.Store else nil
+end
+
 -- Calls `listener(player, record, saving)` once each player's record is loaded, including players loaded already
 function PlayerData.onLoaded(listener: (Player, SaveData.Record, boolean) -> ())
 	table.insert(loadedListeners, listener)

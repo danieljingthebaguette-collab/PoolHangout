@@ -19,6 +19,8 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local EightBall = require(ReplicatedStorage.Shared.Rules.EightBall)
 local AbilitiesPanel = require(script.Parent.AbilitiesPanel)
 local AbilityReveal = require(script.Parent.AbilityReveal)
+local BoxReveal = require(script.Parent.BoxReveal)
+local InventoryPanel = require(script.Parent.InventoryPanel)
 local AimIndicator = require(script.Parent.AimIndicator)
 local Banner = require(script.Parent.Banner)
 local CoinFlip = require(script.Parent.CoinFlip)
@@ -77,6 +79,7 @@ local SCALED = {
 	"Stats",
 	"Shop",
 	"SettingsPage",
+	"Inventory",
 }
 
 -- The banner's callouts for this player, from each turn message, marking what changed: for players in the game
@@ -296,10 +299,15 @@ function Hud.start(tableModel: Model)
 	ItemSlots.build(playerGui)
 	ShopPanel.build(playerGui)
 	AbilityReveal.build(playerGui)
+	InventoryPanel.build(playerGui)
+	BoxReveal.build(playerGui)
 	LobbyButtons.build(playerGui)
 	-- At a table your ability squares show; in the lobby, its buttons in the same spot
 	LeaveButton.build(playerGui, function(atTable: boolean)
 		AbilitiesPanel.setAtTable(atTable)
+		if atTable then
+			InventoryPanel.close()
+		end
 		AbilityReveal.setAtTable(atTable)
 		ItemSlots.setAtTable(atTable)
 		LobbyButtons.setAtTable(atTable)

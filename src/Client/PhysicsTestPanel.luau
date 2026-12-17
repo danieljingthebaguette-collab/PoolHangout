@@ -7,6 +7,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -186,6 +187,22 @@ function PhysicsTestPanel.start()
 	button("Give 500 Coins", #Config.Debug.TestSliders + 2 + #Config.Items.List, function()
 		Remotes.TestCoins:FireServer()
 	end).Parent = panel
+	-- Cosmetics in Studio only, on test saves (Server/Cosmetics: dev); a published server ignores them
+	if RunService:IsStudio() then
+		local tools: { { any } } = {
+			{ "Give Style Box", "box", "styleBox" },
+			{ "Give Cue Box", "box", "cueBox" },
+			{ "Own all cosmetics", "all", true },
+			{ "Reset cosmetics", "reset", true },
+			{ "Next shop day", "day", 1 },
+			{ "Fail next 2 saves", "failSaves", 2 },
+		}
+		for i, tool in tools do
+			button(tool[1], #Config.Debug.TestSliders + 2 + #Config.Items.List + i, function()
+				Remotes.DevCosmetics:FireServer(tool[2], tool[3])
+			end).Parent = panel
+		end
+	end
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		-- Not during the opening (Client/Intro), which owns the keys until Play

@@ -636,6 +636,7 @@ local Config = {
 		},
 		Ledger = 40, -- the last this many transactions are kept in the record, so a repeated one is caught
 		RequestCooldown = 0.4, -- the server ignores a player's shop and loadout requests closer together than this
+		EmoteCooldown = 3, -- seconds between one player's emotes
 	},
 
 	-- The saved player record (SaveData, Server/PlayerData)

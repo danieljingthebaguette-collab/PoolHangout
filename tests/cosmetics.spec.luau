@@ -199,5 +199,7 @@ return function(test, check)
 		check.equal(record.boxes.cueBox, 2)
 		check.equal(record.boxes.bad, nil)
 		check.equal(record.fresh[1], "cueMint")
+		check.equal(record.stats.paidGames, 0, "the paid-games count starts at 0")
+		check.equal(SaveData.migrate({ stats = { paidGames = 7 } }).stats.paidGames, 7, "and is kept")
 	end)
 end

@@ -19,6 +19,43 @@ Shubhan's brief of 2026-12-16 ("Persistent Ability Collection, Loadouts and Prog
 - **Random unlocks** use earned Coins only, so Roblox's paid-random-item rules don't apply today. The server still checks `PolicyService` for each player and hides random unlocks from restricted players (direct unlocks stay), so a later paid path is already covered.
 - **Data:** SaveData version 2 adds Coins, owned abilities, the loadout, cosmetics, boxes, the tutorial, stats, the day's Coins, the ledger and the lock. A version 1 record migrates cleanly. Keys stay `player_<UserId>`, and each write passes the user id for Roblox's right-to-be-forgotten tooling.
 
+## Cosmetics
+
+Looks only: no cosmetic changes the physics, a shot, the rules or any stat. Separate from abilities in every way: their own catalog, inventory, saving fields, transactions and reveal.
+
+- **The catalog** (`Shared/Progress/Cosmetics`): cues, ball sets, shot effects, victories and emotes. Each item has a stable id that never changes when its look does, a kind, name, line, rarity, look (a key into `Theme.Cosmetics`), icon, preview, where it comes from (`default`, `shop` or `box`) and whether it's live. Everyone owns each kind's default. An id the catalog doesn't know (from a newer server) stays in the record untouched.
+- **The Inventory** (B, in the lobby): a tab per kind, a rarity filter, every item owned or locked, the equipped one outlined in mint, "NEW" on items not looked at yet (cleared once their tab has been shown), a turning 3D preview of the chosen item (drag to turn it), and Equip. Equipping the default is how you take an item off. The server checks and saves every equip.
+- **In play** (`Client/CosmeticLooks`): the server shows each player's choices on their Player as `Cosmetic_<kind>` attributes, so every screen draws them the same way.
+  - **Cue:** each table's cue wears its current shooter's colors, on every screen. Only colors change; the cue's shape, length, tip, alignment and strike point are Daniel's `Client/Cue.luau`, untouched.
+  - **Ball set:** your own, on your own screen, on every table: the balls' ink edges and an optional cue ball glow. Numbers, colors, stripes and the 8 stay as they are, so a set never hides which ball is which. A local prototype, as the brief asks.
+  - **Shot effect:** a trail behind the shooter's cue ball while their shot rolls, on every screen.
+  - **Victory:** a pose and a burst on each winner when a game ends.
+  - **Emote:** G in the lobby plays your emote on every screen (`Progress.EmoteCooldown` apart; not in the top-down view).
+- Poses play through `Client/CharacterPose` on the R6 joints and put them back exactly when they end.
+
+## Boxes
+
+- Three boxes: Cue Box, Ball Box and Style Box (shot effects, victories, emotes), each with its own pool (`Shared/Progress/Boxes`). The chance of every item is shown before you buy or open one, adding up to 100%: a rarity's weight (`Boxes.Weights`) shared evenly among the items of that rarity you can still get.
+- A box gives one item you don't own. One with nothing left to give is swapped for half its price (`Boxes.RefundShare`).
+- **Earning:** a free box every `Boxes.GamesPerBox` games that paid Coins, in turn (Style, Cue, Ball), once per game. **Buying:** with earned Coins at the box's price. No Robux, no wagering, nothing to cash out.
+- **Opening** (`Client/BoxReveal`, on `Client/RewardReveal`): the server picks the item, takes the box and saves before the opening starts; the opening only shows it. The box (`Client/BoxModel`, built from parts) eases in, rocks the same way whatever is inside, the lid opens with sparkles in the item's rarity color, and the item rises out; then its card with Equip and Close. Skip, a click, or Reduced motion jump to the card. The shop behind doesn't update until the card shows, so nothing is spoiled. Closing the game mid-opening loses nothing: the item is already saved.
+
+## The daily shop
+
+- Four shop cosmetics a day (`Cosmetics.DailyCount`), the same in every server: they come from the UTC day number alone (`Shared/Progress/DailyShop`), and change at midnight UTC with a countdown from the server's clock. Prices are the item's normal price: no discounts, no "only 2 left", no fake timers.
+- Every shop cosmetic is also for sale any day on the Cosmetics tab. Box-only items aren't sold directly.
+- Each buy asks first ("Buy for 250?"), says how many Coins are missing when you're short, and shows "Owned" for what you have. The server checks everything again.
+
+## Testing saves without real data
+
+- In Studio, `Config.Debug.TestStore` puts every save in an in-memory store (`Server/TestStore`) that lasts one test session and never touches a real record. Published servers ignore it.
+- `tests/savestore.spec.luau` runs the real claim, write and unlock against it: a fresh record, a second server waiting on a live lock and taking over an expired one, leaving, a stale server refused, a failed save and its retry, a store that's down, a version 1 migration, a crash before a purchase's save, a reward repeated across a reload, an opened box across a reload.
+- Testing against the real DataStore needs Studio Access to API Services, which reaches production records, or a separate test experience. Neither is done: a separate test place is the safe way, and needs Daniel or Shubhan to create it.
+
+## Dev tools (Studio only)
+
+The owner's test panel has buttons that fire `DevCosmetics`: give a box, own every cosmetic, reset cosmetics, move the daily shop a day on, and make the next saves fail. The server ignores them outside Studio, and on a real store, so they can't reach production records. `TestCoins` (500 Coins) works the same way.
+
 ## Decisions waiting on Daniel (recommendations first)
 
 | Question | Recommendation | Built as |
@@ -30,7 +67,11 @@ Shubhan's brief of 2026-12-16 ("Persistent Ability Collection, Loadouts and Prog
 | Rarities of today's 5 | Power Shot, Freeze, Oil Slick Common; Blast Ball, Pocket Block Uncommon | As recommended |
 | Amounts | Complete 20, Win 15, 2 per own ball (7 max), roll 100, direct 150 / 300 / 600 / 1,200, tutorial 50, 600 a day: an Uncommon in about 3–4 games | Placeholders |
 | A no-abilities mode beside the ability mode | Wait for player numbers: two queues halve the people at each kind of table. Revisit at the big playtest. | Not built |
-| Studio saving | Turn on Game Settings → Security → Enable Studio Access to API Services, so the session lock and saves can be tested in Studio | Off today: Studio plays on a fresh record |
+| Studio saving | Keep Studio on the in-memory test store (`Config.Debug.TestStore`, below). Turning on Studio Access to API Services would point Studio at the real DataStore, which the brief rules out for testing | Test store in Studio |
+| Cosmetic prices and rarities | Common 120, Uncommon 250, Rare 500, Epic 1,000 Coins direct; boxes 150–200; a free box every 5 paid games. A Rare is then about 10 games of play. | Placeholders (`Config.Progress.Cosmetics`, `Boxes`) |
+| Which cosmetics are box-only | The flashiest of each kind (Aurora Cue, Neon Set, Comet and Rainbow trails, Fireworks, Spin), so boxes feel worth opening, but every kind has shop items too | As recommended |
+| Box duplicates | **Exclude**: a box only gives what you don't own; one with nothing left is swapped for half its price. "Refund" is the configurable alternative (`Boxes.Duplicates`) | Exclude |
+| Gamepasses and gifts | Not until monetization is decided; the shop's tabs say so | "Coming soon" tabs |
 
 ## Built so far
 
@@ -38,7 +79,9 @@ Shubhan's brief of 2026-12-16 ("Persistent Ability Collection, Loadouts and Prog
 - [x] Collection, loadout, the shop's Abilities tab and the reveal (33da4a1)
 - [x] In-match abilities from the loadout snapshot (fda7eef)
 - [ ] The storyboard's 9 abilities: specs in `docs/ABILITIES.md`, waiting on approval
-- [ ] Cosmetics (cue skins, ball skins, emotes, animations, effects), boxes and their opening, equipping
-- [ ] Daily shop rotation from the server, direct cosmetic purchases, gamepass and gifting groundwork (no real-money purchases without approval)
+- [x] Testable saves and the cosmetics core: test store, catalog, boxes, daily shop, ledger (59fa3ba)
+- [x] Cosmetics in play, the Inventory, the shop's Daily Shop, Boxes and Cosmetics tabs, the box opening on a shared reveal, dev tools
+- [ ] Gamepasses and gifting: waiting on the monetization decision
 - [ ] Tutorial steps for Coins, the collection, the loadout and the shop
-- [ ] A 2-player test of rewards (a real game against a person, not Coach) and of the session lock in a published server
+- [x] A 2-player Server & Clients test of rewards: two real games and a rematch, each paid once with the right amounts
+- [ ] The session lock against a real DataStore, in a separate test experience

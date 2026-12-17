@@ -139,6 +139,18 @@ return function(test, check)
 		check.equal(SaveData.unlock(store.data[KEY], "server-b"), nil, "another server's lock is never touched")
 	end)
 
+	test("an opened box's item survives a reload, and the same request can't open another", function()
+		local store = TestStore.new()
+		local record = load(store, "server-a", NOW) :: SaveData.Record
+		Ledger.giveBox(record, "cueBox", "earned:g1", NOW)
+		local opened = Ledger.openBox(record, "cueBox", 0.3, "open:1:r1", NOW) :: Ledger.Opened
+		save(store, "server-a", record, NOW + 1, true)
+		local again = load(store, "server-b", NOW + 2) :: SaveData.Record
+		check.truthy(table.find(again.cosmetics, opened.id :: string) ~= nil, "kept")
+		check.equal(again.boxes.cueBox, nil, "used up")
+		check.equal(select(2, Ledger.openBox(again, "cueBox", 0.3, "open:1:r1", NOW + 2)), "Already done")
+	end)
+
 	test("values in the store are copies: changing a loaded record doesn't change the store", function()
 		local store = TestStore.new()
 		local record = load(store, "server-a", NOW) :: SaveData.Record

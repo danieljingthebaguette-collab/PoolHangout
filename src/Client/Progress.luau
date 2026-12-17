@@ -49,6 +49,19 @@ function Progress.release()
 	end
 end
 
+-- A reveal is about to play: the server sends its result before the state that follows it, so hold that state until
+-- Progress.release, never longer than Theme.Menu.RevealHoldSeconds (also used by a box opening, whose refund changes
+-- the Coins)
+function Progress.hold()
+	local token = {}
+	holding = token
+	task.delay(Theme.Menu.RevealHoldSeconds, function()
+		if holding == token then
+			Progress.release()
+		end
+	end)
+end
+
 function Progress.get(): State?
 	return state
 end
@@ -100,15 +113,7 @@ function Progress.start()
 	end)
 	Remotes.ProgressResult.OnClientEvent:Connect(function(result: Result)
 		if result.kind == "roll" or result.kind == "unlock" then
-			-- The server sends the result before the state that follows it; hold that state for the reveal, never longer
-			-- than Theme.Menu.RevealHoldSeconds
-			local token = {}
-			holding = token
-			task.delay(Theme.Menu.RevealHoldSeconds, function()
-				if holding == token then
-					Progress.release()
-				end
-			end)
+			Progress.hold()
 		end
 		for _, listener in resultListeners do
 			task.spawn(listener, result)

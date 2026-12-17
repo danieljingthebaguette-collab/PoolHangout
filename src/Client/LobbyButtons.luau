@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local AbilitiesPanel = require(script.Parent.AbilitiesPanel)
+local InventoryPanel = require(script.Parent.InventoryPanel)
 local SettingsPanel = require(script.Parent.SettingsPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
 local Ui = require(script.Parent.Ui)
@@ -48,6 +49,7 @@ type Entry = {
 }
 local BUTTONS: { Entry } = {
 	{ text = "Abilities", key = Enum.KeyCode.Z, pastel = kit.Colors.PastelLilac, press = AbilitiesPanel.toggle },
+	{ text = "Inventory", key = Enum.KeyCode.B, pastel = kit.Colors.PastelPeach, press = InventoryPanel.toggle },
 	{ text = "Invite", key = Enum.KeyCode.X, pastel = kit.Colors.PastelBlue, press = invite },
 	{ text = "Shop", key = Enum.KeyCode.C, pastel = kit.Colors.PastelBeige, press = ShopPanel.toggle },
 	{ text = "Settings", key = Enum.KeyCode.V, pastel = kit.Colors.PastelSage, press = SettingsPanel.toggle },

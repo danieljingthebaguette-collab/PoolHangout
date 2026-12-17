@@ -53,7 +53,7 @@ export type Record = {
 	-- Cosmetics got and not yet seen in the inventory, for their "new" marks
 	fresh: { string },
 	tutorial: { done: boolean, paid: boolean },
-	stats: { games: number, wins: number, coinsEarned: number },
+	stats: { games: number, wins: number, coinsEarned: number, paidGames: number },
 	-- The UTC day (Rewards.day) and the match Coins earned on it, for the daily cap
 	daily: { day: number, coins: number },
 	ledger: { Entry },
@@ -108,7 +108,7 @@ function SaveData.new(): Record
 		boxes = {},
 		fresh = {},
 		tutorial = { done = false, paid = false },
-		stats = { games = 0, wins = 0, coinsEarned = 0 },
+		stats = { games = 0, wins = 0, coinsEarned = 0, paidGames = 0 },
 		daily = { day = 0, coins = 0 },
 		ledger = {},
 		lock = nil,
@@ -249,7 +249,12 @@ function SaveData.migrate(raw: unknown): Record
 	local tutorial = if type(record.tutorial) == "table" then record.tutorial else {}
 	record.tutorial = { done = flag(tutorial.done, false), paid = flag(tutorial.paid, false) }
 	local stats = if type(record.stats) == "table" then record.stats else {}
-	record.stats = { games = count(stats.games), wins = count(stats.wins), coinsEarned = count(stats.coinsEarned) }
+	record.stats = {
+		games = count(stats.games),
+		wins = count(stats.wins),
+		coinsEarned = count(stats.coinsEarned),
+		paidGames = count(stats.paidGames),
+	}
 	local daily = if type(record.daily) == "table" then record.daily else {}
 	record.daily = { day = count(daily.day), coins = count(daily.coins) }
 	local ledger = {}

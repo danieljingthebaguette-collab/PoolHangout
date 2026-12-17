@@ -419,6 +419,7 @@ local Theme = {
 		-- The unlock reveal (AbilityReveal): a capsule shakes, glows in the result's rarity, opens, and the ability
 		-- rises out with its name, rarity, line and "New!"; the server picked it before any of this plays
 		RevealScrim = 0.35, -- the dark cover's transparency
+		RevealSkipFromBottom = 72, -- a reveal's Skip, bottom centre this far up: the top right is under Roblox's player list, which takes its clicks
 		RevealHoldSeconds = 8, -- the shop and collection wait at most this long for the reveal before updating
 		RevealShakeSeconds = 0.9,
 		RevealGlowSeconds = 0.5,
@@ -469,6 +470,13 @@ local Theme = {
 		ShopTagPadding = 6, -- the tag's words this far in from each end
 		ShopCountdownSize = 16, -- the daily countdown at the right of its band, plain warm grey...
 		ShopCountdownSeconds = 1, -- ...refreshed this often while the shop is open
+		ShopDailyColumns = 4, -- the cosmetic grids (Daily Shop, Cosmetics): this many cards to a row
+		InventoryWidth = 900, -- the Inventory panel (B)
+		InventoryPreview = 260, -- its turning 3D preview of the chosen item, this big
+		InventoryTile = 112, -- each item in its grid, a square this big...
+		InventoryColumns = 5, -- ...this many to a row
+		InventoryNameSize = 15,
+		InventoryNewSize = 13, -- the "NEW" tag on an item not seen yet
 		-- The end screen
 		EndWidth = 620,
 		EndHeader = 84, -- the header bar holds the result, the biggest words on it...
@@ -516,6 +524,8 @@ local Theme = {
 			PastelLilac = ColorSequence.new(Color3.fromRGB(229, 209, 218), Color3.fromRGB(214, 175, 222)),
 			-- Ours, not measured: a fourth for the lobby's fourth button, a soft sage clear of the mint main action
 			PastelSage = ColorSequence.new(Color3.fromRGB(223, 228, 214), Color3.fromRGB(196, 214, 190)),
+			-- Ours, not measured: the fifth, for Inventory, a soft peach (provisional, for the art pass)
+			PastelPeach = ColorSequence.new(Color3.fromRGB(236, 222, 210), Color3.fromRGB(232, 196, 172)),
 			-- Only a full ability bar, scrolling sideways
 			Rainbow = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromRGB(243, 92, 232)),
@@ -1491,6 +1501,179 @@ local Theme = {
 		-- In the top-down view, that screen's own character, and anyone else standing on a table, is this see-through,
 		-- hidden whole with the face and accessories, so nothing covers the balls
 		TopDownHidden = 1,
+	},
+
+	-- Cosmetics' looks (Shared/Progress/Cosmetics' `look` keys), drawn by Client/CosmeticLooks. Every entry is a working
+	-- placeholder for the art pass (docs/VISUAL_HANDOFF.md): replace a look here and every owner sees the new one.
+	Cosmetics = {
+		-- Cues: colors for the cue template's named pieces (Client/Cue), shaft, grip and ferrule; the tip stays dark so
+		-- the strike point always reads. `Glow` adds a soft light along the shaft; `Shift` cycles the shaft's color
+		Cues = {
+			cueClassic = {},
+			cueMaple = {
+				Shaft = Color3.fromRGB(232, 205, 160),
+				Grip = Color3.fromRGB(245, 238, 220),
+				End = Color3.fromRGB(255, 254, 237),
+			},
+			cueMint = {
+				Shaft = Color3.fromRGB(120, 220, 190),
+				Grip = Color3.fromRGB(250, 250, 245),
+				End = Color3.fromRGB(255, 254, 237),
+			},
+			cueEmber = {
+				Shaft = Color3.fromRGB(70, 40, 30),
+				Grip = Color3.fromRGB(30, 20, 18),
+				End = Color3.fromRGB(255, 140, 60),
+				Glow = Color3.fromRGB(255, 110, 40),
+			},
+			cueAurora = {
+				Shaft = Color3.fromRGB(110, 160, 255),
+				Grip = Color3.fromRGB(40, 30, 70),
+				End = Color3.fromRGB(255, 254, 237),
+				Glow = Color3.fromRGB(150, 120, 255),
+				Shift = { Color3.fromRGB(110, 160, 255), Color3.fromRGB(190, 110, 255), Color3.fromRGB(90, 230, 200) },
+			},
+		},
+		CueShiftSeconds = 4, -- one full cycle of a shifting cue's colors
+		CueGlowBrightness = 1.2,
+		CueGlowRange = 4,
+		-- Ball sets, on your own screen: the ink edge's color and how much heavier it is, and an optional glow on the cue
+		-- ball. Numbers, stripes and the balls' own colors never change, so every ball reads the same
+		Balls = {
+			ballsClassic = {},
+			ballsInk = { EdgeScale = 1.6 },
+			ballsGold = { Edge = Color3.fromRGB(240, 196, 70), EdgeScale = 1.3 },
+			ballsNeon = { Edge = Color3.fromRGB(90, 240, 255), EdgeScale = 1.4, CueGlow = Color3.fromRGB(90, 240, 255) },
+		},
+		CueBallGlowBrightness = 1.5,
+		CueBallGlowRange = 3,
+		-- Shot effects: a trail behind the shooter's cue ball while it rolls, on every screen at the table
+		Effects = {
+			effectNone = {},
+			effectChalk = {
+				Colors = { Color3.fromRGB(110, 170, 255), Color3.fromRGB(200, 225, 255) },
+				Lifetime = 0.25,
+				Width = 0.35,
+			},
+			effectSpark = {
+				Colors = { Color3.fromRGB(255, 230, 120), Color3.fromRGB(255, 150, 50) },
+				Lifetime = 0.3,
+				Width = 0.3,
+				Light = 0.4,
+			},
+			effectComet = {
+				Colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 200, 255) },
+				Lifetime = 0.7,
+				Width = 0.4,
+				Light = 0.6,
+			},
+			effectRainbow = {
+				Colors = {
+					Color3.fromRGB(255, 80, 80),
+					Color3.fromRGB(255, 200, 60),
+					Color3.fromRGB(80, 220, 120),
+					Color3.fromRGB(70, 150, 255),
+					Color3.fromRGB(190, 100, 255),
+				},
+				Lifetime = 0.6,
+				Width = 0.4,
+				Light = 0.5,
+			},
+		},
+		-- Victory: a pose on the winner's character for `Seconds`, with an optional burst over them
+		Victory = {
+			victoryCheer = { Pose = "cheer", Seconds = 2.5 },
+			victoryConfetti = {
+				Pose = "cheer",
+				Seconds = 3,
+				Burst = { Color3.fromRGB(255, 90, 120), Color3.fromRGB(255, 220, 80), Color3.fromRGB(80, 220, 160) },
+				BurstCount = 60,
+			},
+			victoryFireworks = {
+				Pose = "cheer",
+				Seconds = 3.5,
+				Burst = { Color3.fromRGB(255, 240, 200), Color3.fromRGB(255, 120, 60), Color3.fromRGB(120, 180, 255) },
+				BurstCount = 90,
+				Rise = 8, -- studs above the head the burst goes off
+			},
+		},
+		-- Emotes: a pose (Poses below), played for `Seconds`
+		Emotes = {
+			emoteWave = { Pose = "wave", Seconds = 2.2 },
+			emoteClap = { Pose = "clap", Seconds = 2.2 },
+			emoteThink = { Pose = "think", Seconds = 2.5 },
+			emoteSpin = { Pose = "spin", Seconds = 1.6 },
+		},
+		-- R6 poses as keyframes: each joint's turn in degrees (x, y, z) at a share of the pose's time, eased between.
+		-- Joints: "Right Shoulder", "Left Shoulder", "Neck", "RootJoint", "Right Hip", "Left Hip"
+		Poses = {
+			cheer = {
+				{ at = 0, joints = {} },
+				{ at = 0.2, joints = { ["Right Shoulder"] = { 0, 0, 160 }, ["Left Shoulder"] = { 0, 0, -160 } } },
+				{ at = 0.5, joints = { ["Right Shoulder"] = { 0, 0, 140 }, ["Left Shoulder"] = { 0, 0, -140 } } },
+				{ at = 0.8, joints = { ["Right Shoulder"] = { 0, 0, 165 }, ["Left Shoulder"] = { 0, 0, -165 } } },
+				{ at = 1, joints = {} },
+			},
+			wave = {
+				{ at = 0, joints = {} },
+				{ at = 0.2, joints = { ["Right Shoulder"] = { 0, 0, 150 } } },
+				{ at = 0.4, joints = { ["Right Shoulder"] = { 0, -25, 150 } } },
+				{ at = 0.6, joints = { ["Right Shoulder"] = { 0, 25, 150 } } },
+				{ at = 0.8, joints = { ["Right Shoulder"] = { 0, -25, 150 } } },
+				{ at = 1, joints = {} },
+			},
+			clap = {
+				{ at = 0, joints = {} },
+				{ at = 0.2, joints = { ["Right Shoulder"] = { 0, -60, 80 }, ["Left Shoulder"] = { 0, 60, -80 } } },
+				{ at = 0.35, joints = { ["Right Shoulder"] = { 0, -80, 80 }, ["Left Shoulder"] = { 0, 80, -80 } } },
+				{ at = 0.5, joints = { ["Right Shoulder"] = { 0, -60, 80 }, ["Left Shoulder"] = { 0, 60, -80 } } },
+				{ at = 0.65, joints = { ["Right Shoulder"] = { 0, -80, 80 }, ["Left Shoulder"] = { 0, 80, -80 } } },
+				{ at = 0.8, joints = { ["Right Shoulder"] = { 0, -60, 80 }, ["Left Shoulder"] = { 0, 60, -80 } } },
+				{ at = 1, joints = {} },
+			},
+			think = {
+				{ at = 0, joints = {} },
+				{ at = 0.25, joints = { ["Right Shoulder"] = { 0, -40, 120 }, ["Neck"] = { 15, 0, 0 } } },
+				{ at = 0.75, joints = { ["Right Shoulder"] = { 0, -40, 120 }, ["Neck"] = { 15, 15, 0 } } },
+				{ at = 1, joints = {} },
+			},
+			spin = {
+				{ at = 0, joints = {} },
+				{ at = 0.25, joints = { ["RootJoint"] = { 0, 0, 90 } } },
+				{ at = 0.5, joints = { ["RootJoint"] = { 0, 0, 180 } } },
+				{ at = 0.75, joints = { ["RootJoint"] = { 0, 0, 270 } } },
+				{ at = 1, joints = { ["RootJoint"] = { 0, 0, 360 } } },
+			},
+		},
+		-- The boxes (Shared/Progress/Boxes' `look`), built from parts by Client/BoxModel for the opening
+		Boxes = {
+			cue = { Body = Color3.fromRGB(70, 120, 200), Trim = Color3.fromRGB(240, 196, 70), Lid = Color3.fromRGB(90, 140, 220) },
+			balls = { Body = Color3.fromRGB(46, 140, 90), Trim = Color3.fromRGB(255, 254, 237), Lid = Color3.fromRGB(60, 165, 110) },
+			style = { Body = Color3.fromRGB(170, 80, 160), Trim = Color3.fromRGB(255, 220, 90), Lid = Color3.fromRGB(195, 105, 185) },
+		},
+		BoxSize = Vector3.new(4, 2.6, 3), -- the body; the lid sits on top, as wide and deep
+		BoxLidHeight = 0.7,
+		BoxTrim = 0.18, -- the bands round the body and lid
+		-- The opening, in a ViewportFrame: the camera eases in, the box rocks the same way whatever's inside, the lid
+		-- swings open, the item rises out of a glow in its rarity's color, then the result card
+		Opening = {
+			ViewSize = 360, -- px square at 1080p
+			CameraStart = Vector3.new(0, 6, 19), -- from the box's center, far enough for the open lid and the risen item
+			CameraEnd = Vector3.new(0, 4.5, 14),
+			Ambient = Color3.fromRGB(120, 112, 104), -- the view's own light: low ambient so the box's faces read apart...
+			Light = Color3.fromRGB(255, 240, 220), -- ...and a warm key light from the upper left front
+			LightDirection = Vector3.new(-0.6, -1, -0.8),
+			CameraSeconds = 0.8,
+			RockSeconds = 1.0,
+			RockDegrees = 6,
+			LidSeconds = 0.45,
+			LidOpenDegrees = 110,
+			RiseSeconds = 0.6,
+			RiseHeight = 2.6, -- studs the item rises above the box
+			Sparkles = 14, -- 2D sparkles over the view as the lid opens (particles don't show inside a ViewportFrame)
+			SparkleSeconds = 0.9,
+			SparkleSize = 14,
+		},
 	},
 }
 

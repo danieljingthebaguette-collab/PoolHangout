@@ -86,6 +86,28 @@ return {
 	ProgressResult = remote("ProgressResult"),
 	-- server → client: (coins, reasons), the Coins a finished game paid this player and why (Rewards.forGame's why)
 	CoinsEarned = remote("CoinsEarned"),
+	-- server → client: (state), this player's cosmetics after any change (Server/Cosmetics.view): owned, equipped,
+	-- fresh, boxes held, box odds and prices, today's daily offers and when they end, direct prices
+	CosmeticState = remote("CosmeticState"),
+	-- client → server: (kind, id?), equip cosmetic `id` in `kind`, or put the kind's default back with no id
+	EquipCosmetic = remote("EquipCosmetic"),
+	-- client → server: (id, where, requestId), buy cosmetic `id` from "daily" (today's offers) or "direct"; requestId
+	-- is the client's own id for this request, so a repeated message buys nothing twice
+	BuyCosmetic = remote("BuyCosmetic"),
+	-- client → server: (boxId, requestId), buy one box with Coins
+	BuyBox = remote("BuyBox"),
+	-- client → server: (boxId, requestId), open one of the player's boxes; the server decides and saves the item before
+	-- the opening plays
+	OpenBox = remote("OpenBox"),
+	-- client → server: (ids), the inventory showed these new cosmetics: their "new" marks go
+	SeenCosmetics = remote("SeenCosmetics"),
+	-- server → client: (result), what a cosmetic request did: { kind = "open" | "buy" | "box" | "equip" | "refused",
+	-- id?, box?, duplicate?, refund?, why? }
+	CosmeticResult = remote("CosmeticResult"),
+	-- client → server: (), play the equipped emote; server → clients: (player, emote id), play it on their character
+	PlayEmote = remote("PlayEmote"),
+	-- client → server, Studio only: (action, value), the test panel's cosmetics tools (Server/Cosmetics)
+	DevCosmetics = remote("DevCosmetics"),
 	-- client → server: (), the Leave button. Off the table this player joined, calling off its start, or out of
 	-- their game: the server decides which.
 	LeaveTable = remote("LeaveTable"),

@@ -69,6 +69,18 @@ local shadowUpdates: { [BasePart]: () -> () } = {}
 -- Each ball's ink edge, by ball part
 type Edge = { part: Part, gui: SurfaceGui, stroke: UIStroke }
 local edges: { [BasePart]: Edge } = {}
+-- This screen's ball set (Client/CosmeticLooks): the edges' color and how much heavier they're drawn. Display only
+local edgeColor: Color3 = Theme.Colors.BallInk
+local edgeScale = 1
+
+-- Sets the ball set's edges on this screen, for every ball already drawn and every one drawn later
+function TableView.setEdgeStyle(color: Color3?, scale: number?)
+	edgeColor = color or Theme.Colors.BallInk
+	edgeScale = scale or 1
+	for _, edge in edges do
+		edge.stroke.Color = edgeColor
+	end
+end
 
 -- The table's felt and ball parts, or nil while the table hasn't streamed in
 local function findView(tableModel: Model?): View?
@@ -356,7 +368,7 @@ local function addEdge(ball: BasePart, folder: Folder): Edge
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = ring
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Theme.Colors.BallInk
+	stroke.Color = edgeColor
 	stroke.Thickness = marks.EdgeThickness * marks.GuiPixels
 	-- Inside the circle, so the edge doesn't make the ball look bigger
 	stroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
@@ -387,8 +399,10 @@ local function placeEdge(ball: BasePart, edge: Edge)
 	local middle = camera:WorldToViewportPoint(ball.Position)
 	local side = camera:WorldToViewportPoint(ball.Position + camera.CFrame.RightVector * radius)
 	local radiusPixels = math.max((Vector2.new(side.X, side.Y) - Vector2.new(middle.X, middle.Y)).Magnitude, 1)
-	edge.stroke.Thickness =
-		math.max(marks.EdgeThickness * marks.GuiPixels, marks.MinEdgePixels * marks.GuiPixels / radiusPixels)
+	edge.stroke.Thickness = math.max(
+		marks.EdgeThickness * marks.GuiPixels,
+		marks.MinEdgePixels * marks.GuiPixels / radiusPixels
+	) * edgeScale
 end
 
 -- Every frame, for the camera's moves: turns each edge to the camera

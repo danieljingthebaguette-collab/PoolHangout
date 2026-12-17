@@ -43,7 +43,18 @@ How the code fits together. Follow it. If something here is wrong or gets in the
 | `Client/Progress.luau` | The player's progression as last sent, change and result listeners, and the requests; holds a new state back while an unlock's reveal plays |
 | `Client/AbilitiesPanel.luau` | The collection (Z): Coins, the loadout's squares, filters and every ability with Equip, Unequip, Unlock in Shop or Coming soon |
 | `Client/AbilityShop.luau` | The shop's Abilities tab: the random unlock with its odds, and direct unlocks |
-| `Client/AbilityReveal.luau` | The unlock reveal: capsule, rarity glow, the ability, NEW! or the refund; Skip and Reduced motion |
+| `Client/AbilityReveal.luau` | The unlock reveal on `RewardReveal`: capsule, rarity glow, the ability, NEW! or the refund |
+| `Client/RewardReveal.luau` | The shared reward reveal (abilities and boxes): overlay, scrim, Skip, Reduced motion, step timing, sound and the final card. It only shows a result the server decided |
+| `Server/Cosmetics.luau` | Cosmetics (docs/PROGRESSION.md): equipping, buying (daily and direct), boxes (buy, open, one earned every few paid games), new marks, emotes; shows each player's choices as `Cosmetic_<kind>` attributes on their Player; the Studio-only dev tools. Every change goes through `Ledger` with the client's request id |
+| `Server/TestStore.luau` | An in-memory DataStore (pure) for Studio (`Config.Debug.TestStore`) and the save tests: copies, forced failures, a store that's down |
+| `Shared/Progress/Cosmetics.luau`, `Boxes.luau`, `DailyShop.luau` | The cosmetic catalog and defaults, each box's pool and odds and picks, and the day's offers from the UTC day. Pure, tested in `tests/cosmetics.spec.luau` |
+| `Client/CosmeticStore.luau` | This player's cosmetics as last sent, and the requests (each buy or open with a fresh request id); holds a new state back while a box opens |
+| `Client/CosmeticLooks.luau` | Cosmetics in play: each table's cue in its shooter's colors (never touching `Cue.luau`), your ball set's edges, shot trails, victories and emotes (G) |
+| `Client/CharacterPose.luau` | Plays a pose (`Theme.Cosmetics.Poses`) on an R6 character's joints and restores them |
+| `Client/InventoryPanel.luau` | The Inventory (B): kind tabs, rarity filter, owned and locked items, NEW marks, a 3D preview and Equip |
+| `Client/CosmeticShop.luau` | The shop's Daily Shop, Boxes and Cosmetics tabs, each buy asking first |
+| `Client/BoxReveal.luau`, `BoxModel.luau` | Opening a box in a ViewportFrame on `RewardReveal`, and the box built from parts with its hinged lid |
+| `Client/CosmeticIcons.luau`, `CosmeticPreview.luau` | Code-drawn 2D icons and small 3D models of each cosmetic, made from its look |
 | `Server/PhysicsTest.luau` | Physics test mode on Table1 (Studio, or the owner in a published server): rack and test shots while no game is on, and the sliders |
 | `Server/TableBuilder.luau` | Builds a greybox table's cushions, rails, plates, pockets, body and legs around its `Felt`, from table params. `tools/BuildTable.luau` runs it in edit mode from Config; the test mode runs it live when a pocket slider moves |
 | `Client/Main.local.luau` | Starts the controllers |
@@ -295,6 +306,15 @@ The disk (`src/`, in git) is the source of truth for code. The place is a Team C
 | `ProgressResult` | server → client | What a request did: `{ kind = "unlock" \| "roll" \| "equip" \| "refused", id?, duplicate?, refund?, why? }`, decided before the reveal plays |
 | `CoinsEarned` | server → client | The Coins a finished game paid and why (`Rewards.forGame`) |
 | `TestCoins` | client → server | Test panel, testers only: `Config.Debug.TestCoins` Coins, logged as "test" |
+| `CosmeticState` | server → client | This player's cosmetics (`CosmeticService.view`): owned, equipped, new, boxes held with their price, odds and refund, direct prices, today's offers and when they end |
+| `EquipCosmetic` | client → server | (kind, id?): equip an owned cosmetic; nil puts the default back |
+| `BuyCosmetic` | client → server | (id, "daily" \| "direct", requestId) |
+| `BuyBox` | client → server | (boxId, requestId) |
+| `OpenBox` | client → server | (boxId, requestId): the server picks, saves, then answers |
+| `SeenCosmetics` | client → server | Ids whose NEW marks the Inventory has shown |
+| `CosmeticResult` | server → client | `{ kind = "equip" \| "buy" \| "box" \| "open" \| "earned" \| "refused", id?, box?, duplicate?, refund?, why? }` |
+| `PlayEmote` | client → server, server → all clients | Ask to emote; then (player, emote id) to every screen |
+| `DevCosmetics` | client → server | Studio and test store only: (action, value) for the test panel's cosmetic tools |
 
 ## Tutorial (Phase 4, planned)
 
@@ -305,7 +325,7 @@ The disk (`src/`, in git) is the source of truth for code. The place is a Team C
 
 ## Saving and analytics
 
-- `Server/PlayerData` is the only module that touches DataStores, with its own session lock (no third-party code): see docs/PROGRESSION.md, Safety. The record's shape and migrations are `Shared/SaveData` (version 2: settings, Coins, abilities, loadout, cosmetics, boxes, tutorial, stats, the day's Coins, the ledger, the lock).
+- `Server/PlayerData` is the only module that touches DataStores, with its own session lock (no third-party code): see docs/PROGRESSION.md, Safety. The record's shape and migrations are `Shared/SaveData` (version 2: settings, Coins, abilities, loadout, cosmetics, boxes, tutorial, stats, the day's Coins, the ledger, the lock, the new-item marks). In Studio it saves to `Server/TestStore` instead (`Config.Debug.TestStore`), never to real records.
 - Lifetime game stats beyond games and wins (shots, balls sunk, fouls, best run) aren't saved yet. Bump `version` and migrate old data when the shape changes.
 - If saving fails, the game carries on. For saving to work in Studio playtests, I turn on Game Settings → Security → Enable Studio Access to API Services.
 - Analytics (Phase 4): server-side `AnalyticsService:LogOnboardingFunnelStepEvent` with steps: joined, then each tutorial step finished (or the tutorial skipped), then first game started, first game finished and second game started. It only reports from published games.

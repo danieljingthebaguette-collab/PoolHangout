@@ -1,0 +1,68 @@
+# Visual handoff: cosmetics, boxes, the shop and the Inventory
+
+For whoever does the art pass (Astra, or the style-builder). Everything here works with placeholder looks built in code. Replace the looks; keep the ids, the structure and the rules below, and the systems keep working. The economy and the rules are in `docs/PROGRESSION.md`; the overall style is `docs/STYLE.md`. The city, rooftop and opening aren't part of this.
+
+## Where things live
+
+| What | Where |
+|---|---|
+| The catalog: ids, names, lines, rarities, which look each item uses | `src/Shared/Progress/Cosmetics.luau` |
+| Every look: colors, sizes, timings, poses, box colors, the opening | `Theme.Cosmetics` in `src/Shared/Theme.luau` |
+| Panel and shop sizes, rarity colors, reveal sizes | `Theme.Menu` (`Rarity`, `Shop*`, `Inventory*`, `Reveal*`) |
+| Code-drawn icons (2D) | `src/Client/CosmeticIcons.luau` |
+| Small 3D models for previews and the opening | `src/Client/CosmeticPreview.luau` |
+| The box | `src/Client/BoxModel.luau` |
+| The opening's steps | `src/Client/BoxReveal.luau`, on `src/Client/RewardReveal.luau` |
+| How cosmetics show in play | `src/Client/CosmeticLooks.luau`, `src/Client/CharacterPose.luau` |
+
+**Ids are forever.** Players' saves hold ids like `cueMint`. Rename an item's `name`, change its `look`, swap its art: never change or reuse its `id`. To retire an item, set `live = false`; never delete it (owners keep it).
+
+## Swapping in real assets
+
+- Each item's `look` names an entry in `Theme.Cosmetics` (`Cues`, `Balls`, `Effects`, `Victory`, `Emotes`). Several items can share a look.
+- `icon` and `preview` on each item are reserved for uploaded art (an image id, a model name). Today both are drawn from the look. When art exists, teach `CosmeticIcons.draw` to show the image when `icon` is an `rbxassetid://` and `CosmeticPreview.model` to clone a model from `ReplicatedStorage` when `preview` names one, and keep the code-drawn fallback.
+- Ask Daniel or Shubhan before uploading anything or inserting Creator Store models.
+
+## Cues
+
+- The game's cue is Daniel's `Client/Cue.luau`, which clones `ReplicatedStorage.CueTemplate` (or falls back to a plain cylinder). **Don't edit `Cue.luau` or `ShotController.luau`**: they hold his uncommitted work.
+- A cue skin only recolors the template's pieces by name: `WoodColour` takes `Shaft`, `GripColour` and `GripEndColour` take `Grip`, `EndColour` takes `End`. `ChalkColour` (the tip) always keeps its own color. Optional `Glow` adds a light, `Shift` cycles the shaft through a list of colors (`CueShiftSeconds`).
+- Never change a piece's size, position or the model's pivot: the aim, the pull-back, the strike point and spin's contact point depend on them. A new cue model must keep the template's length, tip position and piece names.
+
+## Ball sets
+
+- A ball set changes the balls' ink edge (`Edge` color, `EdgeScale` thickness) and can add a glow to the cue ball (`CueGlow`). It's drawn on its owner's screen only.
+- Rules a ball set must keep: every number readable, solids and stripes told apart at a glance, the 8 black, the cue ball plain cream, and each ball's color as in `Theme.BallColors`, because the rules and the HUD name balls by color. Textures come from `tools/BallTextures.py`; a set with its own textures needs its own uploaded images and Daniel's OK.
+
+## Shot effects, victories and emotes
+
+- **Effects:** a `Trail` on the cue ball for the shooter's shot. `Colors` (one or more), `Lifetime`, `Width` (a share of the ball's radius), `Light` (light emission). `effectNone` has no colors and draws nothing.
+- **Victories:** a pose (`Pose`, `Seconds`) and a burst of confetti (`Burst` colors, `BurstCount`, `Rise` above the head).
+- **Emotes:** a pose and its length.
+- **Poses** (`Theme.Cosmetics.Poses`): a list of keyframes, each a time and degrees per R6 joint (`Neck`, `Right Shoulder`, `Left Shoulder`, `Right Hip`, `Left Hip`, `RootJoint`). Played on the joints' `Transform`, eased between keyframes, and put back exactly at the end. A real animation can replace a pose later: keep the pose's name, play it in `CharacterPose.play`.
+- ParticleEmitters, Trails and lights don't draw inside a ViewportFrame, so previews and the opening use parts and 2D sparkles instead.
+
+## The box
+
+- `BoxModel.build(look, at)` builds a body, bands round it and a lid with a latch, on a hinge along the back top edge. Colors per box in `Theme.Cosmetics.Boxes` (`cue`, `balls`, `style`: `Body`, `Lid`, `Trim`); sizes `BoxSize`, `BoxLidHeight`, `BoxTrim`.
+- A replacement model needs: its pivot at the middle of the body's bottom, the lid's parts separate from the body's, and the hinge line along the back top edge. `BoxModel.pose(box, rock, open)` tips the whole box by `rock` and opens the lid by `open` radians; keep that function's meaning and the opening needs no change.
+
+## The opening (`Theme.Cosmetics.Opening`)
+
+In order: the camera eases from `CameraStart` to `CameraEnd` over `CameraSeconds`; the box rocks (`RockDegrees`, `RockSeconds`), the same for every result; the lid opens (`LidOpenDegrees`, `LidSeconds`) with `Sparkles` 2D sparkles in the rarity's color and a soft glow behind; the item rises `RiseHeight` over `RiseSeconds`; then the result card. `ViewSize` is the view's size at 1080p, `Ambient`, `Light` and `LightDirection` its lighting. Sounds come from `Config.Sounds` today; give the opening its own when Daniel picks them.
+
+Rules the opening must keep: the result never shows before the lid opens, nothing spins through other items, no "almost" moments, Skip and Reduced motion always work, and the shop behind doesn't update until the card shows.
+
+## Shop and Inventory UI
+
+- Built on the kit (`Panel`, `Card`, `Ui.kitButton`, `Panel.mainButton`, `Panel.tabs`), so restyling the kit restyles them.
+- Shop tabs: Abilities, Daily Shop, Boxes, Cosmetics, Passes, Gifts. Daily and Cosmetics are grids of cards (`ShopDailyColumns`): the icon on a dark tile, the kind's tag, the name, the rarity, and a buy button that asks first. Boxes are wide cards with every chance listed.
+- Inventory: kind tabs, a rarity filter, a 3D preview (`InventoryPreview`), a grid of tiles (`InventoryTile`, outlined in the rarity's color, mint when equipped, cream when chosen, dimmed when locked, "NEW" in mint).
+- Rarity colors are `Theme.Menu.Rarity`. The Common grey is hard to read on cream (seen in the Inventory and the shop): worth a darker Common.
+- The lobby's Inventory button (B) uses `Theme.Kit.Colors.PastelPeach`, our own provisional pastel.
+
+## Open questions for Daniel
+
+- The look of every cosmetic, the box and the opening (all placeholders).
+- Sounds for the opening and the reveal card.
+- Whether ball sets should go further than the edge and glow (textured sets), within the rules above.

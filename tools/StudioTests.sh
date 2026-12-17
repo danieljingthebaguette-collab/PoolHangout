@@ -20,8 +20,13 @@ local function specRequire(path)
 		return { env = {}, args = {}, cwd = "" }
 	end
 	local rel = string.match(path, "^%.%./src/Shared/(.+)$")
-	assert(rel, "unsupported require in a spec: " .. path)
 	local node = Shared
+	if not rel then
+		-- Pure server modules (like Server/TestStore), when run in a Play server
+		rel = string.match(path, "^%.%./src/Server/(.+)$")
+		node = game:GetService("ServerScriptService"):WaitForChild("Server")
+	end
+	assert(rel, "unsupported require in a spec: " .. path)
 	for part in string.gmatch(rel, "[^/]+") do
 		node = node:WaitForChild(part)
 	end

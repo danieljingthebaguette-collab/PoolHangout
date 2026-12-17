@@ -33,6 +33,12 @@ local rollsAllowed: { [Player]: boolean } = {}
 -- Recent games per player (user id): the opponents' ids joined, and when, for Rewards' repeat rule. Kept for this
 -- server only.
 local recent: { [number]: { { opponents: string, at: number } } } = {}
+-- Called for each player a game paid, after the payment (Server/Cosmetics gives free boxes from it)
+local paidListeners: { (Player, SaveData.Record, string) -> () } = {}
+
+function Progression.onPaid(listener: (Player, SaveData.Record, string) -> ())
+	table.insert(paidListeners, listener)
+end
 
 -- What the player's screen shows: their Coins, collection, loadout, the odds and prices, and whether saving is on
 local function view(player: Player, record: SaveData.Record, saving: boolean): { [string]: any }
@@ -60,6 +66,9 @@ local function send(player: Player)
 		Remotes.ProgressState:FireClient(player, view(player, record, saving))
 	end
 end
+
+-- Sends the player's Coins and collection again, after another module changed their record (Server/Cosmetics)
+Progression.refresh = send
 
 -- Takes a request if the player's record is loaded and their last request was long enough ago
 local function admit(player: Player): SaveData.Record?
@@ -185,8 +194,11 @@ local function paid(finished: Match.Finished)
 		if seat.side == finished.winner then
 			record.stats.wins += 1
 		end
-		if reward.coins > 0 then
-			Ledger.pay(record, "game:" .. finished.id, reward.coins, "match", now)
+		if reward.coins > 0 and Ledger.pay(record, "game:" .. finished.id, reward.coins, "match", now) then
+			record.stats.paidGames += 1
+			for _, listener in paidListeners do
+				listener(seat.player, record, finished.id)
+			end
 		end
 		PlayerData.changed(seat.player, reward.coins > 0)
 		Remotes.CoinsEarned:FireClient(seat.player, reward.coins, reward.why)
@@ -226,8 +238,10 @@ function Progression.start()
 	end)
 	-- Testers only (the physics test mode's owner check): Coins to test unlocks with, logged in the ledger as "test"
 	Remotes.TestCoins.OnServerEvent:Connect(function(player: Player)
+		-- Only on a record that can't reach real saves: Studio's test store, or a session that isn't saving
 		local record = admit(player)
-		if record and PhysicsTestAccess.canTest(player) then
+		local _, saving = PlayerData.get(player)
+		if record and PhysicsTestAccess.canTest(player) and (not saving or PlayerData.testStore() ~= nil) then
 			Ledger.pay(record, txId("test"), Config.Debug.TestCoins, "test", os.time())
 			PlayerData.changed(player)
 			send(player)

@@ -27,6 +27,7 @@ require(script.Parent.PlayerData).start()
 require(script.Parent.TableService).start()
 -- Coins, the ability collection and loadouts, after the tables, whose games it pays for
 require(script.Parent.Progression).start()
+require(script.Parent.Cosmetics).start()
 -- Puts anyone who ends up off the rooftop back on the spawn pad
 require(script.Parent.RooftopGuard).start()
 if Config.Debug.PhysicsTest and (RunService:IsStudio() or Config.Debug.PhysicsTestLive) then

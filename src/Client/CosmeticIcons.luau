@@ -1,0 +1,164 @@
+--!strict
+-- Code-drawn icons for cosmetics, made from each one's look in Theme.Cosmetics, so a new look gets a matching icon
+-- with no image upload. Placeholders for the art pass (docs/VISUAL_HANDOFF.md): a cue's shaft, grip and tip, a ball
+-- set's three balls with its edges, a shot effect's streak, a victory's star with its burst, an emote's little figure.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local Cosmetics = require(ReplicatedStorage.Shared.Progress.Cosmetics)
+
+local CosmeticIcons = {}
+
+local looks = Theme.Cosmetics
+local colors = Theme.Kit.Colors
+
+local function box(parent: Instance, position: UDim2, size: UDim2, color: Color3, round: boolean?): Frame
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = position
+	frame.Size = size
+	frame.BackgroundColor3 = color
+	frame.BorderSizePixel = 0
+	frame.Parent = parent
+	if round then
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = frame
+	end
+	return frame
+end
+
+local function cue(frame: Frame, look: { [string]: any })
+	local shaft: Color3 = look.Shaft or Theme.Colors.Cue
+	local grip: Color3 = look.Grip
+		or Color3.new(Theme.Colors.Cue.R * 0.55, Theme.Colors.Cue.G * 0.55, Theme.Colors.Cue.B * 0.55)
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromScale(1.15, 0.13)
+	holder.Rotation = -40
+	holder.BackgroundTransparency = 1
+	holder.Parent = frame
+	box(holder, UDim2.fromScale(0.45, 0.5), UDim2.fromScale(0.6, 0.7), shaft, true)
+	box(holder, UDim2.fromScale(0.82, 0.5), UDim2.fromScale(0.3, 1), grip, true)
+	box(holder, UDim2.fromScale(0.13, 0.5), UDim2.fromScale(0.05, 0.6), look.End or colors.Cream)
+	box(holder, UDim2.fromScale(0.1, 0.5), UDim2.fromScale(0.03, 0.6), colors.Ink)
+	if look.Glow then
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = look.Glow
+		stroke.Thickness = 2
+		stroke.Parent = holder:GetChildren()[1] :: Frame
+	end
+end
+
+local function balls(frame: Frame, look: { [string]: any })
+	local edge: Color3 = look.Edge or Theme.Colors.BallInk
+	local thickness = 2 * (look.EdgeScale or 1)
+	local spots = { { 0.3, 0.62, 1 }, { 0.7, 0.62, 9 }, { 0.5, 0.3, 8 } }
+	for _, spot in spots do
+		local ball = box(frame, UDim2.fromScale(spot[1], spot[2]), UDim2.fromScale(0.4, 0.4), Theme.BallColors[spot[3]], true)
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = edge
+		stroke.Thickness = thickness
+		stroke.Parent = ball
+		local number = box(ball, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.45, 0.45), colors.Cream, true)
+		number.BackgroundTransparency = 0.05
+	end
+	if look.CueGlow then
+		local cueBall = box(frame, UDim2.fromScale(0.82, 0.22), UDim2.fromScale(0.22, 0.22), colors.Cream, true)
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = look.CueGlow
+		stroke.Thickness = 3
+		stroke.Parent = cueBall
+	end
+end
+
+local function effect(frame: Frame, look: { [string]: any })
+	local list: { Color3 } = look.Colors or { colors.Grey }
+	local streak = box(frame, UDim2.fromScale(0.42, 0.5), UDim2.fromScale(0.7, 0.2), colors.Cream, true)
+	local keys = {}
+	for i, color in list do
+		table.insert(keys, ColorSequenceKeypoint.new(if #list == 1 then 0 else (i - 1) / (#list - 1), color))
+	end
+	if #keys == 1 then
+		table.insert(keys, ColorSequenceKeypoint.new(1, list[1]))
+	end
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(keys)
+	gradient.Transparency = NumberSequence.new(0.9, 0)
+	gradient.Parent = streak
+	if not look.Colors then
+		streak.BackgroundTransparency = 0.7
+	end
+	box(frame, UDim2.fromScale(0.8, 0.5), UDim2.fromScale(0.26, 0.26), colors.Cream, true)
+end
+
+local function star(frame: Frame, look: { [string]: any })
+	local mark = Instance.new("TextLabel")
+	mark.AnchorPoint = Vector2.new(0.5, 0.5)
+	mark.Position = UDim2.fromScale(0.5, 0.55)
+	mark.Size = UDim2.fromScale(0.8, 0.8)
+	mark.BackgroundTransparency = 1
+	mark.Text = "★"
+	mark.TextScaled = true
+	mark.TextColor3 = colors.Gold
+	mark.FontFace = Theme.Font
+	mark.Parent = frame
+	for i, color in (look.Burst or {}) :: { Color3 } do
+		local angle = i * 2.1
+		box(
+			frame,
+			UDim2.fromScale(0.5 + math.cos(angle) * 0.42, 0.5 + math.sin(angle) * 0.42),
+			UDim2.fromScale(0.1, 0.1),
+			color
+		)
+	end
+end
+
+local function figure(frame: Frame, look: { [string]: any })
+	local pose = look.Pose or "wave"
+	box(frame, UDim2.fromScale(0.5, 0.25), UDim2.fromScale(0.26, 0.26), colors.Cream, true)
+	box(frame, UDim2.fromScale(0.5, 0.6), UDim2.fromScale(0.26, 0.36), colors.Cream)
+	local right = box(frame, UDim2.fromScale(0.72, 0.47), UDim2.fromScale(0.1, 0.34), colors.Cream)
+	local left = box(frame, UDim2.fromScale(0.28, 0.55), UDim2.fromScale(0.1, 0.3), colors.Cream)
+	if pose == "wave" then
+		right.Rotation = 150
+	elseif pose == "clap" then
+		right.Rotation, left.Rotation = 120, -120
+	elseif pose == "think" then
+		right.Rotation = 140
+	elseif pose == "spin" then
+		right.Rotation, left.Rotation = 90, -90
+	end
+end
+
+-- Draws cosmetic `id`'s icon inside `frame` (square). Unknown ids draw nothing.
+function CosmeticIcons.draw(id: string, frame: Frame)
+	local cosmetic = Cosmetics.get(id)
+	if not cosmetic then
+		return
+	end
+	local kind = cosmetic.kind
+	if kind == "cue" then
+		cue(frame, (looks.Cues :: any)[cosmetic.look] or {})
+	elseif kind == "balls" then
+		balls(frame, (looks.Balls :: any)[cosmetic.look] or {})
+	elseif kind == "effect" then
+		effect(frame, (looks.Effects :: any)[cosmetic.look] or {})
+	elseif kind == "victory" then
+		star(frame, (looks.Victory :: any)[cosmetic.look] or {})
+	elseif kind == "emote" then
+		figure(frame, (looks.Emotes :: any)[cosmetic.look] or {})
+	end
+end
+
+-- Draws box `look`'s icon: a little closed box in its colors
+function CosmeticIcons.box(look: string, frame: Frame)
+	local box3 = (looks.Boxes :: any)[look] or looks.Boxes.style
+	box(frame, UDim2.fromScale(0.5, 0.62), UDim2.fromScale(0.8, 0.5), box3.Body)
+	box(frame, UDim2.fromScale(0.5, 0.33), UDim2.fromScale(0.88, 0.16), box3.Lid)
+	box(frame, UDim2.fromScale(0.5, 0.55), UDim2.fromScale(0.12, 0.72), box3.Trim)
+end
+
+return CosmeticIcons
