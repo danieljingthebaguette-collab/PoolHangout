@@ -133,6 +133,44 @@ local Config = {
 		List = { "powerShot", "blastBall", "freeze", "oilSlick", "pocketBlock" },
 	},
 
+	-- The storyboard's abilities (docs/ABILITIES.md, docs/APPROVALS.md). DEVELOPMENT ONLY: every number here is a
+	-- provisional placeholder, not Daniel's approved design, and none of these abilities reaches a normal game while
+	-- DevOnly is true: only testers (PhysicsTestAccess) can be given them, from the test panel, and they're never in a
+	-- loadout, the shop or a reward.
+	Abilities = {
+		DevOnly = true,
+		-- Storyboard abilities in the order they're built; each is also an item name, so it can sit in a slot
+		Dev = { "springPad" },
+		-- The storyboard's use flow: 1 or 2 selects (a white highlight) without using, the same key deselects, a
+		-- left-click activates. Then a use animation plays for ActivationSeconds while the shot clock stops, the slot
+		-- empties and the other slot's ability moves up. Storyboard abilities always use it; this switch would move the
+		-- five legacy abilities onto it too (off: their flow stays as it is, until Daniel decides).
+		StoryboardFlowForLegacy = false,
+		ActivationSeconds = 3, -- storyboard: "around 3 seconds"; ABILITIES.md recommends 1 or less (undecided)
+		-- What cancelling a placement (right-click or Esc, or Leave) does with the charge: "refund" puts it back in the
+		-- first slot, "lose" spends it. Undecided. Running out of time while placing always spends it.
+		PlacementCancel = "refund",
+		ActivateCooldown = 0.5, -- the server ignores a player's activations and placements closer together than this
+		SpringPad = {
+			Length = 4, -- ball radii along the cushion (2 ball widths); provisional
+			Depth = 0.35, -- ball radii the pad's model stands out from the cushion's face; looks only
+			Hits = 2, -- storyboard: it goes away after 2 hits; every hit launches, the second breaks it
+			-- "100% additional" (undecided): "double" leaves at Boost times its normal rebound speed; "fixed" leaves at
+			-- FixedLaunch of full-power speed, however hard it arrived
+			Launch = "double",
+			Boost = 2,
+			FixedLaunch = 1,
+			-- No launch leaves faster than this share of the break's full speed (62.5 studs/s), the fastest the physics
+			-- already handles in one step, so a boosted ball can't pass through anything
+			MaxSpeedShare = 1,
+			PocketClearance = 0.5, -- ball radii between the pad's ends and the jaws of a pocket
+			-- How long it stays: "turn" until the end of the other side's next turn, like Freeze (or until it breaks);
+			-- "hits" until it breaks. Undecided.
+			Lifetime = "turn",
+			PerSide = 1, -- pads one side can have on the table at once; a new one past it is refused
+		},
+	},
+
 	-- Placeholder sounds, the free "Pool Table SFX" set by m6oru on the Creator Store. Final ones come in Phase 4.
 	Sounds = {
 		CueStrike = "rbxassetid://99615500877700",

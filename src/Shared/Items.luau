@@ -7,6 +7,7 @@
 local Config = require("./Config")
 local EightBall = require("./Rules/EightBall")
 local Geometry = require("./Physics/Geometry")
+local Placement = require("./Placement")
 local Simulate = require("./Physics/Simulate")
 local TableFlow = require("./Rules/TableFlow")
 
@@ -25,6 +26,10 @@ export type Target = number | Spot
 -- An effect that lasts until the end of the other side's next turn: the side that used it, and whether that turn has
 -- started
 export type Lasting = { side: EightBall.Side, started: boolean }
+-- A Spring Pad on the table (development): where it sits (Placement.Placed), the hits it has taken, and its lifetime
+export type Pad = { side: EightBall.Side, started: boolean, rail: number, from: number, to: number, hits: number }
+-- A storyboard ability that was activated and now waits for its target: whose, and which (Items.activate)
+export type Pending = { seat: number, item: Item }
 export type State = {
 	-- Every seat's bar, in turn order
 	bars: { Bar },
@@ -44,6 +49,10 @@ export type State = {
 	-- What each side froze or blocked, like "ball 3" or "pocket 2", on its turn now and its turn before, since a side
 	-- can't pick the same target on two of its turns in a row
 	targets: { [EightBall.Side]: { now: { [string]: boolean }, before: { [string]: boolean } } },
+	-- Spring Pads on the table, in the order they were placed (development)
+	pads: { Pad },
+	-- The activated storyboard ability waiting for its target, if any
+	pending: Pending?,
 }
 -- A change to a bar, for its "+4" pop: whose, and the points it earned
 export type Pop = { seat: number, points: number }
@@ -55,6 +64,7 @@ Items.NAMES = {
 	freeze = "Freeze",
 	oilSlick = "Oil Slick",
 	pocketBlock = "Pocket Block",
+	springPad = "Spring Pad",
 } :: { [Item]: string }
 
 -- What each item does, in one short line for players, shown under its slot and under its big name as it's used
@@ -64,10 +74,28 @@ Items.LINES = {
 	freeze = "Pick a ball: it can't move, and balls bounce off it, until after their next turn",
 	oilSlick = "Pick a spot: balls roll farther across the oil",
 	pocketBlock = "Pick a pocket: a lid blocks it until after their next turn",
+	springPad = "Put a pad on a cushion: balls bounce off it twice as fast, twice",
 } :: { [Item]: string }
 
--- What each item needs picked before it's used: a ball, a spot on the felt or a pocket. The others act at once.
-Items.TARGETS = { freeze = "ball", oilSlick = "spot", pocketBlock = "pocket" } :: { [Item]: string }
+-- What each item needs picked before it's used: a ball, a spot on the felt, a pocket, or a place on a cushion. The
+-- others act at once.
+Items.TARGETS = {
+	freeze = "ball",
+	oilSlick = "spot",
+	pocketBlock = "pocket",
+	springPad = "cushion",
+} :: { [Item]: string }
+
+-- Whether `item` is one of the storyboard's abilities in development (Config.Abilities.Dev)
+function Items.isDev(item: Item): boolean
+	return table.find(Config.Abilities.Dev, item) ~= nil
+end
+
+-- Whether `item` uses the storyboard's flow (select, activate with a short paused animation, then pick its target)
+-- rather than the legacy one (a key uses it at once, or picks its target first)
+function Items.storyboardFlow(item: Item): boolean
+	return Items.isDev(item) or Config.Abilities.StoryboardFlowForLegacy
+end
 
 -- A game's items for `seatCount` seats, each seat's bar giving only the items in its pool, if it has one
 function Items.new(seatCount: number, pools: { [number]: { Item } }?): State
@@ -89,6 +117,8 @@ function Items.new(seatCount: number, pools: { [number]: { Item } }?): State
 		blocked = {},
 		oil = {},
 		targets = { A = { now = {}, before = {} }, B = { now = {}, before = {} } },
+		pads = {},
+		pending = nil,
 	}
 end
 
@@ -269,6 +299,26 @@ local function checkTarget(
 	return pocket, nil
 end
 
+-- What using `item` (with its checked target) does to the table and the turn
+local function apply(state: State, seat: number, item: Item, checked: Target?)
+	local side: EightBall.Side = TableFlow.sideOf(seat)
+	local lasting: Lasting = { side = side, started = false }
+	if item == "powerShot" then
+		state.powerShot = seat
+	elseif item == "blastBall" then
+		state.blast = true
+	elseif item == "freeze" then
+		state.frozen[checked :: number] = lasting
+		state.targets[side].now[`ball {checked}`] = true
+	elseif item == "pocketBlock" then
+		state.blocked[checked :: number] = lasting
+		state.targets[side].now[`pocket {checked}`] = true
+	elseif item == "oilSlick" then
+		local spot = checked :: Spot
+		table.insert(state.oil, { side = side, started = false, x = spot.x, y = spot.y })
+	end
+end
+
 -- The seat's shooter uses the item in `slot`, with `target` for the items that need one (Items.TARGETS). From a client,
 -- so every argument is checked: one item a shot, a slot holding an item, no second Power Shot while one is on, and an
 -- allowed target, the lock-outs included (`groups` are each side's group now). It's spent at once and its slot frees,
@@ -287,7 +337,7 @@ function Items.use(
 	local index = wholeIn(slot, 1, Config.Items.Slots)
 	local bar = state.bars[seat]
 	local item = if index and bar and bar.slots[index] then bar.slots[index] :: Item else nil
-	if not (index and item) or (item == "powerShot" and state.powerShot) then
+	if not (index and item) or (item == "powerShot" and state.powerShot) or Items.storyboardFlow(item :: Item) then
 		return nil, nil, nil
 	elseif state.used then
 		-- Normally the screen stops this; it can't know when a shot carries on from a player who left
@@ -302,25 +352,167 @@ function Items.use(
 			return nil, nil, why
 		end
 	end
-	local lasting: Lasting = { side = side, started = false }
-	if item == "powerShot" then
-		state.powerShot = seat
-	elseif item == "blastBall" then
-		state.blast = true
-	elseif item == "freeze" then
-		state.frozen[checked :: number] = lasting
-		state.targets[side].now[`ball {checked}`] = true
-	elseif item == "pocketBlock" then
-		state.blocked[checked :: number] = lasting
-		state.targets[side].now[`pocket {checked}`] = true
-	else
-		local spot = checked :: Spot
-		table.insert(state.oil, { side = side, started = false, x = spot.x, y = spot.y })
-	end
+	apply(state, seat, item, checked)
 	bar.slots[index] = false
 	state.used = true
 	Items.award(state, seat, roll)
 	return item, checked, nil
+end
+
+-- Empties slot `index` and moves every later slot's ability up one, the storyboard's "the second ability takes your
+-- ability 1 slot"
+local function compact(bar: Bar, index: number)
+	for i = index, #bar.slots - 1 do
+		bar.slots[i] = bar.slots[i + 1]
+	end
+	bar.slots[#bar.slots] = false
+end
+
+-- The storyboard's flow, step 1: the seat's shooter activates the ability in `slot` (they selected it with its key,
+-- then left-clicked). From a client, so it's checked: a slot holding a storyboard-flow ability, one ability a shot,
+-- nothing already waiting, no second Power Shot. It's spent now: its slot empties, the next moves up, and a full
+-- bar's waiting ability arrives. An ability with a target (Items.TARGETS) then waits for it (Items.place); the
+-- others take effect at once. Returns the ability and whether it now waits for a target, or nil and why.
+function Items.activate(state: State, seat: number, slot: unknown, roll: () -> number): (Item?, boolean, string?)
+	local index = wholeIn(slot, 1, Config.Items.Slots)
+	local bar = state.bars[seat]
+	local item = if index and bar and bar.slots[index] then bar.slots[index] :: Item else nil
+	if state.pending then
+		return nil, false, "Place your last ability first"
+	elseif not (index and item and Items.storyboardFlow(item)) then
+		return nil, false, nil
+	elseif state.used then
+		return nil, false, "One ability per shot"
+	elseif item == "powerShot" and state.powerShot then
+		return nil, false, "Power Shot is on already"
+	end
+	compact(bar, index)
+	state.used = true
+	Items.award(state, seat, roll)
+	if Items.TARGETS[item] then
+		state.pending = { seat = seat, item = item :: Item }
+		return item, true, nil
+	end
+	apply(state, seat, item, nil)
+	return item, false, nil
+end
+
+-- The pads on the table as Placement needs them
+local function placed(state: State): { Placement.Placed }
+	local list = {}
+	for _, pad in state.pads do
+		table.insert(list, { rail = pad.rail, from = pad.from, to = pad.to })
+	end
+	return list
+end
+
+-- Where a Spring Pad aimed at (x, y) would go, and whether it may: Placement.cushion, plus the per-side limit. For
+-- the preview on screen and the server's check alike.
+function Items.padSpot(
+	state: State,
+	side: EightBall.Side,
+	tableParams: Geometry.TableParams,
+	x: number,
+	y: number
+): Placement.CushionSpot?
+	local spot = Placement.cushion(tableParams, x, y, placed(state))
+	if spot and spot.valid then
+		local mine = 0
+		for _, pad in state.pads do
+			if pad.side == side then
+				mine += 1
+			end
+		end
+		if mine >= Config.Abilities.SpringPad.PerSide then
+			spot.valid, spot.why = false, "You have a pad on the table already"
+		end
+	end
+	return spot
+end
+
+-- The storyboard's flow, step 2: the seat's waiting ability gets its target. From a client, so it's checked like a
+-- legacy target (checkTarget), and a Spring Pad's mouse point is snapped and checked here (Items.padSpot): the client
+-- only says where it pointed. Returns the ability and its checked target, or nil and why in words for the player (who
+-- can then pick another place).
+function Items.place(
+	state: State,
+	seat: number,
+	target: unknown,
+	balls: { EightBall.Ball },
+	tableParams: Geometry.TableParams,
+	groups: EightBall.Groups?
+): (Item?, any, string?)
+	local pending = state.pending
+	if not pending or pending.seat ~= seat then
+		return nil, nil, nil
+	end
+	local side: EightBall.Side = TableFlow.sideOf(seat)
+	local kind = Items.TARGETS[pending.item]
+	if kind == "cushion" then
+		local x = if type(target) == "table" then (target :: any).x else nil
+		local y = if type(target) == "table" then (target :: any).y else nil
+		if type(x) ~= "number" or type(y) ~= "number" then
+			return nil, nil, "Pick a place on a cushion"
+		end
+		local spot = Items.padSpot(state, side, tableParams, x, y)
+		if not spot then
+			return nil, nil, "Pick a place on a cushion"
+		elseif not spot.valid then
+			return nil, nil, spot.why
+		end
+		table.insert(state.pads, {
+			side = side,
+			started = false,
+			rail = spot.rail,
+			from = spot.from,
+			to = spot.to,
+			hits = 0,
+		})
+		state.pending = nil
+		return pending.item, spot, nil
+	end
+	local checked, why = checkTarget(state, side, kind, target, balls, tableParams, groups or {})
+	if not checked then
+		return nil, nil, why
+	end
+	apply(state, seat, pending.item, checked)
+	state.pending = nil
+	return pending.item, checked, nil
+end
+
+-- The seat backs out of placing its waiting ability (right-click, Esc, or leaving the view): with PlacementCancel
+-- "refund" it goes back into the first slot, and the shot may use an ability again; with "lose" it's spent. Returns
+-- the ability and whether it came back.
+function Items.cancel(state: State, seat: number): (Item?, boolean)
+	local pending = state.pending
+	if not pending or pending.seat ~= seat then
+		return nil, false
+	end
+	state.pending = nil
+	local bar = state.bars[seat]
+	if Config.Abilities.PlacementCancel ~= "refund" or bar.slots[#bar.slots] then
+		return pending.item, false
+	end
+	for i = #bar.slots, 2, -1 do
+		bar.slots[i] = bar.slots[i - 1]
+	end
+	bar.slots[1] = pending.item
+	state.used = false
+	return pending.item, true
+end
+
+-- After a shot: each pad's hits from the simulation (Simulate's padHits, in Items.effects' order), and the ones that
+-- broke leave the table
+function Items.afterShot(state: State, padHits: { number })
+	for i = #state.pads, 1, -1 do
+		local hits = padHits[i]
+		if hits then
+			state.pads[i].hits = hits
+		end
+		if state.pads[i].hits >= Config.Abilities.SpringPad.Hits then
+			table.remove(state.pads, i)
+		end
+	end
 end
 
 -- What the items on now change about the next shot, for the simulation on the server and every screen, and to draw
@@ -337,7 +529,11 @@ function Items.effects(state: State): Simulate.Effects
 	end
 	table.sort(frozen)
 	table.sort(blocked)
-	return { blast = state.blast, frozen = frozen, blocked = blocked, oil = oil }
+	local pads: { Simulate.Pad } = {}
+	for _, pad in state.pads do
+		table.insert(pads, { rail = pad.rail, from = pad.from, to = pad.to, hits = pad.hits })
+	end
+	return { blast = state.blast, frozen = frozen, blocked = blocked, oil = oil, pads = pads }
 end
 
 -- Whether a pocket may be called for the 8: not while it's blocked
@@ -362,6 +558,11 @@ local function lastings(state: State): { Lasting }
 	for _, patch in state.oil do
 		table.insert(all, patch)
 	end
+	if Config.Abilities.SpringPad.Lifetime == "turn" then
+		for _, pad in state.pads do
+			table.insert(all, pad)
+		end
+	end
 	return all
 end
 
@@ -369,6 +570,8 @@ end
 -- went. `fresh` when it starts a new turn: for effects the other side used, this is their next turn.
 function Items.newShot(state: State, seat: number, fresh: boolean)
 	state.used = false
+	-- An ability still waiting for its target when its shot ends (the clock ran out) is spent
+	state.pending = nil
 	state.blast = false
 	if fresh then
 		local side: EightBall.Side = TableFlow.sideOf(seat)
@@ -404,6 +607,13 @@ function Items.turnEnded(state: State, seat: number)
 	for i = #state.oil, 1, -1 do
 		if over(state.oil[i]) then
 			table.remove(state.oil, i)
+		end
+	end
+	if Config.Abilities.SpringPad.Lifetime == "turn" then
+		for i = #state.pads, 1, -1 do
+			if over(state.pads[i]) then
+				table.remove(state.pads, i)
+			end
 		end
 	end
 end

@@ -50,7 +50,11 @@ export type Effects = {
 	frozen: { number }?,
 	blocked: { number }?,
 	oil: { { x: number, y: number } }?,
+	-- Spring Pads (development: Config.Abilities.SpringPad): a stretch of cushion `rail` (an index into the layout's
+	-- rails) from `from` to `to`, fractions along it, that has taken `hits` hits so far
+	pads: { Pad }?,
 }
+export type Pad = { rail: number, from: number, to: number, hits: number }
 
 -- The server sends the params it used with each shot, so every screen matches it even while they're
 -- being tuned live.
@@ -58,7 +62,16 @@ export type Params = { Table: typeof(Config.Table), Physics: typeof(Config.Physi
 
 -- Something that happened during a shot, for sounds and, later, the rules. `speed` is how hard: the closing
 -- speed of a ball hit, the speed into a rail, or the speed a ball dropped at.
-export type Event = { time: number, kind: "ball" | "rail" | "pocket", id: number, speed: number }
+-- A Spring Pad hit is a "rail" event too (it's on a cushion, so the rules count it as one), with `pad`, its index in
+-- the shot's pads, and `broke` on the hit that breaks it.
+export type Event = {
+	time: number,
+	kind: "ball" | "rail" | "pocket",
+	id: number,
+	speed: number,
+	pad: number?,
+	broke: boolean?,
+}
 
 export type Sim = {
 	balls: { Ball },
@@ -76,6 +89,11 @@ export type Sim = {
 	frozen: { [number]: boolean },
 	blocked: { [number]: boolean },
 	rails: { Geometry.Rail },
+	-- Spring Pads by the layout rail they sit on, each with the hits it has left; empty for a shot without any
+	pads: { [number]: { { index: number, from: number, to: number, left: number } } },
+	hasPads: boolean,
+	-- Each pad's hits at the end of the shot, in the order of effects.pads
+	padHits: { number },
 	-- Whether any ball has spin. Off, the shot runs exactly the arithmetic it did before spin existed.
 	spinning: boolean,
 }
@@ -147,6 +165,18 @@ function Simulate.start(balls: { Ball }, shot: Shot, params: Params?, effects: E
 		blocked[index] = true
 		table.insert(rails, Geometry.lid(p.Table, index))
 	end
+	local pads: { [number]: { { index: number, from: number, to: number, left: number } } } = {}
+	local padHits: { number } = {}
+	local hasPads = false
+	for index, pad in (used.pads or {}) :: { Pad } do
+		padHits[index] = pad.hits
+		local left = Config.Abilities.SpringPad.Hits - pad.hits
+		if left > 0 and layout.rails[pad.rail] then
+			pads[pad.rail] = pads[pad.rail] or {}
+			table.insert(pads[pad.rail], { index = index, from = pad.from, to = pad.to, left = left })
+			hasPads = true
+		end
+	end
 	return {
 		balls = copies,
 		params = p,
@@ -158,6 +188,9 @@ function Simulate.start(balls: { Ball }, shot: Shot, params: Params?, effects: E
 		frozen = frozen,
 		blocked = blocked,
 		rails = rails,
+		pads = pads,
+		hasPads = hasPads,
+		padHits = padHits,
 		spinning = spinning,
 	}
 end
@@ -205,6 +238,40 @@ function Simulate.step(sim: Sim, count: number): boolean
 		ball.vx -= railEnglish * sz * ny
 		ball.vy += railEnglish * sz * nx
 		ball.sz = sz * (1 - 2.5 * railEnglish)
+	end
+	-- Spring Pads (development, Config.Abilities.SpringPad): a ball that has just bounced off the cushion where a pad
+	-- still has hits left leaves faster, at Boost times its rebound speed ("double") or at FixedLaunch of full-power
+	-- speed ("fixed"), never faster than MaxSpeedShare of the break's speed, so it stays inside what one physics step
+	-- handles. Its direction is the cushion's bounce, spin included. The pad loses a hit, and breaks after its last.
+	local pads, hasPads, padHits = sim.pads, sim.hasPads, sim.padHits
+	local padConfig = Config.Abilities.SpringPad
+	local padCap = sim.params.Physics.FullPowerSpeed * sim.params.Physics.BreakPower * padConfig.MaxSpeedShare
+	local function launch(
+		ball: Ball,
+		rail: Geometry.Rail,
+		onRail: { { index: number, from: number, to: number, left: number } },
+		event: Event
+	)
+		local ex, ey = rail.bx - rail.ax, rail.by - rail.ay
+		local along = ((ball.x - rail.ax) * ex + (ball.y - rail.ay) * ey) / (ex * ex + ey * ey)
+		for _, pad in onRail do
+			if pad.left > 0 and along >= pad.from and along <= pad.to then
+				local speed = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
+				if speed > 0 then
+					local goal = if padConfig.Launch == "fixed"
+						then padConfig.FixedLaunch * sim.params.Physics.FullPowerSpeed
+						else speed * padConfig.Boost
+					local scale = math.min(goal, padCap) / speed
+					ball.vx *= scale
+					ball.vy *= scale
+				end
+				pad.left -= 1
+				padHits[pad.index] += 1
+				event.pad = pad.index
+				event.broke = pad.left == 0 or nil
+				return
+			end
+		end
 	end
 	local oil = (sim.effects.oil or {}) :: { { x: number, y: number } }
 	local tableParams, physics = sim.params.Table, sim.params.Physics
@@ -491,19 +558,23 @@ function Simulate.step(sim: Sim, count: number): boolean
 					end
 				end
 
-				for _, rail in rails do
+				for railIndex, rail in rails do
 					local back, nx, ny, into = touch(ball, rail, h)
 					if back < 0 then
 						continue
 					end
 					-- Bounce from the point where it touched the rail, so bank shots come off true
-					table.insert(events, { time = time, kind = "rail", id = ball.id, speed = into })
+					local event: Event = { time = time, kind = "rail", id = ball.id, speed = into }
+					table.insert(events, event)
 					ball.x -= ball.vx * back
 					ball.y -= ball.vy * back
 					ball.vx = (ball.vx + 2 * into * nx) * physics.RailBounce
 					ball.vy = (ball.vy + 2 * into * ny) * physics.RailBounce
 					if spinning then
 						english(ball, nx, ny)
+					end
+					if hasPads and pads[railIndex] then
+						launch(ball, rail, pads[railIndex], event)
 					end
 					ball.x += ball.vx * back
 					ball.y += ball.vy * back
