@@ -9,8 +9,37 @@
 #
 #   bash tools/StudioTests.sh > chunk.luau              every spec
 #   bash tools/StudioTests.sh shotcamera flow > ...      only specs whose name contains a word
+#   bash tools/StudioTests.sh --sync [words]            writes the chunk to src/Server/StudioTestRun.luau, which Script Sync
+#     carries into Studio; in a Play server, `return require(game.ServerScriptService.Server.StudioTestRun)` runs it.
+#     The file is git-excluded and test-only: delete it after the run (bash tools/StudioTests.sh --clean), before
+#     lint and the type check, and never save the place with it in.
+#   bash tools/StudioTests.sh --native                 writes tools/NativeCheck.luau as src/Shared/StudioNativeCheck.luau (also
+#     git-excluded); require it in a Play server (native) and a client (bytecode): its three fingerprints must match
+#     NativeCheck's recorded ones. --clean removes both files.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+OUT=src/Server/StudioTestRun.luau
+NATIVE=src/Shared/StudioNativeCheck.luau
+if [ "${1:-}" = "--clean" ]; then rm -f "$OUT" "$NATIVE"; echo "removed $OUT and $NATIVE"; exit 0; fi
+if [ "${1:-}" = "--native" ]; then
+	grep -qx "$NATIVE" .git/info/exclude 2>/dev/null || echo "$NATIVE" >> .git/info/exclude
+	{
+		echo "--!nocheck"
+		echo "-- test-only copy of tools/NativeCheck.luau (git-excluded): bash tools/StudioTests.sh --clean after the run"
+		echo "local out = {}"
+		sed -e 's|require("../src/Shared/\(.*\)")|require(script.Parent.\1)|; s|script.Parent.Physics/|script.Parent.Physics.|; s|^print(|table.insert(out, |' -e 1d tools/NativeCheck.luau
+		echo 'return table.concat(out, "\n")'
+	} > "$NATIVE"
+	echo "wrote $NATIVE: require it in a Play server and a client, then bash tools/StudioTests.sh --clean"
+	exit 0
+fi
+if [ "${1:-}" = "--sync" ]; then
+	shift
+	grep -qx "$OUT" .git/info/exclude 2>/dev/null || echo "$OUT" >> .git/info/exclude
+	{ echo "--!nocheck"; echo "-- selene: allow(unused_variable, shadowing, global_usage)"; bash "$0" "$@"; } > "$OUT"
+	echo "wrote $OUT ($(wc -c < "$OUT") bytes): require it in a Play server, then bash tools/StudioTests.sh --clean"
+	exit 0
+fi
 
 cat <<'LUA'
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
