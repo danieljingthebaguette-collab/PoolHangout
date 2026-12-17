@@ -618,6 +618,22 @@ local Config = {
 			Duplicates = "exclude",
 			RefundShare = 0.5,
 		},
+		-- Cosmetics (Shared/Progress/Cosmetics): every price and chance a placeholder until Daniel approves them
+		Cosmetics = {
+			-- Buying one directly, in the shop's Cosmetics tab or today's daily shop, by rarity
+			Price = { Common = 120, Uncommon = 250, Rare = 500, Epic = 1000 },
+			DailyCount = 4, -- offers in the daily shop, a new set each UTC day, the same on every server
+		},
+		Boxes = {
+			-- A box picks a rarity by these weights among the rarities it can still give, then an item of it
+			Weights = { Common = 60, Uncommon = 28, Rare = 10, Epic = 2 },
+			-- An item the player already owns: "exclude" picks only items they don't own; "refund" picks any and gives
+			-- back RefundShare of the box's price on a duplicate
+			Duplicates = "exclude",
+			RefundShare = 0.5,
+			GamesPerBox = 5, -- a free box every this many paid games (the box is the next in Boxes.ORDER)
+			MaxHeld = 20, -- unopened boxes of one kind a player can hold; earned ones past it aren't given
+		},
 		Ledger = 40, -- the last this many transactions are kept in the record, so a repeated one is caught
 		RequestCooldown = 0.4, -- the server ignores a player's shop and loadout requests closer together than this
 	},
@@ -644,6 +660,9 @@ local Config = {
 		Coach = true,
 		LogShots = true,
 		TestCoins = 500, -- the test panel's Give Coins button, for testers only (PhysicsTestAccess)
+		-- Studio only: saves go to an in-memory store (Server/TestStore) that lasts one test session, never to real
+		-- records, so saving, the session lock and failures can be tested without API access (docs/PROGRESSION.md)
+		TestStore = true,
 		PhysicsTest = true, -- R racks Table1, the shot controls work on it, sliders tune the physics live
 		-- Also runs the physics test mode in published servers, for the place's owner only. Off before launch.
 		PhysicsTestLive = true,

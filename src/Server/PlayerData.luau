@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SaveData = require(ReplicatedStorage.Shared.SaveData)
+local TestStore = require(script.Parent.TestStore)
 
 local PlayerData = {}
 
@@ -27,7 +28,8 @@ type Entry = { record: SaveData.Record, canSave: boolean, dirty: boolean, lastTa
 
 local entries: { [Player]: Entry } = {}
 local loadedListeners: { (Player, SaveData.Record, boolean) -> () } = {}
-local store: DataStore? = nil
+-- The DataStore, or Studio's in-memory TestStore (Config.Debug.TestStore); nil when neither is there
+local store: any = nil
 -- Saves under way, which shutting down waits for
 local inFlight = 0
 -- This server's name in the lock. Studio playtests all share one, so a playtest stopped without saving doesn't lock
@@ -55,19 +57,14 @@ end
 
 -- Claims the stored record for this server. Returns whether the DataStore answered, and the record if this server
 -- now holds it (nil when another live server does).
-local function claim(player: Player, dataStore: DataStore): (boolean, SaveData.Record?)
+local function claim(player: Player, dataStore: any): (boolean, SaveData.Record?)
 	local claimed: SaveData.Record? = nil
 	local ok, problem = try(function()
 		claimed = nil
 		return dataStore:UpdateAsync(key(player), function(old: unknown)
-			local now = os.time()
-			if not SaveData.canClaim(old, job, now) then
-				return nil
-			end
-			local record = SaveData.migrate(old)
-			record.lock = { job = job, at = now }
+			local record = SaveData.claim(old, job, os.time())
 			claimed = record
-			return record, { player.UserId }
+			return record, if record then { player.UserId } else nil
 		end)
 	end)
 	if not ok then
@@ -99,11 +96,8 @@ local function load(player: Player)
 			local dataStore = store
 			task.spawn(try, function()
 				return dataStore:UpdateAsync(key(player), function(old: unknown)
-					if type(old) == "table" and type((old :: any).lock) == "table" and (old :: any).lock.job == job then
-						(old :: any).lock = nil
-						return old, { player.UserId }
-					end
-					return nil
+					local unlocked = SaveData.unlock(old, job)
+					return unlocked, if unlocked then { player.UserId } else nil
 				end)
 			end)
 		end
@@ -128,21 +122,13 @@ local function save(player: Player, entry: Entry, release: boolean?, force: bool
 	entry.dirty = false
 	inFlight += 1
 	local ok, problem = try(function()
-		return dataStore:UpdateAsync(key(player), function(old: unknown)
-			local now = os.time()
-			if type(old) == "table" then
-				local lock = (old :: any).lock
-				if type(lock) == "table" and lock.job ~= job and not SaveData.canClaim(old, job, now) then
-					-- Another server holds it now: this one's copy is stale
-					entry.canSave = false
-					return nil
-				end
+		return dataStore:UpdateAsync(key(player), function(old: unknown): (SaveData.Record?, { number }?)
+			local record, taken = SaveData.write(old, entry.record, job, os.time(), release)
+			if taken then
+				-- Another server holds it now: this one's copy is stale
+				entry.canSave = false
 			end
-			local record = table.clone(entry.record) :: any
-			local stored = if type(old) == "table" then (old :: any).settings else nil
-			record.settings = SaveData.keepUnknown(stored, entry.record.settings)
-			record.lock = if release then nil else { job = job, at = now }
-			return record, { player.UserId }
+			return record, if record then { player.UserId } else nil
 		end)
 	end)
 	inFlight -= 1
@@ -193,8 +179,13 @@ function PlayerData.onLoaded(listener: (Player, SaveData.Record, boolean) -> ())
 end
 
 function PlayerData.start()
-	local ok, found = pcall(DataStoreService.GetDataStore, DataStoreService, Config.Data.StoreName)
-	store = if ok then found else nil
+	if RunService:IsStudio() and Config.Debug.TestStore then
+		-- Studio tests never read or write real records: everything is kept in memory for this session
+		store = TestStore.new()
+	else
+		local ok, found = pcall(DataStoreService.GetDataStore, DataStoreService, Config.Data.StoreName)
+		store = if ok then found else nil
+	end
 	Players.PlayerAdded:Connect(function(player: Player)
 		task.spawn(load, player)
 	end)

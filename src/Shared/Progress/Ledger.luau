@@ -10,6 +10,8 @@
 local Config = require("../Config")
 local SaveData = require("../SaveData")
 local Abilities = require("./Abilities")
+local Boxes = require("./Boxes")
+local Cosmetics = require("./Cosmetics")
 local Loadout = require("./Loadout")
 local Rewards = require("./Rewards")
 local Unlock = require("./Unlock")
@@ -111,6 +113,143 @@ function Ledger.equip(record: SaveData.Record, raw: unknown): (boolean, string?)
 	end
 	record.loadout = list
 	return true, nil
+end
+
+-- Cosmetics: owned for good, kept apart from abilities. A new one is also marked "fresh" until the player has seen it.
+
+export type Opened = { id: string?, duplicate: boolean, refund: number, box: string }
+
+local function ownsCosmetic(record: SaveData.Record, id: string): boolean
+	return Cosmetics.owns(SaveData.owned(record.cosmetics), id)
+end
+
+local function addCosmetic(record: SaveData.Record, id: string)
+	table.insert(record.cosmetics, id)
+	if not table.find(record.fresh, id) then
+		table.insert(record.fresh, id)
+	end
+end
+
+-- Buys cosmetic `id` for `price` Coins (DailyShop.price, checked by the caller against what's on sale). Returns
+-- whether it happened, or why not.
+function Ledger.buyCosmetic(
+	record: SaveData.Record,
+	id: string,
+	price: number,
+	txId: string,
+	now: number
+): (boolean, string?)
+	local cosmetic = Cosmetics.get(id)
+	if not cosmetic or not cosmetic.live then
+		return false, "Can't be bought"
+	elseif Ledger.seen(record, txId) then
+		return false, "Already done"
+	elseif ownsCosmetic(record, id) then
+		return false, "Already owned"
+	elseif record.coins < price then
+		return false, "Not enough Coins"
+	end
+	record.coins -= price
+	addCosmetic(record, id)
+	note(record, { id = txId, kind = "cosmetic", coins = -price, item = id, at = now })
+	return true, nil
+end
+
+-- Buys one box `boxId` with Coins. Returns whether it happened, or why not.
+function Ledger.buyBox(record: SaveData.Record, boxId: string, txId: string, now: number): (boolean, string?)
+	local box = Boxes.get(boxId)
+	if not box or not box.price then
+		return false, "Can't be bought"
+	elseif Ledger.seen(record, txId) then
+		return false, "Already done"
+	elseif #Boxes.odds(boxId, SaveData.owned(record.cosmetics)) == 0 then
+		return false, "You own everything in this box"
+	elseif (record.boxes[boxId] or 0) >= Config.Progress.Boxes.MaxHeld then
+		return false, "Open some of these first"
+	elseif record.coins < box.price then
+		return false, "Not enough Coins"
+	end
+	record.coins -= box.price
+	record.boxes[boxId] = (record.boxes[boxId] or 0) + 1
+	note(record, { id = txId, kind = "box", coins = -box.price, item = boxId, at = now })
+	return true, nil
+end
+
+-- Gives one box `boxId` that was earned, once for `txId`, unless the player already holds MaxHeld of it
+function Ledger.giveBox(record: SaveData.Record, boxId: string, txId: string, now: number): boolean
+	if not Boxes.get(boxId) or Ledger.seen(record, txId) then
+		return false
+	elseif (record.boxes[boxId] or 0) >= Config.Progress.Boxes.MaxHeld then
+		return false
+	end
+	record.boxes[boxId] = (record.boxes[boxId] or 0) + 1
+	note(record, { id = txId, kind = "boxEarned", coins = 0, item = boxId, at = now })
+	return true
+end
+
+-- Opens one of the player's box `boxId`: the box is used up and its item owned in the same step, landing where `r`
+-- (0 up to 1) says among Boxes.odds, before anything is shown. A box with nothing left to give is used up for a
+-- refund. Returns what it gave, or nil and why not.
+function Ledger.openBox(record: SaveData.Record, boxId: string, r: number, txId: string, now: number): (Opened?, string?)
+	if not Boxes.get(boxId) then
+		return nil, "Unknown box"
+	elseif Ledger.seen(record, txId) then
+		return nil, "Already done"
+	elseif (record.boxes[boxId] or 0) < 1 then
+		return nil, "You don't have this box"
+	end
+	local id = Boxes.pick(boxId, SaveData.owned(record.cosmetics), r)
+	local duplicate = id == nil or ownsCosmetic(record, id :: string)
+	local refund = if duplicate then Boxes.refund(boxId) else 0
+	record.boxes[boxId] -= 1
+	if record.boxes[boxId] <= 0 then
+		record.boxes[boxId] = nil
+	end
+	record.coins += refund
+	if id and not duplicate then
+		addCosmetic(record, id)
+	end
+	note(record, { id = txId, kind = "open", coins = refund, item = id or boxId, at = now })
+	return { id = id, duplicate = duplicate, refund = refund, box = boxId }, nil
+end
+
+-- Equips cosmetic `id` in its kind, or with `id` nil puts kind `kind` back to its default. Returns whether it
+-- changed, or why not.
+function Ledger.equipCosmetic(record: SaveData.Record, kind: unknown, id: unknown): (boolean, string?)
+	if type(kind) ~= "string" or not Cosmetics.DEFAULTS[kind] then
+		return false, "Unknown kind"
+	end
+	if id == nil then
+		record.equipped[kind] = nil
+		return true, nil
+	end
+	local cosmetic = Cosmetics.get(id)
+	if not cosmetic or cosmetic.kind ~= kind then
+		return false, "Unknown item"
+	elseif not cosmetic.live then
+		return false, `{cosmetic.name} isn't ready yet`
+	elseif not ownsCosmetic(record, cosmetic.id) then
+		return false, `You don't own {cosmetic.name}`
+	end
+	if cosmetic.source == "default" then
+		record.equipped[kind] = nil
+	else
+		record.equipped[kind] = cosmetic.id
+	end
+	return true, nil
+end
+
+-- The player has seen these new cosmetics: their "new" marks go
+function Ledger.seenCosmetics(record: SaveData.Record, ids: unknown)
+	if type(ids) ~= "table" then
+		return
+	end
+	for _, id in ids :: { any } do
+		local at = table.find(record.fresh, id)
+		if at then
+			table.remove(record.fresh, at)
+		end
+	end
 end
 
 return Ledger

@@ -50,6 +50,8 @@ export type Record = {
 	cosmetics: { string },
 	equipped: { [string]: string },
 	boxes: { [string]: number },
+	-- Cosmetics got and not yet seen in the inventory, for their "new" marks
+	fresh: { string },
 	tutorial: { done: boolean, paid: boolean },
 	stats: { games: number, wins: number, coinsEarned: number },
 	-- The UTC day (Rewards.day) and the match Coins earned on it, for the daily cap
@@ -104,6 +106,7 @@ function SaveData.new(): Record
 		cosmetics = {},
 		equipped = {},
 		boxes = {},
+		fresh = {},
 		tutorial = { done = false, paid = false },
 		stats = { games = 0, wins = 0, coinsEarned = 0 },
 		daily = { day = 0, coins = 0 },
@@ -242,6 +245,7 @@ function SaveData.migrate(raw: unknown): Record
 		end
 	end
 	record.boxes = boxes
+	record.fresh = ids(record.fresh, 256)
 	local tutorial = if type(record.tutorial) == "table" then record.tutorial else {}
 	record.tutorial = { done = flag(tutorial.done, false), paid = flag(tutorial.paid, false) }
 	local stats = if type(record.stats) == "table" then record.stats else {}
@@ -284,6 +288,45 @@ function SaveData.canClaim(raw: unknown, job: string, now: number): boolean
 		return true
 	end
 	return lock.job == job or now - lock.at >= Config.Data.LockSeconds
+end
+
+-- The record a load writes back: the stored one migrated and claimed for `job`, or nil (write nothing) while another
+-- live server holds it. Server/PlayerData runs it inside UpdateAsync.
+function SaveData.claim(stored: unknown, job: string, now: number): Record?
+	if not SaveData.canClaim(stored, job, now) then
+		return nil
+	end
+	local record = SaveData.migrate(stored)
+	record.lock = { job = job, at = now }
+	return record
+end
+
+-- What a save writes over `stored`: this server's copy `current`, with the lock renewed (or gone when `release`), and
+-- any settings a newer server added kept. Nil, with `taken` true, when another live server holds the record: this
+-- copy is stale and must never be written.
+function SaveData.write(stored: unknown, current: Record, job: string, now: number, release: boolean?): (Record?, boolean)
+	if type(stored) == "table" then
+		local lock = (stored :: any).lock
+		if type(lock) == "table" and lock.job ~= job and not SaveData.canClaim(stored, job, now) then
+			return nil, true
+		end
+	end
+	local record = table.clone(current)
+	local storedSettings = if type(stored) == "table" then (stored :: any).settings else nil
+	record.settings = SaveData.keepUnknown(storedSettings, current.settings)
+	record.lock = if release then nil else { job = job, at = now }
+	return record, false
+end
+
+-- The stored record with `job`'s lock taken off (a player who left before their load finished), or nil if `job`
+-- doesn't hold it
+function SaveData.unlock(stored: unknown, job: string): unknown
+	if type(stored) == "table" and type((stored :: any).lock) == "table" and (stored :: any).lock.job == job then
+		local record = table.clone(stored :: any)
+		record.lock = nil
+		return record
+	end
+	return nil
 end
 
 return SaveData
