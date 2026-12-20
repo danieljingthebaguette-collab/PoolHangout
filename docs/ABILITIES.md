@@ -19,7 +19,17 @@ Built as development prototypes only: `Config.Abilities.Dev` lists them, they're
 | Vortex | pull toward its centre on moving balls, linear falloff, never speeds a ball up (speed clamped), so it adds no energy and every shot ends | area; centre on the felt; one per side | turning disc, preview | placements.spec | placed and drawn; the bend itself only in tests |
 | Freeze Space | no slowdown and spin held inside; a ball slower than `CreepSpeed` slows normally, a vortex overlapping it wins, and the time cap is the last backstop | area; one per side | icy disc, preview | placements.spec | placed, drawn, shot ended normally |
 
-`tools/NativeCheck.luau` has a fourth fingerprint for placement shots, matched in Lune, a native Studio server and a client.
+| 200% Shot | none needed: power past 1 already gives speed in step | one shot; refused on the break while `DoubleShot.OnBreak` is off (it would leave at 125 studs/s) | the meter's orange stretch rescales to 200% | enhancers.spec | a 2.00 shot accepted, 2.05 ignored |
+| Bomb Ball | at the cue ball's first hit, balls within `Reach` of the cue ball are pushed away (not the hit ball unless `PushHitBall`, never frozen ones), each capped at the break's speed; computed in the simulation, never by Roblox physics | one shot | the use banner only (no burst effect yet) | enhancers.spec | activated and shot, no errors |
+| Infinite Spin | side spin doesn't fade on the cloth this shot; cushions still halve it; a stopped ball drops it so the shot ends | one shot | the use banner only | enhancers.spec | not yet |
+
+`tools/NativeCheck.luau` has a fourth fingerprint for placement shots and a fifth for the enhancers, all matched in Lune, a native Studio server and a client (2026-12-19: 692757477 and 440575062).
+
+**200% Shot, the readings:** (1) the meter goes to 200% at twice the full pull and speed rises in step, like Power Shot (built: `Max = 2`); (2) every pull's speed doubles, so a gentle pull goes twice as far (not built: it makes soft shots hard to control); (3) a fixed 200% shot with no pull needed (not built: it skips the skill). Reading 1 keeps the slingshot feel and reuses Power Shot's checks. Its catch: 2× the full pull is about 13.2 studs plus the cancel zone, so like Power Shot's 150% it may not fit on screen for a cue ball near a rail (BUILD_PLAN's Power Shot check). **Questions:** is it allowed on the break (`OnBreak`), and should it replace Power Shot, as ABILITIES.md proposes?
+
+**Infinite Spin, the readings:** literal infinite spin would never end a shot, so it isn't built that way. Side spin held on the cloth is built: it bends every cushion bounce for the whole shot, and each cushion still uses up half, so it can only add a little speed (at most about 5%, as ordinary side spin already does). Holding draw or follow for the whole roll isn't built: the cloth would keep pushing the ball backwards or forwards with nothing to use it up, which adds energy. **Question:** is side-only what Daniel wants?
+
+**Bomb Ball, the question:** should the hit ball be pushed too (`PushHitBall`)? ABILITIES.md says "every ball within 4 ball widths"; the prototype leaves it out by default so a full hit doesn't double up.
 
 **Rules questions these raise** (not decided; today's behaviour in brackets): does a barrier count as a rail for "a ball touches a rail after the first hit" [yes: it's a rail event]; does the cue ball hitting only a barrier count as "nothing hit" [yes, a foul, as proposed]; may a barrier touch a cushion [no: it must keep `PocketClearance` from pockets and stay inside the cushions, but may touch them].
 

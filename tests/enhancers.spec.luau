@@ -1,0 +1,203 @@
+--!strict
+-- The storyboard's enhancers (development, docs/ABILITIES.md): 200% Shot (more power for one shot), Bomb Ball (the cue
+-- ball bursts on its first hit) and Infinite Spin (side spin doesn't fade on the cloth). Their numbers are provisional
+-- (Config.Abilities), so these tests read them rather than repeat them.
+local Config = require("../src/Shared/Config")
+local Geometry = require("../src/Shared/Physics/Geometry")
+local Items = require("../src/Shared/Items")
+local Simulate = require("../src/Shared/Physics/Simulate")
+local TableFlow = require("../src/Shared/Rules/TableFlow")
+
+local T, P = Config.Table, Config.Physics
+local A = Config.Abilities
+local RADIUS = T.BallRadius
+local LAST_STEP = P.TimeCap / P.TimeStep
+
+local function roll(): number
+	return 0
+end
+
+local function speedOf(ball: Simulate.Ball): number
+	return math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
+end
+
+return function(test, check)
+	test("200% Shot: power up to DoubleShot.Max for this shot only, for its user only", function()
+		local state = Items.new(2)
+		Items.give(state, 1, "doubleShot")
+		check.equal(Items.maxPower(state, 1), 1)
+		local item, waits = Items.activate(state, 1, 1, roll)
+		check.equal(item, "doubleShot")
+		check.equal(waits, false, "nothing to place")
+		check.equal(Items.maxPower(state, 1), A.DoubleShot.Max)
+		check.equal(Items.maxPower(state, 2), 1, "not the other seat")
+		-- The server's check takes it, and nothing past it
+		local layout = Geometry.build(T)
+		check.truthy(TableFlow.readShot(1, 0, A.DoubleShot.Max, nil, false, layout, Items.maxPower(state, 1)))
+		check.equal(
+			TableFlow.readShot(1, 0, A.DoubleShot.Max + 0.01, nil, false, layout, Items.maxPower(state, 1)),
+			nil
+		)
+		-- The next shot, even in the same turn, is back to normal
+		Items.newShot(state, 1, false)
+		check.equal(Items.maxPower(state, 1), 1)
+	end)
+
+	test("200% Shot isn't used on the break (DoubleShot.OnBreak off): refused, and kept", function()
+		if A.DoubleShot.OnBreak then
+			return
+		end
+		local state = Items.new(2)
+		Items.give(state, 1, "doubleShot")
+		local item, _, why = Items.activate(state, 1, 1, roll, true)
+		check.equal(item, nil)
+		check.equal(why, "Not on the break")
+		check.equal(state.bars[1].slots[1], "doubleShot", "still in its slot")
+		-- And if it were on, the break still wouldn't take more than full power
+		Items.activate(state, 1, 1, roll, false)
+		check.equal(Items.maxPower(state, 1, true), 1)
+	end)
+
+	test("200% Shot with Power Shot on: the higher cap wins, and Power Shot's stays for the turn", function()
+		local state = Items.new(2)
+		Items.give(state, 1, "powerShot")
+		Items.use(state, 1, 1, nil, {}, T, {})
+		Items.newShot(state, 1, false)
+		Items.give(state, 1, "doubleShot")
+		Items.activate(state, 1, 1, roll)
+		check.equal(Items.maxPower(state, 1), math.max(A.DoubleShot.Max, Config.Items.PowerShotMax))
+		Items.newShot(state, 1, false)
+		check.equal(Items.maxPower(state, 1), Config.Items.PowerShotMax)
+	end)
+
+	test("200% Shot: a full 200% leaves at Max times full speed, inside what one physics step handles", function()
+		local sim = Simulate.start(
+			{ { id = 0, x = -6, y = 0, vx = 0, vy = 0 } },
+			{ dirX = 1, dirY = 0, power = A.DoubleShot.Max }
+		)
+		check.near(speedOf(sim.balls[1]), A.DoubleShot.Max * P.FullPowerSpeed, 1e-9)
+		check.truthy(speedOf(sim.balls[1]) <= P.FullPowerSpeed * P.BreakPower, "no faster than a break")
+	end)
+
+	-- The cue ball heading at ball 1, with ball 2 close behind the cue ball's hit point and ball 3 far away
+	local function bombTable(): { Simulate.Ball }
+		return {
+			{ id = 0, x = -2, y = 0, vx = 0, vy = 0 },
+			{ id = 1, x = 0, y = 0, vx = 0, vy = 0 },
+			{ id = 2, x = -0.4, y = 0.8, vx = 0, vy = 0 },
+			{ id = 3, x = 5, y = 3, vx = 0, vy = 0 },
+		}
+	end
+
+	test("Bomb Ball pushes balls near the cue ball away from it, once, and nothing far away", function()
+		local plain = Simulate.start(bombTable(), { dirX = 1, dirY = 0, power = 0.3 })
+		local bombed = Simulate.start(bombTable(), { dirX = 1, dirY = 0, power = 0.3 }, nil, { bomb = true })
+		-- Step both to just after the first hit
+		while not plain.firstHit do
+			Simulate.step(plain, 1)
+			Simulate.step(bombed, 1)
+		end
+		local at = assert(bombed.bomb, "it went off")
+		check.equal(plain.bomb, nil)
+		local near = bombed.balls[3]
+		check.truthy(speedOf(near) > 0, "the near ball moves")
+		check.equal(speedOf(plain.balls[3]), 0, "it wouldn't without the bomb")
+		-- Away from the cue ball
+		check.truthy((near.x - at.x) * near.vx + (near.y - at.y) * near.vy > 0)
+		check.equal(speedOf(bombed.balls[4]), 0, "the far ball doesn't")
+		check.equal(bombed.balls[2].vx, plain.balls[2].vx, "the hit ball isn't pushed (PushHitBall off)")
+		check.truthy(speedOf(near) <= A.BombBall.Push * P.FullPowerSpeed + 1e-9)
+	end)
+
+	test("Bomb Ball doesn't move a frozen ball, and does nothing when the cue ball hits nothing", function()
+		local sim = Simulate.start(
+			bombTable(),
+			{ dirX = 1, dirY = 0, power = 0.3 },
+			nil,
+			{ bomb = true, frozen = { 2 } }
+		)
+		while not sim.firstHit do
+			Simulate.step(sim, 1)
+		end
+		check.equal(speedOf(sim.balls[3]), 0)
+		local miss = Simulate.start(bombTable(), { dirX = 0, dirY = -1, power = 0.3 }, nil, { bomb = true })
+		Simulate.step(miss, math.huge)
+		check.equal(miss.firstHit, nil)
+		check.equal(miss.bomb, nil)
+	end)
+
+	test(
+		"Infinite Spin: side spin keeps its size on the cloth, and the shot still ends well before the time cap",
+		function()
+			local function run(hold: boolean)
+				local sim = Simulate.start(
+					{ { id = 0, x = -6, y = 0.3, vx = 0, vy = 0 } },
+					{ dirX = 1, dirY = 0.37, power = 0.8, spinSide = -Config.Spin.MaxOffset },
+					nil,
+					if hold then { holdSpin = true } else nil
+				)
+				Simulate.step(sim, 1)
+				local start = sim.balls[1].sz
+				Simulate.step(sim, 20)
+				return sim, start
+			end
+			local held, start = run(true)
+			check.truthy(start ~= nil, "it has side spin")
+			local railHit = false
+			for _, event in held.events do
+				railHit = railHit or event.kind == "rail"
+			end
+			if not railHit then
+				check.equal(held.balls[1].sz, start, "unchanged on the cloth")
+			end
+			local normal = run(false)
+			check.truthy(math.abs(normal.balls[1].sz or 0) < math.abs(start :: number), "it fades without")
+			Simulate.step(held, LAST_STEP)
+			check.truthy(held.done and held.steps < LAST_STEP, "ends by stopping, not by the time cap")
+			check.equal(held.balls[1].sz, nil, "the spin goes once the ball stops")
+		end
+	)
+
+	test("Infinite Spin never adds speed without limit: every cushion uses half the spin up", function()
+		for k = 0, 11 do
+			local angle = 0.2 + k * 0.11
+			local sim = Simulate.start({ { id = 0, x = -2, y = 0, vx = 0, vy = 0 } }, {
+				dirX = math.cos(angle),
+				dirY = math.sin(angle),
+				power = 1,
+				spinSide = if k % 2 == 0 then Config.Spin.MaxOffset else -Config.Spin.MaxOffset,
+			}, nil, { holdSpin = true })
+			local fastest = speedOf(sim.balls[1])
+			local first = fastest
+			while not sim.done do
+				Simulate.step(sim, 1)
+				fastest = math.max(fastest, speedOf(sim.balls[1]))
+			end
+			-- Ordinary side spin already turns into up to about 5% more speed at a cushion (core spin); held spin may
+			-- add a little more, but each cushion halves it, so the total stays small
+			check.truthy(fastest <= first * 1.1, `angle {k}: {fastest} from {first}`)
+			check.truthy(sim.steps < LAST_STEP, `angle {k} ends`)
+		end
+	end)
+
+	test("shots without the enhancers run exactly as before (the switches are off)", function()
+		local a = Simulate.run(bombTable(), { dirX = 1, dirY = 0.1, power = 0.6, spinSide = 0.2 })
+		local b = Simulate.run(bombTable(), { dirX = 1, dirY = 0.1, power = 0.6, spinSide = 0.2 }, nil, {
+			bomb = false,
+			holdSpin = false,
+		})
+		for i, ball in a.balls do
+			check.equal(ball.x, b.balls[i].x)
+			check.equal(ball.y, b.balls[i].y)
+		end
+	end)
+
+	test("enhancers are development abilities, only on the storyboard flow", function()
+		for _, item in { "doubleShot", "bombBall", "infiniteSpin" } do
+			check.truthy(Items.isDev(item), item)
+			check.truthy(Items.storyboardFlow(item), item)
+			check.truthy(Items.NAMES[item] and Items.LINES[item], item)
+			check.equal(table.find(Config.Items.List, item), nil, `{item} isn't in the normal item list`)
+		end
+	end)
+end

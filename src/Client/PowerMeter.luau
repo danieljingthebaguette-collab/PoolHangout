@@ -93,6 +93,13 @@ local function playFlash(flash: Frame)
 	flashTween = tween
 end
 
+-- The top of the orange stretch while an ability raises it past Power Shot's (development: 200% Shot); nil for
+-- Power Shot's own
+local overTop: number? = nil
+function PowerMeter.setOverTop(top: number?)
+	overTop = top
+end
+
 -- Shows the pull, 0 to 1, or hides the meter with nil while you can't shoot. With Power Shot it goes past 1: the meter
 -- stays full and an orange fill rises again from the bottom, up to Config.Items.PowerShotMax. Orange is only for that
 -- extra stretch.
@@ -110,7 +117,7 @@ function PowerMeter.set(share: number?)
 		local over = share > 1
 		meter.track.BackgroundColor3 = if over then Theme.Colors.MeterFill else Theme.Colors.MeterTrack
 		meter.fill.BackgroundColor3 = if over then Theme.Colors.PowerOver else Theme.Colors.MeterFill
-		local height = if over then (share - 1) / (Config.Items.PowerShotMax - 1) else share
+		local height = if over then (share - 1) / ((overTop or Config.Items.PowerShotMax) - 1) else share
 		meter.fill.Size = UDim2.fromScale(1, math.clamp(height, 0, 1))
 		meter.percent.Text = `{math.round(share * 100)}%`
 		if share >= 1 and lastShare < 1 then

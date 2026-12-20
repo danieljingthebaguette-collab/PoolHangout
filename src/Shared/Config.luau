@@ -140,7 +140,7 @@ local Config = {
 	Abilities = {
 		DevOnly = true,
 		-- Storyboard abilities in the order they're built; each is also an item name, so it can sit in a slot
-		Dev = { "springPad", "barrier", "vortex", "freezeSpace" },
+		Dev = { "springPad", "barrier", "vortex", "freezeSpace", "doubleShot", "bombBall", "infiniteSpin" },
 		-- The storyboard's use flow: 1 or 2 selects (a white highlight) without using, the same key deselects, a
 		-- left-click activates. Then a use animation plays for ActivationSeconds while the shot clock stops, the slot
 		-- empties and the other slot's ability moves up. Storyboard abilities always use it; this switch would move the
@@ -205,6 +205,19 @@ local Config = {
 			Lifetime = "turn",
 			PerSide = 1,
 		},
+		-- The enhancers, development prototypes (docs/ABILITIES.md), each for the one shot it's used on.
+		-- 200% Shot: the meter keeps filling past 100% up to Max at Max times the full pull, like Power Shot's
+		-- (ABILITIES.md's "meter" reading; speed past 100% rises in step, so 2 is 50 studs/s, under the break's 62.5)
+		-- OnBreak: whether it works on the break too (undecided; off, a 200% break would leave at 125 studs/s). Power Shot
+		-- already allows 150% on the break today.
+		DoubleShot = { Max = 2, OnBreak = false },
+		-- Bomb Ball: at the cue ball's first hit, balls within Reach ball radii of the cue ball are pushed away from it,
+		-- a touching one at Push of full-power speed, fading to nothing at the edge (ABILITIES.md: 4 ball widths, 60%)
+		BombBall = { Reach = 8, Push = 0.6, PushHitBall = false },
+		-- Infinite Spin: side spin doesn't fade on the cloth for the shot. Cushions still use it up (half at each), so
+		-- the speed it adds stays bounded. Draw and follow are unchanged: holding them would keep pushing the ball with
+		-- nothing to stop it, so that reading isn't built (docs/ABILITIES.md).
+		InfiniteSpin = {},
 	},
 
 	-- Placeholder sounds, the free "Pool Table SFX" set by m6oru on the Creator Store. Final ones come in Phase 4.

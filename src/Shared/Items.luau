@@ -57,6 +57,10 @@ export type State = {
 	powerShot: number?,
 	-- Blast Ball is on for this shot
 	blast: boolean,
+	-- The enhancers on this shot (development): the seat whose 200% Shot is on, Bomb Ball and Infinite Spin
+	boost: number?,
+	bomb: boolean,
+	holdSpin: boolean,
 	-- Frozen balls by id, blocked pockets by id, and oil patches
 	frozen: { [number]: Lasting },
 	blocked: { [number]: Lasting },
@@ -87,6 +91,9 @@ Items.NAMES = {
 	barrier = "Barrier",
 	vortex = "Vortex",
 	freezeSpace = "Freeze Space",
+	doubleShot = "200% Shot",
+	bombBall = "Bomb Ball",
+	infiniteSpin = "Infinite Spin",
 } :: { [Item]: string }
 
 -- What each item does, in one short line for players, shown under its slot and under its big name as it's used
@@ -100,6 +107,9 @@ Items.LINES = {
 	barrier = "Put a wall on the table: balls bounce off it, and it breaks after 2 hits",
 	vortex = "Put a whirlpool on the table: it bends rolling balls toward its middle",
 	freezeSpace = "Put an ice patch on the table: balls don't slow down on it",
+	doubleShot = "Hit twice as hard: up to 200% power on this shot",
+	bombBall = "Your cue ball bursts on its first hit, pushing the balls around it away",
+	infiniteSpin = "Your side spin doesn't wear off on this shot",
 } :: { [Item]: string }
 
 -- What each item needs picked before it's used: a ball, a spot on the felt, a pocket, or a place on a cushion. The
@@ -144,6 +154,9 @@ function Items.new(seatCount: number, pools: { [number]: { Item } }?): State
 		used = false,
 		powerShot = nil,
 		blast = false,
+		boost = nil,
+		bomb = false,
+		holdSpin = false,
 		frozen = {},
 		blocked = {},
 		oil = {},
@@ -341,6 +354,12 @@ local function apply(state: State, seat: number, item: Item, checked: Target?)
 		state.powerShot = seat
 	elseif item == "blastBall" then
 		state.blast = true
+	elseif item == "doubleShot" then
+		state.boost = seat
+	elseif item == "bombBall" then
+		state.bomb = true
+	elseif item == "infiniteSpin" then
+		state.holdSpin = true
 	elseif item == "freeze" then
 		state.frozen[checked :: number] = lasting
 		state.targets[side].now[`ball {checked}`] = true
@@ -407,7 +426,13 @@ end
 -- nothing already waiting, no second Power Shot. It's spent now: its slot empties, the next moves up, and a full
 -- bar's waiting ability arrives. An ability with a target (Items.TARGETS) then waits for it (Items.place); the
 -- others take effect at once. Returns the ability and whether it now waits for a target, or nil and why.
-function Items.activate(state: State, seat: number, slot: unknown, roll: () -> number): (Item?, boolean, string?)
+function Items.activate(
+	state: State,
+	seat: number,
+	slot: unknown,
+	roll: () -> number,
+	isBreak: boolean?
+): (Item?, boolean, string?)
 	local index = wholeIn(slot, 1, Config.Items.Slots)
 	local bar = state.bars[seat]
 	local item = if index and bar and bar.slots[index] then bar.slots[index] :: Item else nil
@@ -419,6 +444,8 @@ function Items.activate(state: State, seat: number, slot: unknown, roll: () -> n
 		return nil, false, "One ability per shot"
 	elseif item == "powerShot" and state.powerShot then
 		return nil, false, "Power Shot is on already"
+	elseif item == "doubleShot" and isBreak and not Config.Abilities.DoubleShot.OnBreak then
+		return nil, false, "Not on the break"
 	end
 	compact(bar, index)
 	state.used = true
@@ -684,6 +711,8 @@ function Items.effects(state: State): Simulate.Effects
 	end
 	return {
 		blast = state.blast,
+		bomb = state.bomb or nil,
+		holdSpin = state.holdSpin or nil,
 		frozen = frozen,
 		blocked = blocked,
 		oil = oil,
@@ -699,9 +728,14 @@ function Items.callable(state: State, pocket: number?): boolean
 	return pocket == nil or not state.blocked[pocket]
 end
 
--- The most power the seat's shooter may use: past 1 while their Power Shot is on
-function Items.maxPower(state: State, seat: number): number
-	return if state.powerShot == seat then Config.Items.PowerShotMax else 1
+-- The most power the seat's shooter may use: past 1 while their Power Shot is on, or their 200% Shot (development;
+-- not on the break unless DoubleShot.OnBreak, since a break already leaves at BreakPower times full speed)
+function Items.maxPower(state: State, seat: number, isBreak: boolean?): number
+	local max = if state.powerShot == seat then Config.Items.PowerShotMax else 1
+	if state.boost == seat and (Config.Abilities.DoubleShot.OnBreak or not isBreak) then
+		max = math.max(max, Config.Abilities.DoubleShot.Max)
+	end
+	return max
 end
 
 -- Every effect that lasts until the end of the other side's next turn
@@ -736,6 +770,9 @@ function Items.newShot(state: State, seat: number, fresh: boolean)
 	-- An ability still waiting for its target when its shot ends (the clock ran out) is spent
 	state.pending = nil
 	state.blast = false
+	state.boost = nil
+	state.bomb = false
+	state.holdSpin = false
 	if fresh then
 		local side: EightBall.Side = TableFlow.sideOf(seat)
 		-- What this side picked on its last turn is off limits for this one

@@ -231,6 +231,7 @@ function Balls.shoot(
 			`hit {sim.firstHit or "nothing"} first, sunk:`,
 			if #sunk > 0 then table.concat(sunk, ", ") else "nothing",
 			if sim.blast then `(blast round {sim.blast.id})` else "",
+			if sim.bomb then `(bomb at {string.format("%.2f, %.2f", sim.bomb.x, sim.bomb.y)})` else "",
 			if #padHits > 0 then `placements: {table.concat(padHits, ", ")}` else "",
 			if shot.spinTop or shot.spinSide
 				then string.format("spin top %.2f side %.2f", shot.spinTop or 0, shot.spinSide or 0)

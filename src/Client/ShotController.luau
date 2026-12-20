@@ -697,7 +697,10 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 				local x, y = pointerOnTable(inputRay(input))
 				Pull.moveTo(pulling.state, x, y, math.cos(aim), math.sin(aim))
 				-- With your Power Shot on it keeps filling past 100%
-				pull = Pull.power(pulling.state, if powerOn then Config.Items.PowerShotMax else 1)
+				pull = Pull.power(
+					pulling.state,
+					math.max(abilities.powerCap(), if powerOn then Config.Items.PowerShotMax else 1)
+				)
 			end
 		elseif drag and input == drag.input then
 			local angle = pointerAngle(inputRay(input))

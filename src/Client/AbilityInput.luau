@@ -22,6 +22,7 @@ local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local ItemEffects = require(script.Parent.ItemEffects)
 local ItemSlots = require(script.Parent.ItemSlots)
+local PowerMeter = require(script.Parent.PowerMeter)
 local ShotClock = require(script.Parent.ShotClock)
 
 local look = Theme.AbilityLooks
@@ -50,6 +51,8 @@ export type Input = {
 	render: (x: number, y: number, pads: { Simulate.Pad }) -> (),
 	-- The control hints while busy, in ShotController's { label, key } rows, or nil for none
 	hints: () -> { { string } }?,
+	-- The most power this screen's pull may reach from abilities on this shot (200% Shot), 1 with none
+	powerCap: () -> number,
 	-- Leaving the view or the turn: backs out of everything
 	reset: () -> (),
 	destroy: () -> (),
@@ -86,6 +89,8 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 	local placingItem: string? = nil
 	local turn = 0
 	local tableShown: any = nil
+	-- This shot's power cap from an ability, until the next shot
+	local cap = 1
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbilityUse"
@@ -173,6 +178,10 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 					placingItem = item
 					turn = 0
 					setState("animating")
+					if item == "doubleShot" then
+						cap = Config.Abilities.DoubleShot.Max
+						PowerMeter.setOverTop(cap)
+					end
 				end
 			end
 		)
@@ -249,6 +258,8 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			if model == tableModel then
 				animation = nil
 				setState("idle")
+				cap = 1
+				PowerMeter.setOverTop(nil)
 			end
 		end)
 	)
@@ -389,6 +400,9 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			why.Text = text or ""
 			why.Visible = text ~= nil
 		end,
+		powerCap = function(): number
+			return cap
+		end,
 		hints = function(): { { string } }?
 			if state == "selected" then
 				return HINTS.selected[slot or 1]
@@ -407,6 +421,7 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 		end,
 		destroy = function()
 			input.reset()
+			PowerMeter.setOverTop(nil)
 			for _, connection in connections do
 				connection:Disconnect()
 			end

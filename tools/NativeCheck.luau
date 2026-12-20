@@ -226,3 +226,25 @@ for k = 0, 39 do
 	record(sim)
 end
 print(string.format("lune: placements fingerprint %d, %d steps, %.0f ms", sum, steps, simMs))
+
+-- The enhancers (development: Bomb Ball and Infinite Spin), after everything above: 24 shots at a ball, alternately
+-- with a bomb and with held side spin
+sum, steps, simMs = 0, 0, 0
+for k = 0, 23 do
+	local balls = scattered()
+	local cue, target = balls[1], balls[2 + k % 15]
+	local dx, dyy = target.x - cue.x, target.y - cue.y
+	local len = math.sqrt(dx * dx + dyy * dyy)
+	local top, side = contact()
+	local effects = if k % 2 == 0 then { bomb = true } else { holdSpin = true }
+	local t = os.clock()
+	local sim = Simulate.run(
+		balls,
+		{ dirX = dx / len, dirY = dyy / len, power = 0.2 + rnd() * 0.8, spinTop = top, spinSide = side },
+		params,
+		effects
+	)
+	simMs += (os.clock() - t) * 1000
+	record(sim)
+end
+print(string.format("lune: enhancers fingerprint %d, %d steps, %.0f ms", sum, steps, simMs))

@@ -540,7 +540,7 @@ local function relayAim(match: Match, player: Seat.Seat, ...: unknown)
 		match.ballInHand,
 		Geometry.build(tableParams),
 		tableParams,
-		Items.maxPower(match.items, match.turnSeat)
+		Items.maxPower(match.items, match.turnSeat, match.isBreak)
 	)
 	if state then
 		Match.sendAim(match, state)
@@ -670,7 +670,7 @@ function shoot(
 	local layout = Geometry.build(params.Table)
 	local side: EightBall.Side = sideOf(match, player)
 	local onEight = EightBall.groupCleared(match.groups, side, Balls.get(tableModel))
-	local maxPower = Items.maxPower(match.items, match.turnSeat)
+	local maxPower = Items.maxPower(match.items, match.turnSeat, match.isBreak)
 	local request = TableFlow.readShot(dirX, dirY, power, calledPocket, onEight, layout, maxPower)
 	-- Where the cue strikes the cue ball (GAME_SPEC: Spin): inside Config.Spin.MaxOffset, or the request is dropped
 	local top, sideSpin = TableFlow.readSpin(spinTop, spinSide, Config.Spin.MaxOffset)
@@ -870,7 +870,7 @@ local function activateAbility(match: Match, player: Seat.Seat, slot: unknown)
 	if not mayAct(match, player) then
 		return
 	end
-	local item, waits, why = Items.activate(match.items, match.turnSeat, slot, roll)
+	local item, waits, why = Items.activate(match.items, match.turnSeat, slot, roll, match.isBreak)
 	if not item then
 		if why then
 			Remotes.ItemRefused:FireClient(player :: Player, match.tableModel, slot, why)

@@ -60,6 +60,11 @@ export type Effects = {
 	-- FreezeSpace.Radius in size
 	vortices: { { x: number, y: number } }?,
 	spaces: { { x: number, y: number } }?,
+	-- Bomb Ball (development: Config.Abilities.BombBall): at the cue ball's first hit, balls near the cue ball are pushed
+	-- away from it
+	bomb: boolean?,
+	-- Infinite Spin (development): side spin doesn't fade on the cloth this shot (cushions still use it up)
+	holdSpin: boolean?,
 }
 export type Pad = { rail: number, from: number, to: number, hits: number }
 export type Barrier = { ax: number, ay: number, bx: number, by: number, hits: number }
@@ -97,6 +102,8 @@ export type Sim = {
 	effects: Effects,
 	-- When and around which ball a Blast Ball went off, for its effect on screen
 	blast: { time: number, id: number }?,
+	-- Where and when a Bomb Ball went off (development): the cue ball's centre at its first hit
+	bomb: { time: number, x: number, y: number }?,
 	-- From the effects: frozen balls and blocked pockets by id, and the rails, the lids included
 	frozen: { [number]: boolean },
 	blocked: { [number]: boolean },
@@ -280,6 +287,37 @@ local function blast(sim: Sim, hit: Ball, time: number)
 		local push = strongest * math.min((reach - dist) / (reach - 2 * radius), 1)
 		ball.vx += dx / dist * push
 		ball.vy += dy / dist * push
+	end
+end
+
+-- Bomb Ball goes off at the cue ball `cue` as it first hits `hit` (development, Config.Abilities.BombBall): every
+-- other ball still on the table within Reach of the cue ball's centre, but frozen ones (and the hit ball unless
+-- PushHitBall), is pushed straight away from it, at Push of full-power speed if it's touching, fading to nothing at the
+-- edge. No ball leaves faster than the break's full speed, the fastest one physics step handles.
+local function bomb(sim: Sim, cue: Ball, hit: Ball, time: number)
+	local config = Config.Abilities.BombBall
+	local radius = sim.params.Table.BallRadius
+	local reach = config.Reach * radius
+	local strongest = config.Push * sim.params.Physics.FullPowerSpeed
+	local cap = sim.params.Physics.FullPowerSpeed * sim.params.Physics.BreakPower
+	sim.bomb = { time = time, x = cue.x, y = cue.y }
+	for _, ball in sim.balls do
+		if ball == cue or ball.pocket or sim.frozen[ball.id] or (ball == hit and not config.PushHitBall) then
+			continue
+		end
+		local dx, dy = ball.x - cue.x, ball.y - cue.y
+		local dist = math.sqrt(dx * dx + dy * dy)
+		if dist >= reach or dist == 0 then
+			continue
+		end
+		local push = strongest * math.min((reach - dist) / (reach - 2 * radius), 1)
+		ball.vx += dx / dist * push
+		ball.vy += dy / dist * push
+		local speed = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
+		if speed > cap then
+			ball.vx *= cap / speed
+			ball.vy *= cap / speed
+		end
 	end
 end
 
@@ -482,6 +520,9 @@ function Simulate.step(sim: Sim, count: number): boolean
 		b.y += b.vy * back
 		if a.id == 0 and sim.firstHit == b.id and not sim.blast and sim.effects.blast then
 			blast(sim, b, time)
+		end
+		if a.id == 0 and sim.firstHit == b.id and not sim.bomb and sim.effects.bomb then
+			bomb(sim, a, b, time)
 		end
 	end
 
@@ -746,7 +787,9 @@ function Simulate.step(sim: Sim, count: number): boolean
 			-- but stopped it, draws it back; topspin carries it on. Arithmetic and one square root, in id order.
 			if spinning then
 				local cut = 3.5 * slideFriction * h
-				local fade = sideDecay * h
+				-- Infinite Spin holds side spin on the cloth; only a ball that has stopped lets it go, so the shot ends
+				local holdSpin = sim.effects.holdSpin == true
+				local fade = if holdSpin then 0 else sideDecay * h
 				local left = false
 				for _, ball in balls do
 					-- In a Freeze Space the cloth doesn't grip: the spin waits, as it is, until the ball leaves or creeps
@@ -764,7 +807,11 @@ function Simulate.step(sim: Sim, count: number): boolean
 					-- Side spin fades steadily on the cloth, to exactly zero; it goes with a ball that drops
 					local sz = ball.sz
 					if sz then
-						if ball.pocket or math.abs(sz) <= fade then
+						if
+							ball.pocket
+							or math.abs(sz) <= fade
+							or (holdSpin and ball.vx == 0 and ball.vy == 0 and not ball.sx)
+						then
 							ball.sz = nil
 						else
 							ball.sz = sz - (if sz > 0 then fade else -fade)
