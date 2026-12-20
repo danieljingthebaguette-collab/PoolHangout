@@ -90,10 +90,10 @@ Items.NAMES = {
 	oilSlick = "Oil Slick",
 	pocketBlock = "Pocket Block",
 	springPad = "Spring Pad",
-	barrier = "Barrier",
+	barriers = "Barrier",
 	vortex = "Vortex",
 	freezeSpace = "Freeze Space",
-	doubleShot = "200% Shot",
+	shot200 = "200% Shot",
 	bombBall = "Bomb Ball",
 	infiniteSpin = "Infinite Spin",
 	parry = "Parry",
@@ -107,10 +107,10 @@ Items.LINES = {
 	oilSlick = "Pick a spot: balls roll farther across the oil",
 	pocketBlock = "Pick a pocket: a lid blocks it until after their next turn",
 	springPad = "Put a pad on a cushion: balls bounce off it twice as fast, twice",
-	barrier = "Put a wall on the table: balls bounce off it, and it breaks after 2 hits",
+	barriers = "Put a wall on the table: balls bounce off it, and it breaks after 2 hits",
 	vortex = "Put a whirlpool on the table: it bends rolling balls toward its middle",
 	freezeSpace = "Put an ice patch on the table: balls don't slow down on it",
-	doubleShot = "Hit twice as hard: up to 200% power on this shot",
+	shot200 = "Hit twice as hard: up to 200% power on this shot",
 	bombBall = "Your cue ball bursts on its first hit, pushing the balls around it away",
 	infiniteSpin = "Your side spin doesn't wear off on this shot",
 	parry = "Block the next ability they use on their next turn",
@@ -123,7 +123,7 @@ Items.TARGETS = {
 	oilSlick = "spot",
 	pocketBlock = "pocket",
 	springPad = "cushion",
-	barrier = "free",
+	barriers = "free",
 	vortex = "area",
 	freezeSpace = "area",
 } :: { [Item]: string }
@@ -362,7 +362,7 @@ local function apply(state: State, seat: number, item: Item, checked: Target?)
 		state.powerShot = seat
 	elseif item == "blastBall" then
 		state.blast = true
-	elseif item == "doubleShot" then
+	elseif item == "shot200" then
 		state.boost = seat
 	elseif item == "bombBall" then
 		state.bomb = true
@@ -489,7 +489,7 @@ function Items.activate(
 		return nil, false, "One ability per shot"
 	elseif item == "powerShot" and state.powerShot then
 		return nil, false, "Power Shot is on already"
-	elseif item == "doubleShot" and isBreak and not Config.Abilities.DoubleShot.OnBreak then
+	elseif item == "shot200" and isBreak and not Config.Abilities.DoubleShot.OnBreak then
 		return nil, false, "Not on the break"
 	elseif item == "parry" and guardUp(state, TableFlow.sideOf(seat)) then
 		return nil, false, "Your Parry is up already"

@@ -140,7 +140,7 @@ local Config = {
 	Abilities = {
 		DevOnly = true,
 		-- Storyboard abilities in the order they're built; each is also an item name, so it can sit in a slot
-		Dev = { "springPad", "barrier", "vortex", "freezeSpace", "doubleShot", "bombBall", "infiniteSpin", "parry" },
+		Dev = { "springPad", "barriers", "vortex", "freezeSpace", "shot200", "bombBall", "infiniteSpin", "parry" },
 		-- The storyboard's use flow: 1 or 2 selects (a white highlight) without using, the same key deselects, a
 		-- left-click activates. Then a use animation plays for ActivationSeconds while the shot clock stops, the slot
 		-- empties and the other slot's ability moves up. Storyboard abilities always use it; this switch would move the

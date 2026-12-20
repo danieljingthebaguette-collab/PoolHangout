@@ -178,7 +178,7 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 					placingItem = item
 					turn = 0
 					setState("animating")
-					if item == "doubleShot" then
+					if item == "shot200" then
 						cap = Config.Abilities.DoubleShot.Max
 						PowerMeter.setOverTop(cap)
 					end
@@ -231,7 +231,7 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 		UserInputService.InputChanged:Connect(function(event: InputObject)
 			if
 				state == "placing"
-				and placingItem == "barrier"
+				and placingItem == "barriers"
 				and event.UserInputType == Enum.UserInputType.MouseWheel
 			then
 				turn = (turn + (if event.Position.Z > 0 then 1 else -1)) % Config.Abilities.Barrier.Turns
@@ -244,7 +244,7 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			if
 				not processed
 				and state == "placing"
-				and placingItem == "barrier"
+				and placingItem == "barriers"
 				and event.KeyCode == Enum.KeyCode.R
 			then
 				turn = (turn + 1) % Config.Abilities.Barrier.Turns
@@ -407,7 +407,7 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			if state == "selected" then
 				return HINTS.selected[slot or 1]
 			elseif state == "placing" then
-				return if placingItem == "barrier" then HINTS.turning else HINTS.placing
+				return if placingItem == "barriers" then HINTS.turning else HINTS.placing
 			end
 			return nil
 		end,
