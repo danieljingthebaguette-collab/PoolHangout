@@ -808,7 +808,12 @@ local function useItem(match: Match, player: Seat.Seat, slot: unknown, target: u
 		Remotes.ItemUsed:FireAllClients(tableModel, match.turnSeat, item, checked)
 		sendItems(match)
 	elseif why and player:IsA("Player") then
-		-- Its target wasn't allowed: tell them why, so they can pick another
+		-- Its target wasn't allowed: tell them why, so they can pick another. Or the other side's Parry stopped it
+		-- (development): it's spent
+		if why == Items.PARRIED then
+			log(match, `{player.Name}'s ability was parried`)
+			sendItems(match)
+		end
 		Remotes.ItemRefused:FireClient(player, tableModel, slot, why)
 	end
 end
@@ -872,8 +877,13 @@ local function activateAbility(match: Match, player: Seat.Seat, slot: unknown)
 	end
 	local item, waits, why = Items.activate(match.items, match.turnSeat, slot, roll, match.isBreak)
 	if not item then
-		if why then
-			Remotes.ItemRefused:FireClient(player :: Player, match.tableModel, slot, why)
+		if why == Items.PARRIED then
+			-- Spent, and stopped by the other side's Parry (development)
+			log(match, `{player.Name}'s ability was parried`)
+			sendItems(match)
+		end
+		if why and player:IsA("Player") then
+			Remotes.ItemRefused:FireClient(player, match.tableModel, slot, why)
 		end
 		return
 	end

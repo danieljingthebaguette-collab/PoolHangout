@@ -61,6 +61,8 @@ export type State = {
 	boost: number?,
 	bomb: boolean,
 	holdSpin: boolean,
+	-- Parry guards up (development), one per side at most, each until the end of the other side's next turn
+	guards: { Lasting },
 	-- Frozen balls by id, blocked pockets by id, and oil patches
 	frozen: { [number]: Lasting },
 	blocked: { [number]: Lasting },
@@ -94,6 +96,7 @@ Items.NAMES = {
 	doubleShot = "200% Shot",
 	bombBall = "Bomb Ball",
 	infiniteSpin = "Infinite Spin",
+	parry = "Parry",
 } :: { [Item]: string }
 
 -- What each item does, in one short line for players, shown under its slot and under its big name as it's used
@@ -110,6 +113,7 @@ Items.LINES = {
 	doubleShot = "Hit twice as hard: up to 200% power on this shot",
 	bombBall = "Your cue ball bursts on its first hit, pushing the balls around it away",
 	infiniteSpin = "Your side spin doesn't wear off on this shot",
+	parry = "Block the next ability they use on their next turn",
 } :: { [Item]: string }
 
 -- What each item needs picked before it's used: a ball, a spot on the felt, a pocket, or a place on a cushion. The
@@ -126,6 +130,9 @@ Items.TARGETS = {
 
 -- The Config.Abilities section with each area ability's numbers
 local AREAS = { vortex = "Vortex", freezeSpace = "FreezeSpace" } :: { [Item]: string }
+
+-- Why an ability did nothing: the other side's Parry stopped it (development). Both are spent.
+Items.PARRIED = "Parried!"
 
 -- Whether `item` is one of the storyboard's abilities in development (Config.Abilities.Dev)
 function Items.isDev(item: Item): boolean
@@ -157,6 +164,7 @@ function Items.new(seatCount: number, pools: { [number]: { Item } }?): State
 		boost = nil,
 		bomb = false,
 		holdSpin = false,
+		guards = {},
 		frozen = {},
 		blocked = {},
 		oil = {},
@@ -360,6 +368,8 @@ local function apply(state: State, seat: number, item: Item, checked: Target?)
 		state.bomb = true
 	elseif item == "infiniteSpin" then
 		state.holdSpin = true
+	elseif item == "parry" then
+		table.insert(state.guards, lasting)
 	elseif item == "freeze" then
 		state.frozen[checked :: number] = lasting
 		state.targets[side].now[`ball {checked}`] = true
@@ -370,6 +380,35 @@ local function apply(state: State, seat: number, item: Item, checked: Target?)
 		local spot = checked :: Spot
 		table.insert(state.oil, { side = side, started = false, x = spot.x, y = spot.y })
 	end
+end
+
+-- Whether `side` has a Parry guard up
+local function guardUp(state: State, side: EightBall.Side): boolean
+	for _, guard in state.guards do
+		if guard.side == side then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether the other side's Parry stops `side` using `item` (development, Config.Abilities.Parry): it does, once, if
+-- a guard is up against `side` and Blocks covers the item; that guard is then spent
+local function parried(state: State, side: EightBall.Side, item: Item): boolean
+	if #state.guards == 0 or item == "parry" then
+		return false
+	end
+	local blocks = Config.Abilities.Parry.Blocks
+	if blocks == "targeted" and not Items.TARGETS[item] and item ~= "bombBall" and item ~= "blastBall" then
+		return false
+	end
+	for i, guard in state.guards do
+		if guard.side ~= side then
+			table.remove(state.guards, i)
+			return true
+		end
+	end
+	return false
 end
 
 -- The seat's shooter uses the item in `slot`, with `target` for the items that need one (Items.TARGETS). From a client,
@@ -404,6 +443,12 @@ function Items.use(
 		if not checked then
 			return nil, nil, why
 		end
+	end
+	if parried(state, side, item :: Item) then
+		bar.slots[index] = false
+		state.used = true
+		Items.award(state, seat, roll)
+		return nil, nil, Items.PARRIED
 	end
 	apply(state, seat, item, checked)
 	bar.slots[index] = false
@@ -446,10 +491,15 @@ function Items.activate(
 		return nil, false, "Power Shot is on already"
 	elseif item == "doubleShot" and isBreak and not Config.Abilities.DoubleShot.OnBreak then
 		return nil, false, "Not on the break"
+	elseif item == "parry" and guardUp(state, TableFlow.sideOf(seat)) then
+		return nil, false, "Your Parry is up already"
 	end
 	compact(bar, index)
 	state.used = true
 	Items.award(state, seat, roll)
+	if parried(state, TableFlow.sideOf(seat), item) then
+		return nil, false, Items.PARRIED
+	end
 	if Items.TARGETS[item] then
 		state.pending = { seat = seat, item = item :: Item }
 		return item, true, nil
@@ -755,7 +805,9 @@ local function lastings(state: State): { Lasting }
 			table.insert(all, pad)
 		end
 	end
-	for _, list in { state.barriers :: any, state.vortices :: any, state.spaces :: any } :: { { Lasting } } do
+	for _, list in
+		{ state.barriers :: any, state.vortices :: any, state.spaces :: any, state.guards } :: { { Lasting } }
+	do
 		for _, lasting in list do
 			table.insert(all, lasting)
 		end
@@ -814,6 +866,11 @@ function Items.turnEnded(state: State, seat: number)
 			if over(state.pads[i]) then
 				table.remove(state.pads, i)
 			end
+		end
+	end
+	for i = #state.guards, 1, -1 do
+		if over(state.guards[i]) then
+			table.remove(state.guards, i)
 		end
 	end
 	local abilities = Config.Abilities

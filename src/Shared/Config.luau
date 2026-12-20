@@ -140,7 +140,7 @@ local Config = {
 	Abilities = {
 		DevOnly = true,
 		-- Storyboard abilities in the order they're built; each is also an item name, so it can sit in a slot
-		Dev = { "springPad", "barrier", "vortex", "freezeSpace", "doubleShot", "bombBall", "infiniteSpin" },
+		Dev = { "springPad", "barrier", "vortex", "freezeSpace", "doubleShot", "bombBall", "infiniteSpin", "parry" },
 		-- The storyboard's use flow: 1 or 2 selects (a white highlight) without using, the same key deselects, a
 		-- left-click activates. Then a use animation plays for ActivationSeconds while the shot clock stops, the slot
 		-- empties and the other slot's ability moves up. Storyboard abilities always use it; this switch would move the
@@ -218,6 +218,10 @@ local Config = {
 		-- the speed it adds stays bounded. Draw and follow are unchanged: holding them would keep pushing the ball with
 		-- nothing to stop it, so that reading isn't built (docs/ABILITIES.md).
 		InfiniteSpin = {},
+		-- Parry: a guard that lasts until the end of the other side's next turn; the first ability they use while it's up
+		-- does nothing, and both are spent. Blocks: "any" ability (ABILITIES.md) or only "targeted" ones (a ball, spot,
+		-- pocket or placement, or a blast), so it never stops them helping their own shot. Undecided.
+		Parry = { Blocks = "any" },
 	},
 
 	-- Placeholder sounds, the free "Pool Table SFX" set by m6oru on the Creator Store. Final ones come in Phase 4.

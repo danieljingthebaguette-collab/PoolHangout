@@ -192,6 +192,63 @@ return function(test, check)
 		end
 	end)
 
+	test("Parry: the other side's next ability is spent and does nothing, and the guard goes with it", function()
+		local state = Items.new(2)
+		Items.give(state, 1, "parry")
+		check.equal(Items.activate(state, 1, 1, roll), "parry")
+		check.equal(#state.guards, 1)
+		-- Side A's turn ends; side B's turn: their Freeze is stopped
+		Items.turnEnded(state, 1)
+		Items.newShot(state, 2, true)
+		Items.give(state, 2, "freeze")
+		local balls = {
+			{ id = 3, x = 1, y = 1, vx = 0, vy = 0 },
+			{ id = 4, x = 1, y = -1, vx = 0, vy = 0 },
+			{ id = 11, x = 2, y = 1, vx = 0, vy = 0 },
+			{ id = 12, x = 2, y = -1, vx = 0, vy = 0 },
+		}
+		local item, _, why = Items.use(state, 2, 1, 3, balls, T, roll, {})
+		check.equal(item, nil)
+		check.equal(why, Items.PARRIED)
+		check.equal(next(state.frozen), nil, "nothing frozen")
+		check.equal(state.bars[2].slots[1], false, "spent")
+		check.equal(#state.guards, 0, "the guard is spent too")
+		-- Their next ability works
+		Items.newShot(state, 2, false)
+		Items.give(state, 2, "freeze")
+		check.equal(Items.use(state, 2, 1, 3, balls, T, roll, {}), "freeze")
+	end)
+
+	test(
+		"Parry: a refused target doesn't use it up, your own side's abilities pass, and it ends after their turn",
+		function()
+			local state = Items.new(2)
+			Items.give(state, 1, "parry")
+			Items.activate(state, 1, 1, roll)
+			-- One guard per side
+			Items.newShot(state, 1, false)
+			Items.give(state, 1, "parry")
+			local _, _, up = Items.activate(state, 1, 1, roll)
+			check.equal(up, "Your Parry is up already")
+			-- Your own abilities aren't stopped
+			Items.give(state, 1, "bombBall")
+			local slot = if state.bars[1].slots[1] == "bombBall" then 1 else 2
+			check.equal(Items.activate(state, 1, slot, roll), "bombBall")
+			check.equal(#state.guards, 1)
+			Items.turnEnded(state, 1)
+			Items.newShot(state, 2, true)
+			-- A target that isn't allowed is refused before Parry sees it
+			Items.give(state, 2, "freeze")
+			local balls = { { id = 8, x = 1, y = 1, vx = 0, vy = 0 } }
+			local _, _, bad = Items.use(state, 2, 1, 8, balls, T, roll, {})
+			check.equal(bad, "Can't freeze the 8")
+			check.equal(#state.guards, 1, "still up")
+			-- They use nothing; their turn ends and so does the guard
+			Items.turnEnded(state, 2)
+			check.equal(#state.guards, 0)
+		end
+	)
+
 	test("enhancers are development abilities, only on the storyboard flow", function()
 		for _, item in { "doubleShot", "bombBall", "infiniteSpin" } do
 			check.truthy(Items.isDev(item), item)
