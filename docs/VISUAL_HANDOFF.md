@@ -77,3 +77,18 @@ Not built yet; for the art pass. Worst first:
 3. **The Inventory's detail area.** "Equipped" should be a dark 220 × 44 box (a mint Equip button when owned and not equipped); mark the equipped tile with a mint corner check instead of an outline that looks like Uncommon's; frame the preview cue to fill about 85% of its tile.
 
 Also: the result card should use `Panel.shell`'s card (tan brackets, dot texture); the Clap icon reads as a restroom sign; the Boxes tab's buy buttons should be pastel beige so mint stays the one main action (Open).
+
+## The storyboard abilities' placeholders (2026-12-19)
+
+Development prototypes, functional looks only, all in `Theme.AbilityLooks` and drawn in `Client/ItemEffects.luau` and `Client/AbilityInput.luau`. Nothing here is a design decision; each is for the visual pass to replace.
+
+- **Selection:** the selected square uses the gold picking outline; the storyboard asks for white.
+- **Use animation:** a slim bar over the ability squares with the name above it (cream with an ink outline), filling for `ActivationSeconds`.
+- **Placement preview:** a see-through white outline (red where it can't go, with the reason above the squares). Spring Pad: a block over the nearest cushion. Barrier: a block on the felt, turned with the wheel or R. Vortex and Freeze Space: a flat disc.
+- **Spring Pad:** a gold block with a cream strike face, cracks after its first hit, a grey spring that pops out on each hit, chips and a fade on the second; rings when placed.
+- **Barrier:** a cream block on an ink base, cracks after its first hit, cream chips and a fade when it breaks.
+- **Vortex:** a violet disc with a cream edge and three cream arcs turning once every 4 s.
+- **Freeze Space:** a pale icy disc with a cream edge.
+- **200% Shot:** the meter's orange stretch rescales to reach 200%.
+- **Bomb Ball, Infinite Spin, Parry:** no effect yet beyond the use banner; Parry shows "Parried!" in the refusal badge to the player it stops.
+- **Missing:** the aim line doesn't show barriers, vortices or spaces; no sounds for any of them.

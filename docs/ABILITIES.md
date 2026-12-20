@@ -1,6 +1,6 @@
 # The storyboard's abilities: proposed specs
 
-Proposals from Claude (2026-12-16) for Daniel and Shubhan to approve, change or replace with the official ability design document. Nothing here is built into games yet: each ability shows in the collection as "Coming soon" (`live = false` in `Shared/Progress/Abilities.luau`) until its spec is approved, then it's built, tested and switched on. Today's 5 abilities keep working meanwhile. Every number would live in `Config`.
+Proposals from Claude (2026-12-16) for Daniel and Shubhan to approve, change or replace with the official ability design document. Each ability shows in the collection as "Coming soon" (`live = false` in `Shared/Progress/Abilities.luau`) until its spec is approved; eight of them now exist as development prototypes that only testers can give themselves (Development status, below), and none is in normal games. Today's 5 abilities keep working meanwhile. Every number would live in `Config`.
 
 **Balance aim:** rarer means more unusual, not stronger. Each ability has a situation where it's the best pick, a cost or risk, and an answer the other side can play. Commons are simple and reliable; Epics are strong but take skill or timing to pay off. Items still never change what counts as a foul or a win (GAME_SPEC).
 
@@ -95,6 +95,19 @@ Mark a ball; time a moving marker on it; when it's hit, it splits where the mark
 ### Infinite Spin (Epic)
 - **Proposed:** for one shot the spin never fades: side spin keeps changing the angle at every cushion, and draw or follow lasts the whole roll. It's strong for position, but takes skill to use, since the spin selector is already there.
 - **Note:** builds on the existing spin physics (`Config.Spin`). It needs the spin decay switched off for that shot only, so shots without it keep today's fingerprint.
+
+## Moving from the 5 abilities to the 9 (proposal, nothing built)
+
+Today players own and equip the 5 live abilities; the 9 are in the collection as "Coming soon". ABILITIES.md proposes three replacements: Power Shot → 200% Shot, Blast Ball → Bomb Ball, Oil Slick → Freeze Space. Freeze and Pocket Block have no replacement. Nobody loses anything they own without Daniel's approval; this is the plan to approve or change.
+
+1. **Switch on per ability, never in bulk.** An approved ability gets `live = true` in `Shared/Progress/Abilities.luau`, leaves `Config.Abilities.Dev`, and its tests and a playtest pass first. Ids stay as they are: the item ids already equal the collection's (`barriers`, `shot200`, …).
+2. **Replacing an ability keeps what players paid for.** When an old ability is retired, every record that owns it gets its replacement for free (a versioned SaveData migration, like v1 → v2, run on load, written in the Coin ledger as a grant, not a purchase). A player who already owns the replacement gets the refund amount instead (`Unlock.refund`).
+3. **Loadouts follow.** The migration swaps the retired id for its replacement in the saved loadout, in the same slot; `Loadout.clean` already drops anything not live, so a loadout can never hold a retired id.
+4. **Retired, not deleted.** A retired ability stays in the catalogue with `live = false` and a `retired` note, so old records and logs still read, and the migration can be rerun safely (it's idempotent: owning the replacement already means nothing more is given).
+5. **Starters.** New players' 3 starters (today Power Shot, Freeze, Oil Slick) would become 200% Shot, Freeze, Freeze Space.
+6. **Test it on copies first.** The in-memory test store (PROGRESSION.md, "Testing saves without real data") with v2 records owning every combination, then a real-DataStore test in a separate test experience, never this place's live data.
+
+**Decisions needed:** whether each replacement happens at all (Power Shot and 200% Shot could both stay); free replacement versus Coins back; and when (all at once in one update, or one ability per weekly update).
 
 ## Order to build, once approved
 1. Spring Pad (the storyboard's worked example)
