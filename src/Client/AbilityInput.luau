@@ -10,12 +10,15 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local Placement = require(ReplicatedStorage.Shared.Placement)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
+local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local ItemEffects = require(script.Parent.ItemEffects)
 local ItemSlots = require(script.Parent.ItemSlots)
@@ -28,6 +31,8 @@ local ANSWER_SECONDS = 2
 local HINTS = {
 	selected = { { { "Activate", "Click" }, { "Back", "1" } }, { { "Activate", "Click" }, { "Back", "2" } } },
 	placing = { { "Place", "Click" }, { "Cancel", "Right-click" } },
+	-- A Barrier also turns; right-click still cancels
+	turning = { { "Place", "Click" }, { "Turn", "Wheel or R" } },
 }
 
 export type Input = {
@@ -77,6 +82,10 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 	local animation: { name: string, starts: number, ends: number, waits: boolean, mine: boolean }? = nil
 	-- Why the server turned the last place down, until the mouse moves on
 	local refusal: string? = nil
+	-- The ability this screen is placing, a Barrier's turn step, and what the last ItemsChanged put on this table
+	local placingItem: string? = nil
+	local turn = 0
+	local tableShown: any = nil
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AbilityUse"
@@ -161,6 +170,8 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 					mine = mine,
 				}
 				if mine then
+					placingItem = item
+					turn = 0
 					setState("animating")
 				end
 			end
@@ -194,6 +205,40 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 				refusal = text
 			elseif state == "asked" then
 				setState("idle")
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		Remotes.ItemsChanged.OnClientEvent:Connect(function(model: Model?, _bars: any, _pops: any, effects: any)
+			if model == tableModel then
+				tableShown = effects
+			end
+		end)
+	)
+	-- A Barrier being placed turns a step with the mouse wheel or R
+	table.insert(
+		connections,
+		UserInputService.InputChanged:Connect(function(event: InputObject)
+			if
+				state == "placing"
+				and placingItem == "barrier"
+				and event.UserInputType == Enum.UserInputType.MouseWheel
+			then
+				turn = (turn + (if event.Position.Z > 0 then 1 else -1)) % Config.Abilities.Barrier.Turns
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		UserInputService.InputBegan:Connect(function(event: InputObject, processed: boolean)
+			if
+				not processed
+				and state == "placing"
+				and placingItem == "barrier"
+				and event.KeyCode == Enum.KeyCode.R
+			then
+				turn = (turn + 1) % Config.Abilities.Barrier.Turns
 			end
 		end)
 	)
@@ -262,7 +307,7 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 				return true
 			elseif state == "placing" then
 				refusal = nil
-				Remotes.PlaceAbility:FireServer({ x = x, y = y })
+				Remotes.PlaceAbility:FireServer({ x = x, y = y, turn = turn })
 				return true
 			end
 			return state ~= "idle"
@@ -283,10 +328,54 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 				return
 			end
 			local tableParams = PhysicsTestAccess.params().Table
-			local spot = Placement.cushion(tableParams, x, y, pads :: any)
-			local cframe, size = nil, Vector3.zero
-			if spot then
-				cframe, size = ItemEffects.padPose(felt, tableParams, spot, look.PreviewHeight * tableParams.BallRadius)
+			local r = tableParams.BallRadius
+			local kind = Items.TARGETS[placingItem or ""]
+			-- The checks the server makes, from what this screen knows: the effects it was last sent, and the balls'
+			-- parts where they rest. The server's answer is the one that counts.
+			local spot: any, cframe: CFrame?, size = nil, nil, Vector3.zero
+			if kind == "free" or kind == "area" then
+				-- The effects message doesn't say whose each one is, so the per-side limit is left to the server: every
+				-- barrier on the table counts as in the way, none as this side's
+				local items: any = { barriers = {}, vortices = {}, spaces = {} }
+				for _, barrier in (tableShown and tableShown.barriers) or {} do
+					table.insert(
+						items.barriers,
+						{ side = "", ax = barrier.ax, ay = barrier.ay, bx = barrier.bx, by = barrier.by }
+					)
+				end
+				local side: any = "A"
+				if kind == "free" then
+					local balls = {}
+					local folder = tableModel:FindFirstChild("Balls")
+					local children: { Instance } = if folder then folder:GetChildren() else {}
+					for _, part in children do
+						if part:IsA("BasePart") and part.Transparency < 1 and part.Name ~= "Ball0" then
+							local bx, by = TableSpace.toTable(felt, part.Position)
+							table.insert(balls, { x = bx, y = by })
+						end
+					end
+					spot = Items.barrierSpot(items, side, tableParams, x, y, turn, balls)
+					if spot then
+						cframe, size = ItemEffects.barrierPose(felt, tableParams, spot, look.BarrierHeight * r)
+					end
+				else
+					spot = Items.areaSpot(items, side, placingItem :: string, tableParams, x, y)
+					if spot then
+						local reach = if placingItem == "vortex"
+							then Config.Abilities.Vortex.Radius
+							else Config.Abilities.FreezeSpace.Radius
+						cframe = TableSpace.toWorld(felt, spot.x, spot.y, look.AreaHeight * r)
+							* CFrame.Angles(0, 0, math.pi / 2)
+						size = Vector3.new(0.02, 2 * reach * r, 2 * reach * r)
+					end
+				end
+				preview.Shape = if kind == "area" then Enum.PartType.Cylinder else Enum.PartType.Block
+			else
+				spot = Placement.cushion(tableParams, x, y, pads :: any)
+				if spot then
+					cframe, size = ItemEffects.padPose(felt, tableParams, spot, look.PreviewHeight * r)
+				end
+				preview.Shape = Enum.PartType.Block
 			end
 			if not (spot and cframe) then
 				hidePreview()
@@ -304,7 +393,7 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			if state == "selected" then
 				return HINTS.selected[slot or 1]
 			elseif state == "placing" then
-				return HINTS.placing
+				return if placingItem == "barrier" then HINTS.turning else HINTS.placing
 			end
 			return nil
 		end,

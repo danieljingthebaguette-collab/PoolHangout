@@ -202,13 +202,20 @@ function Balls.shoot(
 		for _, drop in Simulate.dropped(sim) do
 			table.insert(sunk, `{drop.id} in pocket {drop.pocket}`)
 		end
-		-- Spring Pad hits (development), in order: which ball, when, which pad, and whether that hit broke it
+		-- Spring Pad and Barrier hits (development), in order: which ball, when, which one, and whether it broke
 		local padHits = {}
 		for _, event in sim.events do
 			if event.pad then
 				table.insert(
 					padHits,
 					`ball {event.id} at {string.format("%.2f", event.time)} s on pad {event.pad}{if event.broke
+						then " (broke)"
+						else ""}`
+				)
+			elseif event.wall then
+				table.insert(
+					padHits,
+					`ball {event.id} at {string.format("%.2f", event.time)} s on barrier {event.wall}{if event.broke
 						then " (broke)"
 						else ""}`
 				)
@@ -224,7 +231,7 @@ function Balls.shoot(
 			`hit {sim.firstHit or "nothing"} first, sunk:`,
 			if #sunk > 0 then table.concat(sunk, ", ") else "nothing",
 			if sim.blast then `(blast round {sim.blast.id})` else "",
-			if #padHits > 0 then `pads: {table.concat(padHits, ", ")}` else "",
+			if #padHits > 0 then `placements: {table.concat(padHits, ", ")}` else "",
 			if shot.spinTop or shot.spinSide
 				then string.format("spin top %.2f side %.2f", shot.spinTop or 0, shot.spinSide or 0)
 				else ""

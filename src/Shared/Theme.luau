@@ -1514,6 +1514,23 @@ local Theme = {
 		RingGrow = 3,
 		RingSeconds = 0.6,
 		RingThickness = 0.1,
+		-- The other placements (development; functional placeholders for the visual pass, docs/VISUAL_HANDOFF.md).
+		-- Barrier: a cream block on the felt with an ink base, cracked after its first hit; heights in ball radii
+		Barrier = CREAM,
+		BarrierEdge = INK,
+		BarrierHeight = 1.6,
+		-- Vortex: a violet disc with a slowly turning swirl; Freeze Space: a pale icy disc
+		Vortex = Color3.fromRGB(110, 70, 170),
+		VortexTransparency = 0.55,
+		VortexSwirl = CREAM,
+		VortexSwirlTransparency = 0.5,
+		VortexTurnSeconds = 4,
+		Space = ICE,
+		SpaceTransparency = 0.6,
+		AreaEdge = CREAM,
+		AreaEdgeTransparency = 0.35,
+		AreaEdgeThickness = 0.12, -- ball radii
+		AreaHeight = 0.012, -- just over the felt, over an oil patch
 	},
 
 	-- By ball id. Each stripe shares its solid's color.

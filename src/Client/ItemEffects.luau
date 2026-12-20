@@ -24,6 +24,9 @@ export type Shown = {
 	blocked: { number }?,
 	oil: { { x: number, y: number } }?,
 	pads: { Simulate.Pad }?,
+	barriers: { Simulate.Barrier }?,
+	vortices: { { x: number, y: number } }?,
+	spaces: { { x: number, y: number } }?,
 }
 
 local ItemEffects = {}
@@ -316,6 +319,160 @@ function ItemEffects.padHit(tableModel: Model, index: number, broke: boolean)
 	fade(body, padLook.BreakSeconds)
 end
 
+-- Where a Barrier (or its preview) `height` tall stands: along its centre line, Barrier.Thickness thick, with its ends
+-- reaching half a thickness past the line's ends as the physics' round ends do
+function ItemEffects.barrierPose(
+	felt: BasePart,
+	tableParams: Geometry.TableParams,
+	barrier: { ax: number, ay: number, bx: number, by: number },
+	height: number
+): (CFrame, Vector3)
+	local r = tableParams.BallRadius
+	local thickness = Config.Abilities.Barrier.Thickness * r
+	local dx, dy = barrier.bx - barrier.ax, barrier.by - barrier.ay
+	local length = math.sqrt(dx * dx + dy * dy)
+	local cframe = TableSpace.toWorld(felt, (barrier.ax + barrier.bx) / 2, (barrier.ay + barrier.by) / 2, height / 2)
+		* CFrame.Angles(0, math.atan2(-dy, dx), 0)
+	return cframe, Vector3.new(length + thickness, height, thickness)
+end
+
+-- A Barrier (development): a cream block with an ink base, cracked once it has taken a hit
+local function barrierBlock(
+	felt: BasePart,
+	folder: Folder,
+	tableParams: Geometry.TableParams,
+	barrier: Simulate.Barrier
+): Instance
+	local r = tableParams.BallRadius
+	local cframe, size = ItemEffects.barrierPose(felt, tableParams, barrier, padLook.BarrierHeight * r)
+	local body = newPart(padLook.Barrier, size, cframe, folder)
+	body.Name = "Barrier"
+	local edge = 0.04 * r
+	newPart(
+		padLook.BarrierEdge,
+		Vector3.new(size.X + 2 * edge, size.Y * 0.25, size.Z + 2 * edge),
+		cframe * CFrame.new(0, -size.Y * 0.375, 0),
+		body
+	).Name =
+		"Base"
+	if barrier.hits >= 1 then
+		for i = -1, 1 do
+			newPart(
+				padLook.Crack,
+				Vector3.new(padLook.CrackWidth * r, size.Y + 0.04, size.Z + 0.02),
+				cframe * CFrame.new(i * size.X / 4, 0, 0) * CFrame.Angles(0, math.rad(25 * (i + 0.5)), 0),
+				body
+			).Name =
+				"Crack"
+		end
+	end
+	return body
+end
+
+-- A round area on the felt (development: Vortex, Freeze Space), `reach` ball radii across the middle. A Vortex's swirl
+-- turns slowly, display only.
+local function areaDisc(
+	felt: BasePart,
+	folder: Folder,
+	r: number,
+	x: number,
+	y: number,
+	reach: number,
+	color: Color3,
+	transparency: number,
+	swirl: boolean
+): Instance
+	local across = 2 * reach * r
+	local patch = newPart(
+		color,
+		Vector3.new(across, 0.001, across),
+		TableSpace.toWorld(felt, x, y, padLook.AreaHeight * r),
+		folder
+	)
+	patch.Transparency = 1
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.LightInfluence = 0
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = PIXELS / r
+	local edge = padLook.AreaEdgeThickness * PIXELS
+	local disc = Instance.new("Frame")
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.Position = UDim2.fromScale(0.5, 0.5)
+	disc.Size = UDim2.new(1, -2 * edge, 1, -2 * edge)
+	disc.BackgroundColor3 = color
+	disc.BackgroundTransparency = transparency
+	disc.BorderSizePixel = 0
+	round(disc)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = padLook.AreaEdge
+	stroke.Thickness = edge
+	stroke.Transparency = padLook.AreaEdgeTransparency
+	stroke.Parent = disc
+	if swirl then
+		-- Three curved arms: rings offset from the middle, turning together
+		local arms = Instance.new("Frame")
+		arms.AnchorPoint = Vector2.new(0.5, 0.5)
+		arms.Position = UDim2.fromScale(0.5, 0.5)
+		arms.Size = UDim2.fromScale(1, 1)
+		arms.BackgroundTransparency = 1
+		arms.Parent = disc
+		for i = 0, 2 do
+			local arm = Instance.new("Frame")
+			arm.AnchorPoint = Vector2.new(0.5, 0.5)
+			local angle = i * 2 * math.pi / 3
+			arm.Position = UDim2.fromScale(0.5 + 0.17 * math.cos(angle), 0.5 + 0.17 * math.sin(angle))
+			arm.Size = UDim2.fromScale(0.55, 0.55)
+			arm.BackgroundTransparency = 1
+			round(arm)
+			local line = Instance.new("UIStroke")
+			line.Color = padLook.VortexSwirl
+			line.Transparency = padLook.VortexSwirlTransparency
+			line.Thickness = edge
+			line.Parent = arm
+			arm.Parent = arms
+		end
+		TweenService:Create(
+			arms,
+			TweenInfo.new(padLook.VortexTurnSeconds, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1),
+			{ Rotation = 360 }
+		):Play()
+	end
+	disc.Parent = gui
+	gui.Parent = patch
+	return patch
+end
+
+-- Each table's Barriers in the order the last message listed them, as a shot's `wall` events number them
+local barrierOrder: { [Model]: { string } } = {}
+
+-- A replay reached a hit on barrier `index` (Simulate's event `wall`): on the hit that breaks it, chips fly off and it
+-- fades. Display only, from TableView. (Its crack comes with the next message.)
+function ItemEffects.wallHit(tableModel: Model, index: number, broke: boolean)
+	local key = (barrierOrder[tableModel] or {})[index]
+	local body = key and (drawn[tableModel] or {})[key]
+	if not (broke and body and body:IsA("BasePart")) then
+		return
+	end
+	local r = PhysicsTestAccess.params().Table.BallRadius
+	local folder = body.Parent
+	for i = 1, padLook.Chips do
+		local chip = newPart(padLook.Barrier, Vector3.one * padLook.ChipSize * r, body.CFrame, folder :: Instance)
+		chip.Name = "Chip"
+		local along = (i / padLook.Chips - 0.5) * body.Size.X
+		local goal = body.CFrame
+			* CFrame.new(
+				along * 1.4,
+				padLook.ChipFlight * r * 0.5,
+				(if i % 2 == 0 then 1 else -1) * padLook.ChipFlight * r
+			)
+			* CFrame.Angles(i, i * 2, 0)
+		TweenService:Create(chip, TweenInfo.new(padLook.BreakSeconds), { CFrame = goal, Transparency = 1 }):Play()
+		task.delay(padLook.BreakSeconds, chip.Destroy, chip)
+	end
+	fade(body, padLook.BreakSeconds)
+end
+
 -- Draws a table's item effects from an ItemsChanged message: `shown` nil clears them all
 function ItemEffects.show(tableModel: Model, shown: Shown?)
 	local now: { [string]: Instance } = drawn[tableModel] or {}
@@ -366,8 +523,58 @@ function ItemEffects.show(tableModel: Model, shown: Shown?)
 			end
 		end
 		padOrder[tableModel] = order
+		local walls = {}
+		for i, barrier in (shown.barriers or {}) :: { Simulate.Barrier } do
+			local key = string.format(
+				"wall%.3f,%.3f,%.3f,%.3f:%d",
+				barrier.ax,
+				barrier.ay,
+				barrier.bx,
+				barrier.by,
+				barrier.hits
+			)
+			walls[i] = key
+			builds[key] = function()
+				return barrierBlock(felt, into, tableParams, barrier)
+			end
+		end
+		barrierOrder[tableModel] = walls
+		local abilities = Config.Abilities
+		for _, centre in (shown.vortices or {}) :: { { x: number, y: number } } do
+			builds[string.format("vortex%.3f,%.3f", centre.x, centre.y)] = function()
+				local r = tableParams.BallRadius
+				return areaDisc(
+					felt,
+					into,
+					r,
+					centre.x,
+					centre.y,
+					abilities.Vortex.Radius,
+					padLook.Vortex,
+					padLook.VortexTransparency,
+					true
+				)
+			end
+		end
+		for _, centre in (shown.spaces or {}) :: { { x: number, y: number } } do
+			builds[string.format("space%.3f,%.3f", centre.x, centre.y)] = function()
+				local r = tableParams.BallRadius
+				return areaDisc(
+					felt,
+					into,
+					r,
+					centre.x,
+					centre.y,
+					abilities.FreezeSpace.Radius,
+					padLook.Space,
+					padLook.SpaceTransparency,
+					false
+				)
+			end
+		end
 	else
 		padOrder[tableModel] = nil
+		barrierOrder[tableModel] = nil
 	end
 	for key, instance in now do
 		if not builds[key] then

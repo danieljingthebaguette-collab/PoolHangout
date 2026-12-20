@@ -193,6 +193,13 @@ local function playEvents(replay: Replay)
 				ItemEffects.padHit(model, event.pad, event.broke == true)
 			end
 		end
+		-- A Barrier breaks at the moment its last hit lands (development, display only)
+		if event.wall then
+			local model = replay.view.felt.Parent
+			if model and model:IsA("Model") then
+				ItemEffects.wallHit(model, event.wall, event.broke == true)
+			end
+		end
 		local part = replay.view.parts[event.id]
 		if part then
 			local share = if event.kind == "pocket" then 1 else event.speed / physics.FullPowerSpeed

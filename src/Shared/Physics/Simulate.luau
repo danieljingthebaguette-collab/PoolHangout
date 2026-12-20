@@ -53,8 +53,18 @@ export type Effects = {
 	-- Spring Pads (development: Config.Abilities.SpringPad): a stretch of cushion `rail` (an index into the layout's
 	-- rails) from `from` to `to`, fractions along it, that has taken `hits` hits so far
 	pads: { Pad }?,
+	-- Barriers (development: Config.Abilities.Barrier): walls on the felt from (ax, ay) to (bx, by), their centre line,
+	-- Barrier.Thickness thick, that have taken `hits` hits so far. Balls bounce off them like a rail.
+	barriers: { Barrier }?,
+	-- Vortices and Freeze Spaces (development): round areas centred on each spot, Config.Abilities.Vortex.Radius and
+	-- FreezeSpace.Radius in size
+	vortices: { { x: number, y: number } }?,
+	spaces: { { x: number, y: number } }?,
 }
 export type Pad = { rail: number, from: number, to: number, hits: number }
+export type Barrier = { ax: number, ay: number, bx: number, by: number, hits: number }
+-- A barrier during a shot: its index in effects.barriers, the hits it has left, and when each ball last touched it
+type Wall = { index: number, left: number, touched: { [number]: number } }
 
 -- The server sends the params it used with each shot, so every screen matches it even while they're
 -- being tuned live.
@@ -71,6 +81,8 @@ export type Event = {
 	speed: number,
 	pad: number?,
 	broke: boolean?,
+	-- A Barrier hit (also a "rail" event): its index in the shot's barriers, with `broke` on the hit that breaks it
+	wall: number?,
 }
 
 export type Sim = {
@@ -94,6 +106,17 @@ export type Sim = {
 	hasPads: boolean,
 	-- Each pad's hits at the end of the shot, in the order of effects.pads
 	padHits: { number },
+	-- When each ball last touched each pad, by pad index then ball id (Config.Abilities.HitGap)
+	padTouched: { [number]: { [number]: number } },
+	-- Barriers by the index of each rail that is one of their sides; whether there are any; each barrier's hits at the
+	-- end of the shot, in the order of effects.barriers
+	walls: { [number]: Wall },
+	hasWalls: boolean,
+	wallHits: { number },
+	-- The area effects (development), and whether there are any
+	vortices: { { x: number, y: number } },
+	spaces: { { x: number, y: number } },
+	hasAreas: boolean,
 	-- Whether any ball has spin. Off, the shot runs exactly the arithmetic it did before spin existed.
 	spinning: boolean,
 }
@@ -177,6 +200,41 @@ function Simulate.start(balls: { Ball }, shot: Shot, params: Params?, effects: E
 			hasPads = true
 		end
 	end
+	-- Each barrier with hits left becomes four rails round its outline: two along its sides and two across its ends.
+	-- The rails' rounded ends make its corners round, exactly like the cushions' jaws.
+	local walls: { [number]: Wall } = {}
+	local wallHits: { number } = {}
+	local hasWalls = false
+	local barrierConfig = Config.Abilities.Barrier
+	local half = barrierConfig.Thickness * p.Table.BallRadius / 2
+	for index, barrier in (used.barriers or {}) :: { Barrier } do
+		wallHits[index] = barrier.hits
+		local dx, dy = barrier.bx - barrier.ax, barrier.by - barrier.ay
+		local length = math.sqrt(dx * dx + dy * dy)
+		if barrier.hits < barrierConfig.Hits and length > 0 then
+			-- (nx, ny): across it, `half` long
+			local nx, ny = -dy / length * half, dx / length * half
+			local wall: Wall = { index = index, left = barrierConfig.Hits - barrier.hits, touched = {} }
+			local corners = {
+				{ barrier.ax + nx, barrier.ay + ny },
+				{ barrier.bx + nx, barrier.by + ny },
+				{ barrier.bx - nx, barrier.by - ny },
+				{ barrier.ax - nx, barrier.ay - ny },
+			}
+			for i = 1, 4 do
+				local a, b = corners[i], corners[i % 4 + 1]
+				table.insert(rails, { ax = a[1], ay = a[2], bx = b[1], by = b[2] })
+				walls[#rails] = wall
+			end
+			hasWalls = true
+		end
+	end
+	local vortices = (used.vortices or {}) :: { { x: number, y: number } }
+	local spaces = (used.spaces or {}) :: { { x: number, y: number } }
+	local padTouched: { [number]: { [number]: number } } = {}
+	for index in padHits do
+		padTouched[index] = {}
+	end
 	return {
 		balls = copies,
 		params = p,
@@ -191,6 +249,13 @@ function Simulate.start(balls: { Ball }, shot: Shot, params: Params?, effects: E
 		pads = pads,
 		hasPads = hasPads,
 		padHits = padHits,
+		padTouched = padTouched,
+		walls = walls,
+		hasWalls = hasWalls,
+		wallHits = wallHits,
+		vortices = vortices,
+		spaces = spaces,
+		hasAreas = #vortices > 0 or #spaces > 0,
 		spinning = spinning,
 	}
 end
@@ -243,7 +308,22 @@ function Simulate.step(sim: Sim, count: number): boolean
 	-- still has hits left leaves faster, at Boost times its rebound speed ("double") or at FixedLaunch of full-power
 	-- speed ("fixed"), never faster than MaxSpeedShare of the break's speed, so it stays inside what one physics step
 	-- handles. Its direction is the cushion's bounce, spin included. The pad loses a hit, and breaks after its last.
-	local pads, hasPads, padHits = sim.pads, sim.hasPads, sim.padHits
+	local pads, hasPads, padHits, padTouched = sim.pads, sim.hasPads, sim.padHits, sim.padTouched
+	local walls, hasWalls, wallHits = sim.walls, sim.hasWalls, sim.wallHits
+	local hitGap = Config.Abilities.HitGap
+	-- A Barrier was touched: one hit for each distinct collision (a touch within HitGap of this ball's last on it is the
+	-- same one), and it breaks after its last, leaving the shot from then on
+	local function wallHit(ball: Ball, wall: Wall, event: Event)
+		local last = wall.touched[ball.id]
+		wall.touched[ball.id] = event.time
+		if last and event.time - last <= hitGap then
+			return
+		end
+		wall.left -= 1
+		wallHits[wall.index] += 1
+		event.wall = wall.index
+		event.broke = wall.left == 0 or nil
+	end
 	local padConfig = Config.Abilities.SpringPad
 	local padCap = sim.params.Physics.FullPowerSpeed * sim.params.Physics.BreakPower * padConfig.MaxSpeedShare
 	local function launch(
@@ -256,6 +336,13 @@ function Simulate.step(sim: Sim, count: number): boolean
 		local along = ((ball.x - rail.ax) * ex + (ball.y - rail.ay) * ey) / (ex * ex + ey * ey)
 		for _, pad in onRail do
 			if pad.left > 0 and along >= pad.from and along <= pad.to then
+				-- One collision launches once and costs one hit: a touch within HitGap of this ball's last is the same one
+				local touched = padTouched[pad.index]
+				local last = touched[ball.id]
+				touched[ball.id] = event.time
+				if last and event.time - last <= hitGap then
+					return
+				end
 				local speed = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
 				if speed > 0 then
 					local goal = if padConfig.Launch == "fixed"
@@ -282,6 +369,37 @@ function Simulate.step(sim: Sim, count: number): boolean
 	local slowdown = physics.RollingSlowdown
 	local oilReach = Config.Items.OilRadius * radius
 	local oilReachSq = oilReach * oilReach
+	-- The area effects (development: Config.Abilities.Vortex and FreezeSpace)
+	local hasAreas, vortices, spaces = sim.hasAreas, sim.vortices, sim.spaces
+	local vortexConfig, spaceConfig = Config.Abilities.Vortex, Config.Abilities.FreezeSpace
+	local vortexReach = vortexConfig.Radius * radius
+	local vortexReachSq = vortexReach * vortexReach
+	local vortexPull = vortexConfig.Strength * slowdown
+	local vortexLinear = vortexConfig.Falloff == "linear"
+	local spaceReach = spaceConfig.Radius * radius
+	local spaceReachSq = spaceReach * spaceReach
+	local creepSpeed = spaceConfig.CreepSpeed
+	-- Whether `ball` is inside a Freeze Space and no vortex
+	local function inSpace(ball: Ball): boolean
+		local found = false
+		for _, centre in spaces do
+			local dx, dy = ball.x - centre.x, ball.y - centre.y
+			if dx * dx + dy * dy < spaceReachSq then
+				found = true
+				break
+			end
+		end
+		if not found then
+			return false
+		end
+		for _, centre in vortices do
+			local dx, dy = ball.x - centre.x, ball.y - centre.y
+			if dx * dx + dy * dy < vortexReachSq then
+				return false
+			end
+		end
+		return true
+	end
 	local maxTravel = physics.MaxStepTravel * radius
 	local lastStep = physics.TimeCap / dt
 	-- No rail or pocket reaches farther than this onto the felt
@@ -297,6 +415,10 @@ function Simulate.step(sim: Sim, count: number): boolean
 		if pocket and pocket.x ~= 0 then
 			edgeReach = math.max(edgeReach, (pocket.radius + radius) / math.sqrt(2))
 		end
+	end
+	-- Barriers stand anywhere on the felt, so with any on the table every moving ball checks the rails
+	if hasWalls then
+		edgeReach = math.huge
 	end
 
 	-- A hit between balls `a` and `b` (`a` sorts first) in the sub-step of length `h` ending at `time`, if they overlap
@@ -547,7 +669,10 @@ function Simulate.step(sim: Sim, count: number): boolean
 					-- A jaw it touched before going in turns it away first, so the pocket waits for the rails below if one
 					-- was touched earlier in this sub-step. Exact ties drop it, as the aim indicator does.
 					local railAgo = -1
-					for _, rail in rails do
+					for railIndex, rail in rails do
+						if hasWalls and walls[railIndex] and walls[railIndex].left <= 0 then
+							continue
+						end
 						railAgo = math.max(railAgo, (touch(ball, rail, h)))
 					end
 					if railAgo <= inAgo then
@@ -559,6 +684,11 @@ function Simulate.step(sim: Sim, count: number): boolean
 				end
 
 				for railIndex, rail in rails do
+					-- A broken barrier's sides are gone for the rest of the shot
+					local wall = if hasWalls then walls[railIndex] else nil
+					if wall and wall.left <= 0 then
+						continue
+					end
 					local back, nx, ny, into = touch(ball, rail, h)
 					if back < 0 then
 						continue
@@ -575,6 +705,9 @@ function Simulate.step(sim: Sim, count: number): boolean
 					end
 					if hasPads and pads[railIndex] then
 						launch(ball, rail, pads[railIndex], event)
+					end
+					if wall then
+						wallHit(ball, wall, event)
 					end
 					ball.x += ball.vx * back
 					ball.y += ball.vy * back
@@ -616,6 +749,18 @@ function Simulate.step(sim: Sim, count: number): boolean
 				local fade = sideDecay * h
 				local left = false
 				for _, ball in balls do
+					-- In a Freeze Space the cloth doesn't grip: the spin waits, as it is, until the ball leaves or creeps
+					if
+						hasAreas
+						and spaceConfig.HoldSpin
+						and not ball.pocket
+						and (ball.sx or ball.sz)
+						and ball.vx * ball.vx + ball.vy * ball.vy > creepSpeed * creepSpeed
+						and inSpace(ball)
+					then
+						left = true
+						continue
+					end
 					-- Side spin fades steadily on the cloth, to exactly zero; it goes with a ball that drops
 					local sz = ball.sz
 					if sz then
@@ -664,9 +809,44 @@ function Simulate.step(sim: Sim, count: number): boolean
 					continue
 				end
 				local speed = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
+				-- Vortices and Freeze Spaces (development). A vortex pulls a moving ball toward its centre, but the pull
+				-- may only bend it or slow it, never speed it up, so it can't add energy. Inside a Freeze Space a ball
+				-- doesn't slow at all, unless a vortex holds it too or it's slower than CreepSpeed, so every shot ends.
+				local frictionless = false
+				if hasAreas then
+					local pulled = false
+					for _, centre in vortices do
+						local dx, dy = centre.x - ball.x, centre.y - ball.y
+						local dSq = dx * dx + dy * dy
+						if dSq < vortexReachSq and dSq > 0 then
+							local d = math.sqrt(dSq)
+							local share = if vortexLinear then 1 - d / vortexReach else 1
+							local pull = vortexPull * share * h / d
+							ball.vx += dx * pull
+							ball.vy += dy * pull
+							pulled = true
+						end
+					end
+					if pulled then
+						local after = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
+						if after == 0 then
+							if slipping then
+								moving = true
+							end
+							continue
+						elseif after > speed then
+							ball.vx *= speed / after
+							ball.vy *= speed / after
+						else
+							speed = after
+						end
+					elseif speed > creepSpeed and inSpace(ball) then
+						frictionless = true
+					end
+				end
 				-- SpeedDrag makes fast balls lose speed quicker; at 0 the slowdown is the same at every speed. On oil,
 				-- one patch or several, it slows at OilSlowdown of that.
-				local slow = (slowdown + physics.SpeedDrag * speed) * h
+				local slow = if frictionless then 0 else (slowdown + physics.SpeedDrag * speed) * h
 				for _, patch in oil do
 					local ox, oy = ball.x - patch.x, ball.y - patch.y
 					if ox * ox + oy * oy < oilReachSq then

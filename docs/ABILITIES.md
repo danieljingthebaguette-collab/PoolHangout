@@ -8,6 +8,25 @@ Proposals from Claude (2026-12-16) for Daniel and Shubhan to approve, change or 
 - **Recommendation:** keep the use animation to 1 second or less. 3 seconds paused on every use adds up over a 3–5 minute game, and its notes say it doesn't like big pop-ups.
 - **Decision needed:** whether these two rules replace today's (instant use, slots stay put).
 
+## Development status (2026-12-19)
+
+Built as development prototypes only: `Config.Abilities.Dev` lists them, they're given only through the owner-only test panel, they never enter the reward pool or a normal match's item bar, and every number is provisional in `Config.Abilities`. All four use the storyboard flow (select, activate with a paused animation, place).
+
+| Ability | Physics | Placement and lifetime | On screen | Tests | Live in Studio |
+|---|---|---|---|---|---|
+| Spring Pad | cushion range, launch, cap, one hit per collision per ball (`HitGap`) | snaps to the nearest cushion; pockets, overlap, one per side | pad, preview, crack, spring, break | springpad.spec, placements.spec | yes, vs Coach |
+| Barriers | 4 rail segments round its outline (round ends), two-hit durability, one hit per collision per ball, gone from the shot once broken | free; 4 turn steps (wheel or R); on the felt, clear of balls, pockets and other barriers; one per side; ball in hand can't go inside one (server) | block, preview, crack, break chips | placements.spec | yes: 2 hits logged at 0.05 s and 1.00 s (broke), removed after |
+| Vortex | pull toward its centre on moving balls, linear falloff, never speeds a ball up (speed clamped), so it adds no energy and every shot ends | area; centre on the felt; one per side | turning disc, preview | placements.spec | placed and drawn; the bend itself only in tests |
+| Freeze Space | no slowdown and spin held inside; a ball slower than `CreepSpeed` slows normally, a vortex overlapping it wins, and the time cap is the last backstop | area; one per side | icy disc, preview | placements.spec | placed, drawn, shot ended normally |
+
+`tools/NativeCheck.luau` has a fourth fingerprint for placement shots, matched in Lune, a native Studio server and a client.
+
+**Rules questions these raise** (not decided; today's behaviour in brackets): does a barrier count as a rail for "a ball touches a rail after the first hit" [yes: it's a rail event]; does the cue ball hitting only a barrier count as "nothing hit" [yes, a foul, as proposed]; may a barrier touch a cushion [no: it must keep `PocketClearance` from pockets and stay inside the cushions, but may touch them].
+
+**Tuning notes:** at the proposed 30% a Vortex bends a medium-speed pass by about a sixth of a ball width, hard to notice; try 60–80% (`Vortex.Strength`) in a playtest. Freeze Space's `CreepSpeed` (1 stud/s) decides how long a slow ball can glide inside it.
+
+**Known gaps:** the ball-in-hand preview on screen doesn't yet avoid barriers (the server refuses the shot, so the cue ball can't end up inside one, but the screen gives no hint); the aim indicator ignores barriers, vortices and spaces; Coach ignores all of them.
+
 ## Placements (objects on the table)
 
 ### Barriers (Common)

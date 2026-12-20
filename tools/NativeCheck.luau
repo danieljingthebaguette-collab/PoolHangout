@@ -4,6 +4,11 @@
 -- Simulate.luau runs native on servers and Android but as bytecode everywhere else, so results must match exactly:
 -- after changing the physics, run this in Lune (lune run tools/NativeCheck), then the same body on a Studio server
 -- with a Server execute_luau (requiring the modules from ReplicatedStorage.Shared), and compare the fingerprints.
+-- 2026-12-19, the storyboard's placements (development: Barriers, Vortex, Freeze Space, Spring Pads): the three
+-- fingerprints above are unchanged, and a fourth covers 40 placement shots. It depends on Config.Abilities' provisional
+-- numbers, so it changes whenever they're tuned; what matters is that Lune, a native Studio server and a client agree.
+-- With Vortex Radius 5 and Strength 0.8 it was 1885492930 in all three (134,452 steps); with today's 4 and 0.3 it is
+-- 692757477 (134,085 steps) in Lune.
 -- 2026-12-03, side spin's sign fixed to the screen (right english comes off to the player's right): the side spin
 -- shots at the very end give 1656673147 over 179,403 steps in both Lune and native on a Studio server (476851848
 -- before the fix); both fingerprints below are unchanged.
@@ -176,3 +181,48 @@ for k = 1, 8 do
 	record(sim)
 end
 print(string.format("lune: side spin fingerprint %d, %d steps, %.0f ms", sum, steps, simMs))
+
+-- The storyboard's placements (development), after everything above so no fingerprint above ever changes: 40 shots with
+-- Barriers, Vortices, Freeze Spaces and Spring Pads on the table in turn, some with spin, so their arithmetic is
+-- compared native against bytecode too. Barriers stand where no ball is, as Placement requires.
+sum, steps, simMs = 0, 0, 0
+for k = 0, 39 do
+	local balls = scattered()
+	local cue, target = balls[1], balls[2 + k % 15]
+	local dx, dyy = target.x - cue.x, target.y - cue.y
+	local len = math.sqrt(dx * dx + dyy * dyy)
+	local mx, my = (cue.x + target.x) / 2, (cue.y + target.y) / 2
+	local kind = k % 4
+	local effects
+	if kind == 0 then
+		-- A short wall across the line between them, if it touches no ball; else across the table's middle
+		local wall = {
+			ax = mx - dyy / len * 0.4,
+			ay = my + dx / len * 0.4,
+			bx = mx + dyy / len * 0.4,
+			by = my - dx / len * 0.4,
+			hits = k % 8 == 0 and 1 or 0,
+		}
+		effects = { barriers = { wall } }
+	elseif kind == 1 then
+		effects = { vortices = { { x = mx, y = my } } }
+	elseif kind == 2 then
+		effects = { spaces = { { x = cue.x, y = cue.y } }, vortices = { { x = target.x, y = target.y } } }
+	else
+		effects = { pads = { { rail = 1 + k % 6, from = 0.3, to = 0.6, hits = 0 } }, spaces = { { x = mx, y = my } } }
+	end
+	local top, side = 0, 0
+	if k % 3 == 0 then
+		top, side = contact()
+	end
+	local t = os.clock()
+	local sim = Simulate.run(
+		balls,
+		{ dirX = dx / len, dirY = dyy / len, power = 0.2 + rnd() * 0.8, spinTop = top, spinSide = side },
+		params,
+		effects
+	)
+	simMs += (os.clock() - t) * 1000
+	record(sim)
+end
+print(string.format("lune: placements fingerprint %d, %d steps, %.0f ms", sum, steps, simMs))

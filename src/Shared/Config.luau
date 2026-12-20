@@ -140,7 +140,7 @@ local Config = {
 	Abilities = {
 		DevOnly = true,
 		-- Storyboard abilities in the order they're built; each is also an item name, so it can sit in a slot
-		Dev = { "springPad" },
+		Dev = { "springPad", "barrier", "vortex", "freezeSpace" },
 		-- The storyboard's use flow: 1 or 2 selects (a white highlight) without using, the same key deselects, a
 		-- left-click activates. Then a use animation plays for ActivationSeconds while the shot clock stops, the slot
 		-- empties and the other slot's ability moves up. Storyboard abilities always use it; this switch would move the
@@ -167,6 +167,43 @@ local Config = {
 			-- "hits" until it breaks. Undecided.
 			Lifetime = "turn",
 			PerSide = 1, -- pads one side can have on the table at once; a new one past it is refused
+		},
+		-- One physical collision costs one durability point at most: a ball's further touches on the same pad or
+		-- barrier within this many seconds (a corner touching two of a barrier's sides, a ball pressed along it) are the
+		-- same hit
+		HitGap = 0.1,
+		-- Development prototypes of the other placements (docs/ABILITIES.md); every number is provisional
+		Barrier = {
+			Length = 6, -- ball radii (3 ball widths)
+			Thickness = 0.5, -- ball radii; balls bounce off its sides and rounded ends
+			Hits = 2, -- storyboard: gone after 2 distinct hits; the first cracks it
+			-- Its turn: the mouse wheel steps it round in Turns equal steps of a half turn (4 = every 45°)
+			Turns = 4,
+			Clearance = 0.2, -- ball radii it keeps clear of every ball when placed, so nothing starts inside it
+			PocketClearance = 2, -- ball radii between it and a pocket's mouth
+			Lifetime = "turn", -- as SpringPad.Lifetime
+			PerSide = 1,
+		},
+		Vortex = {
+			Radius = 4, -- ball radii (4 ball widths across, as ABILITIES.md proposes)
+			-- The pull toward its centre, as a share of RollingSlowdown, at the centre. It bends a passing ball and slows
+			-- one heading out, but never makes a ball faster, so it can't add energy or keep a shot going.
+			Strength = 0.3, -- ABILITIES.md: "about 30% of the normal slowdown rate"
+			Falloff = "linear", -- "linear": full at the centre, nothing at the edge; "none": the same everywhere inside
+			-- Only moving balls feel it: a ball resting inside isn't moved until something hits it
+			PocketClearance = 0, -- ball radii its edge keeps from a pocket's mouth (0: it may cover one)
+			Lifetime = "turn",
+			PerSide = 1,
+		},
+		FreezeSpace = {
+			Radius = 5, -- ball radii (5 ball widths across, as ABILITIES.md proposes)
+			-- Inside, balls don't slow: no rolling slowdown, and spin doesn't grip (it waits until the ball leaves).
+			-- Safeguard so every shot ends: below CreepSpeed studs/s a ball slows normally even inside, so a slow ball
+			-- can't drift forever. Where a Vortex overlaps it, the vortex's rule wins (normal slowdown).
+			CreepSpeed = 1,
+			HoldSpin = true,
+			Lifetime = "turn",
+			PerSide = 1,
 		},
 	},
 

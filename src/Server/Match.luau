@@ -22,6 +22,7 @@ local EightBall = require(ReplicatedStorage.Shared.Rules.EightBall)
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Leaving = require(ReplicatedStorage.Shared.Rules.Leaving)
+local Placement = require(ReplicatedStorage.Shared.Placement)
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Seat = require(ReplicatedStorage.Shared.Seat)
@@ -679,6 +680,13 @@ function shoot(
 		or not top
 		or not sideSpin
 		or not Items.callable(match.items, request.calledPocket)
+		-- Ball in hand can't put the cue ball inside a Barrier (development)
+		or (type(cueX) == "number" and type(cueY) == "number" and not Placement.clearOfBarriers(
+			params.Table,
+			cueX,
+			cueY,
+			match.items.barriers :: any
+		))
 		or not Balls.placeCue(tableModel, match.ballInHand, cueX, cueY, params.Table)
 	then
 		return
@@ -706,7 +714,7 @@ function shoot(
 	local before = Balls.get(tableModel)
 	local sim = Balls.shoot(tableModel, shot, params, Items.effects(match.items))
 	-- Spring Pads keep the hits they took, and the broken ones leave (the screens see it in the next ItemsChanged)
-	Items.afterShot(match.items, sim.padHits)
+	Items.afterShot(match.items, sim.padHits, sim.wallHits)
 	local outcome = EightBall.resolveShot(match.groups, side, {
 		isBreak = shot.isBreak == true,
 		firstHit = sim.firstHit,

@@ -28,6 +28,21 @@ export type Target = number | Spot
 export type Lasting = { side: EightBall.Side, started: boolean }
 -- A Spring Pad on the table (development): where it sits (Placement.Placed), the hits it has taken, and its lifetime
 export type Pad = { side: EightBall.Side, started: boolean, rail: number, from: number, to: number, hits: number }
+-- A Barrier on the table (development): its centre line (Placement.barrier), its turn step and the hits it has taken
+export type Barrier = {
+	side: EightBall.Side,
+	started: boolean,
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+	x: number,
+	y: number,
+	turn: number,
+	hits: number,
+}
+-- A Vortex or Freeze Space on the table (development): its centre
+export type Area = { side: EightBall.Side, started: boolean, x: number, y: number }
 -- A storyboard ability that was activated and now waits for its target: whose, and which (Items.activate)
 export type Pending = { seat: number, item: Item }
 export type State = {
@@ -51,6 +66,10 @@ export type State = {
 	targets: { [EightBall.Side]: { now: { [string]: boolean }, before: { [string]: boolean } } },
 	-- Spring Pads on the table, in the order they were placed (development)
 	pads: { Pad },
+	-- Barriers, Vortices and Freeze Spaces on the table, in the order they were placed (development)
+	barriers: { Barrier },
+	vortices: { Area },
+	spaces: { Area },
 	-- The activated storyboard ability waiting for its target, if any
 	pending: Pending?,
 }
@@ -65,6 +84,9 @@ Items.NAMES = {
 	oilSlick = "Oil Slick",
 	pocketBlock = "Pocket Block",
 	springPad = "Spring Pad",
+	barrier = "Barrier",
+	vortex = "Vortex",
+	freezeSpace = "Freeze Space",
 } :: { [Item]: string }
 
 -- What each item does, in one short line for players, shown under its slot and under its big name as it's used
@@ -75,6 +97,9 @@ Items.LINES = {
 	oilSlick = "Pick a spot: balls roll farther across the oil",
 	pocketBlock = "Pick a pocket: a lid blocks it until after their next turn",
 	springPad = "Put a pad on a cushion: balls bounce off it twice as fast, twice",
+	barrier = "Put a wall on the table: balls bounce off it, and it breaks after 2 hits",
+	vortex = "Put a whirlpool on the table: it bends rolling balls toward its middle",
+	freezeSpace = "Put an ice patch on the table: balls don't slow down on it",
 } :: { [Item]: string }
 
 -- What each item needs picked before it's used: a ball, a spot on the felt, a pocket, or a place on a cushion. The
@@ -84,7 +109,13 @@ Items.TARGETS = {
 	oilSlick = "spot",
 	pocketBlock = "pocket",
 	springPad = "cushion",
+	barrier = "free",
+	vortex = "area",
+	freezeSpace = "area",
 } :: { [Item]: string }
+
+-- The Config.Abilities section with each area ability's numbers
+local AREAS = { vortex = "Vortex", freezeSpace = "FreezeSpace" } :: { [Item]: string }
 
 -- Whether `item` is one of the storyboard's abilities in development (Config.Abilities.Dev)
 function Items.isDev(item: Item): boolean
@@ -118,6 +149,9 @@ function Items.new(seatCount: number, pools: { [number]: { Item } }?): State
 		oil = {},
 		targets = { A = { now = {}, before = {} }, B = { now = {}, before = {} } },
 		pads = {},
+		barriers = {},
+		vortices = {},
+		spaces = {},
 		pending = nil,
 	}
 end
@@ -430,6 +464,60 @@ function Items.padSpot(
 	return spot
 end
 
+-- How many of `list` belong to `side`
+local function countFor(list: { { side: EightBall.Side } }, side: EightBall.Side): number
+	local count = 0
+	for _, entry in list do
+		if entry.side == side then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Where a Barrier centred on (x, y) at turn step `turn` would go, and whether it may: Placement.barrier against the
+-- balls on the table and the barriers already there, plus the per-side limit. For the preview and the server alike.
+function Items.barrierSpot(
+	state: State,
+	side: EightBall.Side,
+	tableParams: Geometry.TableParams,
+	x: unknown,
+	y: unknown,
+	turn: unknown,
+	balls: { { x: number, y: number, pocket: number? } }
+): Placement.BarrierSpot?
+	local spot = Placement.barrier(tableParams, x, y, turn, balls, state.barriers :: any)
+	if spot and spot.valid and countFor(state.barriers :: any, side) >= Config.Abilities.Barrier.PerSide then
+		spot.valid, spot.why = false, "You have a barrier on the table already"
+	end
+	return spot
+end
+
+-- The list an area ability's placements go in
+local function areaList(state: State, item: Item): { Area }
+	return if item == "vortex" then state.vortices else state.spaces
+end
+
+-- Where a Vortex or Freeze Space centred on (x, y) would go, and whether it may
+function Items.areaSpot(
+	state: State,
+	side: EightBall.Side,
+	item: Item,
+	tableParams: Geometry.TableParams,
+	x: unknown,
+	y: unknown
+): Placement.AreaSpot?
+	local config = (Config.Abilities :: any)[AREAS[item] or ""]
+	if not config then
+		return nil
+	end
+	local spot = Placement.area(tableParams, x, y, config.Radius, config.PocketClearance or 0)
+	if spot and spot.valid and countFor(areaList(state, item) :: any, side) >= config.PerSide then
+		spot.valid, spot.why = false, `You have a {Items.NAMES[item]} on the table already`
+	end
+	return spot
+end
+
 -- The storyboard's flow, step 2: the seat's waiting ability gets its target. From a client, so it's checked like a
 -- legacy target (checkTarget), and a Spring Pad's mouse point is snapped and checked here (Items.padSpot): the client
 -- only says where it pointed. Returns the ability and its checked target, or nil and why in words for the player (who
@@ -471,6 +559,42 @@ function Items.place(
 		state.pending = nil
 		return pending.item, spot, nil
 	end
+	if kind == "free" or kind == "area" then
+		local x = if type(target) == "table" then (target :: any).x else nil
+		local y = if type(target) == "table" then (target :: any).y else nil
+		if kind == "free" then
+			local turn = if type(target) == "table" then (target :: any).turn else nil
+			local spot = Items.barrierSpot(state, side, tableParams, x, y, turn, balls :: any)
+			if not spot then
+				return nil, nil, "Pick a place on the table"
+			elseif not spot.valid then
+				return nil, nil, spot.why
+			end
+			table.insert(state.barriers, {
+				side = side,
+				started = false,
+				ax = spot.ax,
+				ay = spot.ay,
+				bx = spot.bx,
+				by = spot.by,
+				x = spot.x,
+				y = spot.y,
+				turn = spot.turn,
+				hits = 0,
+			})
+			state.pending = nil
+			return pending.item, spot, nil
+		end
+		local spot = Items.areaSpot(state, side, pending.item, tableParams, x, y)
+		if not spot then
+			return nil, nil, "Pick a place on the table"
+		elseif not spot.valid then
+			return nil, nil, spot.why
+		end
+		table.insert(areaList(state, pending.item), { side = side, started = false, x = spot.x, y = spot.y })
+		state.pending = nil
+		return pending.item, spot, nil
+	end
 	local checked, why = checkTarget(state, side, kind, target, balls, tableParams, groups or {})
 	if not checked then
 		return nil, nil, why
@@ -503,7 +627,18 @@ end
 
 -- After a shot: each pad's hits from the simulation (Simulate's padHits, in Items.effects' order), and the ones that
 -- broke leave the table
-function Items.afterShot(state: State, padHits: { number })
+function Items.afterShot(state: State, padHits: { number }, wallHits: { number }?)
+	if wallHits then
+		for i = #state.barriers, 1, -1 do
+			local hits = wallHits[i]
+			if hits then
+				state.barriers[i].hits = hits
+			end
+			if state.barriers[i].hits >= Config.Abilities.Barrier.Hits then
+				table.remove(state.barriers, i)
+			end
+		end
+	end
 	for i = #state.pads, 1, -1 do
 		local hits = padHits[i]
 		if hits then
@@ -533,7 +668,30 @@ function Items.effects(state: State): Simulate.Effects
 	for _, pad in state.pads do
 		table.insert(pads, { rail = pad.rail, from = pad.from, to = pad.to, hits = pad.hits })
 	end
-	return { blast = state.blast, frozen = frozen, blocked = blocked, oil = oil, pads = pads }
+	local barriers: { Simulate.Barrier } = {}
+	for _, barrier in state.barriers do
+		table.insert(
+			barriers,
+			{ ax = barrier.ax, ay = barrier.ay, bx = barrier.bx, by = barrier.by, hits = barrier.hits }
+		)
+	end
+	local function centres(list: { Area }): { { x: number, y: number } }
+		local out = {}
+		for _, area in list do
+			table.insert(out, { x = area.x, y = area.y })
+		end
+		return out
+	end
+	return {
+		blast = state.blast,
+		frozen = frozen,
+		blocked = blocked,
+		oil = oil,
+		pads = pads,
+		barriers = barriers,
+		vortices = centres(state.vortices),
+		spaces = centres(state.spaces),
+	}
 end
 
 -- Whether a pocket may be called for the 8: not while it's blocked
@@ -561,6 +719,11 @@ local function lastings(state: State): { Lasting }
 	if Config.Abilities.SpringPad.Lifetime == "turn" then
 		for _, pad in state.pads do
 			table.insert(all, pad)
+		end
+	end
+	for _, list in { state.barriers :: any, state.vortices :: any, state.spaces :: any } :: { { Lasting } } do
+		for _, lasting in list do
+			table.insert(all, lasting)
 		end
 	end
 	return all
@@ -613,6 +776,22 @@ function Items.turnEnded(state: State, seat: number)
 		for i = #state.pads, 1, -1 do
 			if over(state.pads[i]) then
 				table.remove(state.pads, i)
+			end
+		end
+	end
+	local abilities = Config.Abilities
+	for _, entry in
+		{
+			{ list = state.barriers :: any, lifetime = abilities.Barrier.Lifetime },
+			{ list = state.vortices :: any, lifetime = abilities.Vortex.Lifetime },
+			{ list = state.spaces :: any, lifetime = abilities.FreezeSpace.Lifetime },
+		}
+	do
+		if entry.lifetime == "turn" then
+			for i = #entry.list, 1, -1 do
+				if over(entry.list[i]) then
+					table.remove(entry.list, i)
+				end
 			end
 		end
 	end
