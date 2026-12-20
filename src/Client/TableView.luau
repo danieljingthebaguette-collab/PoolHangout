@@ -16,6 +16,7 @@ local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Effects = require(script.Parent.Effects)
+local ItemEffects = require(script.Parent.ItemEffects)
 
 type View = { felt: BasePart, parts: { [number]: BasePart } }
 type Replay = {
@@ -185,6 +186,13 @@ local function playEvents(replay: Replay)
 	local sounds: { { part: BasePart, name: string, share: number, kind: string } } = {}
 	for i = replay.heard + 1, #events do
 		local event = events[i]
+		-- A Spring Pad's spring pops out at the moment the ball meets it (development, display only)
+		if event.pad then
+			local model = replay.view.felt.Parent
+			if model and model:IsA("Model") then
+				ItemEffects.padHit(model, event.pad, event.broke == true)
+			end
+		end
 		local part = replay.view.parts[event.id]
 		if part then
 			local share = if event.kind == "pocket" then 1 else event.speed / physics.FullPowerSpeed

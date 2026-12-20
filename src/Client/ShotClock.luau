@@ -23,6 +23,8 @@ local seconds: TextLabel? = nil
 local pulse: UIStroke? = nil
 local turnLabel: TextLabel? = nil
 local connection: RBXScriptConnection? = nil
+-- While an ability's use animation stops the clock: the server time until which the seconds stay where they are
+local heldUntil = 0
 
 -- Builds the box in the top bar's gap, hidden
 function ShotClock.build(gui: ScreenGui)
@@ -86,9 +88,11 @@ local function stopCounting()
 	end
 end
 
--- Counts down to `endsAt`, in the server's time, with whose turn it is under it, or hides with nil
-function ShotClock.show(endsAt: number?, whose: string?)
+-- Counts down to `endsAt`, in the server's time, with whose turn it is under it, or hides with nil; the seconds stay put
+-- until `held` (server time), if given
+function ShotClock.show(endsAt: number?, whose: string?, held: number?)
 	stopCounting()
+	heldUntil = held or 0
 	local frame, label, stroke = box :: Frame, seconds :: TextLabel, pulse :: UIStroke
 	frame.Visible = endsAt ~= nil
 	stroke.Enabled = false
@@ -98,7 +102,7 @@ function ShotClock.show(endsAt: number?, whose: string?)
 		return
 	end
 	local function update()
-		local remaining = endsAt - workspace:GetServerTimeNow()
+		local remaining = endsAt - math.max(workspace:GetServerTimeNow(), heldUntil)
 		local left = math.max(math.ceil(remaining), 0)
 		local warning = left <= Config.Shot.ClockWarningSeconds
 		label.Text = tostring(left)
@@ -115,6 +119,14 @@ function ShotClock.show(endsAt: number?, whose: string?)
 	end
 	update()
 	connection = RunService.Heartbeat:Connect(update)
+end
+
+-- The clock now ends at `endsAt`, keeping whose turn it is: an ability's use animation stops it until `held` (server
+-- time), and the seconds stay put until then. Nothing while it's hidden.
+function ShotClock.extend(endsAt: number, held: number)
+	if (box :: Frame).Visible then
+		ShotClock.show(endsAt, (turnLabel :: TextLabel).Text, held)
+	end
 end
 
 -- The shot went: the clock stops and a warm grey "--" takes the seconds' place, while the box and whose turn it is

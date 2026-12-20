@@ -176,17 +176,23 @@ function PhysicsTestPanel.start()
 	end)
 	printButton.Parent = panel
 
-	-- Gives you an item in your game, into your first empty slot
-	for i, item in Config.Items.List do
+	-- Gives you an item in your game, into your first empty slot: the five, then the storyboard abilities in
+	-- development (Config.Abilities.Dev), which the server only gives testers
+	local giveList = table.clone(Config.Items.List)
+	for _, item in Config.Abilities.Dev do
+		table.insert(giveList, item)
+	end
+	for i, item in giveList do
 		button(`Give {Items.NAMES[item :: Items.Item]}`, #Config.Debug.TestSliders + 1 + i, function()
 			Remotes.GiveItem:FireServer(item)
 		end).Parent =
 			panel
 	end
 	-- Gives you Coins, to test unlocks (Server/Progression: testers only)
-	button("Give 500 Coins", #Config.Debug.TestSliders + 2 + #Config.Items.List, function()
+	button("Give 500 Coins", #Config.Debug.TestSliders + 2 + #giveList, function()
 		Remotes.TestCoins:FireServer()
-	end).Parent = panel
+	end).Parent =
+		panel
 	-- Cosmetics in Studio only, on test saves (Server/Cosmetics: dev); a published server ignores them
 	if RunService:IsStudio() then
 		local tools: { { any } } = {
@@ -198,9 +204,10 @@ function PhysicsTestPanel.start()
 			{ "Fail next 2 saves", "failSaves", 2 },
 		}
 		for i, tool in tools do
-			button(tool[1], #Config.Debug.TestSliders + 2 + #Config.Items.List + i, function()
+			button(tool[1], #Config.Debug.TestSliders + 2 + #giveList + i, function()
 				Remotes.DevCosmetics:FireServer(tool[2], tool[3])
-			end).Parent = panel
+			end).Parent =
+				panel
 		end
 	end
 

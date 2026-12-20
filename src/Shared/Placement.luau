@@ -25,6 +25,36 @@ export type CushionSpot = {
 -- A pad already on the table, as Placement needs it
 export type Placed = { rail: number, from: number, to: number }
 
+-- Where a pad sits, to draw it: its middle on the cushion's face (x, y), the normal into the table (nx, ny), the
+-- direction along the cushion (ax, ay) and its length in studs
+function Placement.frame(
+	tableParams: Geometry.TableParams,
+	pad: Placed
+): { x: number, y: number, nx: number, ny: number, ax: number, ay: number, length: number }?
+	local rail = Geometry.build(tableParams).rails[pad.rail]
+	if not rail then
+		return nil
+	end
+	local ex, ey = rail.bx - rail.ax, rail.by - rail.ay
+	local railLength = math.sqrt(ex * ex + ey * ey)
+	local mid = (pad.from + pad.to) / 2
+	local nx, ny = 0, 0
+	if ey == 0 then
+		ny = if rail.ay > 0 then -1 else 1
+	else
+		nx = if rail.ax > 0 then -1 else 1
+	end
+	return {
+		x = rail.ax + ex * mid,
+		y = rail.ay + ey * mid,
+		nx = nx,
+		ny = ny,
+		ax = ex / railLength,
+		ay = ey / railLength,
+		length = (pad.to - pad.from) * railLength,
+	}
+end
+
 -- The nearest cushion to (x, y), and the pad centred on the point of it nearest (x, y), the storyboard's "the outline
 -- goes to the closest point on the wall relative to your mouse". It must fit whole on that cushion with
 -- PocketClearance to spare at both ends (so it never covers a pocket's mouth) and not overlap a pad already there.

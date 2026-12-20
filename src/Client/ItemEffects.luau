@@ -5,10 +5,13 @@
 -- new effects are built once, gone ones destroyed, the rest left as they are.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
+local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
+local Placement = require(ReplicatedStorage.Shared.Placement)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
@@ -20,6 +23,7 @@ export type Shown = {
 	frozen: { number }?,
 	blocked: { number }?,
 	oil: { { x: number, y: number } }?,
+	pads: { Simulate.Pad }?,
 }
 
 local ItemEffects = {}
@@ -159,6 +163,159 @@ local function lid(felt: BasePart, folder: Folder, tableParams: Geometry.TablePa
 	return slab
 end
 
+local padLook = Theme.AbilityLooks
+-- Each table's Spring Pads in the order the last message listed them, which is the order a shot's events number
+-- them (Simulate's `pad`), so a replay's hit finds its pad
+local padOrder: { [Model]: { string } } = {}
+
+local function fade(instance: Instance, seconds: number)
+	for _, part in instance:GetDescendants() do
+		if part:IsA("BasePart") then
+			TweenService:Create(part, TweenInfo.new(seconds), { Transparency = 1 }):Play()
+		end
+	end
+	if instance:IsA("BasePart") then
+		TweenService:Create(instance, TweenInfo.new(seconds), { Transparency = 1 }):Play()
+	end
+end
+
+-- Rings that grow and fade from a pad as it's placed
+local function placedRings(pad: BasePart, r: number)
+	for i = 1, padLook.RingCount do
+		task.delay((i - 1) * padLook.RingSeconds / 3, function()
+			if not pad.Parent then
+				return
+			end
+			local ring = newPart(
+				padLook.Ring,
+				Vector3.new(padLook.RingThickness * r, pad.Size.X, pad.Size.X),
+				pad.CFrame * CFrame.Angles(0, 0, math.pi / 2),
+				pad
+			)
+			ring.Shape = Enum.PartType.Cylinder
+			ring.Transparency = 0.2
+			local grow = Vector3.new(ring.Size.X, pad.Size.X + padLook.RingGrow * r, pad.Size.X + padLook.RingGrow * r)
+			TweenService:Create(ring, TweenInfo.new(padLook.RingSeconds), { Size = grow, Transparency = 1 }):Play()
+			task.delay(padLook.RingSeconds, ring.Destroy, ring)
+		end)
+	end
+end
+
+-- Where a Spring Pad (or its placement preview) `height` tall stands: from PadOutward back over the cushion's top to
+-- PadInward into the table past its face, along the pad's stretch of cushion. Its X axis runs along the cushion and
+-- its Z axis across it; `toward` is the sign of Z that points into the table.
+function ItemEffects.padPose(
+	felt: BasePart,
+	tableParams: Geometry.TableParams,
+	pad: Placement.Placed,
+	height: number
+): (CFrame?, Vector3, number)
+	local frame = Placement.frame(tableParams, pad)
+	if not frame then
+		return nil, Vector3.zero, 1
+	end
+	local r = tableParams.BallRadius
+	local inward, outward = padLook.PadInward * r, padLook.PadOutward * r
+	local shift = (inward - outward) / 2
+	local cframe = TableSpace.toWorld(felt, frame.x + frame.nx * shift, frame.y + frame.ny * shift, height / 2)
+		* CFrame.Angles(0, math.atan2(-frame.ay, frame.ax), 0)
+	local toward = cframe:VectorToObjectSpace(
+		TableSpace.toWorld(felt, frame.nx, frame.ny, 0).Position - TableSpace.toWorld(felt, 0, 0, 0).Position
+	)
+	return cframe, Vector3.new(frame.length, height, inward + outward), if toward.Z > 0 then 1 else -1
+end
+
+-- A Spring Pad (development): a gold block over the cushion's face with a cream strike face on its table side, cracked
+-- once it has taken a hit. `fresh` when it was just placed, for its rings.
+local function springPad(
+	felt: BasePart,
+	folder: Folder,
+	tableParams: Geometry.TableParams,
+	pad: Simulate.Pad,
+	fresh: boolean
+): Instance?
+	local r = tableParams.BallRadius
+	local cframe, size, sign = ItemEffects.padPose(felt, tableParams, pad, padLook.PadHeight * r)
+	if not cframe then
+		return nil
+	end
+	local body = newPart(padLook.Pad, size, cframe, folder)
+	body.Name = "SpringPad"
+	-- The cream strike face along its table side, a little proud of the gold so it shows from above
+	local faceDepth = padLook.PadFaceDepth * r
+	newPart(
+		padLook.PadFace,
+		Vector3.new(size.X, size.Y + 0.02, faceDepth),
+		cframe * CFrame.new(0, 0, sign * (size.Z / 2 - faceDepth / 2 + 0.005)),
+		body
+	).Name =
+		"Face"
+	body:SetAttribute("Toward", sign)
+	-- Cracked after its first hit: dark lines across its top, slanted, standing just proud of it so they show from above
+	if pad.hits >= 1 then
+		for i = -1, 1 do
+			local crack = newPart(
+				padLook.Crack,
+				Vector3.new(padLook.CrackWidth * r, size.Y + 0.04, size.Z + 0.02),
+				cframe * CFrame.new(i * size.X / 4, 0, 0) * CFrame.Angles(0, math.rad(25 * (i + 0.5)), 0),
+				body
+			)
+			crack.Name = "Crack"
+		end
+	end
+	if fresh then
+		placedRings(body, r)
+	end
+	return body
+end
+
+-- A replay reached a hit on pad `index` (Simulate's event `pad`): its spring pops out toward the table and settles
+-- back, and on the hit that breaks it, chips fly off and it fades. Display only, from TableView.
+function ItemEffects.padHit(tableModel: Model, index: number, broke: boolean)
+	local key = (padOrder[tableModel] or {})[index]
+	local body = key and (drawn[tableModel] or {})[key]
+	if not (body and body:IsA("BasePart")) then
+		return
+	end
+	local r = PhysicsTestAccess.params().Table.BallRadius
+	local sign = (body:GetAttribute("Toward") :: number?) or 1
+	local reach = padLook.SpringReach * r
+	local spring =
+		newPart(padLook.Spring, Vector3.new(padLook.SpringWidth * r, padLook.SpringWidth * r, 0.01), body.CFrame, body)
+	spring.Material = Enum.Material.Metal
+	spring.Name = "Spring"
+	local out = TweenInfo.new(padLook.SpringOutSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(spring, out, {
+		Size = Vector3.new(spring.Size.X, spring.Size.Y, reach),
+		CFrame = body.CFrame * CFrame.new(0, 0, sign * (body.Size.Z / 2 + reach / 2)),
+	}):Play()
+	task.delay(padLook.SpringOutSeconds, function()
+		if spring.Parent then
+			TweenService:Create(spring, TweenInfo.new(padLook.SpringBackSeconds), {
+				Size = Vector3.new(spring.Size.X, spring.Size.Y, 0.01),
+				CFrame = body.CFrame,
+			}):Play()
+			task.delay(padLook.SpringBackSeconds, spring.Destroy, spring)
+		end
+	end)
+	if not broke then
+		return
+	end
+	-- Chips: visual only, never in the physics
+	local folder = body.Parent
+	for i = 1, padLook.Chips do
+		local chip = newPart(padLook.Pad, Vector3.one * padLook.ChipSize * r, body.CFrame, folder :: Instance)
+		chip.Name = "Chip"
+		local along = (i / padLook.Chips - 0.5) * body.Size.X
+		local goal = body.CFrame
+			* CFrame.new(along * 1.4, padLook.ChipFlight * r * 0.5, sign * padLook.ChipFlight * r)
+			* CFrame.Angles(i, i * 2, 0)
+		TweenService:Create(chip, TweenInfo.new(padLook.BreakSeconds), { CFrame = goal, Transparency = 1 }):Play()
+		task.delay(padLook.BreakSeconds, chip.Destroy, chip)
+	end
+	fade(body, padLook.BreakSeconds)
+end
+
 -- Draws a table's item effects from an ItemsChanged message: `shown` nil clears them all
 function ItemEffects.show(tableModel: Model, shown: Shown?)
 	local now: { [string]: Instance } = drawn[tableModel] or {}
@@ -191,6 +348,26 @@ function ItemEffects.show(tableModel: Model, shown: Shown?)
 				return lid(felt, into, tableParams, index)
 			end
 		end
+		-- A pad's key carries its hits, so a cracked one is drawn anew; only a new pad gets the placing rings
+		local order = {}
+		local had: { string } = padOrder[tableModel] or {}
+		for i, pad in (shown.pads or {}) :: { Simulate.Pad } do
+			local place = string.format("pad%d:%.4f", pad.rail, pad.from)
+			local key = place .. ":" .. pad.hits
+			order[i] = key
+			local fresh = true
+			for _, old in had do
+				if string.sub(old, 1, #place) == place then
+					fresh = false
+				end
+			end
+			builds[key] = function()
+				return springPad(felt, into, tableParams, pad, fresh)
+			end
+		end
+		padOrder[tableModel] = order
+	else
+		padOrder[tableModel] = nil
 	end
 	for key, instance in now do
 		if not builds[key] then

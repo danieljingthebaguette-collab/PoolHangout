@@ -153,7 +153,6 @@ local Config = {
 		ActivateCooldown = 0.5, -- the server ignores a player's activations and placements closer together than this
 		SpringPad = {
 			Length = 4, -- ball radii along the cushion (2 ball widths); provisional
-			Depth = 0.35, -- ball radii the pad's model stands out from the cushion's face; looks only
 			Hits = 2, -- storyboard: it goes away after 2 hits; every hit launches, the second breaks it
 			-- "100% additional" (undecided): "double" leaves at Boost times its normal rebound speed; "fixed" leaves at
 			-- FixedLaunch of full-power speed, however hard it arrived

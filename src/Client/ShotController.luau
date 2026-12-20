@@ -50,6 +50,7 @@ local AimIndicator = require(script.Parent.AimIndicator)
 local Banner = require(script.Parent.Banner)
 local Cue = require(script.Parent.Cue)
 local Hud = require(script.Parent.Hud)
+local AbilityInput = require(script.Parent.AbilityInput)
 local Spin = require(script.Parent.Spin)
 local SpinSelector = require(script.Parent.SpinSelector)
 local Stance = require(script.Parent.Stance)
@@ -222,6 +223,10 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	local connections: { RBXScriptConnection } = {}
 	-- Everything else this table's controls connected, until they're destroyed
 	local lasting: { RBXScriptConnection } = {}
+	-- The storyboard abilities' select, activate and place flow (development, Client/AbilityInput)
+	local abilities = AbilityInput.new(tableModel, felt, function(): number?
+		return if turn then turn.seat else nil
+	end)
 
 	-- The balls on the table as this screen shows them
 	local function shownBalls(): { Preview.Ball }
@@ -252,6 +257,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			frozen = tableEffects.frozen,
 			blocked = tableEffects.blocked,
 			oil = tableEffects.oil,
+			pads = tableEffects.pads,
 		}
 	end
 
@@ -396,6 +402,16 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	local function useSlot(slot: number)
 		local slots = mySlots()
 		local item = if slots and slots[slot] then slots[slot] :: Items.Item else nil
+		-- The storyboard's abilities select first and activate on a click (Client/AbilityInput)
+		if item and Items.storyboardFlow(item) then
+			if canUseItem() then
+				picking, refusal = nil, nil
+				abilities.select(slot)
+			end
+			return
+		elseif abilities.busy() then
+			return
+		end
 		if not item or not canUseItem() or (item == "powerShot" and powerOn) then
 			return
 		elseif picking and picking.slot == slot then
@@ -570,6 +586,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		Hud.setHints(
 			if hidden
 				then nil
+				elseif abilities.busy() then abilities.hints()
 				elseif picking then HINTS.picking[picking.kind][picking.slot]
 				elseif placing then hints.placing
 				elseif cancelling then HINTS.cancel
@@ -579,11 +596,19 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		)
 		lockButton.Text = if held then "Unlock" else "Lock"
 		-- Your slots show while you play here, dimmed when you can't use an item
-		Hud.setSlots(if picking then picking.slot else nil, canUseItem(), refusal)
+		Hud.setSlots(if picking then picking.slot else abilities.selected(), canUseItem(), refusal)
 		indicator.hide()
 		if hidden then
 			Stance.stop()
 			drawRelayed(dt)
+			return
+		end
+		-- A storyboard ability selected, animating or being placed: no cue or aim line, just its preview
+		if abilities.busy() then
+			cue.part.Transparency = 1
+			local mouse = UserInputService:GetMouseLocation()
+			local px, py = pointerOnTable(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y))
+			abilities.render(px, py, tableEffects.pads or {})
 			return
 		end
 		-- Picking an item's target: no cue or aim line, just what a click would pick
@@ -617,6 +642,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 
 	local function pointerBegan(input: InputObject, gameProcessed: boolean)
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			abilities.cancel()
 			cancelPull()
 			return
 		end
@@ -630,6 +656,9 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			return
 		end
 		local x, y = pointerOnTable(inputRay(input))
+		if abilities.click(x, y) then
+			return
+		end
 		-- Choosing an item's target, a click picks it, and picking goes on until the server says it's used; a click on
 		-- nothing waits for another
 		if picking then
@@ -715,6 +744,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		RunService:UnbindFromRenderStep(renderName)
 		ContextActionService:UnbindAction(LOCK_ACTION)
 		ContextActionService:UnbindAction(ITEM_ACTION)
+		abilities.reset()
 		picking, refusal = nil, nil
 		-- Outside the view abilities can't be used, so the squares dim
 		Hud.setSlots(nil, false, nil)
@@ -946,6 +976,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			Hud.setWatchHint(false)
 			controlsGui:Destroy()
 			indicator.destroy()
+			abilities.destroy()
 			cue.part:Destroy()
 		end,
 	}

@@ -1468,6 +1468,54 @@ local Theme = {
 		LidEdge = 0.15,
 	},
 
+	-- The storyboard abilities in development (Config.Abilities): FUNCTIONAL looks only, so they can be tested. The final
+	-- art comes later (docs/VISUAL_HANDOFF.md); every size here is in ball radii unless it says otherwise.
+	AbilityLooks = {
+		-- The use animation: a slim bar over the ability squares that fills while the shot clock is stopped
+		UseBarWidth = 260, -- px at 1080p
+		UseBarHeight = 10,
+		UseBarFill = KIT_MINT_BRIGHT,
+		UseBarBack = KIT_DARK,
+		UseTextSize = 24,
+		UseText = CREAM, -- the ability's name over the bar, with an ink outline so it reads over the rail and the felt
+		UseTextStroke = INK,
+		UseRise = 34, -- px above the ability squares' top
+		-- The placement preview: a see-through outline the pad's size on the nearest cushion
+		Preview = Color3.fromRGB(255, 255, 255),
+		PreviewBad = RED,
+		PreviewTransparency = 0.45,
+		PreviewHeight = 1.5, -- standing a little above the cushion's top, so it reads from straight above
+		WhyTextSize = 16,
+		-- The pad on the cushion
+		Pad = ACCENT,
+		PadFace = CREAM,
+		PadHeight = 1.5,
+		-- How far the pad (and its preview) reaches into the table past the cushion's face, and back over the cushion's
+		-- top: looks only, the physics is the cushion line itself (Config.Abilities.SpringPad)
+		PadInward = 0.15,
+		PadOutward = 1.2,
+		PadFaceDepth = 0.12, -- the cream strike face on its table side
+		Crack = INK, -- dark lines across it after its first hit
+		CrackWidth = 0.08,
+		-- The spring: pops out of the pad on every hit, then settles back
+		Spring = Color3.fromRGB(190, 190, 200),
+		SpringReach = 1.4, -- how far it reaches out of the pad
+		SpringWidth = 0.5,
+		SpringOutSeconds = 0.06,
+		SpringBackSeconds = 0.3,
+		-- Breaking: chips fly off and fade, and the pad fades away
+		Chips = 7,
+		ChipSize = 0.3,
+		ChipFlight = 2.5, -- how far a chip flies
+		BreakSeconds = 0.6,
+		-- Placing: rings that grow and fade from the pad
+		Ring = ACCENT,
+		RingCount = 2,
+		RingGrow = 3,
+		RingSeconds = 0.6,
+		RingThickness = 0.1,
+	},
+
 	-- By ball id. Each stripe shares its solid's color.
 	BallColors = {
 		[0] = BALL_CREAM,
@@ -1647,9 +1695,21 @@ local Theme = {
 		},
 		-- The boxes (Shared/Progress/Boxes' `look`), built from parts by Client/BoxModel for the opening
 		Boxes = {
-			cue = { Body = Color3.fromRGB(70, 120, 200), Trim = Color3.fromRGB(240, 196, 70), Lid = Color3.fromRGB(90, 140, 220) },
-			balls = { Body = Color3.fromRGB(46, 140, 90), Trim = Color3.fromRGB(255, 254, 237), Lid = Color3.fromRGB(60, 165, 110) },
-			style = { Body = Color3.fromRGB(170, 80, 160), Trim = Color3.fromRGB(255, 220, 90), Lid = Color3.fromRGB(195, 105, 185) },
+			cue = {
+				Body = Color3.fromRGB(70, 120, 200),
+				Trim = Color3.fromRGB(240, 196, 70),
+				Lid = Color3.fromRGB(90, 140, 220),
+			},
+			balls = {
+				Body = Color3.fromRGB(46, 140, 90),
+				Trim = Color3.fromRGB(255, 254, 237),
+				Lid = Color3.fromRGB(60, 165, 110),
+			},
+			style = {
+				Body = Color3.fromRGB(170, 80, 160),
+				Trim = Color3.fromRGB(255, 220, 90),
+				Lid = Color3.fromRGB(195, 105, 185),
+			},
 		},
 		BoxSize = Vector3.new(4, 2.6, 3), -- the body; the lid sits on top, as wide and deep
 		BoxLidHeight = 0.7,
