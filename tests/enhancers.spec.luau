@@ -5,6 +5,9 @@
 local Config = require("../src/Shared/Config")
 local Geometry = require("../src/Shared/Physics/Geometry")
 local Items = require("../src/Shared/Items")
+local Loadout = require("../src/Shared/Progress/Loadout")
+local Unlock = require("../src/Shared/Progress/Unlock")
+local ProgressAbilities = require("../src/Shared/Progress/Abilities")
 local Simulate = require("../src/Shared/Physics/Simulate")
 local TableFlow = require("../src/Shared/Rules/TableFlow")
 
@@ -246,6 +249,32 @@ return function(test, check)
 			-- They use nothing; their turn ends and so does the guard
 			Items.turnEnded(state, 2)
 			check.equal(#state.guards, 0)
+		end
+	)
+
+	test(
+		"every development item is in the saved collection under the same id, and can't be owned, rolled or equipped",
+		function()
+			for _, item in A.Dev do
+				local ability = ProgressAbilities.get(item)
+				check.truthy(ability, `{item} is in the collection`)
+				check.equal(ProgressAbilities.isLive(item), false, `{item} isn't live`)
+			end
+			-- The shop's random unlock never offers one
+			for _, entry in Unlock.odds({}) do
+				check.equal(table.find(A.Dev, entry.id), nil, `{entry.id} in the roll`)
+			end
+			for _, item in A.Dev do
+				check.equal(Unlock.price(item), nil, `{item} can't be bought`)
+			end
+			-- A loadout with one in it is refused
+			local owned = {}
+			for _, item in A.Dev do
+				owned[item] = true
+			end
+			local ok = Loadout.check({ A.Dev[1] }, owned)
+			check.equal(ok, nil, "refused")
+			check.equal(#Loadout.clean(A.Dev, owned), 0, "cleaned out of a saved loadout")
 		end
 	)
 
