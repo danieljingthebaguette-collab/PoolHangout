@@ -56,6 +56,24 @@ Looks only: no cosmetic changes the physics, a shot, the rules or any stat. Sepa
 
 The owner's test panel has buttons that fire `DevCosmetics`: give a box, own every cosmetic, reset cosmetics, move the daily shop a day on, and make the next saves fail. The server ignores them outside Studio, and on a real store, so they can't reach production records. `TestCoins` (500 Coins) works the same way.
 
+## Economy estimate (2026-12-21)
+
+`tools/EconomySim.luau` (run in Studio through the MCP) reads today's placeholder numbers from Config. Play is assumed, not measured: 4-minute games plus 1 minute between, a winner sinking all 7 of their group and a loser 0-6. Rerun after any price change, and again with playtest numbers.
+
+| win rate | Coins a game | Coins an hour | hours to the 600 daily cap |
+|---|---|---|---|
+| 30% | 32.8 | 394 | 1.5 |
+| 50% | 37.5 | 450 | 1.3 |
+| 70% | 42.0 | 504 | 1.2 |
+
+A 20-minute session earns about 196 Coins (4 games), 45 minutes about 347 (9 games, 1.8 free boxes), 90 minutes the cap. At 50% wins, a random ability costs 2.7 games; a chosen one 4 (Common) to 32 (Epic) games; a cosmetic 3.2 (Common) to 26.5 (Epic) games.
+
+What it shows:
+- **Abilities run out fast:** with 5 live abilities and 3 starters, a new player owns all 5 after about 200 Coins, 5-6 games or half an hour. With all 14 live it is about 1,100 Coins by random unlocks, about 29 games or 2-3 days at the cap. Either more abilities go live before launch, or the roll costs more, or abilities need more than one unlock (levels, mastery); Daniel's call.
+- **The shop's cosmetics** (4 Common, 5 Uncommon, 1 Rare) cost 2,230 Coins, about 59 games or 5 hours: a reasonable first week. The 6 box-only items take 30 games of free boxes.
+- **Losing still pays 78% of winning** (about 32 against 41 Coins a game), so players who lose keep progressing, and throwing games or trading wins earns little: the win bonus is only 15.
+- **Anti-farming, proposed additions** (not built; the daily cap already counts per account, in the saved record): make the repeat-opponent rule look at the whole other side in 2v2, so a rotated 4th player doesn't reset it (today it keys on the exact set of opponents), and keep it across servers (today `Server/Progression` keeps it in one server's memory, so moving server resets it); flag accounts whose games all end close to `MinGameSeconds` for review, rather than block them automatically.
+
 ## Decisions waiting on Daniel (recommendations first)
 
 | Question | Recommendation | Built as |
