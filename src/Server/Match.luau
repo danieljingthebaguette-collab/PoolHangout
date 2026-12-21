@@ -785,6 +785,16 @@ function shoot(
 	startTurn(match, fresh)
 end
 
+-- A Parry (development) stopped this player's ability: everyone at the table hears, the Parry's owner included, who
+-- otherwise saw nothing happen (found in the 2-player test, 2026-12-21). The blocked player also gets the refusal badge.
+local function announceParry(match: Match, player: Seat.Seat)
+	Remotes.Banner:FireAllClients(
+		match.tableModel,
+		`Parried! {Seat.name(player)}'s ability was blocked.`,
+		Config.Timers.NoticeSeconds
+	)
+end
+
 -- The shooter uses an item before their shot: while their clock runs, at most one UseItem every
 -- Config.Items.UseCooldown, and through every check in Items.use. It's for their turn's seat, which in 2v2 can be a
 -- teammate's who left. Everyone hears, for the big name and the effect.
@@ -812,6 +822,7 @@ local function useItem(match: Match, player: Seat.Seat, slot: unknown, target: u
 		-- (development): it's spent
 		if why == Items.PARRIED then
 			log(match, `{player.Name}'s ability was parried`)
+			announceParry(match, player)
 			sendItems(match)
 		end
 		Remotes.ItemRefused:FireClient(player, tableModel, slot, why)
@@ -880,6 +891,7 @@ local function activateAbility(match: Match, player: Seat.Seat, slot: unknown)
 		if why == Items.PARRIED then
 			-- Spent, and stopped by the other side's Parry (development)
 			log(match, `{player.Name}'s ability was parried`)
+			announceParry(match, player)
 			sendItems(match)
 		end
 		if why and player:IsA("Player") then
