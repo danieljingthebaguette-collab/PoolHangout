@@ -65,6 +65,9 @@ export type Effects = {
 	bomb: boolean?,
 	-- Infinite Spin (development): side spin doesn't fade on the cloth this shot (cushions still use it up)
 	holdSpin: boolean?,
+	-- Ratio (development: Config.Abilities.Ratio): the marked ball `id`, and how much faster it leaves the cue ball's
+	-- first touch (1 when the marker was stopped off the sweet spot)
+	ratio: { id: number, boost: number }?,
 }
 export type Pad = { rail: number, from: number, to: number, hits: number }
 export type Barrier = { ax: number, ay: number, bx: number, by: number, hits: number }
@@ -104,6 +107,8 @@ export type Sim = {
 	blast: { time: number, id: number }?,
 	-- Where and when a Bomb Ball went off (development): the cue ball's centre at its first hit
 	bomb: { time: number, x: number, y: number }?,
+	-- When the cue ball first touched a Ratio-marked ball (development)
+	ratio: { time: number, id: number }?,
 	-- From the effects: frozen balls and blocked pockets by id, and the rails, the lids included
 	frozen: { [number]: boolean },
 	blocked: { [number]: boolean },
@@ -523,6 +528,19 @@ function Simulate.step(sim: Sim, count: number): boolean
 		end
 		if a.id == 0 and sim.firstHit == b.id and not sim.bomb and sim.effects.bomb then
 			bomb(sim, a, b, time)
+		end
+		local mark = sim.effects.ratio
+		if mark and a.id == 0 and b.id == mark.id and not sim.ratio then
+			-- Ratio (development): the first time the cue ball touches the marked ball, it leaves `boost` times as fast,
+			-- never faster than the break's full speed
+			sim.ratio = { time = time, id = b.id }
+			local cap = sim.params.Physics.FullPowerSpeed * sim.params.Physics.BreakPower
+			local speed = math.sqrt(b.vx * b.vx + b.vy * b.vy)
+			local scale = if speed > 0 then math.min(mark.boost, cap / speed) else 1
+			if scale > 1 then
+				b.vx *= scale
+				b.vy *= scale
+			end
 		end
 	end
 

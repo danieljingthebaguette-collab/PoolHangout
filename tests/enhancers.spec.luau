@@ -278,6 +278,71 @@ return function(test, check)
 		end
 	)
 
+	test(
+		"Ratio: marks the ball nearest the click, never the cue ball or the 8, and checks the marker's value",
+		function()
+			local R = A.Ratio
+			local balls = {
+				{ id = 0, x = -4, y = 0 },
+				{ id = 3, x = 0, y = 0 },
+				{ id = 8, x = 2, y = 1 },
+				{ id = 11, x = 2, y = -1, pocket = 2 },
+			}
+			local mark = Items.markSpot(balls :: any, T, { x = 0.1, y = 0, turn = R.Sweet })
+			check.truthy(mark ~= nil and mark.id == 3 and mark.boost == R.Boost, "sweet spot boosts")
+			local off = Items.markSpot(balls :: any, T, { x = 0, y = 0, turn = R.Sweet + 2 * R.Window })
+			check.truthy(off ~= nil and off.boost == 1, "off the sweet spot, no boost")
+			local _, why8 = Items.markSpot(balls :: any, T, { x = 2, y = 1, turn = 0.5 })
+			check.equal(why8, "Can't mark the 8")
+			local _, whyCue = Items.markSpot(balls :: any, T, { x = -4, y = 0, turn = 0.5 })
+			check.equal(whyCue, "Pick a ball other than the cue ball")
+			check.equal(
+				(Items.markSpot(balls :: any, T, { x = 2, y = -1, turn = 0.5 })),
+				nil,
+				"a sunk ball can't be marked"
+			)
+			for _, bad in { 0 / 0, math.huge, -0.1, 1.1, "x" } do
+				check.equal((Items.markSpot(balls :: any, T, { x = 0, y = 0, turn = bad })), nil, `turn {bad}`)
+			end
+			check.equal((Items.markSpot(balls :: any, T, "nope")), nil)
+		end
+	)
+
+	test(
+		"Ratio: the marked ball leaves its first touch by the cue ball Boost times as fast, capped, one shot",
+		function()
+			local function hit(effects: Simulate.Effects?, speed: number)
+				local sim = Simulate.start(
+					{ { id = 0, x = -2, y = 0, vx = 0, vy = 0 }, { id = 3, x = 0, y = 0, vx = 0, vy = 0 } },
+					{ dirX = 1, dirY = 0, power = 1, speed = speed },
+					nil,
+					effects
+				)
+				local best = 0
+				for _ = 1, 400 do
+					Simulate.step(sim, 1)
+					best = math.max(best, speedOf(sim.balls[2]))
+				end
+				return sim, best
+			end
+			local _, plain = hit(nil, 6)
+			local sim, boosted = hit({ ratio = { id = 3, boost = A.Ratio.Boost } }, 6)
+			check.near(boosted / plain, A.Ratio.Boost, 0.01)
+			check.truthy(sim.ratio ~= nil and sim.ratio.id == 3, "recorded")
+			local _, other = hit({ ratio = { id = 5, boost = A.Ratio.Boost } }, 6)
+			check.near(other, plain, 1e-9, "another ball marked: no change")
+			local cap = P.FullPowerSpeed * P.BreakPower
+			local _, fast = hit({ ratio = { id = 3, boost = 10 } }, P.FullPowerSpeed * 1.4)
+			check.truthy(fast <= cap + 1e-6, "never past the break's speed")
+			-- Items clears the mark with the shot
+			local state = Items.new(2)
+			state.mark = { id = 3, ratio = 0.7, boost = 2 }
+			check.truthy(Items.effects(state).ratio ~= nil)
+			Items.newShot(state, 1, false)
+			check.equal(Items.effects(state).ratio, nil)
+		end
+	)
+
 	test("enhancers are development abilities, only on the storyboard flow", function()
 		for _, item in { "shot200", "bombBall", "infiniteSpin" } do
 			check.truthy(Items.isDev(item), item)

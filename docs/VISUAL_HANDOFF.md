@@ -92,3 +92,7 @@ Development prototypes, functional looks only, all in `Theme.AbilityLooks` and d
 - **200% Shot:** the meter's orange stretch rescales to reach 200%.
 - **Bomb Ball, Infinite Spin, Parry:** no effect yet beyond the use banner; Parry shows "Parried!" in the refusal badge to the player it stops.
 - **Missing:** the aim line doesn't show barriers, vortices or spaces; no sounds for any of them.
+- **Readability found in the 2-player test (2026-12-21):** from above, a placed Barrier (a long cream bar with cracks) looks a lot like the cue stick lying beside the cue ball. It needs a shape or colour the cue never has.
+- **Ratio (2026-12-21):** while marking, a flat ring on the ball under the mouse (mint when the marker is in the sweet window) and the text "Ratio 7:3 ★" above the squares stand in for the storyboard's ratio marker. Needs a real marker drawn on the ball and a hit effect when the boost fires (the shot log already records it: `Simulate` sets `sim.ratio`). Nobody else sees the mark yet.
+- **Ball in hand against a barrier:** a small red line above the squares ("Can't put the cue ball in a barrier"), the same label placement uses. Small at 1080p; a proper badge in the visual pass.
+- **Parry:** only the blocked player is told ("Parried!"); the player whose Parry worked sees nothing. A small "Parry blocked it" moment for both is wanted.

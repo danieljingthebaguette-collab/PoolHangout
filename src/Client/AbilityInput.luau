@@ -53,6 +53,9 @@ export type Input = {
 	hints: () -> { { string } }?,
 	-- The most power this screen's pull may reach from abilities on this shot (200% Shot), 1 with none
 	powerCap: () -> number,
+	-- A short red note above the squares while nothing is being placed, like why the cue ball in hand stopped; nil
+	-- hides it
+	note: (text: string?) -> (),
 	-- Leaving the view or the turn: backs out of everything
 	reset: () -> (),
 	destroy: () -> (),
@@ -121,6 +124,8 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 	why.TextColor3 = look.PreviewBad
 	holder.Visible = false
 	why.Visible = false
+	-- Why the held cue ball won't go where the mouse is (ball in hand), or nil
+	local inHandNote: string? = nil
 	gui.Parent = (Players.LocalPlayer :: Player):WaitForChild("PlayerGui")
 
 	local preview = Instance.new("Part")
@@ -139,7 +144,17 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 		why.Visible = false
 	end
 
+	-- Ratio's marker (development): it sweeps 0 → 1 → 0 once every SweepSeconds from when placing starts
+	local markStarted = 0
+	local function markRatio(): number
+		local phase = ((os.clock() - markStarted) / Config.Abilities.Ratio.SweepSeconds) % 1
+		return 1 - math.abs(2 * phase - 1)
+	end
+
 	local function setState(new: State)
+		if new == "placing" and state ~= "placing" then
+			markStarted = os.clock()
+		end
 		state = new
 		if new ~= "selected" then
 			slot = nil
@@ -279,7 +294,12 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 				end
 				shown = nil
 			end
-			holder.Visible = shown ~= nil or (state == "placing" and why.Visible)
+			-- Outside placing, the same red line carries the cue ball's note (Input.note)
+			if state ~= "placing" then
+				why.Text = inHandNote or ""
+				why.Visible = inHandNote ~= nil
+			end
+			holder.Visible = shown ~= nil or why.Visible
 			back.Visible = shown ~= nil
 			name.Visible = shown ~= nil
 			if shown then
@@ -318,7 +338,9 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 				return true
 			elseif state == "placing" then
 				refusal = nil
-				Remotes.PlaceAbility:FireServer({ x = x, y = y, turn = turn })
+				-- Ratio sends where its marker stopped in place of a Barrier's turn
+				local sent = if Items.TARGETS[placingItem or ""] == "mark" then markRatio() else turn
+				Remotes.PlaceAbility:FireServer({ x = x, y = y, turn = sent })
 				return true
 			end
 			return state ~= "idle"
@@ -344,7 +366,58 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			-- The checks the server makes, from what this screen knows: the effects it was last sent, and the balls'
 			-- parts where they rest. The server's answer is the one that counts.
 			local spot: any, cframe: CFrame?, size = nil, nil, Vector3.zero
-			if kind == "free" or kind == "area" then
+			if kind == "mark" then
+				-- Ratio: a ring on the ball the click would mark, and the marker's place as a ratio like "7:3". A
+				-- placeholder for the visual pass (VISUAL_HANDOFF.md)
+				local folder = tableModel:FindFirstChild("Balls")
+				local children: { Instance } = if folder then folder:GetChildren() else {}
+				local balls = {}
+				for _, part in children do
+					local id = tonumber(string.match(part.Name, "^Ball(%d+)$") or "")
+					if id and part:IsA("BasePart") and part.Transparency < 1 then
+						local bx, by = TableSpace.toTable(felt, part.Position)
+						table.insert(balls, { id = id, x = bx, y = by })
+					end
+				end
+				local ratio = markRatio()
+				local mark, whyNot = Items.markSpot(balls :: any, tableParams, { x = x, y = y, turn = ratio })
+				local tenths = math.round(ratio * 10)
+				local sweet = math.abs(ratio - Config.Abilities.Ratio.Sweet) <= Config.Abilities.Ratio.Window
+				spot = { valid = mark ~= nil, why = whyNot }
+				local target: { id: number, x: number, y: number }? = nil
+				for _, ball in balls do
+					if (ball.x - x) ^ 2 + (ball.y - y) ^ 2 <= (Config.Abilities.Ratio.PickRadius * r) ^ 2 then
+						if
+							not target or (ball.x - x) ^ 2 + (ball.y - y) ^ 2 < (target.x - x) ^ 2 + (target.y - y) ^ 2
+						then
+							target = ball
+						end
+					end
+				end
+				if target then
+					cframe = TableSpace.toWorld(felt, target.x, target.y, look.AreaHeight * r)
+						* CFrame.Angles(0, 0, math.pi / 2)
+					size = Vector3.new(0.02, 3 * r, 3 * r)
+				end
+				preview.Shape = Enum.PartType.Cylinder
+				why.Text = if refusal
+					then refusal
+					elseif whyNot and target then whyNot
+					else `Ratio {tenths}:{10 - tenths}{if sweet then "  ★" else ""}`
+				why.Visible = true
+				if cframe then
+					preview.Size = size
+					preview.CFrame = cframe
+					preview.Color = if mark and sweet
+						then look.UseBarFill
+						elseif mark then look.Preview
+						else look.PreviewBad
+					preview.Transparency = look.PreviewTransparency
+				else
+					preview.Transparency = 1
+				end
+				return
+			elseif kind == "free" or kind == "area" then
 				-- The effects message doesn't say whose each one is, so the per-side limit is left to the server: every
 				-- barrier on the table counts as in the way, none as this side's
 				local items: any = { barriers = {}, vortices = {}, spaces = {} }
@@ -402,6 +475,9 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 		end,
 		powerCap = function(): number
 			return cap
+		end,
+		note = function(text: string?)
+			inHandNote = text
 		end,
 		hints = function(): { { string } }?
 			if state == "selected" then

@@ -61,6 +61,9 @@ export type State = {
 	boost: number?,
 	bomb: boolean,
 	holdSpin: boolean,
+	-- Ratio's mark on this shot (development): the marked ball, where the marker was stopped (0 to 1), and the speed-up
+	-- it earned (1 off the sweet spot)
+	mark: { id: number, ratio: number, boost: number }?,
 	-- Parry guards up (development), one per side at most, each until the end of the other side's next turn
 	guards: { Lasting },
 	-- Frozen balls by id, blocked pockets by id, and oil patches
@@ -97,6 +100,7 @@ Items.NAMES = {
 	bombBall = "Bomb Ball",
 	infiniteSpin = "Infinite Spin",
 	parry = "Parry",
+	ratio = "Ratio",
 } :: { [Item]: string }
 
 -- What each item does, in one short line for players, shown under its slot and under its big name as it's used
@@ -114,6 +118,7 @@ Items.LINES = {
 	bombBall = "Your cue ball bursts on its first hit, pushing the balls around it away",
 	infiniteSpin = "Your side spin doesn't wear off on this shot",
 	parry = "Block the next ability they use on their next turn",
+	ratio = "Mark a ball and stop the marker on the line: hit it and it flies off harder",
 } :: { [Item]: string }
 
 -- What each item needs picked before it's used: a ball, a spot on the felt, a pocket, or a place on a cushion. The
@@ -126,6 +131,7 @@ Items.TARGETS = {
 	barriers = "free",
 	vortex = "area",
 	freezeSpace = "area",
+	ratio = "mark",
 } :: { [Item]: string }
 
 -- The Config.Abilities section with each area ability's numbers
@@ -595,6 +601,50 @@ function Items.areaSpot(
 	return spot
 end
 
+-- Ratio's mark (development, Config.Abilities.Ratio) from a client's click: `target.x, target.y` its point on the
+-- table and `target.turn` where it stopped the marker, 0 to 1. The ball nearest the point within PickRadius ball radii,
+-- not the cue ball or the 8, gets marked. Returns the mark, or nil and why.
+function Items.markSpot(
+	balls: { EightBall.Ball },
+	tableParams: Geometry.TableParams,
+	target: unknown
+): ({ id: number, ratio: number, boost: number }?, string?)
+	local config = Config.Abilities.Ratio
+	local x = if type(target) == "table" then (target :: any).x else nil
+	local y = if type(target) == "table" then (target :: any).y else nil
+	local ratio = if type(target) == "table" then (target :: any).turn else nil
+	-- Checked one by one: a list of them would lose its nils
+	local function finite(value: unknown): boolean
+		return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+	end
+	if not (finite(x) and finite(y) and finite(ratio)) then
+		return nil, "Pick a ball"
+	end
+	if ratio < 0 or ratio > 1 then
+		return nil, "Pick a ball"
+	end
+	local reach = config.PickRadius * tableParams.BallRadius
+	local best: EightBall.Ball? = nil
+	local bestDistance = reach * reach
+	for _, ball in balls do
+		if not ball.pocket then
+			local d = (ball.x - x) ^ 2 + (ball.y - y) ^ 2
+			if d <= bestDistance then
+				best, bestDistance = ball, d
+			end
+		end
+	end
+	if not best then
+		return nil, "Pick a ball"
+	elseif best.id == 0 then
+		return nil, "Pick a ball other than the cue ball"
+	elseif best.id == 8 then
+		return nil, "Can't mark the 8"
+	end
+	local boost = if math.abs(ratio - config.Sweet) <= config.Window then config.Boost else 1
+	return { id = best.id, ratio = ratio, boost = boost }, nil
+end
+
 -- The storyboard's flow, step 2: the seat's waiting ability gets its target. From a client, so it's checked like a
 -- legacy target (checkTarget), and a Spring Pad's mouse point is snapped and checked here (Items.padSpot): the client
 -- only says where it pointed. Returns the ability and its checked target, or nil and why in words for the player (who
@@ -635,6 +685,15 @@ function Items.place(
 		})
 		state.pending = nil
 		return pending.item, spot, nil
+	end
+	if kind == "mark" then
+		local mark, why = Items.markSpot(balls, tableParams, target)
+		if not mark then
+			return nil, nil, why
+		end
+		state.mark = mark
+		state.pending = nil
+		return pending.item, mark, nil
 	end
 	if kind == "free" or kind == "area" then
 		local x = if type(target) == "table" then (target :: any).x else nil
@@ -763,6 +822,7 @@ function Items.effects(state: State): Simulate.Effects
 		blast = state.blast,
 		bomb = state.bomb or nil,
 		holdSpin = state.holdSpin or nil,
+		ratio = if state.mark then { id = state.mark.id, boost = state.mark.boost } else nil,
 		frozen = frozen,
 		blocked = blocked,
 		oil = oil,
@@ -825,6 +885,7 @@ function Items.newShot(state: State, seat: number, fresh: boolean)
 	state.boost = nil
 	state.bomb = false
 	state.holdSpin = false
+	state.mark = nil
 	if fresh then
 		local side: EightBall.Side = TableFlow.sideOf(seat)
 		-- What this side picked on its last turn is off limits for this one

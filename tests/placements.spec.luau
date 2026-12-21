@@ -5,7 +5,9 @@
 -- provisional (Config.Abilities), so these tests read them rather than repeat them.
 local Config = require("../src/Shared/Config")
 local Items = require("../src/Shared/Items")
+local Geometry = require("../src/Shared/Physics/Geometry")
 local Placement = require("../src/Shared/Placement")
+local Preview = require("../src/Shared/Physics/Preview")
 local Simulate = require("../src/Shared/Physics/Simulate")
 
 local T, P = Config.Table, Config.Physics
@@ -92,6 +94,28 @@ return function(test, check)
 		check.equal(events[2].broke, true)
 		check.equal(sim.wallHits[1], 2)
 	end)
+
+	test(
+		"the aim line stops at a standing barrier, where the shot first touches it, and ignores a broken one",
+		function()
+			local layout = Geometry.build(T)
+			local balls = { { id = 0, x = -4, y = 0 }, { id = 1, x = 4, y = 0 } }
+			local wall = wallAt(0, -1, 1)
+			local contact = Preview.firstContact(balls, 1, 0, T, layout, P, { barriers = { wall } })
+			check.equal(contact.kind, "rail")
+			check.near(contact.x, -HALF - RADIUS, 1e-9)
+			-- The shot's own first rail event is at that point too
+			local sim = shoot({ { id = 0, x = -4, y = 0, vx = 0, vy = 0 } }, 1, 0, 6, { barriers = { wall } })
+			Simulate.step(sim, LAST_STEP)
+			check.truthy(sim.wallHits[1] == 1, "the shot hit it")
+			local broken =
+				Preview.firstContact(balls, 1, 0, T, layout, P, { barriers = { wallAt(0, -1, 1, A.Barrier.Hits) } })
+			check.equal(broken.kind, "ball")
+			-- Ball in hand can't sit inside it
+			check.equal(Placement.clearOfBarriers(T, 0, 0, { wall }), false)
+			check.equal(Placement.clearOfBarriers(T, -HALF - RADIUS - 0.01, 0, { wall }), true)
+		end
+	)
 
 	test("a barrier with its hits used up isn't in the shot at all", function()
 		local open = shoot({ { id = 0, x = 3, y = 0, vx = 0, vy = 0 } }, -1, 0, 6)

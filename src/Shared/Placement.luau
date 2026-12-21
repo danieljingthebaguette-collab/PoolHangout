@@ -227,6 +227,9 @@ function Placement.barrier(
 	return spot
 end
 
+-- What ball in hand shows while the cue ball is held against a barrier
+Placement.IN_BARRIER = "Can't put the cue ball in a barrier"
+
 -- Whether a ball centred on (x, y) would be clear of every barrier, so ball in hand can't put the cue ball inside one
 function Placement.clearOfBarriers(
 	tableParams: Geometry.TableParams,

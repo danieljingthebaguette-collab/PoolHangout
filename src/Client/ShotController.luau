@@ -39,6 +39,7 @@ local EightBall = require(ReplicatedStorage.Shared.Rules.EightBall)
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
 local Items = require(ReplicatedStorage.Shared.Items)
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
+local Placement = require(ReplicatedStorage.Shared.Placement)
 local Preview = require(ReplicatedStorage.Shared.Physics.Preview)
 local Pull = require(ReplicatedStorage.Shared.Pull)
 local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
@@ -258,6 +259,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			blocked = tableEffects.blocked,
 			oil = tableEffects.oil,
 			pads = tableEffects.pads,
+			barriers = tableEffects.barriers,
 		}
 	end
 
@@ -434,8 +436,15 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	local function placeAt(ray: Ray)
 		local x, y = pointerOnTable(ray)
 		-- It reads only each ball's id, place and pocket, which the shown balls have; they have no speeds
-		local spotX, spotY = EightBall.nearestCueSpot(shownBalls() :: any, x, y, PhysicsTestAccess.params().Table)
-		if spotX and spotY then
+		local params = PhysicsTestAccess.params().Table
+		local spotX, spotY = EightBall.nearestCueSpot(shownBalls() :: any, x, y, params)
+		-- A Barrier (development) can't have the cue ball inside it: the server turns the shot down, so it stays at
+		-- its last spot and says why
+		local inBarrier = spotX ~= nil
+			and spotY ~= nil
+			and not Placement.clearOfBarriers(params, spotX, spotY, (tableEffects.barriers or {}) :: any)
+		abilities.note(if inBarrier then Placement.IN_BARRIER else nil)
+		if spotX and spotY and not inBarrier then
 			placed = { x = spotX, y = spotY, from = if placed then placed.from else cueBall.CFrame }
 			cueBall.CFrame = cueBall.CFrame.Rotation + TableSpace.toWorld(felt, spotX, spotY, radius).Position
 		end
@@ -539,6 +548,8 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		if placing and UserInputService.MouseEnabled and not selecting then
 			local mouse = UserInputService:GetMouseLocation()
 			placeAt(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y))
+		elseif not placing then
+			abilities.note(nil)
 		end
 		Hud.setTestMode(testMode and turn == nil)
 		-- On PC the cue points at the mouse, worked out every frame rather than only when the mouse moves, so it stays

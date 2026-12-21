@@ -140,7 +140,17 @@ local Config = {
 	Abilities = {
 		DevOnly = true,
 		-- Storyboard abilities in the order they're built; each is also an item name, so it can sit in a slot
-		Dev = { "springPad", "barriers", "vortex", "freezeSpace", "shot200", "bombBall", "infiniteSpin", "parry" },
+		Dev = {
+			"springPad",
+			"barriers",
+			"vortex",
+			"freezeSpace",
+			"shot200",
+			"bombBall",
+			"infiniteSpin",
+			"parry",
+			"ratio",
+		},
 		-- The storyboard's use flow: 1 or 2 selects (a white highlight) without using, the same key deselects, a
 		-- left-click activates. Then a use animation plays for ActivationSeconds while the shot clock stops, the slot
 		-- empties and the other slot's ability moves up. Storyboard abilities always use it; this switch would move the
@@ -222,6 +232,11 @@ local Config = {
 		-- does nothing, and both are spent. Blocks: "any" ability (ABILITIES.md) or only "targeted" ones (a ball, spot,
 		-- pocket or placement, or a blast), so it never stops them helping their own shot. Undecided.
 		Parry = { Blocks = "any" },
+		-- Ratio (development, a stand-in for the storyboard's split: docs/ABILITIES.md): pick a ball within PickRadius
+		-- ball radii of the click (not the cue ball or the 8), and a marker sweeps from 0 to 1 and back once every
+		-- SweepSeconds; the click stops it. Within Window of Sweet, the first time the cue ball touches that ball this
+		-- shot it leaves Boost times as fast (never past the break's speed); anywhere else, nothing. One shot.
+		Ratio = { Sweet = 0.7, Window = 0.06, Boost = 1.6, SweepSeconds = 1.2, PickRadius = 2 },
 	},
 
 	-- Placeholder sounds, the free "Pool Table SFX" set by m6oru on the Creator Store. Final ones come in Phase 4.

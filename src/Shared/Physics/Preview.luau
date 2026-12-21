@@ -3,8 +3,11 @@
 -- path with the same contacts Simulate uses (balls, rails with their ends as jaws, pockets, and the felt's
 -- edge), worked out exactly instead of step by step. For a ball, it also works out where each ball goes after the
 -- hit with Simulate's own rule, so the indicator shows the cue ball's slight drift forward too. Items: a frozen ball
--- and a pocket's lid are walls the line stops at, with no bounce lines, and a blocked pocket takes nothing.
+-- and a pocket's lid are walls the line stops at, with no bounce lines, and a blocked pocket takes nothing; so is a
+-- Barrier that still stands. Spring Pads sit on the cushions, where the line stops anyway. Vortex and Freeze Space
+-- change the roll after it starts, which a straight line can't show: the screen draws their areas instead.
 
+local Config = require("../Config")
 local Geometry = require("./Geometry")
 local Simulate = require("./Simulate")
 
@@ -122,6 +125,15 @@ function Preview.firstContact(
 	for _, index in ((effects and effects.blocked) or {}) :: { number } do
 		blocked[index] = true
 		table.insert(rails, Geometry.lid(tableParams, index))
+	end
+	local barrierConfig = Config.Abilities.Barrier
+	for _, barrier in ((effects and effects.barriers) or {}) :: { Simulate.Barrier } do
+		if barrier.hits < barrierConfig.Hits then
+			local half = barrierConfig.Thickness * tableParams.BallRadius / 2
+			for _, rail in Geometry.barrierRails(barrier.ax, barrier.ay, barrier.bx, barrier.by, half) do
+				table.insert(rails, rail)
+			end
+		end
 	end
 	local radius = tableParams.BallRadius
 	local cue: Ball = balls[1]

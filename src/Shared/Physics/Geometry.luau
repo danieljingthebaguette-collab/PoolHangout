@@ -61,6 +61,24 @@ function Geometry.build(tableParams: TableParams): Layout
 	return { rails = rails, pockets = pockets, rack = rack, headLineX = -tableParams.Length / 4 }
 end
 
+-- A Barrier from (ax, ay) to (bx, by), `half` thick on each side: the four rails round its outline, in the same
+-- order and with the same arithmetic as Simulate.start, so the aim indicator stops exactly where a shot bounces
+function Geometry.barrierRails(ax: number, ay: number, bx: number, by: number, half: number): { Rail }
+	local dx, dy = bx - ax, by - ay
+	local length = math.sqrt(dx * dx + dy * dy)
+	if length <= 0 then
+		return {}
+	end
+	local nx, ny = -dy / length * half, dx / length * half
+	local corners = { { ax + nx, ay + ny }, { bx + nx, by + ny }, { bx - nx, by - ny }, { ax - nx, ay - ny } }
+	local rails: { Rail } = {}
+	for i = 1, 4 do
+		local a, b = corners[i], corners[i % 4 + 1]
+		table.insert(rails, { ax = a[1], ay = a[2], bx = b[1], by = b[2] })
+	end
+	return rails
+end
+
 -- Pocket Block's lid over pocket `index`: a rail from jaw to jaw, across the pocket's mouth
 function Geometry.lid(tableParams: TableParams, index: number): Rail
 	local halfLength, halfWidth = tableParams.Length / 2, tableParams.Width / 2
