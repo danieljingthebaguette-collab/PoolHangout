@@ -121,3 +121,5 @@ Today players own and equip the 5 live abilities; the 9 are in the collection as
 3. Freeze Space and Vortex
 4. Parry, Bomb Ball and Infinite Spin
 5. Ratio, last
+
+**Security check (2026-12-21, by reading Server/Match):** ActivateAbility and PlaceAbility act only for the current shooter, while their clock runs and no ball rolls, inside `Abilities.ActivateCooldown`, and only for testers (`PhysicsTestAccess`) while `Abilities.DevOnly` is on; in a published server a tester is the place's owner, and only while `Debug.PhysicsTestLive` is on (turned off before launch). Every target goes through `Items.place`/`Items.markSpot` on the server (a malformed Ratio target errored before 609c451; now refused). GiveItem is testers only and accepts only known item ids. CancelAbility has no rate limit; it only drops the sender's own pending placement, so it's harmless. No development ability can be rolled, bought or equipped (7719561).
