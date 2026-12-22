@@ -209,6 +209,26 @@ function ShotCamera.playbackRate(age: number, slow: Slow): number
 	return slow.rate + (1 - slow.rate) * t * t * (3 - 2 * t)
 end
 
+-- The slow motion a screen showing the cinematic camera plays a shot with, from Config.Camera.Shot: nil when it's off
+-- (the default since 2026-12-22: easing back from slow motion to full speed drew balls that were really slowing down
+-- as if they sped up, nearly 3× in half a second)
+function ShotCamera.slowFor(
+	settings: { SlowMotion: boolean, SlowRate: number, SlowHold: number, SlowRamp: number }
+): Slow?
+	if not settings.SlowMotion then
+		return nil
+	end
+	return { rate = settings.SlowRate, hold = settings.SlowHold, ramp = settings.SlowRamp }
+end
+
+-- One drawn frame of a shot's replay: `dt` seconds of real time pass, and the shot itself moves on `dt`, or less while
+-- `slow` is on. Returns the new age (real seconds since it started showing) and elapsed (shot seconds shown). Every
+-- screen plays shots through this (Client/TableView), so a test can check what a player sees.
+function ShotCamera.playback(age: number, elapsed: number, dt: number, slow: Slow?): (number, number)
+	age += dt
+	return age, elapsed + dt * (if slow then ShotCamera.playbackRate(age, slow) else 1)
+end
+
 -- How much later than normal a screen playing that slow motion finishes a shot: the time it lost, which the server
 -- waits on top before sending the result, so no screen is cut off mid-shot
 function ShotCamera.slowMotionDebt(slow: Slow): number

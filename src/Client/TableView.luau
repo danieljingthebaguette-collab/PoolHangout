@@ -162,9 +162,8 @@ end
 -- the server waits the time it costs before the result (ShotCamera.slowMotionDebt), so it ends before the result.
 function TableView.slowMotion(tableModel: Model)
 	local replay = replays[tableModel]
-	local settings = Config.Camera.Shot
-	if replay and not replay.slow and settings.SlowMotion then
-		replay.slow = { rate = settings.SlowRate, hold = settings.SlowHold, ramp = settings.SlowRamp }
+	if replay and not replay.slow then
+		replay.slow = ShotCamera.slowFor(Config.Camera.Shot)
 	end
 end
 
@@ -227,9 +226,7 @@ local function advance(replay: Replay, dt: number): boolean
 	local sim, view = replay.sim, replay.view
 	local radius = sim.params.Table.BallRadius
 	-- Real time passes at its own pace; the shot plays slower while slow motion is on
-	replay.age += dt
-	local slow = replay.slow
-	replay.elapsed += dt * (if slow then ShotCamera.playbackRate(replay.age, slow) else 1)
+	replay.age, replay.elapsed = ShotCamera.playback(replay.age, replay.elapsed, dt, replay.slow)
 	local done = Simulate.step(sim, math.floor(replay.elapsed / sim.params.Physics.TimeStep) - sim.steps)
 	playEvents(replay)
 

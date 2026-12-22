@@ -191,10 +191,8 @@ function Balls.shoot(
 	-- Hold the result until every screen has finished replaying the shot, including the time a screen showing the
 	-- cinematic camera spends in slow motion at the start (presentation only, the same for every shot)
 	local duration = sim.steps * params.Physics.TimeStep
-	local camera = Config.Camera.Shot
-	local slow = if camera.SlowMotion
-		then ShotCamera.slowMotionDebt({ rate = camera.SlowRate, hold = camera.SlowHold, ramp = camera.SlowRamp })
-		else 0
+	local slowMotion = ShotCamera.slowFor(Config.Camera.Shot)
+	local slow = if slowMotion then ShotCamera.slowMotionDebt(slowMotion) else 0
 	task.wait(startedAt + duration + slow + Config.Shot.ResolveBufferSeconds - workspace:GetServerTimeNow())
 
 	if Config.Debug.LogShots and RunService:IsStudio() then

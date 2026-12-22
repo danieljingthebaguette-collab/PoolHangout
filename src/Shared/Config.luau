@@ -280,7 +280,9 @@ local Config = {
 			-- Slow motion while it swings down, so the eye can follow the cue ball: screens showing "cinematic" play the
 			-- shot at SlowRate of normal speed for SlowHold seconds, then ease back to full speed over SlowRamp.
 			-- Presentation only; the server waits the time it costs (ShotCamera.slowMotionDebt) before the result.
-			SlowMotion = true,
+			-- Off since 2026-12-22 (was on from 2026-12-09): easing back up to full speed drew balls that were really slowing
+			-- down as if they sped up, about 2.7× in 0.6 s (tests/playback.spec.luau). Turning it on brings that back.
+			SlowMotion = false,
 			SlowRate = 0.35,
 			SlowHold = 0.7, -- as long as the swing down (EnterSeconds), so the impact lands with the camera settled
 			SlowRamp = 0.6,
