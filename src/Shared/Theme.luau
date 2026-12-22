@@ -1752,6 +1752,16 @@ local Theme = {
 			SparkleSize = 14,
 		},
 	},
+	-- The build label, testers only (Shared/BuildCheck): which build this screen runs, top left under Roblox's bar
+	Build = {
+		TextSize = 13,
+		Color = Color3.fromRGB(254, 250, 234),
+		TextTransparency = 0.3,
+		Missing = Color3.fromRGB(237, 16, 93), -- when scripts are missing: the kit's side red
+		Inset = 8,
+		-- Below Lobby.CoverDisplayOrder: a screen at or above it counts as a panel over the lobby buttons and hides them
+		DisplayOrder = 1,
+	},
 }
 
 return Theme

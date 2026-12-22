@@ -23,6 +23,18 @@ local TableView = require(script.Parent.TableView)
 
 -- The opening first, so its loading screen covers everything from the first frame (Client/Intro)
 Intro.start()
+-- Says in Output whether every script of this build is here, and shows testers the build's id (Shared/BuildCheck).
+-- Its own thread, so it never holds up or stops the game.
+task.spawn(function()
+	local check = ReplicatedStorage.Shared:FindFirstChild("BuildCheck")
+	if check and check:IsA("ModuleScript") then
+		pcall(function()
+			(require(check) :: any).run()
+		end)
+	else
+		warn("[Build] Shared/BuildCheck is missing: this place may hold a stale copy of the scripts")
+	end
+end)
 TableView.start()
 ShotPose.start()
 ItemEffects.start()

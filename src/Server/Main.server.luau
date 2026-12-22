@@ -6,6 +6,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+
+-- Says in Output whether every script of this build is here (Shared/BuildCheck): a stale copy synced over the place
+-- shows up at once. Its own thread, so it never holds up or stops the game.
+task.spawn(function()
+	local check = ReplicatedStorage.Shared:FindFirstChild("BuildCheck")
+	if check and check:IsA("ModuleScript") then
+		pcall(function()
+			(require(check) :: any).run()
+		end)
+	else
+		warn("[Build] Shared/BuildCheck is missing: this place may hold a stale copy of the scripts")
+	end
+end)
 -- Creates every remote before any client looks for them
 require(ReplicatedStorage.Shared.Remotes)
 
