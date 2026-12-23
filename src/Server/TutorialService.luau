@@ -99,6 +99,122 @@ local function part(parent: Instance, name: string, cframe: CFrame, size: Vector
 	return made
 end
 
+-- A plain part in the room's matte look, for the dressing
+local function piece(parent: Instance, name: string, cframe: CFrame, size: Vector3, color: Color3): Part
+	local made = part(parent, name, cframe, size)
+	made.Color = color
+	made.Material = Enum.Material.SmoothPlastic
+	return made
+end
+
+-- Dresses a room's floor as a corner of the rooftop's deck: plank strips in its three browns over a bed in its seam
+-- colour (the walking height is the room's centre), the glass railing with its brass handrail round the edge, and two
+-- cream planters in the far corners, away from the player's side of the table
+local function dress(room: Model, centre: Vector3, size: { X: number, Z: number, Wall: number })
+	local look, deck, roof = Theme.TutorialRoom, Theme.Rooftop, Config.Rooftop
+	local plankH = look.PlankHeight
+	piece(
+		room,
+		"Floor",
+		CFrame.new(centre - Vector3.new(0, 0.5 + plankH, 0)),
+		Vector3.new(size.X, 1, size.Z),
+		deck.DeckSeam
+	)
+	local rows = math.max(math.floor(size.Z / deck.PlankWidth), 1)
+	local rowW = size.Z / rows
+	for row = 0, rows - 1 do
+		local z = centre.Z - size.Z / 2 + (row + 0.5) * rowW
+		piece(
+			room,
+			"Plank",
+			CFrame.new(centre.X, centre.Y - plankH / 2, z),
+			Vector3.new(size.X - look.PlankSeam, plankH, rowW - look.PlankSeam),
+			deck.DeckPlanks[1 + row % #deck.DeckPlanks]
+		)
+	end
+
+	-- The railing: posts at most RailSegment apart, one glass pane and one handrail per side
+	local halfX, halfZ = size.X / 2 - look.RailInset, size.Z / 2 - look.RailInset
+	local corners = {
+		centre + Vector3.new(-halfX, 0, -halfZ),
+		centre + Vector3.new(halfX, 0, -halfZ),
+		centre + Vector3.new(halfX, 0, halfZ),
+		centre + Vector3.new(-halfX, 0, halfZ),
+	}
+	local railH = roof.RailHeight
+	for i, from in corners do
+		local to = corners[i % #corners + 1]
+		local length = (to - from).Magnitude
+		local along = (to - from).Unit
+		local posts = math.max(1, math.ceil(length / look.RailSegment))
+		for k = 0, posts - 1 do
+			local at = from + along * (k * length / posts)
+			local post = piece(
+				room,
+				"Post",
+				CFrame.new(at + Vector3.new(0, railH / 2, 0)),
+				Vector3.new(look.PostSize, railH, look.PostSize),
+				deck.Metal
+			)
+			post.CastShadow = false
+		end
+		local mid = (from + to) / 2
+		local pane = piece(
+			room,
+			"Glass",
+			CFrame.lookAt(mid + Vector3.new(0, railH / 2, 0), mid + Vector3.new(0, railH / 2, 0) + along),
+			Vector3.new(look.PaneThickness, railH - 0.6, length - look.PostSize),
+			deck.Glass
+		)
+		pane.Material = Enum.Material.Glass
+		pane.Transparency = deck.GlassTransparency
+		pane.Reflectance = 0
+		pane.CanQuery = false
+		pane.CastShadow = false
+		local railTop = mid + Vector3.new(0, railH + deck.HandrailSize.Y / 2, 0)
+		local rail = piece(
+			room,
+			"Handrail",
+			CFrame.lookAt(railTop, railTop + along),
+			Vector3.new(deck.HandrailSize.X, deck.HandrailSize.Y, length + deck.HandrailSize.X),
+			deck.Handrail
+		)
+		rail.CastShadow = false
+	end
+
+	-- Two cream planters in the far (north) corners, each with two bushes, a lighter top on each
+	local box = look.Planter.Size
+	for _, sideX in { -1, 1 } do
+		local at = centre
+			+ Vector3.new(
+				sideX * (size.X / 2 - look.Planter.Inset - box.X / 2),
+				box.Y / 2,
+				-(size.Z / 2 - look.Planter.Inset - box.Z / 2)
+			)
+		piece(room, "Planter", CFrame.new(at), box, deck.Stone)
+		piece(
+			room,
+			"Soil",
+			CFrame.new(at + Vector3.new(0, box.Y / 2 + 0.05, 0)),
+			Vector3.new(box.X - 0.6, 0.1, box.Z - 0.6),
+			deck.Soil
+		)
+		for n, offset in { -1, 1 } do
+			local bush = look.Bush
+			local base = at + Vector3.new(offset * box.X / 4, box.Y / 2 + bush.Y / 2, 0)
+			local turn = CFrame.Angles(0, math.rad(25 * n * sideX), 0)
+			piece(room, "Bush", CFrame.new(base) * turn, bush, deck.Leaf[1])
+			piece(
+				room,
+				"BushTop",
+				CFrame.new(base + Vector3.new(0, bush.Y / 2 + bush.Y * look.BushTop / 2 - 0.2, 0)) * turn:Inverse(),
+				bush * look.BushTop,
+				deck.Leaf[2]
+			)
+		end
+	end
+end
+
 -- Puts the player's character in the room, a few studs from the table's long side
 local function bringIn(room: Room)
 	local character = room.player.Character
@@ -295,9 +411,7 @@ local function open(player: Player)
 	local room = Instance.new("Model")
 	room.Name = `TutorialRoom{slot}`
 	local size = Config.Tutorial.RoomSize
-	local floor = part(room, "Floor", CFrame.new(centre - Vector3.new(0, 0.5, 0)), Vector3.new(size.X, 1, size.Z))
-	floor.Color = Theme.TutorialRoom.Floor
-	floor.Material = Theme.TutorialRoom.FloorMaterial
+	dress(room, centre, size)
 	-- Unseen walls, so nobody walks off the floor: east, west, south, north
 	local walls: { { at: Vector3, size: Vector3 } } = {
 		{ at = Vector3.new(size.X / 2 + 0.5, size.Wall / 2, 0), size = Vector3.new(1, size.Wall, size.Z) },
@@ -329,13 +443,15 @@ local function open(player: Player)
 	local tableTop = (template:FindFirstChild("Felt") :: BasePart).Position.Y - Config.Lodge.FloorTop
 	copy:PivotTo(copy:GetPivot() + (Vector3.new(centre.X, centre.Y + tableTop, centre.Z) - felt.Position))
 	copy.Parent = room
+	-- The deck's one warm light over each table, the same, so this table reads as it does on the rooftop
 	local light = Instance.new("PointLight")
-	light.Color = Theme.TutorialRoom.LightColor
-	light.Brightness = Theme.TutorialRoom.LightBrightness
-	light.Range = Theme.TutorialRoom.LightRange
+	light.Color = Theme.Rooftop.TableLight
+	light.Brightness = Config.Rooftop.TableLightBrightness
+	light.Range = Config.Rooftop.TableLightRange
+	light.Shadows = false
 	local lamp = Instance.new("Attachment")
 	lamp.Name = "Lamp"
-	lamp.Position = Vector3.new(0, Theme.TutorialRoom.LightHeight, 0)
+	lamp.Position = Vector3.new(0, felt.Size.Y / 2 + Config.Rooftop.TableLightHeight, 0)
 	lamp.Parent = felt
 	light.Parent = lamp
 	room.Parent = folder

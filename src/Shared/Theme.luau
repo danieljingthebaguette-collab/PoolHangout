@@ -1787,38 +1787,45 @@ local Theme = {
 		DisplayOrder = 1,
 	},
 
-	-- The tutorial room (Server/TutorialService): a plank floor in the deck's brown, unseen walls, and a warm light over
-	-- the table
+	-- The tutorial room (Server/TutorialService), with unseen walls round it.
 	TutorialRoom = {
-		Floor = Color3.fromRGB(106, 58, 34), -- #6A3A22, the deck's
-		FloorMaterial = Enum.Material.WoodPlanks,
-		LightColor = Color3.fromRGB(255, 214, 160), -- #FFD6A0
-		LightBrightness = 1.8,
-		LightRange = 24,
-		LightHeight = 9, -- studs above the felt
+		-- The room as a corner of the rooftop's deck (colors from Theme.Rooftop, the rail's height and the table light
+		-- from Config.Rooftop): plank strips over a seam-coloured bed, the glass railing with its brass handrail round
+		-- the edge, two cream planters, and the deck's one warm light over the table. Studs; few parts, since a room is
+		-- made per player at run time.
+		PlankHeight = 0.1, -- the strips' thickness over the bed, like the deck's
+		PlankSeam = 0.14, -- the gap between strips, showing the bed's dark seam colour
+		RailInset = 0.3, -- the railing's line inside the floor's edge
+		RailSegment = 12, -- studs of railing between posts, at most
+		PostSize = 0.35,
+		PaneThickness = 0.15,
+		Planter = { Size = Vector3.new(4, 2.2, 3), Inset = 2.5 }, -- in the two far corners, this far from the edges
+		Bush = Vector3.new(1.9, 1.3, 1.9), -- each planter's two bushes, a smaller lighter top on each
+		BushTop = 0.6, -- the top's share of the bush
 	},
 
 	-- The tutorial's screen (Client/Tutorial): a kit tip card at the bottom, just left of your ability bar, in the band
-	-- the top-down view keeps clear under the table, so it never covers the felt; and a quiet dark Skip button just
-	-- left of Leave. Card sizes are for a 1080-pixel-high screen, scaled to the real one and the UI scale setting.
+	-- the top-down view keeps clear under the table, so it never covers the felt; and a quiet dark Skip button where
+	-- Leave sits (it hides here). Card sizes are for a 1080-pixel-high screen, scaled to the real one and the UI
+	-- scale setting.
 	Tutorial = {
 		DesignHeight = 1080,
 		CardWidth = 440, -- at most; narrower if a small window would push it onto the gear
 		BottomMargin = 12, -- from the screen's bottom edge, level with the ability squares
 		BarGap = 24, -- between the card's right edge and the ability bar's left edge
-		Padding = 14, -- inside the card
+		Padding = 12, -- inside the card: with the step row and two lines of tip, about 440 x 96 at 1080p
 		LineGap = 6, -- between the step row and the tip
 		StepTextSize = 15, -- "STEP 2 OF 8", warm grey capitals
-		TipTextSize = 21, -- the tip, ink
-		-- One small square per step at the step row's right: mint up to the current one, dark after
+		TipTextSize = 22, -- the tip, ink, two lines at most
+		-- One small square per step at the step row's right: mint for those done and the current one, dark after
 		StepSquare = 10,
-		StepSquareGap = 3,
+		StepSquareGap = 4,
+		StepCurrentEdge = 2, -- the current step's square: mint with an ink outline this thick
+		StepCurrentEdgeColor = Color3.fromRGB(21, 19, 15), -- the kit's ink
 		StepDone = Color3.fromRGB(56, 255, 165), -- the kit's mint
 		StepLeft = Color3.fromRGB(23, 21, 19), -- the kit's dark
 		TipFadeIn = 0.2, -- a new step's card fades in (at once with Reduced motion)
 		NoteSeconds = 5, -- a note from the server (the 8's retry) on the banner
-		-- Skip: a dark kit button, as wide as Leave and in its row, this far left of it (Theme.Ui units)
-		SkipGap = 8,
 		DisplayOrder = 1, -- below Lobby.CoverDisplayOrder, so it never counts as a panel over the lobby row
 	},
 }

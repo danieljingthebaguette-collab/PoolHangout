@@ -34,7 +34,7 @@ Tutorial.STEPS = {
 	{
 		id = "spin",
 		waitsFor = "spinSet",
-		tip = "Click the small white ball above the power meter to choose where the cue hits: top rolls on, bottom pulls back.",
+		tip = "Click the white ball above the power meter: hit high to roll on, low to pull back.",
 	},
 	{
 		id = "groups",
@@ -49,7 +49,7 @@ Tutorial.STEPS = {
 	{
 		id = "ballInHand",
 		waitsFor = "placedCue",
-		tip = "After a foul the other side gets ball in hand. When Coach fouls, move the cue ball anywhere and click to put it down.",
+		tip = "A foul gives the other side ball in hand. When Coach fouls, move the cue ball and click.",
 	},
 	{
 		id = "view",

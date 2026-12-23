@@ -4,7 +4,7 @@
 -- while the player is in their room (the InTutorial attribute) it reports F and spin, display progress only. Each
 -- step from the server shows on a kit tip card at the bottom, just left of the ability bar, in the band the top-down
 -- view keeps clear under the table, so it never covers the felt: "STEP 2 OF 8" and a row of step squares over the
--- tip. A note (the 8's retry) goes on the banner. A quiet dark Skip button sits just left of Leave. The lobby's row and
+-- tip. A note (the 8's retry) goes on the banner. A quiet dark Skip button sits where Leave does. The lobby's row and
 -- the Play panel are already hidden here, since the server marks the room's table as joined. `nil` from the server
 -- ends it: the card and Skip go.
 
@@ -23,7 +23,6 @@ local Intro = require(script.Parent.Intro)
 local Panel = require(script.Parent.Panel)
 local Settings = require(script.Parent.Settings)
 local Spin = require(script.Parent.Spin)
-local TopBar = require(script.Parent.TopBar)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
@@ -142,11 +141,15 @@ local function place()
 	for _, square in made.squares:GetChildren() do
 		if square:IsA("Frame") then
 			square.Size = UDim2.fromOffset(side, side)
+			local edge = square:FindFirstChildOfClass("UIStroke")
+			if edge then
+				edge.Thickness = math.max(math.round(look.StepCurrentEdge * scale), 1)
+			end
 		end
 	end
-	-- Skip in Leave's row, just left of it; Leave grows with the UI scale from the screen's right edge
+	-- Skip where Leave sits at a table (Leave hides in the tutorial), so the top bar already keeps clear of it
 	local ui = Theme.Ui
-	made.skip.Position = UDim2.new(1, -ui.Padding - (ui.LeaveButtonWidth + look.SkipGap) * UiScale.get(), 0, ui.Padding)
+	made.skip.Position = UDim2.new(1, -ui.Padding, 0, ui.Padding)
 	fitTip()
 end
 
@@ -164,6 +167,15 @@ local function drawSquares(squares: Frame, step: number, of: number)
 		square.Size = UDim2.fromOffset(side, side)
 		square.BackgroundColor3 = if i <= step then look.StepDone else look.StepLeft
 		square.BorderSizePixel = 0
+		if i == step then
+			-- The current step: an ink outline drawn inside the square, so the row keeps its spacing
+			local edge = Instance.new("UIStroke")
+			edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			edge.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+			edge.Color = look.StepCurrentEdgeColor
+			edge.Thickness = math.max(math.round(look.StepCurrentEdge * pixels), 1)
+			edge.Parent = square
+		end
 		square.Parent = squares
 	end
 end
@@ -281,7 +293,6 @@ local function show(step: number, of: number, tip: string)
 	drawSquares(made.squares, step, of)
 	made.gui.Enabled = true
 	made.skipGui.Enabled = true
-	TopBar.setRightExtra(Theme.Ui.LeaveButtonWidth + look.SkipGap)
 	if step ~= shownStep then
 		shownStep = step
 		if fade then
@@ -313,7 +324,6 @@ local function hide()
 	if made then
 		made.gui.Enabled = false
 		made.skipGui.Enabled = false
-		TopBar.setRightExtra(0)
 	end
 end
 

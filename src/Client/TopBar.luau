@@ -363,8 +363,7 @@ local function showSide(
 		table.insert(ids, 8)
 	end
 	-- The icons shrink to share what the group's name leaves of the row on a narrow card
-	local wordWidth =
-		TextService:GetTextSize(side.group.Text, Theme.TextSize, Enum.Font.RobotoCondensed, Vector2.new(1e4, 1e4)).X
+	local wordWidth = TextService:GetTextSize(side.group.Text, Theme.TextSize, Enum.Font.RobotoCondensed, Vector2.new(1e4, 1e4)).X
 	local rowWidth = cardWidth - used - Theme.Ui.Padding * 2
 	local free = rowWidth - wordWidth - Theme.Ui.Padding - 2 * #ids
 	local iconSize = math.clamp(math.floor(free / #ids), Theme.Ui.CardBallMinSize, Theme.Ui.CardBallSize)
@@ -441,12 +440,9 @@ function TopBar.height(): number
 	return Theme.Ui.Padding + Theme.Ui.CardHeight
 end
 
--- Width (Theme.Ui units) taken by another button left of Leave in its row, like the tutorial's Skip (setRightExtra)
-local rightExtra = 0
-
 -- Places both cards either side of the gap and sizes them: as wide as Theme allows, but both narrower by the same
--- amount when the right one would come within LeaveClear of the Leave button at the top right (and of anything beside
--- it). The gap, the cards and Leave all grow with the UI scale.
+-- amount when the right one would come within LeaveClear of the Leave button at the top right. The gap, the cards
+-- and Leave all grow with the UI scale.
 local function layout()
 	local gui = screen
 	if not gui then
@@ -455,10 +451,7 @@ local function layout()
 	local ui = Theme.Ui
 	local scale = UiScale.get()
 	local gapHalf = ui.TopBarGap / 2 * scale
-	local room = (gui.AbsoluteSize.X / 2 - gapHalf - ui.Padding) / scale
-		- ui.LeaveButtonWidth
-		- ui.LeaveClear
-		- rightExtra
+	local room = (gui.AbsoluteSize.X / 2 - gapHalf - ui.Padding) / scale - ui.LeaveButtonWidth - ui.LeaveClear
 	cardWidth = math.max(math.floor(math.min(ui.CardWidth, room)), 1)
 	local reach = ui.TurnHalo
 	for _, side in sideCards do
@@ -470,15 +463,6 @@ local function layout()
 	end
 	if redraw then
 		redraw()
-	end
-end
-
--- Keeps the cards clear of `width` more (Theme.Ui units) left of Leave, for a button beside it in its row (the
--- tutorial's Skip), or 0 when there's none
-function TopBar.setRightExtra(width: number)
-	if width ~= rightExtra then
-		rightExtra = width
-		layout()
 	end
 end
 
