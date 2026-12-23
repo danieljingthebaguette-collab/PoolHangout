@@ -63,9 +63,10 @@ local function isWaiting(player: Player): boolean
 	return false
 end
 
--- Joined to a table or playing at one: the loadout is locked until they're off it (Server/Progression)
+-- Joined to a table, playing at one or in the tutorial: the loadout is locked until they're off it, and they can't join
+-- another (Server/Progression, Quick Play)
 function TableService.busy(player: Player): boolean
-	return inGame(player) or isWaiting(player)
+	return inGame(player) or isWaiting(player) or player:GetAttribute("InTutorial") == true
 end
 
 -- How many seats the table has, from its Mode, not from its seat markers, so a table still opens with one missing
@@ -533,5 +534,11 @@ function TableService.start()
 		unjoin(player)
 	end)
 end
+
+-- For the tutorial rooms (Server/TutorialService): Coach's figure on a seat, a seat's marker, and moving a character
+-- to a seat's spot
+TableService.spawnCoach = spawnCoach
+TableService.seatMarker = seatMarker
+TableService.moveToSeat = moveToSeat
 
 return TableService

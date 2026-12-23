@@ -92,6 +92,14 @@ function Balls.create(tableModel: Model)
 	folder.Parent = tableModel
 end
 
+-- Forgets a table that's going away (a tutorial room's), so nothing is kept for it. Its parts go with the model.
+function Balls.remove(tableModel: Model)
+	parts[tableModel] = nil
+	resting[tableModel] = nil
+	rolling[tableModel] = nil
+	serials[tableModel] = nil
+end
+
 -- The balls as they rest now. Don't change them; place a new list instead.
 function Balls.get(tableModel: Model): { Simulate.Ball }
 	return resting[tableModel]
@@ -118,6 +126,10 @@ end
 -- Screens draw from this message, never from the parts' replicated positions, which a replay running there would
 -- draw over. This ends the shot that was rolling, if any.
 function Balls.place(tableModel: Model, balls: { Simulate.Ball })
+	-- A table that went away while its shot rolled (a tutorial room closed) keeps nothing
+	if not parts[tableModel] then
+		return
+	end
 	setResting(tableModel, balls)
 	Remotes.ShotResolved:FireAllClients(tableModel, balls, nextSerial(tableModel))
 end

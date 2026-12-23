@@ -28,7 +28,8 @@ local function showLeave()
 		return
 	end
 	local atTable = playing or Players.LocalPlayer:GetAttribute("JoinedTable") ~= nil
-	leave.button.Visible = atTable
+	-- Not in the tutorial, whose Skip is the way out (Client/Tutorial)
+	leave.button.Visible = atTable and Players.LocalPlayer:GetAttribute("InTutorial") ~= true
 	leave.ask.Visible = leave.ask.Visible and playing
 	if onChange and atTable ~= wasAtTable then
 		wasAtTable = atTable
@@ -105,6 +106,7 @@ function LeaveButton.build(playerGui: Instance, onAtTable: ((atTable: boolean) -
 		ask.Visible = false
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("JoinedTable"):Connect(showLeave)
+	Players.LocalPlayer:GetAttributeChangedSignal("InTutorial"):Connect(showLeave)
 	showLeave()
 end
 

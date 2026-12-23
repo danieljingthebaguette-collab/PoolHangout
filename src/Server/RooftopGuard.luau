@@ -36,6 +36,10 @@ function RooftopGuard.start()
 				if not (character and root and root:IsA("BasePart")) then
 					continue
 				end
+				-- A player in their tutorial room (Server/TutorialService) is far from the deck on purpose
+				if player:GetAttribute("InTutorial") then
+					continue
+				end
 				local at = root.Position
 				local outside = at.X < deck.minX - edge
 					or at.X > deck.maxX + edge

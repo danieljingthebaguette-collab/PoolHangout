@@ -49,7 +49,7 @@ Tutorial.STEPS = {
 	{
 		id = "ballInHand",
 		waitsFor = "placedCue",
-		tip = "Coach fouled, so you have ball in hand: move the cue ball anywhere and click to put it down.",
+		tip = "After a foul the other side gets ball in hand. When Coach fouls, move the cue ball anywhere and click to put it down.",
 	},
 	{
 		id = "view",
@@ -140,6 +140,91 @@ function Tutorial.advance(state: State, event: string): (State, Result)
 	end
 	settle(state, actions)
 	return state, { actions = actions }
+end
+
+-- The 8's step sets the table up (GAME_SPEC: "with only their last ball and the 8 left"): every ball of `group` down,
+-- the 8 `fromPocket` studs out from a foot corner pocket along the diagonal towards the middle, and the cue ball
+-- `behind` studs further back on that line, so the pot is straight and short. Any other ball in the way (within two
+-- radii of the 8, the cue ball or the line between them and the pocket) moves to the first clear spot on a grid over
+-- the head half. Returns a new list; `balls` isn't changed.
+type Ball = { id: number, x: number, y: number, vx: number, vy: number, pocket: number? }
+function Tutorial.eightTable(
+	balls: { Ball },
+	group: string,
+	pockets: { { x: number, y: number, radius: number } },
+	length: number,
+	width: number,
+	radius: number,
+	fromPocket: number,
+	behind: number
+): ({ Ball }, number)
+	local target = 3 -- the foot corner pocket at (+length/2, first y)
+	local pocket = pockets[target]
+	local d = math.sqrt(pocket.x * pocket.x + pocket.y * pocket.y)
+	local ux, uy = -pocket.x / d, -pocket.y / d
+	local eightX, eightY = pocket.x + ux * fromPocket, pocket.y + uy * fromPocket
+	local cueX, cueY = pocket.x + ux * (fromPocket + behind), pocket.y + uy * (fromPocket + behind)
+	local function mine(id: number): boolean
+		return if group == "solids" then id >= 1 and id <= 7 else id >= 9 and id <= 15
+	end
+	-- Distance from (x, y) to the segment from the pocket to the cue ball
+	local function offLine(x: number, y: number): number
+		local lx, ly = cueX - pocket.x, cueY - pocket.y
+		local t = math.clamp(((x - pocket.x) * lx + (y - pocket.y) * ly) / (lx * lx + ly * ly), 0, 1)
+		local px, py = pocket.x + lx * t, pocket.y + ly * t
+		return math.sqrt((x - px) ^ 2 + (y - py) ^ 2)
+	end
+	local out: { Ball } = {}
+	local placed: { Ball } = {}
+	local function clear(x: number, y: number): boolean
+		if offLine(x, y) < 2 * radius + 0.05 then
+			return false
+		end
+		for _, other in placed do
+			if not other.pocket and math.sqrt((other.x - x) ^ 2 + (other.y - y) ^ 2) < 2 * radius + 0.05 then
+				return false
+			end
+		end
+		return true
+	end
+	-- The cue ball and the 8 first, then every other ball still up where it is if that's clear
+	local later: { Ball } = {}
+	for _, ball in balls do
+		local copy = table.clone(ball)
+		copy.vx, copy.vy = 0, 0
+		if copy.id == 0 then
+			copy.x, copy.y, copy.pocket = cueX, cueY, nil
+			table.insert(placed, copy)
+		elseif copy.id == 8 then
+			copy.x, copy.y, copy.pocket = eightX, eightY, nil
+			table.insert(placed, copy)
+		elseif mine(copy.id) then
+			copy.pocket = copy.pocket or target
+		end
+		table.insert(out, copy)
+		if copy.id ~= 0 and copy.id ~= 8 and not copy.pocket then
+			table.insert(later, copy)
+		end
+	end
+	for _, ball in later do
+		if not clear(ball.x, ball.y) then
+			local step = 3 * radius
+			local found = false
+			local x = -length / 2 + step
+			while x < 0 and not found do
+				local y = -width / 2 + step
+				while y < width / 2 - step + 1e-9 and not found do
+					if clear(x, y) then
+						ball.x, ball.y, found = x, y, true
+					end
+					y += step
+				end
+				x += step
+			end
+		end
+		table.insert(placed, ball)
+	end
+	return out, target
 end
 
 -- The one-off reward from the saved tutorial record ({done, paid}): `amount` Coins the first time it's finished,

@@ -1,0 +1,430 @@
+--!strict
+-- The first-join tutorial (GAME_SPEC "First join: the tutorial", docs/TUTORIAL.md). After the opening's Play, a
+-- player whose record says they haven't finished or skipped it gets a private room far off over the city: a floor,
+-- unseen walls and a copy of a built 1v1 table, nobody else's. They press E at the table, Coach takes the other seat,
+-- and they break (no coin flip). The steps come from the pure machine (Rules/Tutorial): Match reports each human shot
+-- (hooks.event), the client reports F and spin (display progress only), and Coach never shoots: it passes, or on the
+-- ball-in-hand step fouls on purpose (hooks.coachPlan), so it can't win. The 8's step sets the table up
+-- (Tutorial.eightTable) and an 8 that would lose is put back for another try. Finishing or Skip marks it done and
+-- pays its Coins once (Progression.tutorialDone), and they go to the rooftop's spawn; the room goes with everything
+-- kept for it. Leaving the server mid-tutorial marks nothing. Development: testers only while
+-- Config.Tutorial.TestersOnly.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
+local Config = require(ReplicatedStorage.Shared.Config)
+local EightBall = require(ReplicatedStorage.Shared.Rules.EightBall)
+local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
+local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local Tutorial = require(ReplicatedStorage.Shared.Rules.Tutorial)
+local Balls = require(script.Parent.Balls)
+local Match = require(script.Parent.Match)
+local Progression = require(script.Parent.Progression)
+local TableService = require(script.Parent.TableService)
+
+local TutorialService = {}
+
+type Room = {
+	player: Player,
+	slot: number,
+	folder: Model,
+	tableModel: Model,
+	state: Tutorial.State,
+	match: Match.Match?,
+	coach: Model?,
+	snapshot: { Simulate.Ball }?,
+	ending: boolean,
+	connections: { RBXScriptConnection },
+}
+
+local rooms: { [Player]: Room } = {}
+local slotsTaken: { [number]: boolean } = {}
+local lastEvent: { [Player]: number } = {}
+local random = Random.new()
+local roomsFolder: Folder? = nil
+
+local function pick(n: number): number
+	return random:NextInteger(1, n)
+end
+
+-- Who gets the tutorial: a loaded record that hasn't done it, and while it's in development, testers only
+local function wants(player: Player): boolean
+	if Config.Tutorial.TestersOnly and not PhysicsTestAccess.canTest(player) then
+		return false
+	end
+	return Progression.needsTutorial(player) and not TableService.busy(player)
+end
+
+-- Tells the player's screen the step they're on (or that it's over, with nil)
+local function sendStep(room: Room, note: string?)
+	local step = Tutorial.current(room.state)
+	if step and not room.state.finished and not room.state.skipped then
+		Remotes.Tutorial:FireClient(room.player, room.state.index, #Tutorial.STEPS, step.tip, note)
+	end
+end
+
+local function spawnFrame(): CFrame
+	local pad = workspace:FindFirstChildOfClass("SpawnLocation")
+	if pad then
+		return pad.CFrame + Vector3.new(0, pad.Size.Y / 2 + 3, 0)
+	end
+	return CFrame.new(0, Config.Lodge.FloorTop + 3, 0)
+end
+
+-- Where a room's floor stands, by its slot
+local function roomCentre(slot: number): Vector3
+	local deck = CityLayout.deck()
+	local cfg = Config.Tutorial
+	return Vector3.new(
+		(deck.minX + deck.maxX) / 2 + cfg.RoomOffset + (slot - 1) * cfg.RoomSpacing,
+		Config.Lodge.FloorTop + cfg.RoomHeight,
+		(deck.minZ + deck.maxZ) / 2
+	)
+end
+
+local function part(parent: Instance, name: string, cframe: CFrame, size: Vector3): Part
+	local made = Instance.new("Part")
+	made.Name = name
+	made.Anchored = true
+	made.CFrame = cframe
+	made.Size = size
+	made.TopSurface = Enum.SurfaceType.Smooth
+	made.BottomSurface = Enum.SurfaceType.Smooth
+	made.Parent = parent
+	return made
+end
+
+-- Puts the player's character in the room, a few studs from the table's long side
+local function bringIn(room: Room)
+	local character = room.player.Character
+	local felt = room.tableModel:FindFirstChild("Felt") :: BasePart
+	if character then
+		local floor = roomCentre(room.slot)
+		local spot = Vector3.new(felt.Position.X, floor.Y + 3, felt.Position.Z + Config.Table.Width / 2 + 5)
+		character:PivotTo(CFrame.lookAt(spot, Vector3.new(felt.Position.X, spot.Y, felt.Position.Z)))
+	end
+end
+
+-- Ends the room. `finished` true or false marks the tutorial done (finished or skipped) and pays; nil marks nothing,
+-- so it comes back next time: they left the server, or the game ended some other way (timed out twice). A finished
+-- one waits Config.Tutorial.EndSeconds so the end can be read; then the player, if still here, goes to the spawn.
+local function close(room: Room, finished: boolean?)
+	if room.ending then
+		return
+	end
+	room.ending = true
+	local player = room.player
+	local function tidy()
+		if room.match then
+			Match.destroy(room.match)
+			room.match = nil
+		end
+		for _, connection in room.connections do
+			connection:Disconnect()
+		end
+		table.clear(room.connections)
+		if room.coach then
+			room.coach:Destroy()
+		end
+		Balls.remove(room.tableModel)
+		room.folder:Destroy()
+		slotsTaken[room.slot] = nil
+		rooms[player] = nil
+	end
+	-- The game stops now, so a last shot can't open an end screen (Match's shoot sees it ended) and Coach can't move
+	if room.match then
+		Match.destroy(room.match)
+		room.match = nil
+	end
+	if finished ~= nil then
+		Progression.tutorialDone(player, finished)
+	end
+	task.delay(if finished then Config.Tutorial.EndSeconds else 0, function()
+		tidy()
+		if player.Parent then
+			Remotes.Tutorial:FireClient(player, nil)
+			player:SetAttribute("InTutorial", nil)
+			player:SetAttribute("JoinedTable", nil)
+			local character = player.Character
+			if character then
+				character:PivotTo(spawnFrame())
+			end
+		end
+	end)
+end
+
+-- The 8's step: the table set up with the player's group down, the 8 and the cue ball lined up on a corner pocket,
+-- once no shot is rolling, kept as the snapshot an illegal 8 goes back to
+local function setUpEight(room: Room)
+	task.spawn(function()
+		while room.match and not room.ending and Balls.isRolling(room.tableModel) do
+			task.wait(0.1)
+		end
+		local match = room.match
+		if not match or room.ending then
+			return
+		end
+		local side: EightBall.Side = "A"
+		local group = match.groups[side]
+		if not group then
+			return
+		end
+		local params = PhysicsTestAccess.params()
+		local layout = Geometry.build(params.Table)
+		local balls = Tutorial.eightTable(
+			Balls.get(room.tableModel) :: any,
+			group,
+			layout.pockets,
+			params.Table.Length,
+			params.Table.Width,
+			params.Table.BallRadius,
+			Config.Tutorial.EightFromPocket,
+			Config.Tutorial.CueBehindEight
+		)
+		room.snapshot = balls :: any
+		Balls.place(room.tableModel, table.clone(balls) :: any)
+	end)
+end
+
+-- An event for the step machine, from Match or the player's screen. Returns balls to put back for an illegal 8.
+local function feed(room: Room, event: string): { Simulate.Ball }?
+	if room.ending then
+		return nil
+	end
+	local _, result = Tutorial.advance(room.state, event)
+	local restore: { Simulate.Ball }? = nil
+	for _, action in result.actions do
+		if action == "snapshot" then
+			setUpEight(room)
+		elseif action == "restore" and room.snapshot then
+			restore = table.clone(room.snapshot :: { Simulate.Ball })
+			for i, ball in restore :: { Simulate.Ball } do
+				(restore :: { Simulate.Ball })[i] = table.clone(ball)
+			end
+		elseif action == "finish" then
+			close(room, room.state.finished)
+		end
+	end
+	if not room.ending then
+		sendStep(room, result.message)
+	end
+	return restore
+end
+
+-- The player pressed E at the room's table: Coach takes the other seat and the game starts, the player breaking
+local function begin(room: Room)
+	if room.match or room.ending then
+		return
+	end
+	local tableModel = room.tableModel
+	local felt = tableModel:FindFirstChild("Felt") :: BasePart
+	local coach = TableService.spawnCoach(tableModel, 2, 1)
+	room.coach = coach
+	local marker = TableService.seatMarker(tableModel, 1)
+	if marker then
+		TableService.moveToSeat(room.player, marker, felt)
+	end
+	local hooks: Match.Hooks = {
+		changed = function() end,
+		offTable = function() end,
+		-- Nobody left playing (they timed out twice): it ends with nothing marked, so it comes back next time
+		reset = function()
+			close(room, nil)
+		end,
+		event = function(_player, name: string, before: { Simulate.Ball }): { Simulate.Ball }?
+			local restore = feed(room, name)
+			-- An 8 sunk before its step would lose the game: the table goes back to before that shot instead
+			if name == "eightIllegal" and not restore and not room.ending then
+				local copy: { Simulate.Ball } = {}
+				for i, ball in before do
+					copy[i] = table.clone(ball)
+				end
+				restore = copy
+				Remotes.Tutorial:FireClient(
+					room.player,
+					room.state.index,
+					#Tutorial.STEPS,
+					(Tutorial.current(room.state) :: Tutorial.Step).tip,
+					Tutorial.EIGHT_RETRY
+				)
+			end
+			return restore
+		end,
+		coachPlan = function(): string?
+			local step = Tutorial.current(room.state)
+			return if step and step.id == "ballInHand" then "foul" else "pass"
+		end,
+		breakSide = "A" :: EightBall.Side,
+	}
+	room.match = Match.new(tableModel, { room.player, coach }, pick, function(_rematch: boolean)
+		-- The end screen closed without the tutorial ending it (a loss it couldn't put back): nothing is marked
+		if not room.ending then
+			close(room, nil)
+		end
+	end, hooks)
+	feed(room, "joined")
+end
+
+-- Makes the player's room and puts them in it
+local function open(player: Player)
+	local template = workspace:WaitForChild("Tables"):FindFirstChild(Config.Tutorial.Template)
+	local character = player.Character
+	if not (template and template:IsA("Model") and character) then
+		return
+	end
+	local slot = 1
+	while slotsTaken[slot] do
+		slot += 1
+	end
+	slotsTaken[slot] = true
+	local folder = roomsFolder
+	if not folder then
+		local made = Instance.new("Folder")
+		made.Name = "TutorialRooms"
+		made.Parent = workspace
+		roomsFolder = made
+		folder = made
+	end
+
+	local centre = roomCentre(slot)
+	local room = Instance.new("Model")
+	room.Name = `TutorialRoom{slot}`
+	local size = Config.Tutorial.RoomSize
+	local floor = part(room, "Floor", CFrame.new(centre - Vector3.new(0, 0.5, 0)), Vector3.new(size.X, 1, size.Z))
+	floor.Color = Theme.TutorialRoom.Floor
+	floor.Material = Theme.TutorialRoom.FloorMaterial
+	-- Unseen walls, so nobody walks off the floor: east, west, south, north
+	local walls: { { at: Vector3, size: Vector3 } } = {
+		{ at = Vector3.new(size.X / 2 + 0.5, size.Wall / 2, 0), size = Vector3.new(1, size.Wall, size.Z) },
+		{ at = Vector3.new(-size.X / 2 - 0.5, size.Wall / 2, 0), size = Vector3.new(1, size.Wall, size.Z) },
+		{ at = Vector3.new(0, size.Wall / 2, size.Z / 2 + 0.5), size = Vector3.new(size.X, size.Wall, 1) },
+		{ at = Vector3.new(0, size.Wall / 2, -size.Z / 2 - 0.5), size = Vector3.new(size.X, size.Wall, 1) },
+	}
+	for _, wall in walls do
+		local made = part(room, "Wall", CFrame.new(centre + wall.at), wall.size)
+		made.Transparency = 1
+	end
+
+	-- The table: a copy of a built 1v1 table, without what the lodge's copy carries at run time
+	local copy = template:Clone()
+	copy.Name = `TutorialTable{slot}`
+	for _, name in { "Status", "Joined", "Seats", "PlayerIds", "BreakNext" } do
+		copy:SetAttribute(name, nil)
+	end
+	local felt = copy:FindFirstChild("Felt") :: BasePart
+	for _, child in copy:GetChildren() do
+		if child.Name == "Balls" then
+			child:Destroy()
+		end
+	end
+	local prompt = felt:FindFirstChild("JoinPrompt")
+	if prompt then
+		prompt:Destroy()
+	end
+	local tableTop = (template:FindFirstChild("Felt") :: BasePart).Position.Y - Config.Lodge.FloorTop
+	copy:PivotTo(copy:GetPivot() + (Vector3.new(centre.X, centre.Y + tableTop, centre.Z) - felt.Position))
+	copy.Parent = room
+	local light = Instance.new("PointLight")
+	light.Color = Theme.TutorialRoom.LightColor
+	light.Brightness = Theme.TutorialRoom.LightBrightness
+	light.Range = Theme.TutorialRoom.LightRange
+	local lamp = Instance.new("Attachment")
+	lamp.Name = "Lamp"
+	lamp.Position = Vector3.new(0, Theme.TutorialRoom.LightHeight, 0)
+	lamp.Parent = felt
+	light.Parent = lamp
+	room.Parent = folder
+
+	local made: Room = {
+		player = player,
+		slot = slot,
+		folder = room,
+		tableModel = copy,
+		state = Tutorial.new(),
+		match = nil,
+		coach = nil,
+		snapshot = nil,
+		ending = false,
+		connections = {},
+	}
+	rooms[player] = made
+	player:SetAttribute("InTutorial", true)
+	-- Display only: their screen follows this table (Client/ActiveTable), as it does a lodge table they joined
+	player:SetAttribute("JoinedTable", copy.Name)
+	Balls.create(copy)
+	Balls.rack(copy, EightBall.rack(Geometry.build(PhysicsTestAccess.params().Table), pick))
+
+	-- E at the table starts it, for this player only
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "JoinPrompt"
+	attachment.Position = Vector3.new(0, felt.Size.Y / 2 + Config.Join.PromptHeight, 0)
+	attachment.Parent = felt
+	local join = Instance.new("ProximityPrompt")
+	join.KeyboardKeyCode = Enum.KeyCode.E
+	join.HoldDuration = 0
+	join.MaxActivationDistance = Config.Join.PromptDistance
+	join.RequiresLineOfSight = false
+	join.ActionText = "Join table"
+	join.ObjectText = "Coach's table"
+	join.Parent = attachment
+	table.insert(
+		made.connections,
+		join.Triggered:Connect(function(who: Player)
+			if who == player then
+				join.Enabled = false
+				begin(made)
+			end
+		end)
+	)
+	-- A respawn comes back to the room
+	table.insert(
+		made.connections,
+		player.CharacterAdded:Connect(function(newCharacter: Model)
+			newCharacter:WaitForChild("HumanoidRootPart")
+			if not made.ending then
+				bringIn(made)
+			end
+		end)
+	)
+	bringIn(made)
+	sendStep(made, nil)
+end
+
+function TutorialService.start()
+	Remotes.Tutorial.OnServerEvent:Connect(function(player: Player, event: unknown)
+		local now = os.clock()
+		if typeof(event) ~= "string" or now - (lastEvent[player] or -math.huge) < Config.Tutorial.EventCooldown then
+			return
+		end
+		lastEvent[player] = now
+		local room = rooms[player]
+		if event == "ready" then
+			if not room and wants(player) then
+				open(player)
+			end
+		elseif room and (event == "spinSet" or event == "viewToggled" or event == "skip") then
+			feed(room, event)
+		end
+	end)
+	-- Leave in the tutorial ("Leave and lose this game?", Yes) is Skip
+	Remotes.LeaveTable.OnServerEvent:Connect(function(player: Player)
+		local room = rooms[player]
+		if room then
+			feed(room, "skip")
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastEvent[player] = nil
+		local room = rooms[player]
+		if room then
+			close(room, nil)
+		end
+	end)
+end
+
+return TutorialService

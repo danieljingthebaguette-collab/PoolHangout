@@ -51,6 +51,11 @@ local function step(dt: number)
 		return
 	end
 	local felt = target.felt
+	-- Its table went away (a tutorial room closed): nothing to stand at
+	if not felt.Parent then
+		goal = nil
+		return
+	end
 	local x, y = TableSpace.toTable(felt, root.Position)
 	local stance = Config.Stance
 	local toHeight = standHeight(felt, target.x, target.y, humanoid, root)

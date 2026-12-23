@@ -106,6 +106,14 @@ export type Hooks = {
 	changed: () -> (),
 	offTable: (player: Player) -> (),
 	reset: () -> (),
+	-- The tutorial (Server/TutorialService) only. Each human shot's steps as events (Rules/Tutorial.EVENTS: placedCue,
+	-- shotTaken, groupSet, keptTurn, eightLegal, eightIllegal); for eightIllegal it may return balls to put back, and
+	-- the same player shoots again instead of the game ending
+	event: ((player: Seat.Seat, name: string, before: { Simulate.Ball }) -> { Simulate.Ball }?)?,
+	-- What Coach does on its turn instead of a shot: "pass" hands the turn over, "foul" with ball in hand; nil plays
+	coachPlan: (() -> string?)?,
+	-- The side that breaks, instead of the coin's 50/50
+	breakSide: EightBall.Side?,
 }
 
 -- A decided game, for Server/Progression: each seat's player as it ended, with their side, shots, balls sunk on
@@ -391,6 +399,24 @@ end
 -- shoots through the same checks as a player's shot. A turn that's over by then (the game ended) stops it.
 local function botTurn(match: Match, clock: {})
 	local bot = match.shooter :: Seat.Seat
+	-- The tutorial's Coach: a pause, then it hands the turn over (with ball in hand after a foul on purpose)
+	local plan = match.hooks.coachPlan and match.hooks.coachPlan()
+	if plan then
+		task.delay(Config.Tutorial.CoachSeconds, function()
+			if match.ended or match.clock ~= clock then
+				return
+			end
+			match.clock = nil
+			turnEnds(match, match.turnSeat)
+			match.turnSeat = TableFlow.nextTurn(match.turnSeat, #match.seats, false, false)
+			match.ballInHand = plan == "foul"
+			match.isBreak = false
+			local text = if plan == "foul" then Config.Tutorial.CoachFoulText else Config.Tutorial.CoachPassText
+			Remotes.Banner:FireAllClients(match.tableModel, text, Config.Timers.FoulBannerSeconds)
+			startTurn(match, true)
+		end)
+		return
+	end
 	local float = function(): number
 		return random:NextNumber()
 	end
@@ -700,6 +726,7 @@ function shoot(
 
 	-- The shot goes, so the clock stops, and the shooter's run of timeouts is over
 	match.clock = nil
+	local hadBallInHand = match.ballInHand
 	match.ballInHand = false
 	match.timeoutsInRow[player] = nil
 	local called = request.calledPocket
@@ -713,6 +740,7 @@ function shoot(
 		spinSide = if sideSpin ~= 0 then sideSpin else nil,
 	}
 	match.isBreak = false
+	local groupsBefore = table.clone(match.groups)
 	local before = Balls.get(tableModel)
 	local sim = Balls.shoot(tableModel, shot, params, Items.effects(match.items))
 	-- Spring Pads keep the hits they took, and the broken ones leave (the screens see it in the next ItemsChanged)
@@ -760,6 +788,35 @@ function shoot(
 	end
 	-- Every screen hears the result (ShotResolved) from here
 	Balls.place(tableModel, balls)
+	-- The tutorial hears what this shot did; an 8 that would lose can be put back for another try
+	local event = match.hooks.event
+	if event and not Seat.isBot(player) and not match.ended then
+		if hadBallInHand and type(cueX) == "number" then
+			event(player, "placedCue", before)
+		end
+		event(player, "shotTaken", before)
+		if outcome.groups[side] and not groupBefore then
+			event(player, "groupSet", before)
+		end
+		if outcome.keepsTurn and not shot.isBreak then
+			event(player, "keptTurn", before)
+		end
+		local eight = false
+		for _, drop in Simulate.dropped(sim) do
+			eight = eight or drop.id == 8
+		end
+		if eight and not shot.isBreak then
+			local legal = outcome.winner == side
+			local restore = event(player, if legal then "eightLegal" else "eightIllegal", before)
+			if restore and not legal then
+				Balls.place(tableModel, restore)
+				match.groups = groupsBefore
+				match.turnSeat, match.ballInHand = shotSeat, false
+				startTurn(match, false)
+				return
+			end
+		end
+	end
 	if match.ended then
 		return
 	elseif outcome.winner and outcome.reason then
@@ -1002,7 +1059,7 @@ function Match.new(
 	local params = PhysicsTestAccess.params()
 	Balls.rack(tableModel, EightBall.rack(Geometry.build(params.Table), pick))
 	-- The coin: a fair 50/50 on the server, so every screen shows the face it picked
-	local winner: EightBall.Side = TableFlow.coinSide(pick(2))
+	local winner: EightBall.Side = hooks.breakSide or TableFlow.coinSide(pick(2))
 	local breaker = TableFlow.coinBreaker(winner)
 	local states: { [number]: Leaving.State } = {}
 	-- Each seat's loadout as the game starts: what its bar can give for the whole game
@@ -1092,6 +1149,15 @@ function Match.new(
 	log(match, `game started: {table.concat(names, ", ")}. Coin: {winner}, {seats[breaker].Name} breaks.`)
 	-- The coin flip plays on every screen at the table; the break, the breaker's first turn, starts once it's over. A
 	-- game that ended meanwhile (everyone left) never starts a turn, and nothing else can start this one.
+	-- A set break side (the tutorial) has no coin to flip: the break starts at once
+	if hooks.breakSide then
+		task.defer(function()
+			if match.intro and not match.ended then
+				startTurn(match, true)
+			end
+		end)
+		return match
+	end
 	local seconds = Config.Timers.CoinFlipSeconds
 	Remotes.CoinFlip:FireAllClients(tableModel, winner, table.clone(seats), workspace:GetServerTimeNow(), seconds)
 	task.delay(seconds, function()

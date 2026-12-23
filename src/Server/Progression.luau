@@ -21,6 +21,7 @@ local Rewards = require(ReplicatedStorage.Shared.Progress.Rewards)
 local Unlock = require(ReplicatedStorage.Shared.Progress.Unlock)
 local Match = require(script.Parent.Match)
 local PlayerData = require(script.Parent.PlayerData)
+local Tutorial = require(ReplicatedStorage.Shared.Rules.Tutorial)
 local TableService = require(script.Parent.TableService)
 
 local Progression = {}
@@ -175,10 +176,7 @@ local function paid(finished: Match.Finished)
 		recent[id] = list
 		local record = PlayerData.get(seat.player)
 		history[id] = { earnedToday = if record then Ledger.earnedToday(record, now) else 0, repeats = repeats }
-		table.insert(
-			seats,
-			{ id = id, side = seat.side, shots = seat.shots, sunk = seat.sunk, present = seat.present }
-		)
+		table.insert(seats, { id = id, side = seat.side, shots = seat.shots, sunk = seat.sunk, present = seat.present })
 	end
 	local rewards = Rewards.forGame(
 		{ seconds = finished.seconds, winner = finished.winner, bot = finished.bot, seats = seats },
@@ -204,6 +202,30 @@ local function paid(finished: Match.Finished)
 		Remotes.CoinsEarned:FireClient(seat.player, reward.coins, reward.why)
 		send(seat.player)
 	end
+end
+
+-- Whether this player should get the first-join tutorial: their record is loaded and it isn't done (finished or
+-- skipped). Without a record (it couldn't load) they go straight to the rooftop.
+function Progression.needsTutorial(player: Player): boolean
+	local record = PlayerData.get(player)
+	return record ~= nil and not record.tutorial.done
+end
+
+-- The tutorial ended: finished (all its steps) or skipped. Marks it done and pays its Coins once, the first time it's
+-- finished (Tutorial.reward, and the ledger refuses the same transaction twice), and saves straight away.
+function Progression.tutorialDone(player: Player, finished: boolean)
+	local record = PlayerData.get(player)
+	if not record then
+		return
+	end
+	local pay, saved = Tutorial.reward(record.tutorial, finished, Config.Progress.Coins.Tutorial)
+	local credited = pay > 0 and Ledger.pay(record, `tutorial:{player.UserId}`, pay, "tutorial", os.time())
+	record.tutorial = { done = saved.done, paid = record.tutorial.paid or credited == true }
+	PlayerData.changed(player, true)
+	if credited then
+		Remotes.CoinsEarned:FireClient(player, pay, { "tutorial" })
+	end
+	send(player)
 end
 
 -- Whether Roblox lets this player see paid random items. Ours aren't paid, but a restricted player gets direct

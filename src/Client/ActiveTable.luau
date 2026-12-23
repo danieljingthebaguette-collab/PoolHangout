@@ -34,7 +34,9 @@ local function decide(): Model?
 	end
 	local joined = player:GetAttribute("JoinedTable")
 	if type(joined) == "string" and tables then
-		local joinedTable = tables:FindFirstChild(joined)
+		-- A lodge table, or this player's tutorial room's (Server/TutorialService)
+		local rooms = workspace:FindFirstChild("TutorialRooms")
+		local joinedTable = tables:FindFirstChild(joined) or (rooms and rooms:FindFirstChild(joined, true))
 		if joinedTable and joinedTable:IsA("Model") then
 			return joinedTable
 		end

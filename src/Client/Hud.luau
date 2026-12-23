@@ -42,6 +42,7 @@ local ShotClock = require(script.Parent.ShotClock)
 local TopBar = require(script.Parent.TopBar)
 local TurnArrow = require(script.Parent.TurnArrow)
 local Tray = require(script.Parent.Tray)
+local Tutorial = require(script.Parent.Tutorial)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
@@ -322,6 +323,8 @@ function Hud.start(tableModel: Model)
 		return inView and model == current
 	end)
 	ItemName.build(playerGui)
+	-- The first-join tutorial's tip card and Skip, after the banner its notes go on
+	Tutorial.start(playerGui)
 	-- The UI scale setting reaches every HUD screen; the ability squares and lobby row scale themselves
 	for _, name in SCALED do
 		local screen = playerGui:FindFirstChild(name)

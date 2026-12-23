@@ -703,6 +703,33 @@ local Config = {
 		UiScaleStep = 0.05, -- 10 steps from min to max
 	},
 
+	-- The first-join tutorial (GAME_SPEC "First join: the tutorial", docs/TUTORIAL.md, Server/TutorialService):
+	-- after Play, a player who hasn't finished or skipped it gets a private room with one table and Coach.
+	Tutorial = {
+		-- Development until Daniel OKs the flow: only testers (the physics test mode's owner check) get it
+		TestersOnly = true,
+		-- Where rooms go: this far from the deck's centre and this high above its floor, out of sight, each room
+		-- RoomSpacing studs from the last. A room is a floor RoomSize wide and deep with walls, round a cloned 1v1 table
+		RoomOffset = 2400,
+		RoomHeight = 300,
+		RoomSpacing = 80,
+		RoomSize = { X = 44, Z = 34, Wall = 12 },
+		-- The 1v1 table each room's table is copied from (already built, seat markers included)
+		Template = "Table1",
+		-- Coach's scripted turns: this long to watch, then it hands the turn over
+		CoachSeconds = 2.5,
+		CoachPassText = "Coach passes. Your turn.",
+		CoachFoulText = "Foul: Coach scratched on purpose. You have ball in hand.",
+		-- After the last step (or Skip), this long before the player goes to the rooftop, so the end can be read
+		EndSeconds = 4,
+		-- A player may send at most one tutorial event (F, spin, Skip) per this many seconds
+		EventCooldown = 0.25,
+		-- The 8's step sets the table up: the 8 this far from the foot-right corner pocket's centre along the diagonal,
+		-- the cue ball on the line behind it, with every ball of the player's group down
+		EightFromPocket = 2.2,
+		CueBehindEight = 3,
+	},
+
 	-- Progression: Coins, the permanent ability collection, loadouts and unlocks (docs/PROGRESSION.md). Every amount
 	-- and price here is a placeholder until Daniel approves the economy; the code enforces the rules around them.
 	Progress = {

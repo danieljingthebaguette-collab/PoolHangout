@@ -54,7 +54,7 @@ An intense, item-based pool game: 8-ball, 1v1 or 2v2, at tables in a big, warm w
 
 ## First join: the tutorial
 
-- New players start with a short solo tutorial against Coach, the game's only bot, before they reach the lodge. It replaces the earlier plan of tips during a player's first match.
+- New players start with a short solo tutorial against Coach, the game's only bot, before they reach the lodge. It replaces the earlier plan of tips during a player's first match. **Built 2026-12-22 for testers only** (docs/TUTORIAL.md): the storyboard's 8 steps, a room floating over the city, and Coach passing or fouling on purpose between your turns instead of shooting; waiting on my OK.
 - **Where:** a private room in the same server, out of sight of the lodge: one table and Coach, just for them. Nobody else can get in, and several new players can each have their own room at once. Staying in the same server means no extra loading screens, and a new player stays with the friend they joined.
 - **The flow,** about 3 minutes *(default)*. Coach walks them through a short game one step at a time. Each step has a tip card, shows the control it teaches, and sets the table up for it:
   1. **Aiming:** the cue follows the mouse. Aim at an easy ball.

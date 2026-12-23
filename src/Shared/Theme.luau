@@ -1786,6 +1786,41 @@ local Theme = {
 		-- Below Lobby.CoverDisplayOrder: a screen at or above it counts as a panel over the lobby buttons and hides them
 		DisplayOrder = 1,
 	},
+
+	-- The tutorial room (Server/TutorialService): a plank floor in the deck's brown, unseen walls, and a warm light over
+	-- the table
+	TutorialRoom = {
+		Floor = Color3.fromRGB(106, 58, 34), -- #6A3A22, the deck's
+		FloorMaterial = Enum.Material.WoodPlanks,
+		LightColor = Color3.fromRGB(255, 214, 160), -- #FFD6A0
+		LightBrightness = 1.8,
+		LightRange = 24,
+		LightHeight = 9, -- studs above the felt
+	},
+
+	-- The tutorial's screen (Client/Tutorial): a kit tip card at the bottom, just left of your ability bar, in the band
+	-- the top-down view keeps clear under the table, so it never covers the felt; and a quiet dark Skip button just
+	-- left of Leave. Card sizes are for a 1080-pixel-high screen, scaled to the real one and the UI scale setting.
+	Tutorial = {
+		DesignHeight = 1080,
+		CardWidth = 440, -- at most; narrower if a small window would push it onto the gear
+		BottomMargin = 12, -- from the screen's bottom edge, level with the ability squares
+		BarGap = 24, -- between the card's right edge and the ability bar's left edge
+		Padding = 14, -- inside the card
+		LineGap = 6, -- between the step row and the tip
+		StepTextSize = 15, -- "STEP 2 OF 8", warm grey capitals
+		TipTextSize = 21, -- the tip, ink
+		-- One small square per step at the step row's right: mint up to the current one, dark after
+		StepSquare = 10,
+		StepSquareGap = 3,
+		StepDone = Color3.fromRGB(56, 255, 165), -- the kit's mint
+		StepLeft = Color3.fromRGB(23, 21, 19), -- the kit's dark
+		TipFadeIn = 0.2, -- a new step's card fades in (at once with Reduced motion)
+		NoteSeconds = 5, -- a note from the server (the 8's retry) on the banner
+		-- Skip: a dark kit button, as wide as Leave and in its row, this far left of it (Theme.Ui units)
+		SkipGap = 8,
+		DisplayOrder = 1, -- below Lobby.CoverDisplayOrder, so it never counts as a panel over the lobby row
+	},
 }
 
 return Theme

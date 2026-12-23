@@ -105,4 +105,82 @@ return function(test, check)
 		pay = Tutorial.reward(saved, true, 50)
 		check.equal(pay, 50, "finishing after an earlier skip still pays once")
 	end)
+
+	-- The 8's set-up table, on today's table and a full rack
+	local Config = require("../src/Shared/Config")
+	local Geometry = require("../src/Shared/Physics/Geometry")
+	local Simulate = require("../src/Shared/Physics/Simulate")
+	local layout = Geometry.build(Config.Table)
+	local R = Config.Table.BallRadius
+	local function rack(): { any }
+		local balls = { { id = 0, x = layout.headLineX, y = 0, vx = 0, vy = 0 } }
+		for id, spot in layout.rack do
+			table.insert(balls, { id = id, x = spot.x, y = spot.y, vx = 0, vy = 0 })
+		end
+		return balls
+	end
+	local function setUp(group: string): ({ any }, number, { any })
+		local before = rack()
+		local balls, pocket = Tutorial.eightTable(
+			before,
+			group,
+			layout.pockets,
+			Config.Table.Length,
+			Config.Table.Width,
+			R,
+			Config.Tutorial.EightFromPocket,
+			Config.Tutorial.CueBehindEight
+		)
+		return balls, pocket, before
+	end
+
+	test("the 8's table: the group down, the 8 and cue ball up, nothing overlapping, the rack untouched", function()
+		for _, group in { "solids", "stripes" } do
+			local balls, _, before = setUp(group)
+			check.equal(#balls, 16)
+			for _, ball in balls do
+				local mine = if group == "solids" then ball.id >= 1 and ball.id <= 7 else ball.id >= 9 and ball.id <= 15
+				check.equal(ball.pocket ~= nil, mine, `ball {ball.id} down only if it's the group's`)
+			end
+			for i, a in balls do
+				for j, b in balls do
+					if i < j and not a.pocket and not b.pocket then
+						local apart = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
+						check.truthy(apart >= 2 * R, `balls {a.id} and {b.id} overlap`)
+					end
+				end
+				check.truthy(
+					math.abs(a.x) <= Config.Table.Length / 2 - R and math.abs(a.y) <= Config.Table.Width / 2 - R,
+					`ball {a.id} on the felt`
+				)
+			end
+			for _, ball in before do
+				check.equal(ball.pocket, nil, "the rack passed in is unchanged")
+			end
+		end
+	end)
+
+	test("the 8's table: a straight soft shot from the cue ball through the 8 sinks it in the set-up pocket", function()
+		local balls, pocket = setUp("solids")
+		local cue, eight
+		for _, ball in balls do
+			if ball.id == 0 then
+				cue = ball
+			elseif ball.id == 8 then
+				eight = ball
+			end
+		end
+		local dx, dy = eight.x - cue.x, eight.y - cue.y
+		local d = math.sqrt(dx * dx + dy * dy)
+		local sim = Simulate.start(balls, { dirX = dx / d, dirY = dy / d, power = 0.4 })
+		while not Simulate.step(sim, 120) do
+		end
+		local sunk = nil
+		for _, drop in Simulate.dropped(sim) do
+			if drop.id == 8 then
+				sunk = drop.pocket
+			end
+		end
+		check.equal(sunk, pocket)
+	end)
 end
