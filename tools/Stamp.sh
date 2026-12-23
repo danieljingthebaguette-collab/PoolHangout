@@ -21,9 +21,11 @@ content_hash() {
 
 HASH=$(content_hash)
 COUNT=$(list | wc -l | tr -d ' ')
+# Every script's source in one number, the same way Studio's tools/StudioCheck.luau counts it
+FINGERPRINT=$(perl tools/fingerprint.pl | cut -d' ' -f2)
 
 if [ "${1:-}" = "--verify" ]; then
-	if [ -f "$OUT" ] && grep -q "hash = \"$HASH\"" "$OUT" && grep -q "count = $COUNT," "$OUT"; then
+	if [ -f "$OUT" ] && grep -q "hash = \"$HASH\"" "$OUT" && grep -q "count = $COUNT," "$OUT" && grep -q "fingerprint = $FINGERPRINT," "$OUT"; then
 		echo "BuildInfo matches src/ ($COUNT scripts, $HASH)"
 		exit 0
 	fi
@@ -41,6 +43,8 @@ DIRTY=$(git status --porcelain -- src | grep -v 'src/Shared/BuildInfo.luau' | wc
 	echo "	id = \"$(date +%Y-%m-%d) $BASE$(if [ "$DIRTY" != 0 ]; then echo "+$DIRTY"; fi) $HASH\","
 	echo "	hash = \"$HASH\","
 	echo "	count = $COUNT,"
+	echo "	-- tools/StudioCheck.luau compares Studio's scripts with this: a stale copy changes it even with nothing missing"
+	echo "	fingerprint = $FINGERPRINT,"
 	echo '	scripts = {'
 	list | sed -e 's/\.server\.luau$//' -e 's/\.local\.luau$//' -e 's/\.luau$//' -e 's/.*/		"&",/'
 	echo '	},'

@@ -22,6 +22,18 @@ hidden button, so this checklist is **mandatory before every cloud save and ever
   put back from `snapshots/20261221-180231` (checksums match); Studio and disk compared for all 111 scripts; cloud
   version 588 saved.
 
+## It happened again on 2026-12-22 (confirmed)
+
+- 21:01:25: Output shows "TheWinningDJ joined live editing session". By 21:40 the place held 72 scripts again and
+  Script Sync had written them over `src/` (74 files changed or deleted).
+- The incoming set was byte-identical to the 2026-12-21 one (snapshots `20261221-214032` and `20261222-214052`), so
+  it is the same old folder on that computer, with no new work in it.
+- Recovered the same way, then Studio and disk compared by fingerprint (113 scripts, identical), and cloud version 596
+  saved over the stale autosave (595).
+- **Until that computer's folder is brought up to date, every time that account joins the session, this will happen
+  again.** On that computer: close Studio, `git pull` the branch in the folder Script Sync points at (or point Script
+  Sync at a fresh clone), and only then reopen the place.
+
 ## Before opening the place on another computer (Mac or PC)
 
 1. In that computer's repo: `git fetch`, `git status`, then `git pull` on the branch you work on, **before** opening
@@ -37,8 +49,10 @@ hidden button, so this checklist is **mandatory before every cloud save and ever
 
 - [ ] `bash tools/Stamp.sh --verify` passes (or run `bash tools/Stamp.sh` first); Output shows
   `[Build] server … all N scripts present` and the same for the client.
-- [ ] Sync check: `tools/SyncStudio.luau` in Studio, then `tools/SyncCheck.ps1` (or `lune run tools/SyncCheck`): 0
-  problems.
+- [ ] `tools/StudioCheck.luau` in Studio (command bar or MCP, edit mode) says **MATCH**: every script's source in
+  Studio is the stamped build, nothing missing, old or disabled. On MISMATCH: `tools/SyncStudio.luau` in Studio, then
+  `tools/SyncCheck.ps1` (or `lune run tools/SyncCheck`) for the file-by-file list, and see "Recovery". Run it right
+  before every cloud save: a collaborator joining can change the place minutes after a good check.
 - [ ] Fresh join: the loading screen ("Building the city"), the flight down the street, up the tower and over the deck,
   then POOL!, the season line and PLAY.
 - [ ] Skip leaves out the flight. Play works with one click, and with Enter.
