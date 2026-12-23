@@ -278,6 +278,7 @@ It has happened since on 2026-12-12, 12-13 and 12-21, the last time live: a coll
 | `RequestShot` | client → server | Aim direction, power, cue ball placement, called pocket, spin contact point (top, side; checked by `TableFlow.readSpin`) |
 | `AimUpdate` | client → server, unreliable | The shooter's live aim, at most `Config.Aim.RelayRate` (10) a second and only on change: angle, pull, locked or pulling, placing, the placed cue ball and the called pocket. The server checks it with `TableFlow.readAim`, drops ones closer than `RelayMinGap` and passes it on |
 | `LeaveTable` | client → server | The Leave button |
+| `PlayRequest` | both | Client → server: "1v1" or "2v2" (Quick Play: the server picks the table, `Rules/QuickPlay`) or a table's name (the Play panel), at most one per `Config.Join.PlayCooldown`; the player joins as with the prompt and is walked to their seat. Server → that client: why it was turned down, in words |
 | `PlayerDataLoaded` | server → client | (settings, saving): the saved settings, and whether changes will be saved |
 | `SaveSettings` | client → server | (settings): the settings page after a change; cleaned and taken twice a second at most |
 | `ClientReady` | client → server | Once the player's scripts listen. The server answers with `TurnStarted` for every game on, and the test mode's ball in hand, which a player who just joined would have missed |
@@ -290,7 +291,7 @@ It has happened since on 2026-12-12, 12-13 and 12-21, the last time live: a coll
 | `ItemRefused` | server → the shooter | The slot and why its target was turned down, in words for the player (from `Items.use`), shown on that slot's row |
 | `ActivateAbility` | client → server | Slot 1 or 2: the shooter activates the storyboard ability they selected (development, testers only while `Config.Abilities.DevOnly`). At most one per `Config.Abilities.ActivateCooldown` |
 | `PlaceAbility` | client → server | Where they pointed, `{ x, y }` in table space; the server snaps and checks it itself (`Items.place`, `Placement.cushion`) |
-| `CancelAbility` | client → server | Nothing: back out of placing it (`Config.Abilities.PlacementCancel`) |
+| `CancelAbility` | client → server | Nothing: back out of placing it (`Config.Abilities.PlacementCancel`). The shooter only, testers only while `DevOnly`, at most one per `Config.Abilities.ActivateCooldown` |
 | `AbilityActivated` | server → clients | Table, seat, ability, whether it waits for a place, when the paused shot clock now ends and when its use animation ends (server time). No shot is accepted before then, or while it waits |
 | `AbilityPlaced` | server → clients | Table, seat, ability and its checked place (a `Placement.CushionSpot` for a Spring Pad) |
 | `AbilityCancelled` | server → clients | Table, seat, ability and whether it went back into a slot |

@@ -361,7 +361,7 @@ function Panel.band(text: string, parent: Instance, order: number): Frame
 	return band
 end
 
-export type Row = { frame: Frame, title: TextLabel, line: TextLabel, control: Frame }
+export type Row = { frame: Frame, title: TextLabel, line: TextLabel, control: Frame, rule: Frame }
 
 -- A setting's row: its bold title over a grey second line at the left, a thin rule under it, and `control`, a frame
 -- `controlWidth` wide at its right end for the caller's toggle, slider or button
@@ -397,7 +397,7 @@ function Panel.row(title: string, line: string, parent: Instance, order: number,
 	control.Size = UDim2.new(0, controlWidth, 1, 0)
 	control.BackgroundTransparency = 1
 	control.Parent = row
-	return { frame = row, title = name, line = second, control = control }
+	return { frame = row, title = name, line = second, control = control, rule = rule }
 end
 
 -- The kit toggle (docs/STYLE.md: Toggle), centred at the right of `parent`: a light track with a square knob, mint

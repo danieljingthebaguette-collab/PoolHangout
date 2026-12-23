@@ -1,6 +1,6 @@
 --!strict
 -- The lobby's row of buttons, bottom center of the screen while this player isn't at a table (where their ability
--- squares sit at one): Abilities (Z), which opens the Abilities panel, Invite (X), which opens Roblox's
+-- squares sit at one): Play (P), the one main action in mint, which opens the Play panel, Abilities (Z), which opens the Abilities panel, Invite (X), which opens Roblox's
 -- invite-friends prompt, Shop (C), the mock shop, and Settings (V), the settings page. Pastel kit buttons, each with
 -- its key on a cream tab half over its top edge (docs/STYLE.md: Lobby buttons). A centered row, so Inventory can join
 -- it after launch. Sized for a 1080-pixel-high screen and scaled to the real one. It fades out under an open panel or
@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local AbilitiesPanel = require(script.Parent.AbilitiesPanel)
 local InventoryPanel = require(script.Parent.InventoryPanel)
+local PlayPanel = require(script.Parent.PlayPanel)
 local SettingsPanel = require(script.Parent.SettingsPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
 local Ui = require(script.Parent.Ui)
@@ -39,15 +40,23 @@ local function invite()
 	end)
 end
 
--- Each button, in order: its words, its key, its pastel and what it does
+-- Each button, in order: its words, its key, its pastel (and border, for the mint main action) and what it does
 type Entry = {
 	text: string,
 	key: Enum.KeyCode,
 	pastel: ColorSequence,
+	edge: Color3?,
 	press: () -> (),
 	flash: (() -> ())?,
 }
 local BUTTONS: { Entry } = {
+	{
+		text = "Play",
+		key = Enum.KeyCode.P,
+		pastel = Theme.Menu.Mint,
+		edge = Theme.Menu.MintEdge,
+		press = PlayPanel.toggle,
+	},
 	{ text = "Abilities", key = Enum.KeyCode.Z, pastel = kit.Colors.PastelLilac, press = AbilitiesPanel.toggle },
 	{ text = "Inventory", key = Enum.KeyCode.B, pastel = kit.Colors.PastelPeach, press = InventoryPanel.toggle },
 	{ text = "Invite", key = Enum.KeyCode.X, pastel = kit.Colors.PastelBlue, press = invite },
@@ -60,6 +69,10 @@ local function button(parent: Instance, order: number, entry: Entry)
 	made.holder.LayoutOrder = order
 	made.holder.Size = UDim2.fromOffset(size.Width, size.Height)
 	made.button.TextSize = size.TextSize
+	local border = made.button:FindFirstChildOfClass("UIStroke")
+	if border and entry.edge then
+		border.Color = entry.edge
+	end
 	made.button.Activated:Connect(entry.press)
 	Ui.keyTab(entry.key.Name, made.holder, size.KeyTag, size.KeyTagTextSize)
 	entry.flash = made.flash
@@ -139,10 +152,8 @@ function LobbyButtons.build(playerGui: Instance)
 	local group = Instance.new("CanvasGroup")
 	group.AnchorPoint = Vector2.new(0.5, 1)
 	group.Position = UDim2.fromScale(0.5, 1)
-	group.Size = UDim2.fromOffset(
-		#BUTTONS * size.Width + (#BUTTONS - 1) * size.Gap + 2 * side,
-		size.Height + top + bottom
-	)
+	group.Size =
+		UDim2.fromOffset(#BUTTONS * size.Width + (#BUTTONS - 1) * size.Gap + 2 * side, size.Height + top + bottom)
 	group.BackgroundTransparency = 1
 	group.Parent = screen
 	local padding = Instance.new("UIPadding")

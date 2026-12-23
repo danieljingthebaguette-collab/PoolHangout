@@ -111,6 +111,10 @@ return {
 	-- client → server: (), the Leave button. Off the table this player joined, calling off its start, or out of
 	-- their game: the server decides which.
 	LeaveTable = remote("LeaveTable"),
+	-- client → server: (choice), Quick Play or the Play panel: "1v1" or "2v2" for any table of that mode, or a
+	-- table's name. The server picks and checks the table itself (Rules/QuickPlay, TableService). At most one per
+	-- Config.Join.PlayCooldown. server → that client: (why), the request was turned down, in words for the player
+	PlayRequest = remote("PlayRequest"),
 	-- client → server, unreliable: (aim, pull, held, placing, cueX?, cueY?, pocket?), the shooter's live aim at most
 	-- Config.Aim.RelayRate times a second: the angle in table space, the pull 0–1, whether the aim is locked or
 	-- pulling, whether the cue ball is following the mouse with ball in hand, where they've moved it, and on the 8 the

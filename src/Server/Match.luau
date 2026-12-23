@@ -71,6 +71,8 @@ export type Match = {
 	-- When each player last asked for a shot, and last used an item, for the rate limits
 	lastRequest: { [Seat.Seat]: number },
 	lastUse: { [Seat.Seat]: number },
+	-- When each player last backed out of placing an ability (CancelAbility), for its own rate limit
+	lastCancel: { [Seat.Seat]: number },
 	-- No more shots: the game is over, or was ended
 	ended: boolean,
 	-- The game's RequestShot, AimUpdate, UseItem and GiveItem connections, and when the shooter's last live aim was
@@ -938,9 +940,18 @@ end
 
 -- The shooter backs out of placing it
 local function cancelAbility(match: Match, player: Seat.Seat)
-	if match.ended or player ~= match.shooter or not match.items.pending then
+	local now = os.clock()
+	if
+		match.ended
+		or player ~= match.shooter
+		or not match.items.pending
+		or not player:IsA("Player")
+		or (Config.Abilities.DevOnly and not PhysicsTestAccess.canTest(player :: Player))
+		or now - (match.lastCancel[player] or -math.huge) < Config.Abilities.ActivateCooldown
+	then
 		return
 	end
+	match.lastCancel[player] = now
 	dropPending(match)
 end
 
@@ -1024,6 +1035,7 @@ function Match.new(
 		groups = {},
 		lastRequest = {},
 		lastUse = {},
+		lastCancel = {},
 		ended = false,
 		connection = nil,
 		aimConnection = nil,

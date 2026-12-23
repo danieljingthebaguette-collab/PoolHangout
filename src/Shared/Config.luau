@@ -333,6 +333,9 @@ local Config = {
 		-- nearest, checked this often, and only once another is this many studs nearer than the one followed now
 		ActiveTableCheckSeconds = 0.5,
 		ActiveTableMargin = 2,
+		-- Quick Play and the Play panel (P): a player asks to be joined to a table of a mode, or to one table; the server
+		-- picks (Shared/Rules/QuickPlay) and walks them to their seat. One request per this many seconds
+		PlayCooldown = 1,
 	},
 
 	-- The lodge: where the tables stand, and the room around them (Shared/TableLayout works it out; tools/BuildArena

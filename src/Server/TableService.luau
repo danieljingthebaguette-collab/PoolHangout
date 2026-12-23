@@ -12,7 +12,8 @@
 -- Testing alone (Config.Debug): with Coach on, Coach, the bot, takes every other seat of a table a tester joins while
 -- alone in the server (in 2v2, a teammate and both opponents); otherwise, in Studio with SoloTables, one player is
 -- enough and takes every turn.
--- ponytail: no sign yet. Phase 4 adds it, with the table's states.
+-- Quick Play and the Play panel (Remotes.PlayRequest) join a player the same way the prompt does, then walk them to
+-- their seat. Each table shows its state as display-only attributes (Status, Joined, Seats, PlayerIds) for the panel.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +28,7 @@ local Seat = require(ReplicatedStorage.Shared.Seat)
 local TableFlow = require(ReplicatedStorage.Shared.Rules.TableFlow)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Balls = require(script.Parent.Balls)
+local QuickPlay = require(ReplicatedStorage.Shared.Rules.QuickPlay)
 local Match = require(script.Parent.Match)
 
 local TableService = {}
@@ -36,6 +38,8 @@ local matches: { [Model]: Match.Match } = {}
 local lobbies: { [Model]: TableFlow.Lobby<Seat.Seat> } = {}
 local prompts: { [Model]: ProximityPrompt } = {}
 local random = Random.new()
+-- Joins a player to a table (defined below, used by its prompt and by Quick Play)
+local tryJoin: (tableModel: Model, player: Player, walkUp: boolean?) -> boolean
 
 function TableService.hasGame(tableModel: Model): boolean
 	return matches[tableModel] ~= nil
@@ -126,6 +130,20 @@ local function updatePrompt(tableModel: Model)
 	else
 		prompt.ActionText, prompt.ObjectText = "Join table", `{count} joined`
 	end
+	-- Display only, for the Play panel's list of tables (Client/PlayPanel): what it's doing and who's there. The server
+	-- decides every join from its own state, never from these.
+	local status = if freeSeat then "seat" elseif match then "playing" elseif lobby.countdown then "starting" else "open"
+	local who: { Seat.Seat } = if match then match.seats else lobby.joined
+	local ids: { string } = {}
+	for _, seat in who do
+		if typeof(seat) == "Instance" and seat:IsA("Player") then
+			table.insert(ids, tostring(seat.UserId))
+		end
+	end
+	tableModel:SetAttribute("Status", status)
+	tableModel:SetAttribute("Joined", #who)
+	tableModel:SetAttribute("Seats", seatCount(tableModel))
+	tableModel:SetAttribute("PlayerIds", table.concat(ids, ","))
 end
 
 -- Puts a player's character on a seat's spot, facing the table's centre. Only once, as the game starts: they walk
@@ -313,50 +331,65 @@ local function makePrompt(tableModel: Model)
 	updatePrompt(tableModel)
 
 	prompt.Triggered:Connect(function(player: Player)
-		local inUse = matches[tableModel] ~= nil
-		local busy = inGame(player) or isWaiting(player)
-		-- A game on with a free seat: "Take seat" puts this player in it, moved once to its spot
-		local match = matches[tableModel]
-		if match then
-			local seat = if busy then nil else Match.takeSeat(match, player)
-			local marker = seat and seatMarker(tableModel, seat)
-			if marker then
-				moveToSeat(player, marker, tableModel:FindFirstChild("Felt") :: BasePart)
-			end
-			if seat then
-				showNameTag(player, false)
-			end
-			updatePrompt(tableModel)
-			return
+		tryJoin(tableModel, player)
+	end)
+end
+
+-- Joins `player` to the table, as its prompt does: a free seat in a game on there ("Take seat", moved once to its
+-- spot), or a seat in its lobby. With `walkUp` (Quick Play and the Play panel) a player joining the lobby is also
+-- moved to their seat's spot, so they wait at the table. Returns whether they got a seat.
+function tryJoin(tableModel: Model, player: Player, walkUp: boolean?): boolean
+	local lobby = lobbies[tableModel]
+	local inUse = matches[tableModel] ~= nil
+	local busy = inGame(player) or isWaiting(player)
+	local felt = tableModel:FindFirstChild("Felt") :: BasePart
+	-- A game on with a free seat: "Take seat" puts this player in it, moved once to its spot
+	local match = matches[tableModel]
+	if match then
+		local seat = if busy then nil else Match.takeSeat(match, player)
+		local marker = seat and seatMarker(tableModel, seat)
+		if marker then
+			moveToSeat(player, marker, felt)
 		end
-		local joined, token = TableFlow.join(lobby, player, seatCount(tableModel), needed(tableModel), inUse, busy)
-		if not joined then
-			return
-		end
-		-- Display only, so this player's prompt reads "Waiting for players" and they see the table's banners
-		player:SetAttribute("JoinedTable", tableModel.Name)
-		showNameTag(player, false)
-		-- Testing alone: Coach takes every other seat, and the last one starts the countdown
-		if not token and coachTable() and PhysicsTestAccess.canTest(player) then
-			local count = 0
-			while not token and #lobby.joined < seatCount(tableModel) do
-				count += 1
-				local coach = spawnCoach(tableModel, #lobby.joined + 1, count)
-				if not table.find(lobby.joined, player) then
-					-- They left while Coach was being made
-					coach:Destroy()
-					break
-				end
-				local _, coachToken =
-					TableFlow.join(lobby, coach, seatCount(tableModel), needed(tableModel), false, false)
-				token = coachToken
-			end
+		if seat then
+			showNameTag(player, false)
 		end
 		updatePrompt(tableModel)
-		if token then
-			startGame(tableModel, token)
+		return seat ~= nil
+	end
+	local joined, token = TableFlow.join(lobby, player, seatCount(tableModel), needed(tableModel), inUse, busy)
+	if not joined then
+		return false
+	end
+	if walkUp then
+		local marker = seatMarker(tableModel, #lobby.joined)
+		if marker then
+			moveToSeat(player, marker, felt)
 		end
-	end)
+	end
+	-- Display only, so this player's prompt reads "Waiting for players" and they see the table's banners
+	player:SetAttribute("JoinedTable", tableModel.Name)
+	showNameTag(player, false)
+	-- Testing alone: Coach takes every other seat, and the last one starts the countdown
+	if not token and coachTable() and PhysicsTestAccess.canTest(player) then
+		local count = 0
+		while not token and #lobby.joined < seatCount(tableModel) do
+			count += 1
+			local coach = spawnCoach(tableModel, #lobby.joined + 1, count)
+			if not table.find(lobby.joined, player) then
+				-- They left while Coach was being made
+				coach:Destroy()
+				break
+			end
+			local _, coachToken = TableFlow.join(lobby, coach, seatCount(tableModel), needed(tableModel), false, false)
+			token = coachToken
+		end
+	end
+	updatePrompt(tableModel)
+	if token then
+		startGame(tableModel, token)
+	end
+	return true
 end
 
 function TableService.start()
@@ -422,6 +455,73 @@ function TableService.start()
 			if table.find(match.seats, player) then
 				Match.vote(match, player, rematch)
 			end
+		end
+	end)
+
+	-- Quick Play and the Play panel: "1v1" or "2v2" joins the best table of that mode (Rules/QuickPlay), a table's
+	-- name joins that one. Every check the prompt makes still applies (tryJoin); a refusal is answered in words.
+	local lastPlay: { [Player]: number } = {}
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastPlay[player] = nil
+	end)
+	Remotes.PlayRequest.OnServerEvent:Connect(function(player: Player, choice: unknown)
+		local now = os.clock()
+		if
+			typeof(choice) ~= "string"
+			or #choice > 16
+			or now - (lastPlay[player] or -math.huge) < Config.Join.PlayCooldown
+		then
+			return
+		end
+		lastPlay[player] = now
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not (root and root:IsA("BasePart")) then
+			return
+		end
+		local function refuse(why: string)
+			Remotes.PlayRequest:FireClient(player, why)
+		end
+		if TableService.busy(player) then
+			refuse("You're already at a table. Press Leave first.")
+			return
+		end
+		local tables: { QuickPlay.TableInfo } = {}
+		local models: { [string]: Model } = {}
+		for tableModel, lobby in lobbies do
+			local match = matches[tableModel]
+			local felt = tableModel:FindFirstChild("Felt") :: BasePart
+			models[tableModel.Name] = tableModel
+			table.insert(tables, {
+				name = tableModel.Name,
+				number = tonumber(tableModel.Name:match("%d+")) or 0,
+				mode = tostring(tableModel:GetAttribute("Mode")),
+				status = if match and Match.hasFreeSeat(match)
+					then "seat"
+					elseif match then "playing"
+					elseif lobby.countdown then "starting"
+					else "open",
+				joined = if match then #match.seats else #lobby.joined,
+				seats = seatCount(tableModel),
+				x = felt.Position.X,
+				z = felt.Position.Z,
+			})
+		end
+		local picked: Model?
+		if choice == "1v1" or choice == "2v2" then
+			local info, why = QuickPlay.pick(tables, choice, root.Position.X, root.Position.Z)
+			if not info then
+				refuse(why or "No table is free.")
+				return
+			end
+			picked = models[info.name]
+		else
+			picked = models[choice]
+		end
+		if not picked then
+			return
+		end
+		if not tryJoin(picked, player, true) then
+			refuse(`{picked.Name} is full or playing. Pick another table.`)
 		end
 	end)
 

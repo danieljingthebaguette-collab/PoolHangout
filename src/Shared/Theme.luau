@@ -381,6 +381,30 @@ local Theme = {
 		SpentTint = Color3.fromRGB(170, 170, 160), -- a main button already pressed, like Rematch: its fill dimmed by this
 		-- The Settings page
 		SettingsWidth = 560,
+		-- The Play panel (PlayPanel, P): Quick Play's two buttons (1v1 the mint main action, 2v2 pastel blue), then
+		-- a "Tables" band and a row per table: its name and mode over its state tag, a square per seat with the count,
+		-- and a dark Join button. Tables that can be joined are listed first, then by number.
+		PlayWidth = 600,
+		PlayQuickHeight = 64, -- the Quick Play row: 1v1 this tall, the full row's height...
+		PlayQuickShare = 0.6, -- ...and this share of its width
+		PlayQuickSecondHeight = 54, -- 2v2, the rest of the width, shorter, centred beside it
+		PlayQuickTextSize = 26,
+		PlayQuickSecondTextSize = 22,
+		-- Quick Play 1v1's mint: flat kit mint with only a slightly darker foot (its border is MintEdge)
+		PlayMint = ColorSequence.new(Color3.fromRGB(56, 255, 165), Color3.fromRGB(48, 236, 152)),
+		PlayJoin = Vector2.new(96, 34), -- each table's Join button: a dark kit button
+		PlayJoinTextSize = 18,
+		PlayCantUse = 0.7, -- a Join that can't be used right now (playing, starting or full): 30% opaque
+		PlaySeat = 28, -- a square per seat: tan with an ink silhouette when empty, the player's headshot when taken
+		PlaySeatGap = 4,
+		PlayCountSize = 20, -- "1/2" in bold ink beside the seats...
+		PlayCountWidth = 40, -- ...in this much room
+		PlayTagHeight = 22, -- the state ("OPEN", "PLAYING"): a dark tag under the table's name...
+		PlayTagTextSize = 14, -- ...in cream capitals...
+		PlayTagPadding = 8, -- ...this far in from its ends
+		PlayRule = Color3.fromRGB(194, 146, 123), -- the 1 px rule under each row, kit tan
+		PlayNoteSize = 18, -- why a request was turned down, on a band-coloured box at the top...
+		PlayNoteSeconds = 4, -- ...shown this long
 		-- The Abilities panel: narrow, so no line runs past about 40 characters
 		AbilitiesWidth = 360,
 		AbilitiesIntroSize = 20, -- how you earn and use them, on a band-coloured box...
