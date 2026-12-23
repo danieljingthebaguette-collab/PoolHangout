@@ -343,10 +343,15 @@ local Config = {
 		PitchX = 30, -- studs between table centres along a row
 		PitchZ = 26, -- studs between rows' centres; the central aisle runs between the first two
 		FirstColumnX = -30, -- the first column's centre
-		Columns = 5, -- columns the grid can grow to
+		-- 12 tables since 2026-12-22 (Daniel agreed, Shubhan's brief; was 6 in 2 rows): 3 columns by 4 rows, the two
+		-- new rows outside the old ones, 26 studs apart like them, so the aisle and every spacing stay as they were
+		Columns = 3, -- columns the grid can grow to (was 5)
 		Rows = 6, -- rows the grid can grow to, alternating south and north of the aisle
-		Capacity = 30,
-		Built = 6,
+		Capacity = 18, -- every spot the grid holds (was 30, with 5 columns)
+		Built = 12, -- (was 6)
+		-- The 2v2 tables; every other built table is 1v1. 8 × 1v1 and 4 × 2v2: 32 seats (provisional). Table1 stays
+		-- the 1v1 the physics test mode uses, and Table2 the 2v2
+		TwoVsTwo = { 2, 4, 6, 12 },
 		FeltCentreY = 2.3, -- the felt's centre height, so its top is 2.4 above the floor's top
 		FloorTop = 0.1,
 		StanceRoom = 4, -- studs a shooter can stand past a table's rails, behind a ball at the end rail

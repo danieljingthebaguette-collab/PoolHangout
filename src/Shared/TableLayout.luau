@@ -35,8 +35,8 @@ local function rowZ(row: number): number
 end
 
 -- Every spot the grid can hold, in the order they get built: first the two rows by the aisle across the first three
--- columns (Table1–6), then those rows' last columns, then the outer rows. Odd tables are 1v1 south of the aisle, even
--- ones 2v2 north of it, so Table1 stays the 1v1 the physics test mode uses and Table2 the 2v2.
+-- columns (Table1–6), then those rows' last columns, then the outer rows, a pair at a time. Config.Lodge.TwoVsTwo lists
+-- the 2v2 tables; the rest are 1v1, so Table1 stays the 1v1 the physics test mode uses and Table2 the 2v2.
 function TableLayout.slots(): { Slot }
 	local lodge = Config.Lodge
 	local order: { { number } } = {}
@@ -64,7 +64,7 @@ function TableLayout.slots(): { Slot }
 		local column, row = order[index][1], order[index][2]
 		table.insert(slots, {
 			name = `Table{index}`,
-			mode = if row % 2 == 1 then "1v1" else "2v2",
+			mode = if table.find(lodge.TwoVsTwo, index) then "2v2" else "1v1",
 			x = lodge.FirstColumnX + (column - 1) * lodge.PitchX,
 			z = rowZ(row),
 			built = index <= lodge.Built,

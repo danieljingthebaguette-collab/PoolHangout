@@ -8,7 +8,7 @@ return function(test, check)
 	local halfX, halfZ = TableLayout.reach()
 	local room = TableLayout.room()
 
-	test("30 spots with unique names, the first 6 built: 3 × 1v1 and 3 × 2v2", function()
+	test("every spot has a unique name, 12 built: 8 × 1v1 and 4 × 2v2", function()
 		check.equal(#slots, Config.Lodge.Capacity)
 		local names, built, oneVOne = {}, 0, 0
 		for _, slot in slots do
@@ -21,14 +21,14 @@ return function(test, check)
 				end
 			end
 		end
-		check.equal(built, 6)
-		check.equal(oneVOne, 3)
+		check.equal(built, 12)
+		check.equal(oneVOne, 8)
 		check.equal(slots[1].name, "Table1")
 		check.equal(slots[1].mode, "1v1", "the physics test mode's table")
 		check.equal(slots[2].mode, "2v2")
 	end)
 
-	test("the built tables stand in two rows of three, 30 × 26 apart, on both sides of the aisle", function()
+	test("the built tables stand in four rows of three, 30 × 26 apart, two on each side of the aisle", function()
 		local xs, zs = {}, {}
 		for _, slot in slots do
 			if slot.built then
@@ -37,10 +37,15 @@ return function(test, check)
 			end
 		end
 		check.truthy(xs[-30] and xs[0] and xs[30], "columns at -30, 0, 30")
-		check.truthy(zs[-13] and zs[13], "rows at ±13")
+		check.truthy(zs[-13] and zs[13] and zs[-39] and zs[39], "rows at ±13 and ±39")
+		local count = 0
+		for _ in zs do
+			count += 1
+		end
+		check.equal(count, 4, "no other rows")
 	end)
 
-	test("no two spots' tables, seats and shooters overlap, all 30 included", function()
+	test("no two spots' tables, seats and shooters overlap, every spot included", function()
 		for i = 1, #slots do
 			for j = i + 1, #slots do
 				local a, b = slots[i], slots[j]
@@ -87,16 +92,22 @@ return function(test, check)
 		end
 	end)
 
-	test("the room holds every built table's reach with the walkway, and is about 122 × 56", function()
-		for _, slot in slots do
-			if slot.built then
-				check.truthy(slot.x - halfX >= room.dividerX + Config.Lodge.Walkway - 1e-9, slot.name .. " west")
-				check.truthy(slot.x + halfX <= room.maxX - Config.Lodge.Walkway + 1e-9, slot.name .. " east")
-				check.truthy(math.abs(slot.z) + halfZ <= room.maxZ - Config.Lodge.Walkway + 1e-9, slot.name .. " sides")
+	test(
+		"the room holds every built table's reach with the walkway, and is about 122 × 107 (two more rows than the 122 × 56 of 6 tables)",
+		function()
+			for _, slot in slots do
+				if slot.built then
+					check.truthy(slot.x - halfX >= room.dividerX + Config.Lodge.Walkway - 1e-9, slot.name .. " west")
+					check.truthy(slot.x + halfX <= room.maxX - Config.Lodge.Walkway + 1e-9, slot.name .. " east")
+					check.truthy(
+						math.abs(slot.z) + halfZ <= room.maxZ - Config.Lodge.Walkway + 1e-9,
+						slot.name .. " sides"
+					)
+				end
 			end
+			check.near(room.maxX - room.minX, 122, 1)
+			check.near(room.maxZ - room.minZ, 107.2, 1)
+			check.equal(room.spawnZ, 0, "the spawn faces the central aisle")
 		end
-		check.near(room.maxX - room.minX, 122, 1)
-		check.near(room.maxZ - room.minZ, 56, 1)
-		check.equal(room.spawnZ, 0, "the spawn faces the central aisle")
-	end)
+	)
 end
