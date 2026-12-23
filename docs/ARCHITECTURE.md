@@ -313,7 +313,7 @@ It has happened since on 2026-12-12, 12-13 and 12-21, the last time live: a coll
 | `UnlockAbility` | client → server | An ability id to unlock directly with Coins |
 | `RollAbility` | client → server | A random unlock with Coins |
 | `ProgressResult` | server → client | What a request did: `{ kind = "unlock" \| "roll" \| "equip" \| "refused", id?, duplicate?, refund?, why? }`, decided before the reveal plays |
-| `CoinsEarned` | server → client | The Coins a finished game paid and why (`Rewards.forGame`) |
+| `CoinsEarned` | server → client | The Coins a finished game paid and why (`Rewards.forGame`), and the XP it gave (`Progress/Levels`) |
 | `TestCoins` | client → server | Test panel, testers only: `Config.Debug.TestCoins` Coins, logged as "test" |
 | `CosmeticState` | server → client | This player's cosmetics (`CosmeticService.view`): owned, equipped, new, boxes held with their price, odds and refund, direct prices, today's offers and when they end |
 | `EquipCosmetic` | client → server | (kind, id?): equip an owned cosmetic; nil puts the default back |

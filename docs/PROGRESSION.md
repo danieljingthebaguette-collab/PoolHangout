@@ -74,6 +74,17 @@ What it shows:
 - **Losing still pays 78% of winning** (about 32 against 41 Coins a game), so players who lose keep progressing, and throwing games or trading wins earns little: the win bonus is only 15.
 - **Anti-farming, proposed additions** (not built; the daily cap already counts per account, in the saved record): make the repeat-opponent rule look at the whole other side in 2v2, so a rotated 4th player doesn't reset it (today it keys on the exact set of opponents), and keep it across servers (today `Server/Progression` keeps it in one server's memory, so moving server resets it); flag accounts whose games all end close to `MinGameSeconds` for review, rather than block them automatically.
 
+## XP and levels (2026-12-22, behind `Config.Progress.Xp.Enabled`)
+
+- XP comes from real games only, under the Coins rules (`Rewards.forGame`'s reasons): nothing with Coach, for a game
+  under `MinGameSeconds`, for a player who left or took fewer than `MinShots`; the repeat-opponent rule cuts it by the
+  same share. No daily cap, since XP buys nothing. Placeholders: 40 for finishing, 25 more for a win, 5 per own pot
+  (up to 7), so a typical game gives 50 to 100.
+- Levels need `LevelBase` (100) XP for the first, 25 more for each later one, up to level 100: about 2 games for level 2
+  and about 25 for level 10 (1,800 XP). Levels unlock nothing; they're for the level card (UI to come) and later ranked play.
+- Saved as `xp` in the record (SaveData version 3; an older record starts at 0), sent with the progress state
+  (`xp`, `level`) and with each game's `CoinsEarned`.
+
 ## Decisions waiting on Daniel (recommendations first)
 
 | Question | Recommendation | Built as |

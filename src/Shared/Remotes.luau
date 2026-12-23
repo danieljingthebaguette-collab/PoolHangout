@@ -84,7 +84,8 @@ return {
 	-- server → client: (result), what a request did: { kind = "unlock" | "roll" | "equip" | "refused", id?, duplicate?,
 	-- refund?, why? }. The server decides it before the reveal plays, and the reveal only shows it.
 	ProgressResult = remote("ProgressResult"),
-	-- server → client: (coins, reasons), the Coins a finished game paid this player and why (Rewards.forGame's why)
+	-- server → client: (coins, reasons), the Coins a finished game paid this player and why (Rewards.forGame's why),
+	-- and the XP it gave (Progress/Levels; 0 for the tutorial)
 	CoinsEarned = remote("CoinsEarned"),
 	-- server → client: (state), this player's cosmetics after any change (Server/Cosmetics.view): owned, equipped,
 	-- fresh, boxes held, box odds and prices, today's daily offers and when they end, direct prices

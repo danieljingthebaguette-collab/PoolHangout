@@ -4,7 +4,8 @@
 --
 -- Version 1 held the settings page. Version 2 (2026-12-16) adds progression (docs/PROGRESSION.md): Coins, the abilities
 -- owned and the loadout, cosmetics owned and equipped, unopened boxes, the tutorial, lifetime stats, the day's match
--- Coins, the last transactions (so a repeated one is caught) and the session lock. Each later version bumps VERSION
+-- Coins, the last transactions (so a repeated one is caught) and the session lock. Version 3 (2026-12-22) adds XP
+-- (Progress/Levels); an older record starts at 0. Each later version bumps VERSION
 -- and adds a step in `migrate`, so older records keep working.
 
 local Config = require("./Config")
@@ -13,7 +14,7 @@ local Loadout = require("./Progress/Loadout")
 
 local SaveData = {}
 
-SaveData.VERSION = 2
+SaveData.VERSION = 3
 
 export type Settings = {
 	music: number,
@@ -54,6 +55,8 @@ export type Record = {
 	fresh: { string },
 	tutorial: { done: boolean, paid: boolean },
 	stats: { games: number, wins: number, coinsEarned: number, paidGames: number },
+	-- Total XP earned (Progress/Levels works out the level)
+	xp: number,
 	-- The UTC day (Rewards.day) and the match Coins earned on it, for the daily cap
 	daily: { day: number, coins: number },
 	ledger: { Entry },
@@ -109,6 +112,7 @@ function SaveData.new(): Record
 		fresh = {},
 		tutorial = { done = false, paid = false },
 		stats = { games = 0, wins = 0, coinsEarned = 0, paidGames = 0 },
+		xp = 0,
 		daily = { day = 0, coins = 0 },
 		ledger = {},
 		lock = nil,
@@ -255,6 +259,7 @@ function SaveData.migrate(raw: unknown): Record
 		coinsEarned = count(stats.coinsEarned),
 		paidGames = count(stats.paidGames),
 	}
+	record.xp = count(record.xp)
 	local daily = if type(record.daily) == "table" then record.daily else {}
 	record.daily = { day = count(daily.day), coins = count(daily.coins) }
 	local ledger = {}
@@ -276,7 +281,9 @@ function SaveData.migrate(raw: unknown): Record
 	end
 	record.ledger = ledger
 	local lock = record.lock
-	record.lock = if type(lock) == "table" and type(lock.job) == "string" and isNumber(lock.at)
+	record.lock = if type(lock) == "table"
+			and type(lock.job) == "string"
+			and isNumber(lock.at)
 		then { job = lock.job, at = lock.at }
 		else nil
 	return record :: any
@@ -309,7 +316,13 @@ end
 -- What a save writes over `stored`: this server's copy `current`, with the lock renewed (or gone when `release`), and
 -- any settings a newer server added kept. Nil, with `taken` true, when another live server holds the record: this
 -- copy is stale and must never be written.
-function SaveData.write(stored: unknown, current: Record, job: string, now: number, release: boolean?): (Record?, boolean)
+function SaveData.write(
+	stored: unknown,
+	current: Record,
+	job: string,
+	now: number,
+	release: boolean?
+): (Record?, boolean)
 	if type(stored) == "table" then
 		local lock = (stored :: any).lock
 		if type(lock) == "table" and lock.job ~= job and not SaveData.canClaim(stored, job, now) then

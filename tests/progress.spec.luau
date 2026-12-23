@@ -34,7 +34,7 @@ return function(test, check)
 	test("a new player owns the starters, equipped, and no Coins", function()
 		local record = SaveData.new()
 		check.equal(record.coins, 0)
-		check.equal(record.version, 2)
+		check.equal(record.version, SaveData.VERSION)
 		for _, ability in Abilities.LIST do
 			local owned = table.find(record.abilities, ability.id) ~= nil
 			check.equal(owned, ability.unlock == "starter", ability.id)
@@ -47,7 +47,7 @@ return function(test, check)
 
 	test("a version 1 record keeps its settings and gains progression", function()
 		local record = SaveData.migrate({ version = 1, settings = { music = 0.3 } })
-		check.equal(record.version, 2)
+		check.equal(record.version, SaveData.VERSION)
 		check.equal(record.settings.music, 0.3)
 		check.equal(record.coins, 0)
 		check.truthy(#record.loadout > 0, "starters equipped")

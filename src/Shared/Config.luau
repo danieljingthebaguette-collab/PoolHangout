@@ -733,6 +733,17 @@ local Config = {
 	-- Progression: Coins, the permanent ability collection, loadouts and unlocks (docs/PROGRESSION.md). Every amount
 	-- and price here is a placeholder until Daniel approves the economy; the code enforces the rules around them.
 	Progress = {
+		-- XP and levels (Shared/Progress/Levels): for show, they unlock nothing. Placeholders until Daniel approves them.
+		Xp = {
+			Enabled = true,
+			Complete = 40, -- a real game finished (the same rules as Coins: not with Coach, not short, not left, not idle)
+			Win = 25, -- on top, for the winning side
+			PerPot = 5, -- each of your group's balls sunk on a shot that wasn't a foul...
+			PotCap = 7, -- ...counting at most this many
+			LevelBase = 100, -- XP from level 1 to 2
+			LevelStep = 25, -- each later level needs this much more than the one before
+			MaxLevel = 100,
+		},
 		Coins = {
 			Complete = 20, -- finishing a game you played in meaningfully, win or lose
 			Win = 15, -- on top, for the winning side, when the losing side played meaningfully too

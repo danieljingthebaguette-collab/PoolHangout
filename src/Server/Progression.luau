@@ -17,6 +17,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SaveData = require(ReplicatedStorage.Shared.SaveData)
 local Abilities = require(ReplicatedStorage.Shared.Progress.Abilities)
 local Ledger = require(ReplicatedStorage.Shared.Progress.Ledger)
+local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Rewards = require(ReplicatedStorage.Shared.Progress.Rewards)
 local Unlock = require(ReplicatedStorage.Shared.Progress.Unlock)
 local Match = require(script.Parent.Match)
@@ -50,6 +51,9 @@ local function view(player: Player, record: SaveData.Record, saving: boolean): {
 	end
 	return {
 		coins = record.coins,
+		-- XP and the level it reaches (Progress/Levels), for the level card
+		xp = record.xp,
+		level = (Levels.of(record.xp)),
 		abilities = record.abilities,
 		loadout = record.loadout,
 		slots = Config.Progress.Loadout.Slots,
@@ -198,8 +202,11 @@ local function paid(finished: Match.Finished)
 				listener(seat.player, record, finished.id)
 			end
 		end
-		PlayerData.changed(seat.player, reward.coins > 0)
-		Remotes.CoinsEarned:FireClient(seat.player, reward.coins, reward.why)
+		-- XP under the same rules, no daily cap (Progress/Levels)
+		local xp = Levels.forGame(reward.why, seat.sunk, seat.side == finished.winner)
+		record.xp += xp
+		PlayerData.changed(seat.player, reward.coins > 0 or xp > 0)
+		Remotes.CoinsEarned:FireClient(seat.player, reward.coins, reward.why, xp)
 		send(seat.player)
 	end
 end
