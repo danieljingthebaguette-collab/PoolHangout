@@ -113,10 +113,13 @@ export type Hooks = {
 	-- shotTaken, groupSet, keptTurn, eightLegal, eightIllegal); for eightIllegal it may return balls to put back, and
 	-- the same player shoots again instead of the game ending
 	event: ((player: Seat.Seat, name: string, before: { Simulate.Ball }) -> { Simulate.Ball }?)?,
-	-- What Coach does on its turn instead of a shot: "pass" hands the turn over, "foul" with ball in hand; nil plays
-	coachPlan: (() -> string?)?,
+	-- What Coach does on its turn instead of a shot: "pass" hands the turn over, "foul" with ball in hand; nil plays.
+	-- A second value replaces the banner shown as it hands over
+	coachPlan: (() -> (string?, string?))?,
 	-- The side that breaks, instead of the coin's 50/50
 	breakSide: EightBall.Side?,
+	-- Seconds per shot instead of Config.Shot.ClockSeconds (the tutorial gives a beginner longer to read and try)
+	clockSeconds: number?,
 }
 
 -- A decided game, for Server/Progression: each seat's player as it ended, with their side, shots, balls sunk on
@@ -412,7 +415,10 @@ end
 local function botTurn(match: Match, clock: {})
 	local bot = match.shooter :: Seat.Seat
 	-- The tutorial's Coach: a pause, then it hands the turn over (with ball in hand after a foul on purpose)
-	local plan = match.hooks.coachPlan and match.hooks.coachPlan()
+	local plan: string?, banner: string? = nil, nil
+	if match.hooks.coachPlan then
+		plan, banner = match.hooks.coachPlan()
+	end
 	if plan then
 		task.delay(Config.Tutorial.CoachSeconds, function()
 			if match.ended or match.clock ~= clock then
@@ -423,7 +429,8 @@ local function botTurn(match: Match, clock: {})
 			match.turnSeat = TableFlow.nextTurn(match.turnSeat, #match.seats, false, false)
 			match.ballInHand = plan == "foul"
 			match.isBreak = false
-			local text = if plan == "foul" then Config.Tutorial.CoachFoulText else Config.Tutorial.CoachPassText
+			local text = banner
+				or if plan == "foul" then Config.Tutorial.CoachFoulText else Config.Tutorial.CoachPassText
 			Remotes.Banner:FireAllClients(match.tableModel, text, Config.Timers.FoulBannerSeconds)
 			startTurn(match, true)
 		end)
@@ -541,8 +548,9 @@ function startTurn(match: Match, fresh: boolean, sameShot: boolean?)
 	match.tableModel:SetAttribute("BreakNext", match.isBreak)
 	local clock = {}
 	match.clock = clock
-	match.clockEndsAt = workspace:GetServerTimeNow() + Config.Shot.ClockSeconds
-	task.delay(Config.Shot.ClockSeconds, function()
+	local seconds = match.hooks.clockSeconds or Config.Shot.ClockSeconds
+	match.clockEndsAt = workspace:GetServerTimeNow() + seconds
+	task.delay(seconds, function()
 		if match.clock == clock then
 			timeOut(match)
 		end
@@ -1359,6 +1367,17 @@ function Match.vote(match: Match, player: Seat.Seat, rematch: unknown)
 	if everyone then
 		close(match, true)
 	end
+end
+
+-- Tells every screen the turn again, as it stands now, after something outside a shot changed the table during it:
+-- the tutorial setting up the 8's step mid-turn, which puts the shooter on the 8. Without it their screen kept the
+-- turn's first message, with no pocket to call, and the server dropped every shot as uncalled until the clock ran
+-- out (found in the tutorial walkthrough, 2026-12-25).
+function Match.refreshTurn(match: Match)
+	if match.intro or match.ended or not match.shooter then
+		return
+	end
+	Remotes.TurnStarted:FireAllClients(turnMessage(match))
 end
 
 -- Tells one screen about the game as it stands, for a player who joined the server after it started

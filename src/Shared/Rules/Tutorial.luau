@@ -18,6 +18,8 @@ export type State = {
 	finished: boolean,
 	skipped: boolean,
 	eightTries: number,
+	-- The player's turns that ended without finishing this step, on a step that needs a pot (Tutorial.coachTurn)
+	misses: number,
 }
 -- What the server does after an event: "snapshot" keeps the table as it is now, "restore" puts the snapshot back,
 -- "finish" ends the tutorial (the player goes to the rooftop and the reward is decided by `reward`)
@@ -34,7 +36,7 @@ Tutorial.STEPS = {
 	{
 		id = "spin",
 		waitsFor = "spinSet",
-		tip = "Click the white ball above the power meter: hit high to roll on, low to pull back.",
+		tip = "On your turn, click the white ball over the power. Drag the dot: high rolls on, low pulls back, sides change bounces.",
 	},
 	{
 		id = "groups",
@@ -49,7 +51,7 @@ Tutorial.STEPS = {
 	{
 		id = "ballInHand",
 		waitsFor = "placedCue",
-		tip = "A foul gives the other side ball in hand. When Coach fouls, move the cue ball and click.",
+		tip = "Finish your turn. Coach will foul on purpose, giving you ball in hand: move the cue ball, click, and shoot.",
 	},
 	{
 		id = "view",
@@ -81,7 +83,7 @@ Tutorial.EIGHT_RETRY =
 	"That 8 would lose a real game: sink all yours first, and only in the pocket you called. The table's back: try again."
 
 function Tutorial.new(): State
-	return { index = 1, seen = {}, finished = false, skipped = false, eightTries = 0 }
+	return { index = 1, seen = {}, finished = false, skipped = false, eightTries = 0, misses = 0 }
 end
 
 function Tutorial.current(state: State): Step?
@@ -134,11 +136,15 @@ function Tutorial.advance(state: State, event: string): (State, Result)
 		end
 		return state, { actions = actions }
 	end
+	local before = state.index
 	-- Only the 8's own step counts an 8: one sunk earlier is the game's ordinary result, not this step
 	if event ~= "eightLegal" and event ~= "eightIllegal" then
 		state.seen[event] = true
 	end
 	settle(state, actions)
+	if state.index ~= before then
+		state.misses = 0
+	end
 	return state, { actions = actions }
 end
 
@@ -148,10 +154,19 @@ end
 -- radii of the 8, the cue ball or the line between them and the pocket) moves to the first clear spot on a grid over
 -- the head half. Returns a new list; `balls` isn't changed.
 type Ball = { id: number, x: number, y: number, vx: number, vy: number, pocket: number? }
-function Tutorial.eightTable(
+type Pockets = { { x: number, y: number, radius: number } }
+
+local function mine(group: string, id: number): boolean
+	return if group == "solids" then id >= 1 and id <= 7 else id >= 9 and id <= 15
+end
+
+-- Ball `id` `fromPocket` studs out from the foot corner pocket along the diagonal, the cue ball `behind` studs further
+-- back, every ball of `sinkGroup` (if given) down, and anything in the way moved to the head half
+local function lineUp(
 	balls: { Ball },
-	group: string,
-	pockets: { { x: number, y: number, radius: number } },
+	id: number,
+	sinkGroup: string?,
+	pockets: Pockets,
 	length: number,
 	width: number,
 	radius: number,
@@ -164,9 +179,6 @@ function Tutorial.eightTable(
 	local ux, uy = -pocket.x / d, -pocket.y / d
 	local eightX, eightY = pocket.x + ux * fromPocket, pocket.y + uy * fromPocket
 	local cueX, cueY = pocket.x + ux * (fromPocket + behind), pocket.y + uy * (fromPocket + behind)
-	local function mine(id: number): boolean
-		return if group == "solids" then id >= 1 and id <= 7 else id >= 9 and id <= 15
-	end
 	-- Distance from (x, y) to the segment from the pocket to the cue ball
 	local function offLine(x: number, y: number): number
 		local lx, ly = cueX - pocket.x, cueY - pocket.y
@@ -195,14 +207,14 @@ function Tutorial.eightTable(
 		if copy.id == 0 then
 			copy.x, copy.y, copy.pocket = cueX, cueY, nil
 			table.insert(placed, copy)
-		elseif copy.id == 8 then
+		elseif copy.id == id then
 			copy.x, copy.y, copy.pocket = eightX, eightY, nil
 			table.insert(placed, copy)
-		elseif mine(copy.id) then
+		elseif sinkGroup and mine(sinkGroup, copy.id) then
 			copy.pocket = copy.pocket or target
 		end
 		table.insert(out, copy)
-		if copy.id ~= 0 and copy.id ~= 8 and not copy.pocket then
+		if copy.id ~= 0 and copy.id ~= id and not copy.pocket then
 			table.insert(later, copy)
 		end
 	end
@@ -225,6 +237,70 @@ function Tutorial.eightTable(
 		table.insert(placed, ball)
 	end
 	return out, target
+end
+
+function Tutorial.eightTable(
+	balls: { Ball },
+	group: string,
+	pockets: Pockets,
+	length: number,
+	width: number,
+	radius: number,
+	fromPocket: number,
+	behind: number
+): ({ Ball }, number)
+	return lineUp(balls, 8, group, pockets, length, width, radius, fromPocket, behind)
+end
+
+-- Steps a beginner can only pass by sinking a ball (and keeping on with it)
+local POT_STEPS: { [StepId]: boolean } = { groups = true, keepShooting = true }
+
+-- Coach's turn is starting: what it does ("pass", or "foul" on the ball-in-hand step), and whether to set up an easy
+-- pot first. A turn that came to Coach on a step needing a pot is a miss; every `easyAfter` misses in a row on that
+-- step, `true` asks for Tutorial.easyPot. It never finishes the step: the player still has to sink it.
+function Tutorial.coachTurn(state: State, easyAfter: number): (string, boolean)
+	local step = Tutorial.current(state)
+	if not step then
+		return "pass", false
+	end
+	if step.id == "ballInHand" then
+		return "foul", false
+	end
+	if POT_STEPS[step.id] then
+		state.misses += 1
+		if state.misses >= easyAfter then
+			state.misses = 0
+			return "pass", true
+		end
+	end
+	return "pass", false
+end
+
+-- An easy, straight pot for a beginner who keeps missing (Tutorial.coachTurn): one ball the player may sink (their
+-- group's, or any but the 8 on an open table) lined up on a foot corner pocket like the 8's step, nothing else sunk.
+-- Nil if no such ball is up. Returns a new list and the ball's id.
+function Tutorial.easyPot(
+	balls: { Ball },
+	group: string?,
+	pockets: Pockets,
+	length: number,
+	width: number,
+	radius: number,
+	fromPocket: number,
+	behind: number
+): ({ Ball }?, number?)
+	local pick: number? = nil
+	for _, ball in balls do
+		local legal = ball.id ~= 0 and ball.id ~= 8 and (group == nil or mine(group, ball.id))
+		if legal and not ball.pocket and (pick == nil or ball.id < pick) then
+			pick = ball.id
+		end
+	end
+	if not pick then
+		return nil, nil
+	end
+	local out = lineUp(balls, pick, nil, pockets, length, width, radius, fromPocket, behind)
+	return out, pick
 end
 
 -- Whether to show the one-time economy pointer: switched on, after at least one paid game, and not seen yet

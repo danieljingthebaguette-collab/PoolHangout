@@ -184,6 +184,132 @@ return function(test, check)
 		check.equal(sunk, pocket)
 	end)
 
+	test("a beginner who keeps missing a pot gets an easy set-up every 2 misses, never the step itself", function()
+		local state = Tutorial.new()
+		for _, event in { "joined", "shotTaken", "spinSet" } do
+			Tutorial.advance(state, event)
+		end
+		check.equal((Tutorial.current(state) :: Tutorial.Step).id, "groups")
+		local plan, easy = Tutorial.coachTurn(state, 2)
+		check.equal(plan, "pass")
+		check.equal(easy, false, "one miss")
+		plan, easy = Tutorial.coachTurn(state, 2)
+		check.equal(easy, true, "two misses in a row")
+		check.equal((Tutorial.current(state) :: Tutorial.Step).id, "groups", "the step still needs the player's pot")
+		check.equal(select(2, Tutorial.coachTurn(state, 2)), false, "the count starts again")
+		Tutorial.advance(state, "groupSet")
+		check.equal(state.misses, 0, "a new step starts from no misses")
+		Tutorial.advance(state, "keptTurn")
+		check.equal((Tutorial.current(state) :: Tutorial.Step).id, "ballInHand")
+		plan, easy = Tutorial.coachTurn(state, 2)
+		check.equal(plan, "foul", "Coach fouls on purpose on the ball-in-hand step")
+		check.equal(easy, false)
+	end)
+
+	test("the easy pot: one legal ball lined up, nothing sunk, and a soft straight shot sinks it", function()
+		for _, group in { "solids", "stripes", "open" } do
+			local before = rack()
+			local balls, id = Tutorial.easyPot(
+				before,
+				if group == "open" then nil else group,
+				layout.pockets,
+				Config.Table.Length,
+				Config.Table.Width,
+				R,
+				Config.Tutorial.EasyFromPocket,
+				Config.Tutorial.EasyCueBehind
+			)
+			check.truthy(balls and id, group)
+			check.truthy(id ~= 8 and id ~= 0)
+			if group == "stripes" then
+				check.truthy((id :: number) >= 9, "a stripe for stripes")
+			elseif group == "solids" then
+				check.truthy((id :: number) <= 7, "a solid for solids")
+			end
+			local cue, target
+			for _, ball in balls :: { any } do
+				check.equal(ball.pocket, nil, `ball {ball.id} stays up`)
+				if ball.id == 0 then
+					cue = ball
+				elseif ball.id == id then
+					target = ball
+				end
+			end
+			local dx, dy = target.x - cue.x, target.y - cue.y
+			local d = math.sqrt(dx * dx + dy * dy)
+			local sim = Simulate.start(balls :: any, { dirX = dx / d, dirY = dy / d, power = 0.4 })
+			while not Simulate.step(sim, 120) do
+			end
+			local sunk = nil
+			for _, drop in Simulate.dropped(sim) do
+				if drop.id == id then
+					sunk = drop.pocket
+				end
+			end
+			check.equal(sunk, 3, `{group}: the lined-up ball drops in the foot corner`)
+		end
+		check.equal(
+			Tutorial.easyPot(
+				{ { id = 0, x = 0, y = 0, vx = 0, vy = 0 }, { id = 8, x = 1, y = 0, vx = 0, vy = 0 } },
+				nil,
+				layout.pockets,
+				16,
+				8,
+				R,
+				1,
+				1
+			),
+			nil,
+			"nothing to line up when only the 8 is left"
+		)
+	end)
+
+	-- Found live 2026-12-25: the 8 set 2.2 studs out with the cue ball 3 behind only dropped within 0.05 degrees of
+	-- dead straight, so a beginner could miss for ever. Both set-ups must forgive a human's aim.
+	test("the set-up pots forgive a beginner's aim: the 8 within 1 degree, the easy pot within 2", function()
+		local function sinksWith(balls: { any }, id: number, degrees: number): boolean
+			for _, sign in { -1, 1 } do
+				local copy = {}
+				for i, ball in balls do
+					copy[i] = table.clone(ball)
+				end
+				local cue, target
+				for _, ball in copy do
+					if ball.id == 0 then
+						cue = ball
+					elseif ball.id == id then
+						target = ball
+					end
+				end
+				local a = math.atan2(target.y - cue.y, target.x - cue.x) + sign * math.rad(degrees)
+				local sim = Simulate.start(copy, { dirX = math.cos(a), dirY = math.sin(a), power = 0.5 })
+				while not Simulate.step(sim, 120) do
+				end
+				local sunk = false
+				for _, drop in Simulate.dropped(sim) do
+					sunk = sunk or (drop.id == id and drop.pocket == 3)
+				end
+				if not sunk then
+					return false
+				end
+			end
+			return true
+		end
+		local eight = setUp("solids")
+		check.truthy(sinksWith(eight, 8, 1), "the 8's step")
+		local easy, id = Tutorial.easyPot(
+			rack(),
+			nil,
+			layout.pockets,
+			Config.Table.Length,
+			Config.Table.Width,
+			R,
+			Config.Tutorial.EasyFromPocket,
+			Config.Tutorial.EasyCueBehind
+		)
+		check.truthy(sinksWith(easy :: any, id :: number, 2), "the easy pot")
+	end)
+
 	test("the economy pointer shows once, after the first paid game, and only when switched on", function()
 		check.equal(Tutorial.economyTip({ economy = false }, 0, true), false, "no paid game yet")
 		check.equal(Tutorial.economyTip({ economy = false }, 1, true), true)

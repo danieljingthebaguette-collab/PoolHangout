@@ -34,10 +34,25 @@ the design; this file tracks how it's built and the open questions.
     marks nothing, so it comes back next time. Timing out twice ends it as skipped, unpaid.
   - The tutorial's game counts nobody's Coins (it has a bot) and isn't a farming route: one payment per player.
 - `src/Client/Tutorial.luau`: the tip card, Skip, "ready" after Play, and the F and spin reports (see BUILD_PLAN).
+- Walked through with real mouse and keyboard input on 2026-12-25 (Studio, against Coach, every step to a legal 8,
+  50 Coins once, back at the spawn). What it changed:
+  - The shot clock in the tutorial is `Config.Tutorial.ShotSeconds` (120 s), not 45: a beginner reading the tips ran
+    out of time, and two timeouts end the tutorial unpaid.
+  - After `EasyAfterMisses` (2) passed turns in a row on a step that needs a pot, Coach's next turn lines one of the
+    player's balls up straight on a corner pocket, the cue ball behind it (`Tutorial.easyPot`, `EasyFromPocket`,
+    `EasyCueBehind`), with `EasyText` on the banner. It never completes the step: the player still has to pot it.
+  - The 8's set-up moved closer (`EightFromPocket` 2.2 → 0.7, `CueBehindEight` 3 → 1.5): it only dropped within
+    0.05° of dead straight, so a beginner could miss for ever; now about ±1.6°, the easy pot about ±3.7° (tested).
+  - The 8's set-up arrives mid-turn after F, so the server now resends the turn (`Match.refreshTurn`): before, the
+    shooter's screen didn't know it was on the 8, had no pocket to call, and every shot was dropped as uncalled
+    until the clock ran out.
+  - The spin and ball-in-hand tips say what to do on your own turn, and that the turn has to end first.
+  - Seen, not changed: the ability squares show during the tutorial and items arrive before abilities are taught
+    (for the ability tutorial's design); the groups and keep-shooting steps can pass on the same shot.
 
 ## Still to build
 
-1. Coach taking real, easy shots between steps (today it passes), and a set-up table for the ball-in-hand step.
+1. Coach taking real, easy shots between steps (today it passes or fouls on purpose).
 2. The "after Play" hand-off for players with no saved record (today they skip the tutorial).
 3. Replay from Settings (GAME_SPEC doesn't ask for it yet).
 

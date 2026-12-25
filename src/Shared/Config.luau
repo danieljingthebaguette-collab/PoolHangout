@@ -720,6 +720,13 @@ local Config = {
 		Template = "Table1",
 		-- Coach's scripted turns: this long to watch, then it hands the turn over
 		CoachSeconds = 2.5,
+		-- Seconds per shot in the tutorial (a normal game has Config.Shot.ClockSeconds, 45): time to read the tip and try
+		-- the control. Two timeouts in a row still end it, unmarked, so an idle player isn't held there for ever
+		ShotSeconds = 120,
+		-- A beginner whose turn passes this many times in a row on a step that needs a pot gets a straight, short pot set
+		-- up while Coach has the turn (Rules/Tutorial.easyPot); they still have to sink it
+		EasyAfterMisses = 2,
+		EasyText = "Coach lined up an easy one: aim straight through the ball at the pocket behind it, with a soft pull.",
 		CoachPassText = "Coach passes. Your turn.",
 		CoachFoulText = "Foul: Coach scratched on purpose. You have ball in hand.",
 		-- After the last step (or Skip), this long before the player goes to the rooftop, so the end can be read
@@ -731,8 +738,13 @@ local Config = {
 		EconomyTip = true,
 		-- The 8's step sets the table up: the 8 this far from the foot-right corner pocket's centre along the diagonal,
 		-- the cue ball on the line behind it, with every ball of the player's group down
-		EightFromPocket = 2.2,
-		CueBehindEight = 3,
+		-- (2026-12-25: was 2.2 and 3, which only dropped within 0.05 degrees of dead straight, so a beginner could miss for
+		-- ever; 0.7 and 1.5 forgive about 1.6 degrees either side, measured in the real physics)
+		EightFromPocket = 0.7,
+		CueBehindEight = 1.5,
+		-- The easy pot after repeated misses (EasyAfterMisses): nearer still, about 3.7 degrees either side
+		EasyFromPocket = 0.7,
+		EasyCueBehind = 0.9,
 	},
 
 	-- Progression: Coins, the permanent ability collection, loadouts and unlocks (docs/PROGRESSION.md). Every amount

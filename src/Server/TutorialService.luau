@@ -304,7 +304,48 @@ local function setUpEight(room: Room)
 		)
 		room.snapshot = balls :: any
 		Balls.place(room.tableModel, table.clone(balls) :: any)
+		-- The shooter is on the 8 now: their screen needs to know, to call a pocket
+		Match.refreshTurn(match)
 	end)
+end
+
+-- A beginner who keeps missing on a step that needs a pot (Tutorial.coachTurn): one of their balls lined up straight
+-- on a corner pocket, the cue ball behind it, while Coach has the turn. Returns whether it was set up.
+local function setUpEasy(room: Room): boolean
+	local match = room.match
+	if not match or room.ending then
+		return false
+	end
+	local function lineUp(): { Simulate.Ball }?
+		local params = PhysicsTestAccess.params()
+		local layout = Geometry.build(params.Table)
+		local balls = Tutorial.easyPot(
+			Balls.get(room.tableModel) :: any,
+			match.groups["A" :: EightBall.Side],
+			layout.pockets,
+			params.Table.Length,
+			params.Table.Width,
+			params.Table.BallRadius,
+			Config.Tutorial.EasyFromPocket,
+			Config.Tutorial.EasyCueBehind
+		)
+		return balls :: any
+	end
+	if not lineUp() then
+		return false
+	end
+	-- Coach's turn can start the moment the balls settle: placed once nothing is rolling, before Coach hands over
+	task.spawn(function()
+		while room.match == match and not room.ending and Balls.isRolling(room.tableModel) do
+			task.wait(0.05)
+		end
+		local balls = room.match == match and not room.ending and lineUp()
+		if balls then
+			Balls.place(room.tableModel, balls :: any)
+			print(`[{room.tableModel.Name}] easy pot lined up for {room.player.Name}`)
+		end
+	end)
+	return true
 end
 
 -- An event for the step machine, from Match or the player's screen. Returns balls to put back for an illegal 8.
@@ -371,11 +412,16 @@ local function begin(room: Room)
 			end
 			return restore
 		end,
-		coachPlan = function(): string?
-			local step = Tutorial.current(room.state)
-			return if step and step.id == "ballInHand" then "foul" else "pass"
+		coachPlan = function(): (string?, string?)
+			local plan, easy = Tutorial.coachTurn(room.state, Config.Tutorial.EasyAfterMisses)
+			-- A beginner who keeps missing gets a straight, short pot set up for their next turn (they still sink it)
+			if easy and setUpEasy(room) then
+				return plan, Config.Tutorial.EasyText
+			end
+			return plan, nil
 		end,
 		breakSide = "A" :: EightBall.Side,
+		clockSeconds = Config.Tutorial.ShotSeconds,
 	}
 	room.match = Match.new(tableModel, { room.player, coach }, pick, function(_rematch: boolean)
 		-- The end screen closed without the tutorial ending it (a loss it couldn't put back): nothing is marked
