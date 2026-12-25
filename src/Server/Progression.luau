@@ -16,7 +16,9 @@ local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SaveData = require(ReplicatedStorage.Shared.SaveData)
 local Abilities = require(ReplicatedStorage.Shared.Progress.Abilities)
+local Achievements = require(ReplicatedStorage.Shared.Progress.Achievements)
 local Ledger = require(ReplicatedStorage.Shared.Progress.Ledger)
+local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Rewards = require(ReplicatedStorage.Shared.Progress.Rewards)
 local Unlock = require(ReplicatedStorage.Shared.Progress.Unlock)
@@ -54,6 +56,15 @@ local function view(player: Player, record: SaveData.Record, saving: boolean): {
 		-- XP and the level it reaches (Progress/Levels), for the level card
 		xp = record.xp,
 		level = (Levels.of(record.xp)),
+		-- Achievements earned and how far along each is (Progress/Achievements)
+		achievements = Achievements.progress({
+			realGames = record.stats.realGames,
+			realWins = record.stats.realWins,
+			pots = record.stats.pots,
+			level = (Levels.of(record.xp)),
+		}, record.achievements),
+		-- Uses of each ability in real games, for the mastery tiers (Progress/Mastery)
+		mastery = record.mastery,
 		abilities = record.abilities,
 		loadout = record.loadout,
 		slots = Config.Progress.Loadout.Slots,
@@ -205,7 +216,11 @@ local function paid(finished: Match.Finished)
 		-- XP under the same rules, no daily cap (Progress/Levels)
 		local xp = Levels.forGame(reward.why, seat.sunk, seat.side == finished.winner)
 		record.xp += xp
-		PlayerData.changed(seat.player, reward.coins > 0 or xp > 0)
+		-- Achievements: count real games only, then pay any reached, once each
+		Achievements.countGame(record, reward.why, seat.sunk, seat.side == finished.winner)
+		local raised = Mastery.countGame(record.mastery, reward.why, seat.used)
+		local earned = Achievements.award(record, seat.player.UserId, (Levels.of(record.xp)), now)
+		PlayerData.changed(seat.player, reward.coins > 0 or xp > 0 or #earned > 0 or #raised > 0)
 		Remotes.CoinsEarned:FireClient(seat.player, reward.coins, reward.why, xp)
 		send(seat.player)
 	end

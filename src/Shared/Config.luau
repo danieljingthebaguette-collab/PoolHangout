@@ -733,6 +733,72 @@ local Config = {
 	-- Progression: Coins, the permanent ability collection, loadouts and unlocks (docs/PROGRESSION.md). Every amount
 	-- and price here is a placeholder until Daniel approves the economy; the code enforces the rules around them.
 	Progress = {
+		-- Achievements (Shared/Progress/Achievements): one-time goals counted only from real games (the Coins rules'
+		-- "complete": not with Coach, not short, left or idle), each paying a few Coins once. Placeholders until Daniel
+		-- approves them; names and goals are proposals.
+		Achievements = {
+			Enabled = true,
+			List = {
+				{
+					id = "firstWin",
+					name = "First Win",
+					text = "Win a real game",
+					stat = "realWins",
+					goal = 1,
+					coins = 25,
+				},
+				{
+					id = "regular",
+					name = "Regular",
+					text = "Finish 10 real games",
+					stat = "realGames",
+					goal = 10,
+					coins = 50,
+				},
+				{
+					id = "veteran",
+					name = "Veteran",
+					text = "Finish 50 real games",
+					stat = "realGames",
+					goal = 50,
+					coins = 150,
+				},
+				{
+					id = "tenWins",
+					name = "Ten Wins",
+					text = "Win 10 real games",
+					stat = "realWins",
+					goal = 10,
+					coins = 100,
+				},
+				{
+					id = "potter",
+					name = "Potter",
+					text = "Sink 50 of your own balls",
+					stat = "pots",
+					goal = 50,
+					coins = 75,
+				},
+				{
+					id = "potMaster",
+					name = "Pot Master",
+					text = "Sink 250 of your own balls",
+					stat = "pots",
+					goal = 250,
+					coins = 200,
+				},
+				{ id = "level5", name = "Level 5", text = "Reach level 5", stat = "level", goal = 5, coins = 50 },
+				{ id = "level10", name = "Level 10", text = "Reach level 10", stat = "level", goal = 10, coins = 100 },
+			},
+		},
+		-- Ability mastery (Shared/Progress/Mastery): uses of each ability in real games (the Coins rules' "complete"),
+		-- with a tier at each count below. For show: tiers unlock nothing. Placeholders until Daniel approves them.
+		Mastery = {
+			Enabled = true,
+			Tiers = { 5, 20, 50, 120 }, -- uses for tiers 1 to 4
+			TierNames = { "Bronze", "Silver", "Gold", "Master" },
+			PerGameCap = 6, -- uses counted from one game, at most
+		},
 		-- XP and levels (Shared/Progress/Levels): for show, they unlock nothing. Placeholders until Daniel approves them.
 		Xp = {
 			Enabled = true,

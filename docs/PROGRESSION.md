@@ -85,6 +85,26 @@ What it shows:
 - Saved as `xp` in the record (SaveData version 3; an older record starts at 0), sent with the progress state
   (`xp`, `level`) and with each game's `CoinsEarned`.
 
+## Achievements (2026-12-25, behind `Config.Progress.Achievements.Enabled`)
+
+- One-time goals, each paying a few Coins once: First Win, 10 and 50 real games finished, 10 wins, 50 and 250 own
+  balls sunk, levels 5 and 10 (placeholders, 25 to 200 Coins, 750 in all). The list and amounts are in
+  `Config.Progress.Achievements.List`.
+- Counted only from real games: a game counts when the Coins rules call it "complete" (not with Coach, not short, not
+  left, not idle), into `stats.realGames`, `realWins` and `pots` (at most 15 a game). The older `games` and `wins`
+  still count every game, as before.
+- Paid by `Progress/Achievements.award` through the ledger (kind `achievement`, outside the daily match cap), and the
+  id kept in the record's `achievements`, so nothing pays twice (SaveData version 4; older records start at 0 with
+  none earned). The progress state carries each achievement's value, goal and whether it's done. No UI yet.
+
+## Ability mastery (2026-12-25, behind `Config.Progress.Mastery.Enabled`)
+
+- Each ability's uses in real games (the same "complete" rule) count towards tiers at 5, 20, 50 and 120 uses (Bronze,
+  Silver, Gold, Master; placeholders), at most 6 uses from one game, so long games or spamming don't race it.
+- For show only: a tier unlocks nothing and never changes how an ability works. Saved as `mastery` (ability id →
+  uses) in the record (SaveData version 4) and sent with the progress state. Match counts each player's uses
+  (`Match.Finished` seats' `used`). No UI yet.
+
 ## Decisions waiting on Daniel (recommendations first)
 
 | Question | Recommendation | Built as |

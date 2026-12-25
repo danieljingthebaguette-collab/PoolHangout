@@ -323,7 +323,7 @@ It has happened since on 2026-12-12, 12-13 and 12-21, the last time live: a coll
 | `TestTune` | client → server, and server → client | Physics test mode: a slider's name and value. Its attributes hold every slider's current value. Back to one client, with nothing, when the server turned its change down, so its panel shows the kept values |
 | `TestPrint` | client → server | Physics test mode: the server prints every slider's value to the Output |
 | `GiveItem` | client → server | Test panel, testers only: an item name, put in the sender's first empty slot in their game |
-| `ProgressState` | server → client | This player's progression after any change (`Progression.view`): Coins, owned abilities, loadout, slots, saving, roll odds, roll cost, prices, whether random unlocks are allowed |
+| `ProgressState` | server → client | This player's progression after any change (`Progression.view`): Coins, owned abilities, loadout, slots, saving, roll odds, roll cost, prices, whether random unlocks are allowed; XP, level and each achievement's progress |
 | `EquipLoadout` | client → server | A list of ability ids to equip; checked by `Loadout.check`, refused while joined to a table or playing |
 | `UnlockAbility` | client → server | An ability id to unlock directly with Coins |
 | `RollAbility` | client → server | A random unlock with Coins |

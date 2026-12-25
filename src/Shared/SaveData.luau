@@ -5,7 +5,9 @@
 -- Version 1 held the settings page. Version 2 (2026-12-16) adds progression (docs/PROGRESSION.md): Coins, the abilities
 -- owned and the loadout, cosmetics owned and equipped, unopened boxes, the tutorial, lifetime stats, the day's match
 -- Coins, the last transactions (so a repeated one is caught) and the session lock. Version 3 (2026-12-22) adds XP
--- (Progress/Levels); an older record starts at 0. Each later version bumps VERSION
+-- (Progress/Levels); an older record starts at 0. Version 4 (2026-12-25) adds achievements earned and three
+-- counters of real games only (games, wins, own pots; Progress/Achievements), and ability mastery
+-- (uses of each ability in real games; Progress/Mastery). Each later version bumps VERSION
 -- and adds a step in `migrate`, so older records keep working.
 
 local Config = require("./Config")
@@ -14,7 +16,7 @@ local Loadout = require("./Progress/Loadout")
 
 local SaveData = {}
 
-SaveData.VERSION = 3
+SaveData.VERSION = 4
 
 export type Settings = {
 	music: number,
@@ -54,7 +56,20 @@ export type Record = {
 	-- Cosmetics got and not yet seen in the inventory, for their "new" marks
 	fresh: { string },
 	tutorial: { done: boolean, paid: boolean },
-	stats: { games: number, wins: number, coinsEarned: number, paidGames: number },
+	-- realGames, realWins and pots count only games the Coins rules call "complete" (Progress/Achievements)
+	stats: {
+		games: number,
+		wins: number,
+		coinsEarned: number,
+		paidGames: number,
+		realGames: number,
+		realWins: number,
+		pots: number,
+	},
+	-- The achievements earned, by id
+	achievements: { string },
+	-- Uses of each ability in real games, by ability id (Progress/Mastery)
+	mastery: { [string]: number },
 	-- Total XP earned (Progress/Levels works out the level)
 	xp: number,
 	-- The UTC day (Rewards.day) and the match Coins earned on it, for the daily cap
@@ -111,7 +126,9 @@ function SaveData.new(): Record
 		boxes = {},
 		fresh = {},
 		tutorial = { done = false, paid = false },
-		stats = { games = 0, wins = 0, coinsEarned = 0, paidGames = 0 },
+		stats = { games = 0, wins = 0, coinsEarned = 0, paidGames = 0, realGames = 0, realWins = 0, pots = 0 },
+		achievements = {},
+		mastery = {},
 		xp = 0,
 		daily = { day = 0, coins = 0 },
 		ledger = {},
@@ -258,8 +275,22 @@ function SaveData.migrate(raw: unknown): Record
 		wins = count(stats.wins),
 		coinsEarned = count(stats.coinsEarned),
 		paidGames = count(stats.paidGames),
+		realGames = count(stats.realGames),
+		realWins = count(stats.realWins),
+		pots = count(stats.pots),
 	}
 	record.xp = count(record.xp)
+	record.achievements = ids(record.achievements, 64)
+	local mastery, kept = {}, 0
+	if type(record.mastery) == "table" then
+		for id, uses in record.mastery :: { [any]: any } do
+			if type(id) == "string" and #id <= 32 and kept < 64 then
+				kept += 1
+				mastery[id] = count(uses)
+			end
+		end
+	end
+	record.mastery = mastery
 	local daily = if type(record.daily) == "table" then record.daily else {}
 	record.daily = { day = count(daily.day), coins = count(daily.coins) }
 	local ledger = {}

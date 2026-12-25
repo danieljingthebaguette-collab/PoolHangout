@@ -71,6 +71,8 @@ export type Match = {
 	-- When each player last asked for a shot, and last used an item, for the rate limits
 	lastRequest: { [Seat.Seat]: number },
 	lastUse: { [Seat.Seat]: number },
+	-- How many times each player used each ability this game, for mastery (Progress/Mastery)
+	used: { [Seat.Seat]: { [string]: number } },
 	-- When each player last backed out of placing an ability (CancelAbility), for its own rate limit
 	lastCancel: { [Seat.Seat]: number },
 	-- No more shots: the game is over, or was ended
@@ -123,7 +125,16 @@ export type Finished = {
 	seconds: number,
 	winner: EightBall.Side,
 	bot: boolean,
-	seats: { { player: Player, side: EightBall.Side, shots: number, sunk: number, present: boolean } },
+	seats: {
+		{
+			player: Player,
+			side: EightBall.Side,
+			shots: number,
+			sunk: number,
+			present: boolean,
+			used: { [string]: number },
+		}
+	},
 }
 
 local finishedListeners: { (Finished) -> () } = {}
@@ -651,6 +662,7 @@ local function finish(match: Match, winner: EightBall.Side, why: string)
 				shots = if stats then stats.shots else 0,
 				sunk = if stats then stats.sunk else 0,
 				present = match.states[seat] == "in" and player.Parent ~= nil,
+				used = table.clone(match.used[player] or {}),
 			})
 		end
 	end
@@ -874,6 +886,9 @@ local function useItem(match: Match, player: Seat.Seat, slot: unknown, target: u
 		Items.use(match.items, match.turnSeat, slot, target, Balls.get(tableModel), tableParams, roll, match.groups)
 	if item then
 		log(match, `{player.Name} uses {Items.NAMES[item]}`)
+		local used = match.used[player] or {}
+		used[item] = (used[item] or 0) + 1
+		match.used[player] = used
 		Remotes.ItemUsed:FireAllClients(tableModel, match.turnSeat, item, checked)
 		sendItems(match)
 	elseif why and player:IsA("Player") then
@@ -1092,6 +1107,7 @@ function Match.new(
 		groups = {},
 		lastRequest = {},
 		lastUse = {},
+		used = {},
 		lastCancel = {},
 		ended = false,
 		connection = nil,
