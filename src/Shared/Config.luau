@@ -724,6 +724,9 @@ local Config = {
 		EndSeconds = 4,
 		-- A player may send at most one tutorial event (F, spin, Skip) per this many seconds
 		EventCooldown = 0.25,
+		-- After a player's first paid game, one short card pointing at their Coins, the shop's Abilities tab and the loadout
+		-- (docs/TUTORIAL.md "The economy pointer"); no purchase is asked for
+		EconomyTip = true,
 		-- The 8's step sets the table up: the 8 this far from the foot-right corner pocket's centre along the diagonal,
 		-- the cue ball on the line behind it, with every ball of the player's group down
 		EightFromPocket = 2.2,

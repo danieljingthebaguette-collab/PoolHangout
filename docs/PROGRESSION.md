@@ -72,7 +72,7 @@ What it shows:
 - **Abilities run out fast:** with 5 live abilities and 3 starters, a new player owns all 5 after about 200 Coins, 5-6 games or half an hour. With all 14 live it is about 1,100 Coins by random unlocks, about 29 games or 2-3 days at the cap. Either more abilities go live before launch, or the roll costs more, or abilities need more than one unlock (levels, mastery); Daniel's call.
 - **The shop's cosmetics** (4 Common, 5 Uncommon, 1 Rare) cost 2,230 Coins, about 59 games or 5 hours: a reasonable first week. The 6 box-only items take 30 games of free boxes.
 - **Losing still pays 78% of winning** (about 32 against 41 Coins a game), so players who lose keep progressing, and throwing games or trading wins earns little: the win bonus is only 15.
-- **Anti-farming, proposed additions** (not built; the daily cap already counts per account, in the saved record): make the repeat-opponent rule look at the whole other side in 2v2, so a rotated 4th player doesn't reset it (today it keys on the exact set of opponents), and keep it across servers (today `Server/Progression` keeps it in one server's memory, so moving server resets it); flag accounts whose games all end close to `MinGameSeconds` for review, rather than block them automatically.
+- **Anti-farming, proposed additions** (not built; the daily cap already counts per account, in the saved record): **built 2026-12-25:** the repeat-opponent rule counts any opponent in common (`Rewards.repeats`), so a rotated 4th player no longer resets it; still to do: keep it across servers (today `Server/Progression` keeps it in one server's memory, so moving server resets it); flag accounts whose games all end close to `MinGameSeconds` for review, rather than block them automatically.
 
 ## XP and levels (2026-12-22, behind `Config.Progress.Xp.Enabled`)
 
@@ -96,6 +96,12 @@ What it shows:
 - Paid by `Progress/Achievements.award` through the ledger (kind `achievement`, outside the daily match cap), and the
   id kept in the record's `achievements`, so nothing pays twice (SaveData version 4; older records start at 0 with
   none earned). The progress state carries each achievement's value, goal and whether it's done. No UI yet.
+
+- **What they add** (worked from the economy estimate's assumptions: 37.5 Coins and about 75 XP a game at 50% wins):
+  First Win after about 2 games, Level 5 after 7, Regular 10, Potter 11, Ten Wins 20, Level 10 24, Veteran 50, Pot
+  Master 55. That's about 400 Coins in the first 25 games on top of about 940 from matches (+43%), and 750 by game 55
+  (+36%), so they speed up the early game, where abilities already run out fast (above). **Recommendation for
+  Daniel:** halve the amounts, or pay the bigger ones in a free box (cosmetic) instead of Coins.
 
 ## Ability mastery (2026-12-25, behind `Config.Progress.Mastery.Enabled`)
 

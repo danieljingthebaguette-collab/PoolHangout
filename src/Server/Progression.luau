@@ -36,7 +36,7 @@ local lastRequest: { [Player]: number } = {}
 local rollsAllowed: { [Player]: boolean } = {}
 -- Recent games per player (user id): the opponents' ids joined, and when, for Rewards' repeat rule. Kept for this
 -- server only.
-local recent: { [number]: { { opponents: string, at: number } } } = {}
+local recent: { [number]: { { opponents: { number }, at: number } } } = {}
 -- Called for each player a game paid, after the payment (Server/Cosmetics gives free boxes from it)
 local paidListeners: { (Player, SaveData.Record, string) -> () } = {}
 
@@ -65,6 +65,8 @@ local function view(player: Player, record: SaveData.Record, saving: boolean): {
 		}, record.achievements),
 		-- Uses of each ability in real games, for the mastery tiers (Progress/Mastery)
 		mastery = record.mastery,
+		-- Show the one-time pointer to Coins, the shop and the loadout (docs/TUTORIAL.md "The economy pointer")
+		economyTip = Tutorial.economyTip(record.tutorial, record.stats.paidGames, Config.Tutorial.EconomyTip),
 		abilities = record.abilities,
 		loadout = record.loadout,
 		slots = Config.Progress.Loadout.Slots,
@@ -176,18 +178,9 @@ local function paid(finished: Match.Finished)
 				table.insert(opponents, other.player.UserId)
 			end
 		end
-		table.sort(opponents)
-		local key = table.concat(opponents, ",")
+		-- Any opponent in common counts as a repeat, so rotating one player through a 2v2 group doesn't reset it
 		local list = recent[id] or {}
-		local repeats = 0
-		for i = #list, 1, -1 do
-			if now - list[i].at > c.RepeatWindowSeconds then
-				table.remove(list, i)
-			elseif list[i].opponents == key then
-				repeats += 1
-			end
-		end
-		table.insert(list, { opponents = key, at = now })
+		local repeats = Rewards.repeats(list, opponents, now, c.RepeatWindowSeconds)
 		recent[id] = list
 		local record = PlayerData.get(seat.player)
 		history[id] = { earnedToday = if record then Ledger.earnedToday(record, now) else 0, repeats = repeats }
@@ -242,11 +235,26 @@ function Progression.tutorialDone(player: Player, finished: boolean)
 	end
 	local pay, saved = Tutorial.reward(record.tutorial, finished, Config.Progress.Coins.Tutorial)
 	local credited = pay > 0 and Ledger.pay(record, `tutorial:{player.UserId}`, pay, "tutorial", os.time())
-	record.tutorial = { done = saved.done, paid = record.tutorial.paid or credited == true }
+	record.tutorial = {
+		done = saved.done,
+		paid = record.tutorial.paid or credited == true,
+		economy = record.tutorial.economy,
+	}
 	PlayerData.changed(player, true)
 	if credited then
 		Remotes.CoinsEarned:FireClient(player, pay, { "tutorial" })
 	end
+	send(player)
+end
+
+-- The player closed the economy pointer: it never shows again
+function Progression.economySeen(player: Player)
+	local record = PlayerData.get(player)
+	if not record or record.tutorial.economy then
+		return
+	end
+	record.tutorial.economy = true
+	PlayerData.changed(player, true)
 	send(player)
 end
 

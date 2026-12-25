@@ -79,6 +79,33 @@ function Rewards.forGame(game: Game, history: { [number]: History }): { [number]
 end
 
 -- The UTC day a time falls on, for the daily cap and the daily shop
+-- How many recent games (within `window` seconds of `now`) were against any of the same opponents, so rotating one
+-- player in or out of a 2v2 group doesn't reset the repeat rule. Drops entries older than the window from `list`,
+-- then adds this game. `list` holds { opponents = sorted ids, at = time }
+function Rewards.repeats(
+	list: { { opponents: { number }, at: number } },
+	opponents: { number },
+	now: number,
+	window: number
+): number
+	local count = 0
+	for i = #list, 1, -1 do
+		local entry = list[i]
+		if now - entry.at > window then
+			table.remove(list, i)
+		else
+			for _, id in opponents do
+				if table.find(entry.opponents, id) then
+					count += 1
+					break
+				end
+			end
+		end
+	end
+	table.insert(list, { opponents = table.clone(opponents), at = now })
+	return count
+end
+
 function Rewards.day(unixSeconds: number): number
 	return math.floor(unixSeconds / 86400)
 end

@@ -55,7 +55,8 @@ export type Record = {
 	boxes: { [string]: number },
 	-- Cosmetics got and not yet seen in the inventory, for their "new" marks
 	fresh: { string },
-	tutorial: { done: boolean, paid: boolean },
+	-- economy: the one-time pointer to Coins, the shop and the loadout after the first paid game was seen
+	tutorial: { done: boolean, paid: boolean, economy: boolean },
 	-- realGames, realWins and pots count only games the Coins rules call "complete" (Progress/Achievements)
 	stats: {
 		games: number,
@@ -125,7 +126,7 @@ function SaveData.new(): Record
 		equipped = {},
 		boxes = {},
 		fresh = {},
-		tutorial = { done = false, paid = false },
+		tutorial = { done = false, paid = false, economy = false },
 		stats = { games = 0, wins = 0, coinsEarned = 0, paidGames = 0, realGames = 0, realWins = 0, pots = 0 },
 		achievements = {},
 		mastery = {},
@@ -268,7 +269,11 @@ function SaveData.migrate(raw: unknown): Record
 	record.boxes = boxes
 	record.fresh = ids(record.fresh, 256)
 	local tutorial = if type(record.tutorial) == "table" then record.tutorial else {}
-	record.tutorial = { done = flag(tutorial.done, false), paid = flag(tutorial.paid, false) }
+	record.tutorial = {
+		done = flag(tutorial.done, false),
+		paid = flag(tutorial.paid, false),
+		economy = flag(tutorial.economy, false),
+	}
 	local stats = if type(record.stats) == "table" then record.stats else {}
 	record.stats = {
 		games = count(stats.games),

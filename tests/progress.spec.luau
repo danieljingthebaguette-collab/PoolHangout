@@ -18,7 +18,10 @@ return function(test, check)
 			seen[ability.id] = true
 			check.truthy(table.find(Abilities.RARITIES, ability.rarity), ability.id .. " rarity")
 			check.truthy(table.find(Abilities.CATEGORIES, ability.category), ability.id .. " category")
-			check.truthy(#ability.name > 0 and #ability.line > 0 and #ability.icon > 0 and #ability.spec > 0, ability.id)
+			check.truthy(
+				#ability.name > 0 and #ability.line > 0 and #ability.icon > 0 and #ability.spec > 0,
+				ability.id
+			)
 			if not ability.live then
 				storyboard += 1
 			end
@@ -39,7 +42,9 @@ return function(test, check)
 			local owned = table.find(record.abilities, ability.id) ~= nil
 			check.equal(owned, ability.unlock == "starter", ability.id)
 		end
-		check.truthy(#record.loadout >= Config.Progress.Loadout.Min and #record.loadout <= Config.Progress.Loadout.Slots)
+		check.truthy(
+			#record.loadout >= Config.Progress.Loadout.Min and #record.loadout <= Config.Progress.Loadout.Slots
+		)
 		for _, id in record.loadout do
 			check.truthy(table.find(record.abilities, id), "equipped " .. id .. " is owned")
 		end
@@ -235,5 +240,15 @@ return function(test, check)
 		check.truthy(SaveData.canClaim({ lock = { job = "other", at = NOW - Config.Data.LockSeconds } }, "me", NOW))
 		check.equal(SaveData.migrate({ lock = { job = "j", at = 5 } }).lock.job, "j")
 		check.equal(SaveData.migrate({ lock = "junk" }).lock, nil)
+	end)
+
+	test("the repeat rule: any opponent in common counts, so rotating a 2v2 group doesn't reset it", function()
+		local list = {}
+		check.equal(Rewards.repeats(list, { 2, 3 }, 0, 1800), 0, "first game")
+		check.equal(Rewards.repeats(list, { 2, 3 }, 60, 1800), 1, "the same pair")
+		check.equal(Rewards.repeats(list, { 3, 4 }, 120, 1800), 2, "one swapped in: both earlier games share player 3")
+		check.equal(Rewards.repeats(list, { 9 }, 180, 1800), 0, "a new opponent")
+		check.equal(Rewards.repeats(list, { 2 }, 5000, 1800), 0, "games past the window drop out")
+		check.equal(#list, 1, "only this game is left in the window")
 	end)
 end

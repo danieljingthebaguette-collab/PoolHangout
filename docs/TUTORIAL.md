@@ -47,6 +47,15 @@ the design; this file tracks how it's built and the open questions.
   ability from the player's loadout, then shows activating (1/2, click), a placement, and the item bar filling.
 - Economy: after the first real game, a short pointer to Coins, the Abilities tab and the loadout; no forced purchase.
 
+### The economy pointer (server built 2026-12-25; the card is still to build)
+
+- After a player's first paid game (`stats.paidGames` 1 or more), the progress state carries `economyTip = true`
+  until they close it; closing sends `Tutorial("economySeen")`, saved as `tutorial.economy`, so it shows once per
+  player. It pays nothing and asks for no purchase. `Config.Tutorial.EconomyTip` switches it off.
+- The card (to build, with the style-builder): after the end screen closes, a small card by the lobby row: "You
+  earned Coins! Spend them in the Shop (C) on new abilities, then pick your 3 in Abilities (Z)", with the two buttons
+  pulsing once and a Got it button.
+
 ## Decisions for Daniel
 
 1. GAME_SPEC puts items as step 6 of the first tutorial; the storyboard gives abilities their own tutorial with a

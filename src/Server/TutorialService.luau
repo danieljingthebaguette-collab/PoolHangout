@@ -525,6 +525,8 @@ function TutorialService.start()
 			end
 		elseif room and (event == "spinSet" or event == "viewToggled" or event == "skip") then
 			feed(room, event)
+		elseif event == "economySeen" then
+			Progression.economySeen(player)
 		end
 	end)
 	-- Leave in the tutorial ("Leave and lose this game?", Yes) is Skip

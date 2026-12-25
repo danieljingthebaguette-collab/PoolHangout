@@ -183,4 +183,16 @@ return function(test, check)
 		end
 		check.equal(sunk, pocket)
 	end)
+
+	test("the economy pointer shows once, after the first paid game, and only when switched on", function()
+		check.equal(Tutorial.economyTip({ economy = false }, 0, true), false, "no paid game yet")
+		check.equal(Tutorial.economyTip({ economy = false }, 1, true), true)
+		check.equal(Tutorial.economyTip({ economy = true }, 5, true), false, "already seen")
+		check.equal(Tutorial.economyTip({ economy = false }, 3, false), false, "switched off")
+		local SaveData = require("../src/Shared/SaveData")
+		check.equal(SaveData.new().tutorial.economy, false)
+		local kept = SaveData.migrate({ version = 4, tutorial = { done = true, paid = true, economy = true } })
+		check.equal(kept.tutorial.economy, true)
+		check.equal(SaveData.migrate({ version = 4, tutorial = { done = true } }).tutorial.economy, false)
+	end)
 end

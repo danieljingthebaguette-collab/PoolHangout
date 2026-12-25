@@ -227,6 +227,11 @@ function Tutorial.eightTable(
 	return out, target
 end
 
+-- Whether to show the one-time economy pointer: switched on, after at least one paid game, and not seen yet
+function Tutorial.economyTip(saved: { economy: boolean }, paidGames: number, enabled: boolean): boolean
+	return enabled and paidGames >= 1 and not saved.economy
+end
+
 -- The one-off reward from the saved tutorial record ({done, paid}): `amount` Coins the first time it's finished,
 -- nothing for skipping or finishing again. Returns the Coins to pay and the record to save.
 function Tutorial.reward(

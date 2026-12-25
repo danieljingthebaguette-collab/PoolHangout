@@ -115,7 +115,7 @@ return {
 	-- server → one client: (step, of, tip, note?), the tutorial's current step number, how many there are, its tip, and a
 	-- note to show once (the 8's retry, the end); (nil) when the tutorial is over. client → server: (event), "spinSet",
 	-- "viewToggled" or "skip" (display progress only: they can't earn anything), and "ready" once the opening's Play is
-	-- pressed. At most one per Config.Tutorial.EventCooldown
+	-- pressed. "economySeen" closes the one-time economy pointer for good (it pays nothing). At most one per Config.Tutorial.EventCooldown
 	Tutorial = remote("Tutorial"),
 	-- client → server: (choice), Quick Play or the Play panel: "1v1" or "2v2" for any table of that mode, or a
 	-- table's name. The server picks and checks the table itself (Rules/QuickPlay, TableService). At most one per
