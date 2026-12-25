@@ -28,6 +28,16 @@ local ACTION = "LobbyButtons"
 local kit = Theme.Kit
 local size = kit.Button
 local gui: ScreenGui? = nil
+-- Whether a panel or the end screen covers the row, and who wants to know when the row shows or hides
+local rowCovered = false
+local shownListeners: { (boolean) -> () } = {}
+
+local function shownChanged()
+	local shown = gui ~= nil and gui.Enabled and not rowCovered
+	for _, listener in shownListeners do
+		task.spawn(listener, shown)
+	end
+end
 
 -- Roblox's invite-friends prompt, if this player can send invites. Asking can wait or fail; then nothing opens.
 local function invite()
@@ -48,6 +58,7 @@ type Entry = {
 	edge: Color3?,
 	press: () -> (),
 	flash: (() -> ())?,
+	holder: Frame?,
 }
 local BUTTONS: { Entry } = {
 	{
@@ -76,6 +87,7 @@ local function button(parent: Instance, order: number, entry: Entry)
 	made.button.Activated:Connect(entry.press)
 	Ui.keyTab(entry.key.Name, made.holder, size.KeyTag, size.KeyTagTextSize)
 	entry.flash = made.flash
+	entry.holder = made.holder
 end
 
 -- Fades the row out while any screen in front of the HUD (an open panel, the end screen) shows something, and back
@@ -99,6 +111,8 @@ local function watchCovers(playerGui: Instance, group: CanvasGroup)
 			return
 		end
 		covered = now
+		rowCovered = now
+		shownChanged()
 		if tween then
 			tween:Cancel()
 		end
@@ -181,6 +195,7 @@ function LobbyButtons.build(playerGui: Instance)
 	screen.Parent = playerGui
 	fit()
 	gui = screen
+	screen:GetPropertyChangedSignal("Enabled"):Connect(shownChanged)
 	watchCovers(playerGui, group)
 end
 
@@ -208,6 +223,46 @@ function LobbyButtons.setAtTable(atTable: boolean)
 			end
 			return Enum.ContextActionResult.Sink
 		end, false, table.unpack(keys))
+	end
+end
+
+-- Whether the row shows right now: not at a table, past the opening, and no panel or end screen over it. `listener`
+-- hears every change
+function LobbyButtons.isShown(): boolean
+	return gui ~= nil and gui.Enabled and not rowCovered
+end
+
+function LobbyButtons.onShown(listener: (boolean) -> ())
+	table.insert(shownListeners, listener)
+end
+
+-- Draws the eye to buttons once (the economy pointer): a mint ring grows out of each and fades
+function LobbyButtons.pulse(texts: { string })
+	local tip = Theme.ProgressUi.Tip
+	for _, entry in BUTTONS do
+		local holder = entry.holder
+		if holder and table.find(texts, entry.text) then
+			local ring = Instance.new("Frame")
+			ring.Name = "Pulse"
+			ring.AnchorPoint = Vector2.new(0.5, 0.5)
+			ring.Position = UDim2.fromScale(0.5, 0.5)
+			ring.Size = UDim2.fromScale(1, 1)
+			ring.BackgroundTransparency = 1
+			ring.ZIndex = 20
+			ring.Parent = holder
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = tip.PulseColor
+			stroke.Thickness = tip.PulseThickness
+			stroke.Parent = ring
+			local info = TweenInfo.new(tip.PulseSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			local grow = 2 * tip.PulseGrow
+			TweenService:Create(ring, info, { Size = UDim2.new(1, grow, 1, grow) }):Play()
+			local fade = TweenService:Create(stroke, info, { Transparency = 1 })
+			fade.Completed:Connect(function()
+				ring:Destroy()
+			end)
+			fade:Play()
+		end
 	end
 end
 

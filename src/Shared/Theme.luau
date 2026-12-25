@@ -1899,6 +1899,92 @@ local Theme = {
 		},
 	},
 
+	-- Progression on screen (2026-12-25): the lobby's level and Coins cards (LevelCard), the one-time economy pointer
+	-- by the lobby row (EconomyTip), and the achievements and mastery badges in the Abilities panel. Pixels on a
+	-- 1080-pixel-high screen, scaled to the real one and the UI scale setting, like the lobby row.
+	ProgressUi = {
+		EndXpJoin = "  ·  ", -- the end screen's Coins line, then the XP the game gave: "+40 Coins  ·  +65 XP"
+		-- The coin drawn in code wherever Coins show here: a tan disc with a darker rim and a cream "C"
+		Coin = {
+			Face = Color3.fromRGB(194, 146, 123), -- the kit's tan
+			Rim = Color3.fromRGB(168, 115, 92),
+			RimShare = 0.09, -- the rim's thickness, as a share of the disc
+			Letter = 0.62, -- the "C", as a share of the disc
+		},
+		-- Top right, under Roblox's top bar, while you're not at a table: one cream kit card, your level on a dark
+		-- square with "Level 3", an XP bar and "120 / 200 XP", then under a band line your Coins
+		Level = {
+			Margin = 12, -- in from the screen's right edge (where Leave sits at a table) and down from under the top bar
+			Width = 300,
+			Height = 76, -- the level row...
+			CoinHeight = 52, -- ...the Coins row under it...
+			Rule = 1, -- ...a band-coloured line between them
+			Padding = 10, -- inside the card
+			Badge = 56, -- the dark square holding the level's number...
+			BadgeLabelSize = 12, -- ..."LEVEL" in cream across its top...
+			BadgeNumberSize = 34, -- ...and the number in cream-white under it
+			TitleSize = 22, -- "Level 3" in ink...
+			Bar = 10, -- ...the XP bar under it: a dark track filling mint, with a pale mint edge...
+			BarInset = 2, -- (the fill sits this far inside the track)
+			XpTextSize = 16, -- ...and "120 / 200 XP" in warm grey under that
+			FillSeconds = 0.6, -- XP arriving slides the fill this long
+			Coin = 34, -- the coin...
+			CoinTextSize = 26, -- ...then "1,240" in ink...
+			CoinWordSize = 17, -- ..."Coins" in warm grey after it
+			MaxText = "Top level",
+		},
+		-- The economy pointer: a cream kit card just above the lobby row, the Shop and Abilities buttons pulsing once
+		Tip = {
+			Width = 560,
+			Padding = 14,
+			Above = 16, -- this far above the row's key tabs
+			TagText = "NEW",
+			TagSize = 14, -- a short mint tag at the card's top left, like a big moment's
+			Tag = Vector2.new(46, 22),
+			TitleSize = 23, -- "You earned Coins!" in ink...
+			TextSize = 17, -- ...and what to do with them in warm grey
+			Button = Vector2.new(112, 40), -- Got it, a quiet dark button
+			ButtonTextSize = 18,
+			Gap = 14, -- between the words and the button
+			PulseGrow = 11, -- each pulsing button's mint ring grows this far out...
+			PulseThickness = 3, -- ...from this thick...
+			PulseSeconds = 0.9, -- ...fading over this long...
+			PulseDelay = 0.15, -- ...once the card has faded in
+			PulseColor = Color3.fromRGB(56, 255, 165),
+		},
+		-- Mastery: a tag after an owned ability's kind, as tall as the rarity tag: before the first tier "MASTERY 3/5"
+		-- in warm grey on the band colour, then the tier's name in its colour on a dark tag. Colours from the palette, so
+		-- the turn keeps its gold
+		Mastery = {
+			Colors = {
+				Color3.fromRGB(194, 146, 123), -- Bronze: the kit's tan
+				Color3.fromRGB(219, 222, 219), -- Silver: the pale pastel
+				Color3.fromRGB(255, 196, 106), -- Gold: lantern amber, not the turn's gold
+				Color3.fromRGB(56, 255, 165), -- Master: mint
+			},
+			Tag = Vector2.new(70, 22), -- a tier's tag...
+			NoneWidth = 104, -- ...and "MASTERY 3/5"'s
+			TagSize = 14,
+			NoneFill = KIT_BAND,
+			Gap = 8, -- at least this far from the kind
+		},
+		-- Achievements: a band and a row each at the foot of the Abilities panel
+		Achievements = {
+			Tick = 32, -- a band-coloured square with a tan edge, mint with an ink tick once earned
+			TickEdge = 2,
+			TickSize = 26,
+			NameSize = 23, -- the name in ink...
+			TextSize = 17, -- ...its goal under it in warm grey...
+			Bar = 8, -- ...then a dark track filling mint...
+			BarWidth = 260,
+			CountSize = 16, -- ...with "3/10" in ink after it
+			RewardWidth = 128,
+			Coin = 20, -- the coin before "+25 Coins"
+			RewardSize = 18, -- "+25 Coins" in ink, or "Earned" in warm grey
+			DoneTint = Color3.fromRGB(226, 240, 226), -- an earned row's band, a touch of mint
+		},
+	},
+
 	-- The tutorial's screen (Client/Tutorial): a kit tip card at the bottom, just left of your ability bar, in the band
 	-- the top-down view keeps clear under the table, so it never covers the felt; and a quiet dark Skip button where
 	-- Leave sits (it hides here). Card sizes are for a 1080-pixel-high screen, scaled to the real one and the UI

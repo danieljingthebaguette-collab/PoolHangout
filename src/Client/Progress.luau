@@ -12,6 +12,12 @@ local Progress = {}
 
 export type State = {
 	coins: number,
+	-- XP, its level, achievements and ability uses (Server/Progression view), and whether to show the economy pointer
+	xp: number?,
+	level: number?,
+	achievements: { { id: string, value: number, goal: number, done: boolean } }?,
+	mastery: { [string]: number }?,
+	economyTip: boolean?,
 	abilities: { string },
 	loadout: { string },
 	slots: number,
@@ -26,7 +32,7 @@ export type Result = { kind: string, id: string?, duplicate: boolean?, refund: n
 local state: State? = nil
 local changedListeners: { (State) -> () } = {}
 local resultListeners: { (Result) -> () } = {}
-local coinListeners: { (number, { string }) -> () } = {}
+local coinListeners: { (number, { string }, number) -> () } = {}
 
 -- While a reveal plays, the state that arrived after its result, shown once it's done
 local holding: {}? = nil
@@ -85,7 +91,8 @@ function Progress.onResult(listener: (Result) -> ())
 	table.insert(resultListeners, listener)
 end
 
-function Progress.onCoins(listener: (number, { string }) -> ())
+-- A game paid this player: its Coins, why (Shared/Progress/Rewards' reasons) and the XP it gave (0 if none)
+function Progress.onCoins(listener: (number, { string }, number) -> ())
 	table.insert(coinListeners, listener)
 end
 
@@ -119,9 +126,9 @@ function Progress.start()
 			task.spawn(listener, result)
 		end
 	end)
-	Remotes.CoinsEarned.OnClientEvent:Connect(function(coins: number, why: { string })
+	Remotes.CoinsEarned.OnClientEvent:Connect(function(coins: number, why: { string }, xp: number?)
 		for _, listener in coinListeners do
-			task.spawn(listener, coins, why)
+			task.spawn(listener, coins, why, if type(xp) == "number" then xp else 0)
 		end
 	end)
 end

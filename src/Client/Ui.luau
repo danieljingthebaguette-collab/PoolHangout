@@ -348,4 +348,29 @@ function Ui.silhouette(avatar: GuiObject, color: Color3, zIndex: number?): { Fra
 	return { head, body }
 end
 
+-- A coin drawn in code, `size` pixels across: a tan disc with a darker rim and a cream "C" (Theme.ProgressUi.Coin)
+function Ui.coin(parent: Instance, size: number, zIndex: number?): Frame
+	local look = Theme.ProgressUi.Coin
+	local coin = Instance.new("Frame")
+	coin.Name = "Coin"
+	coin.Size = UDim2.fromOffset(size, size)
+	coin.BackgroundColor3 = look.Face
+	coin.BorderSizePixel = 0
+	coin.ZIndex = zIndex or 1
+	coin.Parent = parent
+	Ui.roundCorners(coin, UDim.new(0.5, 0))
+	local rim = Instance.new("UIStroke")
+	rim.Color = look.Rim
+	rim.Thickness = math.max(1, math.round(size * look.RimShare))
+	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rim.Parent = coin
+	local letter = Ui.label("C", coin)
+	letter.Size = UDim2.fromScale(1, 1)
+	letter.BackgroundTransparency = 1
+	letter.TextSize = math.round(size * look.Letter)
+	letter.TextColor3 = Theme.Kit.Colors.CreamWhite
+	letter.ZIndex = coin.ZIndex + 1
+	return coin
+end
+
 return Ui

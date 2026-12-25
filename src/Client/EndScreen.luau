@@ -147,7 +147,7 @@ local function line(parent: Instance, order: number): TextLabel
 end
 
 -- The last game's payment, kept a moment in case it arrives before the end screen opens
-local paid: { coins: number, why: { string }, at: number }? = nil
+local paid: { coins: number, why: { string }, xp: number, at: number }? = nil
 
 -- Why a game paid nothing, in words for the player (Shared/Progress/Rewards' reasons)
 local NO_COINS = {
@@ -159,7 +159,7 @@ local NO_COINS = {
 }
 
 -- The Coins line: what the game paid, or why it paid nothing
-local function showCoins(coins: number, why: { string })
+local function showCoins(coins: number, why: { string }, xp: number)
 	local screen = shown
 	if not screen then
 		return
@@ -178,6 +178,10 @@ local function showCoins(coins: number, why: { string })
 				break
 			end
 		end
+	end
+	-- The XP it gave, on the same line (Shared/Progress/Levels: only real games give any)
+	if xp > 0 then
+		text ..= `{Theme.ProgressUi.EndXpJoin}+{xp} XP`
 	end
 	screen.coins.Text = text
 	screen.coins.Visible = true
@@ -287,7 +291,7 @@ local function show(
 		},
 	}
 	if paid and workspace:GetServerTimeNow() - paid.at < menu.EndCoinsFresh then
-		showCoins(paid.coins, paid.why)
+		showCoins(paid.coins, paid.why, paid.xp)
 	end
 	made.fit()
 	Panel.appear(card)
@@ -337,9 +341,9 @@ function EndScreen.start(playerGui: Instance)
 		end
 	end)
 	Remotes.Rematch.OnClientEvent:Connect(showAnswers)
-	Progress.onCoins(function(coins: number, why: { string })
-		paid = { coins = coins, why = why, at = workspace:GetServerTimeNow() }
-		showCoins(coins, why)
+	Progress.onCoins(function(coins: number, why: { string }, xp: number)
+		paid = { coins = coins, why = why, xp = xp, at = workspace:GetServerTimeNow() }
+		showCoins(coins, why, xp)
 	end)
 	-- A new turn (a rematch) or no game on the table any more closes it
 	Remotes.TurnStarted.OnClientEvent:Connect(function(model: Model?, shooter: Player?, _: boolean?, seats: { Player }?)

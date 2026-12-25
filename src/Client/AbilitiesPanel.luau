@@ -2,7 +2,8 @@
 -- The Abilities panel, the player's permanent collection (docs/PROGRESSION.md), opened by the lobby's Abilities button
 -- (LobbyButtons, Z). At the top their Coins and their loadout: one square per slot holding an equipped ability's icon,
 -- clicked to take it off. Then filters by rarity and by kind (Placement or Enhancer), and every ability, owned or not,
--- with its icon, name, rarity, kind and line, and a button: Equip, Unequip, "Unlock in Shop" or "Coming soon".
+-- with its icon, name, rarity, kind, mastery tier (Shared/Progress/Mastery) and line, and a button: Equip, Unequip,
+-- "Unlock in Shop" or "Coming soon". At its foot, the achievements, each with its bar and its Coins.
 --
 -- It only asks: equipping sends the whole new loadout to the server, which checks it (Shared/Progress/Loadout) and
 -- answers with the player's state, so what shows is always what the server holds. The loadout can't change at a table.
@@ -13,6 +14,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Abilities = require(ReplicatedStorage.Shared.Progress.Abilities)
+local Achievements = require(ReplicatedStorage.Shared.Progress.Achievements)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
 local ItemIcons = require(script.Parent.ItemIcons)
 local Panel = require(script.Parent.Panel)
 local Progress = require(script.Parent.Progress)
@@ -25,6 +29,7 @@ local USE = "In a game your bar fills and gives you one of your equipped abiliti
 
 local menu = Theme.Menu
 local colors = Theme.Kit.Colors
+local progressUi = Theme.ProgressUi
 
 local page: Panel.Panel? = nil
 local atTable = false
@@ -114,6 +119,117 @@ local function rarityTag(rarity: string, parent: Instance, order: number): TextL
 	tag.BackgroundTransparency = 0
 	tag.BackgroundColor3 = colors.Dark
 	return tag
+end
+
+-- How far an owned ability's mastery is (Shared/Progress/Mastery), as a tag as tall as the rarity tag: "MASTERY 3/5"
+-- in warm grey on the band colour before the first tier, then the tier's name in its colour on a dark tag
+local function masteryTag(id: string, parent: Instance, order: number)
+	local state = Progress.get()
+	local uses = if state and state.mastery then state.mastery[id] or 0 else 0
+	local tier, into, needed = Mastery.tier(uses)
+	local look = progressUi.Mastery
+	-- A clear gap from the kind before it
+	local spacer = Instance.new("Frame")
+	spacer.LayoutOrder = order
+	spacer.Size = UDim2.fromOffset(look.Gap - menu.Gap / 2, 1)
+	spacer.BackgroundTransparency = 1
+	spacer.Parent = parent
+	local name = Config.Progress.Mastery.TierNames[tier]
+	local tag = if tier == 0 or not name
+		then Panel.text(`MASTERY {into}/{needed}`, parent, look.TagSize, colors.Grey)
+		else Panel.text(string.upper(name), parent, look.TagSize, look.Colors[tier] or colors.Cream)
+	tag.Name = "Mastery"
+	tag.LayoutOrder = order + 1
+	tag.Size = UDim2.fromOffset(if tier == 0 then look.NoneWidth else look.Tag.X, menu.RarityTag.Y)
+	tag.BackgroundTransparency = 0
+	tag.BackgroundColor3 = if tier == 0 then look.NoneFill else colors.Dark
+end
+
+-- One achievement's row (Shared/Progress/Achievements): a square that turns mint with an ink tick once earned, the
+-- name over its goal, a bar filling mint with "3/10", and its Coins
+local function achievementRow(
+	entry: { id: string, value: number, goal: number, done: boolean },
+	parent: Instance,
+	order: number
+)
+	local achievement = Achievements.get(entry.id)
+	if not achievement then
+		return
+	end
+	local look = progressUi.Achievements
+	local row = box(parent, order, if entry.done then look.DoneTint else colors.Band)
+	row.Name = entry.id
+	pad(row, menu.Gap / 2)
+	local layout = Panel.stack(row, menu.AbilitiesIconGap, true)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local tick = Panel.text(if entry.done then "✓" else "", row, look.TickSize, colors.Ink)
+	tick.Name = "Tick"
+	tick.LayoutOrder = 1
+	tick.Size = UDim2.fromOffset(look.Tick, look.Tick)
+	tick.BackgroundTransparency = 0
+	tick.BackgroundColor3 = if entry.done then colors.Mint else colors.Band
+	local tickEdge = Instance.new("UIStroke")
+	tickEdge.Color = if entry.done then colors.MintEdge else colors.Tan
+	tickEdge.Thickness = look.TickEdge
+	tickEdge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	tickEdge.Parent = tick
+	local words = Instance.new("Frame")
+	words.LayoutOrder = 2
+	words.Size = UDim2.new(1, -look.Tick - look.RewardWidth - 2 * menu.AbilitiesIconGap, 0, 0)
+	words.AutomaticSize = Enum.AutomaticSize.Y
+	words.BackgroundTransparency = 1
+	words.Parent = row
+	Panel.stack(words, 2)
+	local name = paragraph(achievement.name, words, 1, look.NameSize, colors.Ink)
+	name.Name = "Name"
+	paragraph(achievement.text, words, 2, look.TextSize, colors.Grey, true)
+	-- The bar, and how far along it is
+	local progress = Instance.new("Frame")
+	progress.LayoutOrder = 3
+	progress.Size = UDim2.new(1, 0, 0, look.CountSize + 4)
+	progress.BackgroundTransparency = 1
+	progress.Parent = words
+	local progressLayout = Panel.stack(progress, menu.Gap, true)
+	progressLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local track = Instance.new("Frame")
+	track.LayoutOrder = 1
+	track.Size = UDim2.fromOffset(look.BarWidth, look.Bar)
+	track.BackgroundColor3 = colors.Dark
+	track.BorderSizePixel = 0
+	track.Parent = progress
+	local share = if entry.done or entry.goal <= 0 then 1 else math.clamp(entry.value / entry.goal, 0, 1)
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(share, 1)
+	fill.BackgroundColor3 = colors.Mint
+	fill.BorderSizePixel = 0
+	fill.Parent = track
+	local count = Panel.text(`{math.min(entry.value, entry.goal)}/{entry.goal}`, progress, look.CountSize, colors.Ink)
+	count.LayoutOrder = 2
+	count.AutomaticSize = Enum.AutomaticSize.X
+	count.Size = UDim2.fromScale(0, 1)
+	-- Its Coins, with the coin, or that they're paid
+	local reward = Instance.new("Frame")
+	reward.LayoutOrder = 3
+	reward.Size = UDim2.fromOffset(look.RewardWidth, look.Tick)
+	reward.BackgroundTransparency = 1
+	reward.Parent = row
+	local rewardLayout = Panel.stack(reward, menu.Gap / 2, true)
+	rewardLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	rewardLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	if not entry.done then
+		local coin = Ui.coin(reward, look.Coin)
+		coin.LayoutOrder = 1
+	end
+	local amount = Panel.text(
+		if entry.done then "Earned" else `+{achievement.coins} Coins`,
+		reward,
+		look.RewardSize,
+		if entry.done then colors.Grey else colors.Ink,
+		entry.done
+	)
+	amount.LayoutOrder = 2
+	amount.AutomaticSize = Enum.AutomaticSize.X
+	amount.Size = UDim2.fromScale(0, 1)
 end
 
 -- Sends a new loadout, after the checks a player can see coming
@@ -252,6 +368,9 @@ local function abilityRow(ability: Abilities.Ability, parent: Instance, order: n
 	kind.LayoutOrder = 3
 	kind.AutomaticSize = Enum.AutomaticSize.X
 	kind.Size = UDim2.fromScale(0, 1)
+	if owned and ability.live then
+		masteryTag(ability.id, head, 4)
+	end
 	paragraph(ability.line, words, 2, menu.AbilitiesLineSize, colors.Grey, true)
 	-- The button: what the player can do with it now
 	local action = Instance.new("Frame")
@@ -266,9 +385,7 @@ local function abilityRow(ability: Abilities.Ability, parent: Instance, order: n
 		local locked = Panel.text("Unlock in Shop", action, menu.RowButtonTextSize, colors.Grey, true)
 		locked.Size = UDim2.fromScale(1, 1)
 	else
-		local made = if equipped
-			then Ui.kitButton("Unequip", nil, action)
-			else Panel.mainButton("Equip", action)
+		local made = if equipped then Ui.kitButton("Unequip", nil, action) else Panel.mainButton("Equip", action)
 		made.holder.Size = UDim2.fromScale(1, 1)
 		made.button.TextSize = menu.RowButtonTextSize
 		made.button.Activated:Connect(function()
@@ -331,6 +448,10 @@ function AbilitiesPanel.build(playerGui: Instance)
 	local list = box(made.content, 9)
 	list.Name = "List"
 	Panel.stack(list, menu.Gap / 2)
+	-- Achievements, at the foot: each with its bar and its Coins, earned ones ticked
+	local achievementsBand = Panel.band("Achievements", made.content, 10)
+	local achievementList = box(made.content, 11)
+	achievementList.Name = "Achievements"
 
 	refresh = function()
 		local state = Progress.get()
@@ -350,6 +471,15 @@ function AbilitiesPanel.build(playerGui: Instance)
 			if shown then
 				order += 1
 				abilityRow(ability, list, order)
+			end
+		end
+		achievementList:ClearAllChildren()
+		Panel.stack(achievementList, menu.Gap / 2)
+		local entries = state.achievements
+		achievementsBand.Visible = entries ~= nil and #entries > 0
+		if entries then
+			for i, entry in entries do
+				achievementRow(entry, achievementList, i)
 			end
 		end
 	end
