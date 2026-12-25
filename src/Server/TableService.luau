@@ -342,7 +342,8 @@ end
 function tryJoin(tableModel: Model, player: Player, walkUp: boolean?): boolean
 	local lobby = lobbies[tableModel]
 	local inUse = matches[tableModel] ~= nil
-	local busy = inGame(player) or isWaiting(player)
+	-- The tutorial counts too, so a player in their tutorial room can't join a lodge table by its prompt
+	local busy = TableService.busy(player)
 	local felt = tableModel:FindFirstChild("Felt") :: BasePart
 	-- A game on with a free seat: "Take seat" puts this player in it, moved once to its spot
 	local match = matches[tableModel]
@@ -443,10 +444,33 @@ function TableService.start()
 	end)
 
 	-- A player's scripts are running: tell them about every game on, which they joined the server too late to hear.
-	-- ponytail: no rate limit, since it only answers the player who asked.
-	Remotes.ClientReady.OnServerEvent:Connect(function(player: Player)
+	-- At most one answer per Config.Join.ReadyCooldown, since each costs a message per table (security audit
+	-- 2026-12-25). A request inside the cooldown isn't dropped: one answer goes when it ends, since the client asks
+	-- again whenever the table it follows changes.
+	local lastReady: { [Player]: number } = {}
+	local lateReady: { [Player]: boolean } = {}
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastReady[player] = nil
+		lateReady[player] = nil
+	end)
+	local function answerReady(player: Player)
+		lastReady[player] = os.clock()
 		for _, match in matches do
 			Match.showTo(match, player)
+		end
+	end
+	Remotes.ClientReady.OnServerEvent:Connect(function(player: Player)
+		local wait = Config.Join.ReadyCooldown - (os.clock() - (lastReady[player] or -math.huge))
+		if wait <= 0 then
+			answerReady(player)
+		elseif not lateReady[player] then
+			lateReady[player] = true
+			task.delay(wait, function()
+				if lateReady[player] and player.Parent then
+					lateReady[player] = nil
+					answerReady(player)
+				end
+			end)
 		end
 	end)
 

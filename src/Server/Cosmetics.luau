@@ -190,9 +190,16 @@ local function open(player: Player, boxId: unknown, requestId: unknown)
 end
 
 local function seen(player: Player, ids: unknown)
+	-- Only the list's first 64 entries are read: a table with string keys has a length of 0 but could still be huge
+	-- (security audit 2026-12-25). No cooldown: the screen clears its marks before sending, so a dropped request
+	-- would bring them back next session, and 64 lookups in a short list cost nothing
 	local record = PlayerData.get(player)
-	if record and type(ids) == "table" and #(ids :: { any }) <= 64 then
-		Ledger.seenCosmetics(record, ids)
+	if record and type(ids) == "table" then
+		local list = {}
+		for i = 1, math.min(#(ids :: { any }), 64) do
+			table.insert(list, (ids :: { any })[i])
+		end
+		Ledger.seenCosmetics(record, list)
 		PlayerData.changed(player)
 	end
 end

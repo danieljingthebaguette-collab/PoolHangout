@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local EightBall = require(ReplicatedStorage.Shared.Rules.EightBall)
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
+local SaveData = require(ReplicatedStorage.Shared.SaveData)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Leaving = require(ReplicatedStorage.Shared.Rules.Leaving)
 local Placement = require(ReplicatedStorage.Shared.Placement)
@@ -714,6 +715,11 @@ function shoot(
 	local request = TableFlow.readShot(dirX, dirY, power, calledPocket, onEight, layout, maxPower)
 	-- Where the cue strikes the cue ball (GAME_SPEC: Spin): inside Config.Spin.MaxOffset, or the request is dropped
 	local top, sideSpin = TableFlow.readSpin(spinTop, spinSide, Config.Spin.MaxOffset)
+	-- Not while an ability's use animation plays, or while it waits to be placed. Checked before the cue ball is placed,
+	-- so a refused shot never moves it on the server where no screen sees (security audit 2026-12-25)
+	if match.items.pending or workspace:GetServerTimeNow() < match.animationEndsAt then
+		return
+	end
 	-- Nobody can call a pocket that's blocked
 	if
 		not request
@@ -731,11 +737,6 @@ function shoot(
 	then
 		return
 	end
-	-- Not while an ability's use animation plays, or while it waits to be placed
-	if match.items.pending or workspace:GetServerTimeNow() < match.animationEndsAt then
-		return
-	end
-
 	-- The shot goes, so the clock stops, and the shooter's run of timeouts is over
 	match.clock = nil
 	local hadBallInHand = match.ballInHand
@@ -1046,22 +1047,27 @@ function Match.setLoadouts(provider: (Player) -> { string }?)
 end
 
 -- A copy of a seat's player's loadout as it is now, kept for the game (only items the game has), so changing it
--- later can't change this game. Nil for Coach, or a loadout that couldn't be read: their bar draws from every item.
+-- later can't change this game. Nil for Coach, whose bar draws from every item. A player whose record isn't loaded
+-- yet (or whose loadout has nothing this game has) gets a new player's starters, never every item (security audit
+-- 2026-12-25: joining before the load finished gave abilities they didn't own).
 local function snapshot(player: Seat.Seat): { Items.Item }?
 	if Seat.isBot(player) or not (typeof(player) == "Instance" and player:IsA("Player")) then
 		return nil
 	end
-	local loadout = loadoutOf(player)
-	if not loadout then
-		return nil
-	end
-	local pool = {}
-	for _, id in loadout do
-		if table.find(Config.Items.List, id) then
-			table.insert(pool, id)
+	local function pick(loadout: { string }): { Items.Item }
+		local pool = {}
+		for _, id in loadout do
+			if table.find(Config.Items.List, id) then
+				table.insert(pool, id)
+			end
 		end
+		return pool
 	end
-	return if #pool > 0 then pool else nil
+	local pool = pick(loadoutOf(player) or {})
+	if #pool == 0 then
+		pool = pick(SaveData.new().loadout)
+	end
+	return pool
 end
 
 function Match.new(

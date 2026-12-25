@@ -24,7 +24,16 @@ local TestStore = require(script.Parent.TestStore)
 
 local PlayerData = {}
 
-type Entry = { record: SaveData.Record, canSave: boolean, dirty: boolean, lastTake: number }
+-- `released`: the player left (or the server is closing) and the release save has started, so no other save may run
+-- after it and lock the record again; `saving`: this entry's saves under way, which the release waits for
+type Entry = {
+	record: SaveData.Record,
+	canSave: boolean,
+	dirty: boolean,
+	lastTake: number,
+	released: boolean,
+	saving: number,
+}
 
 local entries: { [Player]: Entry } = {}
 local loadedListeners: { (Player, SaveData.Record, boolean) -> () } = {}
@@ -34,7 +43,9 @@ local store: any = nil
 local inFlight = 0
 -- This server's name in the lock. Studio playtests all share one, so a playtest stopped without saving doesn't lock
 -- the tester out of their own record.
-local job = if RunService:IsStudio() then "studio" else (if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false))
+local job = if RunService:IsStudio()
+	then "studio"
+	else (if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false))
 
 local function key(player: Player): string
 	return Config.Data.KeyPrefix .. player.UserId
@@ -104,7 +115,14 @@ local function load(player: Player)
 		return
 	end
 	local canSave = record ~= nil
-	local entry = { record = record or SaveData.new(), canSave = canSave, dirty = false, lastTake = 0 }
+	local entry = {
+		record = record or SaveData.new(),
+		canSave = canSave,
+		dirty = false,
+		lastTake = 0,
+		released = false,
+		saving = 0,
+	}
 	entries[player] = entry
 	Remotes.PlayerDataLoaded:FireClient(player, entry.record.settings, entry.canSave)
 	for _, listener in loadedListeners do
@@ -116,13 +134,30 @@ end
 -- writes over a record another server has taken over. Settings fields a newer server added are kept.
 local function save(player: Player, entry: Entry, release: boolean?, force: boolean?)
 	local dataStore = store
+	if release then
+		-- Let go last: no other save starts after this, and any under way finishes first, so none can lock it again.
+		-- Counted in flight while it waits, so a closing server waits for it too
+		entry.released = true
+		inFlight += 1
+		while entry.saving > 0 do
+			task.wait()
+		end
+		inFlight -= 1
+	elseif entry.released then
+		return
+	end
 	if not (dataStore and entry.canSave and (entry.dirty or force or release)) then
 		return
 	end
 	entry.dirty = false
 	inFlight += 1
+	entry.saving += 1
 	local ok, problem = try(function()
 		return dataStore:UpdateAsync(key(player), function(old: unknown): (SaveData.Record?, { number }?)
+			if entry.released and not release then
+				-- A retry after the player left: the release save writes the record instead
+				return nil
+			end
 			local record, taken = SaveData.write(old, entry.record, job, os.time(), release)
 			if taken then
 				-- Another server holds it now: this one's copy is stale
@@ -132,6 +167,7 @@ local function save(player: Player, entry: Entry, release: boolean?, force: bool
 		end)
 	end)
 	inFlight -= 1
+	entry.saving -= 1
 	if not ok then
 		-- Tried again at the next autosave, or when they leave
 		entry.dirty = true
