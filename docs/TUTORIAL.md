@@ -113,8 +113,10 @@ steps, back at the spawn with 0 Coins.
   removed, the player is back at the spawn with the normal camera and 0 Coins, and nothing is recorded, so the
   tutorial comes back on the next join (by design, `close(room, nil)`).
 - **Skip** on the pool course: lobby, 0 Coins, the Profile and Play panel work afterwards.
-- **Not covered live yet:** leaving the server mid-tutorial and rejoining (needs a second session), several rooms at
-  once (needs several players), and the once-only 50 Coins across a rejoin (covered by `tests/tutorial.spec`).
+- **Two players at once** (Server & Clients, 2 clients): each got their own room 80 studs apart with its own table
+  and Coach; both Skipped back to the spawn and both rooms were removed.
+- **Not covered live yet:** leaving the server mid-tutorial and rejoining, and the once-only 50 Coins across a
+  rejoin (covered by `tests/tutorial.spec`).
 
 ## Pacing (2026-12-25)
 

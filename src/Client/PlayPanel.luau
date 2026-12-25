@@ -288,9 +288,10 @@ function PlayPanel.build(playerGui: Instance)
 	inset.PaddingBottom = inset.PaddingTop
 	inset.Parent = note
 
-	Panel.band("Tables", content, 3)
+	-- the Tables band after Training (3 to 5), before the rows (from 11)
+	Panel.band("Tables", content, menu.PlayTrainingOrder + 3)
 
-	-- Training, after the tables: either tutorial course again with Coach, for practice (TutorialService: a replay
+	-- Training, under Quick Play where it can be found: either tutorial course again with Coach, for practice (TutorialService: a replay
 	-- records and pays nothing). Shown while the tutorial is open to this player (testers only until Daniel OKs it)
 	if not Config.Tutorial.TestersOnly or PhysicsTestAccess.canTest(Players.LocalPlayer) then
 		Panel.band("Training", content, menu.PlayTrainingOrder)

@@ -404,7 +404,7 @@ local Theme = {
 		PlayTagPadding = 8, -- ...this far in from its ends
 		PlayRule = Color3.fromRGB(194, 146, 123), -- the 1 px rule under each row, kit tan
 		PlayNoteSize = 18, -- why a request was turned down, on a band-coloured box at the top...
-		PlayTrainingOrder = 2000, -- the Training band and its buttons, after every table row (rows sort up to about 1030)
+		PlayTrainingOrder = 3, -- the Training band, its buttons and note (3 to 5), between Quick Play and the Tables band (6; rows from 11)
 		PlayTrainingText = "Practice with Coach any time: no Coins or XP, and nothing is kept.",
 		PlayNoteSeconds = 4, -- ...shown this long
 		-- The Abilities panel: narrow, so no line runs past about 40 characters
@@ -1909,14 +1909,26 @@ local Theme = {
 		-- Under the end screen's Coins line, what else the game gave (Client/EndScreen showRewards): "LEVEL UP!" on a mint tag,
 		-- the level with its XP bar, then a line for each achievement, mastery tier and box
 		EndRewards = {
-			RowHeight = 26,
-			TextSize = 17,
-			Bar = 8,
-			BarWidth = 180,
+			BandText = "Rewards", -- the section band over the rewards (shown in capitals)
+			CoinsTextSize = 26, -- the Coins line: ink bold, with the coin like the level card's
+			CoinIcon = 34,
+			CoinsRowHeight = 40,
+			RowHeight = 34, -- the level row
+			LevelTextSize = 22,
+			TextSize = 17, -- mastery and box lines, and the XP count
+			Bar = 14,
+			BarWidth = 260,
+			-- An achievement as a row: a mint square with a tick, its name, then its Coins
+			RowTint = Color3.fromRGB(226, 240, 226),
+			AchievementRowHeight = 44,
+			Tick = 32,
+			TickText = "✓",
+			AchievementNameSize = 21,
+			AchievementCoin = 20,
+			ButtonGap = 24, -- space above the buttons
 			TagSize = 14,
 			Tag = Vector2.new(96, 22),
 			LevelUpText = "LEVEL UP!",
-			AchievementText = "Achievement: ",
 			BoxText = "+1 Reward Box: open it in the Shop's Boxes tab",
 			BoxesText = "Reward Boxes: open them in the Shop's Boxes tab",
 			FindText = "Find a match",

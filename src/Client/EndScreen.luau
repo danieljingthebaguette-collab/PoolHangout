@@ -40,6 +40,11 @@ local shown: {
 	card: CanvasGroup,
 	status: TextLabel,
 	coins: TextLabel,
+	coinsRow: Frame,
+	coinIcon: Frame,
+	band: Frame,
+	findMain: Frame,
+	find: Frame,
 	rematch: Frame,
 	rewards: Frame,
 	countdown: TextLabel,
@@ -196,7 +201,9 @@ local function showCoins(coins: number, why: { string }, xp: number)
 		text ..= `{Theme.ProgressUi.EndXpJoin}+{xp} XP`
 	end
 	screen.coins.Text = text
-	screen.coins.Visible = true
+	screen.coinIcon.Visible = coins > 0
+	screen.coinsRow.Visible = true
+	screen.band.Visible = true
 	screen.fit()
 end
 
@@ -234,7 +241,7 @@ local function showRewards(summary: Progress.Summary)
 		tag.BackgroundTransparency = 0
 		tag.BackgroundColor3 = colors.Mint
 	end
-	local title = Panel.text(`Level {level}`, levelRow, look.TextSize, colors.Ink)
+	local title = Panel.text(`Level {level}`, levelRow, look.LevelTextSize, colors.Ink)
 	title.LayoutOrder = 1
 	title.AutomaticSize = Enum.AutomaticSize.X
 	title.Size = UDim2.fromScale(0, 1)
@@ -260,10 +267,38 @@ local function showRewards(summary: Progress.Summary)
 	count.AutomaticSize = Enum.AutomaticSize.X
 	count.Size = UDim2.fromScale(0, 1)
 
-	local lines: { string } = {}
-	for _, achievement in summary.achievements do
-		table.insert(lines, `{look.AchievementText}{achievement.name}  ·  +{achievement.coins} Coins`)
+	-- Each achievement as a tinted row: a mint square with a tick, its name, then its Coins with the coin
+	for i, achievement in summary.achievements do
+		local row = Instance.new("Frame")
+		row.Name = "Achievement"
+		row.LayoutOrder = 1 + i
+		row.Size = UDim2.new(1, 0, 0, look.AchievementRowHeight)
+		row.BackgroundColor3 = look.RowTint
+		row.BorderSizePixel = 0
+		row.Parent = holder
+		local rowLayout = Panel.stack(row, menu.Gap, true)
+		rowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+		local inset = Instance.new("UIPadding")
+		inset.PaddingLeft = UDim.new(0, menu.RowInset)
+		inset.PaddingRight = inset.PaddingLeft
+		inset.Parent = row
+		local tick = Panel.text(look.TickText, row, look.AchievementNameSize, colors.Ink)
+		tick.LayoutOrder = 1
+		tick.Size = UDim2.fromOffset(look.Tick, look.Tick)
+		tick.BackgroundTransparency = 0
+		tick.BackgroundColor3 = colors.Mint
+		local name = Panel.text(achievement.name, row, look.AchievementNameSize, colors.Ink)
+		name.LayoutOrder = 2
+		name.AutomaticSize = Enum.AutomaticSize.X
+		name.Size = UDim2.fromScale(0, 1)
+		local coin = Ui.coin(row, look.AchievementCoin)
+		coin.LayoutOrder = 3
+		local amount = Panel.text(`+{achievement.coins} Coins`, row, look.TextSize, colors.Ink, true)
+		amount.LayoutOrder = 4
+		amount.AutomaticSize = Enum.AutomaticSize.X
+		amount.Size = UDim2.fromScale(0, 1)
 	end
+	local lines: { string } = {}
 	for _, raised in summary.mastery do
 		local ability = Abilities.get(raised.id)
 		local tier = Config.Progress.Mastery.TierNames[raised.tier]
@@ -276,10 +311,10 @@ local function showRewards(summary: Progress.Summary)
 	end
 	for i, text in lines do
 		local label = Panel.text(text, holder, look.TextSize, colors.Ink)
-		label.LayoutOrder = 1 + i
+		label.LayoutOrder = 1 + #summary.achievements + i
 		label.Size = UDim2.new(1, 0, 0, look.TextSize + menu.EndStatusLeading)
 	end
-	screen.rewarded = levelUp or #lines > 0
+	screen.rewarded = levelUp or #lines > 0 or #summary.achievements > 0
 	holder.Visible = true
 	screen.fit()
 end
@@ -294,6 +329,8 @@ local function linger()
 	screen.lingering = true
 	screen.rematch.Visible = false
 	screen.countdown.Text = ""
+	screen.find.Visible = false
+	screen.findMain.Visible = true
 	screen.status.Text = Theme.ProgressUi.EndRewards.LingerText
 	screen.lobbyText.Text = Theme.ProgressUi.EndRewards.CloseText
 	screen.fit()
@@ -340,9 +377,26 @@ local function show(
 	end
 
 	-- What this game paid, once the server says (Server/Progression; it may arrive just before GameOver)
-	local coins = line(content, 9)
-	coins.TextColor3 = colors.Ink
-	coins.Visible = false
+	-- Under a "Rewards" band: the coin and the Coins line, ink bold like the level card's (hidden until it's paid)
+	local look = Theme.ProgressUi.EndRewards
+	local band = Panel.band(look.BandText, content, 7)
+	band.Visible = false
+	local coinsRow = Instance.new("Frame")
+	coinsRow.Name = "CoinsRow"
+	coinsRow.LayoutOrder = 8
+	coinsRow.Size = UDim2.new(1, 0, 0, look.CoinsRowHeight)
+	coinsRow.BackgroundTransparency = 1
+	coinsRow.Visible = false
+	coinsRow.Parent = content
+	local coinsLayout = Panel.stack(coinsRow, menu.Gap, true)
+	coinsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	coinsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local coinIcon = Ui.coin(coinsRow, look.CoinIcon)
+	coinIcon.LayoutOrder = 1
+	local coins = Panel.text("", coinsRow, look.CoinsTextSize, colors.Ink)
+	coins.LayoutOrder = 2
+	coins.AutomaticSize = Enum.AutomaticSize.X
+	coins.Size = UDim2.fromScale(0, 1)
 	-- What else it gave (showRewards): the level, achievements, mastery and boxes
 	local rewards = Instance.new("Frame")
 	rewards.Name = "Rewards"
@@ -357,11 +411,14 @@ local function show(
 
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
-	buttons.Size = UDim2.new(1, 0, 0, menu.ButtonHeight + 2 * Theme.Kit.HoverGlow)
+	buttons.Size = UDim2.new(1, 0, 0, menu.ButtonHeight + 2 * Theme.Kit.HoverGlow + look.ButtonGap)
 	buttons.BackgroundTransparency = 1
 	buttons.LayoutOrder = 11
 	buttons.Parent = content
 	local buttonList = Panel.stack(buttons, menu.Gap * 2, true)
+	local above = Instance.new("UIPadding")
+	above.PaddingTop = UDim.new(0, look.ButtonGap)
+	above.Parent = buttons
 	buttonList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	buttonList.VerticalAlignment = Enum.VerticalAlignment.Center
 	-- Rematch is the one mint main action; Back to lobby a pastel second-rank button beside it
@@ -380,6 +437,13 @@ local function show(
 	find.holder.LayoutOrder = 2
 	find.holder.Size = UDim2.fromOffset(menu.EndButtonWidth, menu.ButtonHeight)
 	find.button.TextSize = menu.ButtonTextSize
+	-- The same button in mint, shown instead whenever Rematch is gone, so the card always has one main action
+	local findMain = Panel.mainButton(look.FindText, buttons)
+	findMain.holder.Name = "FindMatchMain"
+	findMain.holder.LayoutOrder = 2
+	findMain.holder.Size = find.holder.Size
+	findMain.holder.Visible = not canRematch
+	find.holder.Visible = canRematch
 	local mode = if #rows > 2 then "2v2" else "1v1"
 
 	local countdown = line(content, 12)
@@ -396,7 +460,7 @@ local function show(
 		end
 		close()
 	end)
-	find.button.Activated:Connect(function()
+	local function findMatch()
 		local lingering = shown ~= nil and shown.lingering
 		close()
 		if lingering then
@@ -407,7 +471,9 @@ local function show(
 			findAfter = mode
 			Remotes.Rematch:FireServer(false)
 		end
-	end)
+	end
+	find.button.Activated:Connect(findMatch)
+	findMain.button.Activated:Connect(findMatch)
 
 	local function tick()
 		if shown and shown.lingering then
@@ -432,6 +498,11 @@ local function show(
 		card = card,
 		status = status,
 		coins = coins,
+		coinsRow = coinsRow,
+		coinIcon = coinIcon,
+		band = band,
+		findMain = findMain.holder,
+		find = find.holder,
 		rematch = rematch.holder,
 		rewards = rewards,
 		countdown = countdown,
@@ -475,6 +546,8 @@ local function showAnswers(model: Model, answers: { Answer })
 	if #leaving > 0 then
 		shown.status.Text = `{table.concat(leaving, " and ")} went back to the lobby`
 		shown.rematch.Visible = false
+		shown.find.Visible = false
+		shown.findMain.Visible = true
 	elseif mine then
 		shown.status.Text = "Waiting for the others…"
 	elseif #wanting > 0 then

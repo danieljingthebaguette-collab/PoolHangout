@@ -96,3 +96,10 @@ Development prototypes, functional looks only, all in `Theme.AbilityLooks` and d
 - **Ratio (2026-12-21):** while marking, a flat ring on the ball under the mouse (mint when the marker is in the sweet window) and the text "Ratio 7:3 ★" above the squares stand in for the storyboard's ratio marker. Needs a real marker drawn on the ball and a hit effect when the boost fires (the shot log already records it: `Simulate` sets `sim.ratio`). Nobody else sees the mark yet.
 - **Ball in hand against a barrier:** a small red line above the squares ("Can't put the cue ball in a barrier"), the same label placement uses. Small at 1080p; a proper badge in the visual pass.
 - **Parry:** only the blocked player is told ("Parried!"); the player whose Parry worked sees nothing. A small "Parry blocked it" moment for both is wanted.
+
+## Profile, end-screen rewards and Training (2026-12-25)
+
+- **End screen rewards** (`Theme.ProgressUi.EndRewards`, Client/EndScreen): a "Rewards" band, the coin (34 px) with "+N Coins · +N XP" in ink bold at 26 px, "Level N" at 22 px with a 260 × 14 px mint bar, each achievement as a tinted row (`RowTint`) with a mint tick square, its name at 21 px and a small coin with its Coins, then mastery and box lines at 17 px. "LEVEL UP!" is a mint tag beside the level. Find a match turns mint whenever Rematch is gone (a leaver, someone said no, or the card lingering after the reset), so the card always has one main action. One art-director round (2026-12-25), its 3 fixes built; still open from it: the empty space above the buttons when no status line shows, and "Closes in N" may read faint.
+- **The Profile** (Client/ProfilePanel, `Theme.ProgressUi.Profile`): built on the kit panel (head with avatar, level and XP bar; Games tiles; Mastery rows; Achievements; Collection bars). Not yet reviewed by the art director: due with the next visual pass.
+- **The Play panel's Training band** now sits between Quick Play and the tables (`Theme.Menu.PlayTrainingOrder`), with two pastel buttons and a grey note.
+- **For Daniel:** all three looks, and whether achievements also deserve a short toast in the lobby.

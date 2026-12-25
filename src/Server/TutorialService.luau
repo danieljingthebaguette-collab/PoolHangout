@@ -75,9 +75,9 @@ end
 -- Tells the player's screen the step they're on (or that it's over, with nil)
 local function sendStep(room: Room, note: string?)
 	if room.course == "abilities" then
-		-- Not at the table yet (a returning player starting here): the pool course's first tip, press E
+		-- Not at the table yet (a returning player starting here, or a replay): press E to start
 		if not room.match then
-			Remotes.Tutorial:FireClient(room.player, 1, #AbilityTutorial.STEPS, Tutorial.STEPS[1].tip, note, false)
+			Remotes.Tutorial:FireClient(room.player, 1, #AbilityTutorial.STEPS, AbilityTutorial.JOIN_TIP, note, false)
 			return
 		end
 		local step = AbilityTutorial.current(room.ability)

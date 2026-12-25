@@ -61,6 +61,9 @@ export type Action =
 	| { kind: "finish" }
 export type Result = { actions: { Action }, message: string? }
 
+-- Shown before the player has joined Coach's table (a returning player starting on this course, or a replay)
+AbilityTutorial.JOIN_TIP = "Abilities lesson: walk to Coach's table and press E to start."
+
 AbilityTutorial.STEPS = {
 	{
 		id = "owned",
