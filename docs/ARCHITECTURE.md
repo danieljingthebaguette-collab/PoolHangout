@@ -271,6 +271,21 @@ It has happened since on 2026-12-12, 12-13 and 12-21, the last time live: a coll
 - **Collaborators:** anyone else who saves the place should have the same Script Sync connected to an up-to-date checkout, or not edit scripts in Studio. Otherwise their save restores whatever scripts their Studio has.
 - Sync's mappings: Studio's Server, Client and Shared folders connect to `src/Server`, `src/Client` and `src/Shared`. "Sync with Directory" makes a folder named after the instance, so choose `src`, never `src/Shared`. SyncCheck reports any nested `Server`, `Client` or `Shared` folder on disk.
 
+## Deploy preflight and deploying without Script Sync (2026-12-25)
+
+- **Preflight,** before a playtest that counts, a commit or a cloud save: `bash tools/Preflight.sh` (the branch isn't
+  behind GitHub, no deleted or unexpected files under `src/`, no nested folders, BuildInfo matches `src/`; it prints
+  the fingerprint Studio must show), then `tools/StudioPreflight.luau` in an Edit execute_luau (scripts match the
+  BuildInfo they carry, nothing disabled, duplicated, misplaced or stray, 12 tables with Felt, Seats and Mode, the
+  rooftop and a spawn). Both must PASS with the same fingerprint. A FAIL prints a loud banner: don't playtest for a
+  commit or save. They detect; they don't prevent.
+- **Deploying without Script Sync:** `lune run tools/ServeSrc <absolute path to src> 80` serves `src/` read-only on
+  localhost (it rescans on every manifest request), and `tools/StudioDeploy.luau` in an Edit execute_luau creates
+  missing folders and scripts, rewrites changed ones and checks each after writing. Dry run first; it never deletes
+  and reports anything it won't touch. Then the preflight. Needs `localhost` in the Studio assistant's HTTP
+  allowlist.
+- The long-term plan, Rojo with a one-way flow from git, is in docs/SYNC_MIGRATION.md.
+
 ## Remotes (starting list; `Remotes.luau` is the source of truth)
 
 | Remote | Direction | Carries |

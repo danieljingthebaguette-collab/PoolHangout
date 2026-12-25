@@ -34,6 +34,19 @@ hidden button, so this checklist is **mandatory before every cloud save and ever
   again.** On that computer: close Studio, `git pull` the branch in the folder Script Sync points at (or point Script
   Sync at a fresh clone), and only then reopen the place.
 
+## A third time, 2026-12-25 (the place only)
+
+- Studio opened the cloud place with 72 scripts, no `Shared/BuildInfo` or `BuildCheck`: the same pre-12-21 set as the
+  last two times, with the place's 12 tables kept. Cloud versions 611 to 614 were saved after Claude's 610 (117
+  scripts, StudioCheck MATCH), so one of those saves carried the old scripts. Who saved them is in the Creator
+  Dashboard's version history; the identical 72-script set points at the same old folder as before.
+- This time Script Sync wasn't connected on this PC, so `src/` was never touched (checked against the snapshot).
+- Recovered without Script Sync: `tools/ServeSrc.luau` served `src/` read-only on localhost and
+  `tools/StudioDeploy.luau` wrote it into Studio through the MCP (48 scripts created, 38 rewritten, each checked after
+  writing), then SyncCheck: disk 119, Studio 119, problems 0. A playtest showed `all 118 scripts present` on server
+  and client with no errors, and cloud version 615 was saved.
+- What stops it for good is in docs/SYNC_MIGRATION.md: scripts only ever flow from git into Studio.
+
 ## Before opening the place on another computer (Mac or PC)
 
 1. In that computer's repo: `git fetch`, `git status`, then `git pull` on the branch you work on, **before** opening
