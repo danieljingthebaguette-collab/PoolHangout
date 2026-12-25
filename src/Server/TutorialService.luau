@@ -48,11 +48,15 @@ type Room = {
 	ability: AbilityTutorial.State,
 	-- A shot enhancer (200% Shot, say) was activated and its shot hasn't gone yet
 	armed: boolean,
+	-- Opened again from the Play panel's Training after the course was done: it records and pays nothing, and the pool
+	-- course doesn't go on to the ability course
+	replay: boolean,
 }
 
 local rooms: { [Player]: Room } = {}
 local slotsTaken: { [number]: boolean } = {}
 local lastEvent: { [Player]: number } = {}
+local lastReplay: { [Player]: number } = {}
 local random = Random.new()
 local roomsFolder: Folder? = nil
 
@@ -284,7 +288,7 @@ local function close(room: Room, finished: boolean?)
 		Match.destroy(room.match)
 		room.match = nil
 	end
-	if finished ~= nil then
+	if finished ~= nil and not room.replay then
 		if room.course == "pool" then
 			Progression.tutorialDone(player, finished)
 		end
@@ -402,7 +406,7 @@ local function feed(room: Room, event: string): { Simulate.Ball }?
 				(restore :: { Simulate.Ball })[i] = table.clone(ball)
 			end
 		elseif action == "finish" then
-			if room.state.finished and Config.Tutorial.AbilityCourse then
+			if room.state.finished and Config.Tutorial.AbilityCourse and not room.replay then
 				-- The pool course is done and paid; the ability course follows in the same room
 				Progression.tutorialDone(room.player, true)
 				task.delay(Config.Tutorial.EndSeconds, function()
@@ -685,7 +689,8 @@ local function begin(room: Room)
 end
 
 -- Makes the player's room and puts them in it
-local function open(player: Player)
+-- Opens a room for `player`: on the course their record still needs, or on `replayCourse` as a replay (Training)
+local function open(player: Player, replayCourse: ("pool" | "abilities")?)
 	local template = workspace:WaitForChild("Tables"):FindFirstChild(Config.Tutorial.Template)
 	local character = player.Character
 	if not (template and template:IsA("Model") and character) then
@@ -765,9 +770,10 @@ local function open(player: Player)
 		snapshot = nil,
 		ending = false,
 		connections = {},
-		course = (if RunService:IsStudio() and Config.Debug.TutorialCourse == "abilities" then "abilities" else nil)
-			or Progression.tutorialCourse(player)
-			or "pool",
+		course = replayCourse or (if RunService:IsStudio() and Config.Debug.TutorialCourse == "abilities"
+			then "abilities"
+			else nil) or Progression.tutorialCourse(player) or "pool",
+		replay = replayCourse ~= nil,
 		ability = AbilityTutorial.new(),
 		armed = false,
 	}
@@ -828,6 +834,21 @@ function TutorialService.start()
 			if not room and wants(player) then
 				open(player)
 			end
+		elseif event == "replayPool" or event == "replayAbilities" then
+			-- Training: a course again, once the first-join tutorial is done, not while at a table, at most once per
+			-- ReplayCooldown (each opens a room)
+			local course: "pool" | "abilities" = if event == "replayPool" then "pool" else "abilities"
+			if
+				not room
+				and not TableService.busy(player)
+				and Progression.tutorialCourse(player) == nil
+				and Progression.hasRecord(player)
+				and not (Config.Tutorial.TestersOnly and not PhysicsTestAccess.canTest(player))
+				and now - (lastReplay[player] or -math.huge) >= Config.Tutorial.ReplayCooldown
+			then
+				lastReplay[player] = now
+				open(player, course)
+			end
 		elseif room and room.course == "abilities" then
 			-- Only the reading, the screen's own select states and Skip come from a client; the server reports the rest
 			if AbilityTutorial.CLIENT_EVENTS[event] then
@@ -852,6 +873,7 @@ function TutorialService.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastEvent[player] = nil
+		lastReplay[player] = nil
 		local room = rooms[player]
 		if room then
 			close(room, nil)

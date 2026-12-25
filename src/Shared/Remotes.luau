@@ -85,7 +85,8 @@ return {
 	-- refund?, why? }. The server decides it before the reveal plays, and the reveal only shows it.
 	ProgressResult = remote("ProgressResult"),
 	-- server → client: (coins, reasons), the Coins a finished game paid this player and why (Rewards.forGame's why),
-	-- and the XP it gave (Progress/Levels; 0 for the tutorial)
+	-- the XP it gave (Progress/Levels; 0 for the tutorial), and after a game a summary for the end screen: { levelFrom,
+	-- xpTotal, achievements = { { name, coins } }, mastery = { { id, tier } }, boxes }, read back from the saved record
 	CoinsEarned = remote("CoinsEarned"),
 	-- server → client: (state), this player's cosmetics after any change (Server/Cosmetics.view): owned, equipped,
 	-- fresh, boxes held, box odds and prices, today's daily offers and when they end, direct prices
@@ -115,7 +116,9 @@ return {
 	-- server → one client: (step, of, tip, note?), the tutorial's current step number, how many there are, its tip, and a
 	-- note to show once (the 8's retry, the end); (nil) when the tutorial is over. client → server: (event), "spinSet",
 	-- "viewToggled" or "skip" (display progress only: they can't earn anything), and "ready" once the opening's Play is
-	-- pressed. "economySeen" closes the one-time economy pointer for good (it pays nothing). At most one per Config.Tutorial.EventCooldown
+	-- pressed. "economySeen" closes the one-time economy pointer for good (it pays nothing). "replayPool" and "replayAbilities" (Training,
+	-- in the Play panel) open that course again once the tutorial is done, paying and recording nothing, at most one per
+	-- Config.Tutorial.ReplayCooldown. At most one per Config.Tutorial.EventCooldown
 	Tutorial = remote("Tutorial"),
 	-- client → server: (choice), Quick Play or the Play panel: "1v1" or "2v2" for any table of that mode, or a
 	-- table's name. The server picks and checks the table itself (Rules/QuickPlay, TableService). At most one per

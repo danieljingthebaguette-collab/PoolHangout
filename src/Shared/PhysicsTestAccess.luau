@@ -12,8 +12,12 @@ local Simulate = require(script.Parent.Physics.Simulate)
 
 local PhysicsTestAccess = {}
 
--- A group-owned place's owner, asked from Roblox once
+-- A group-owned place's owner, asked from Roblox once. A failed lookup is remembered for
+-- Config.Debug.GroupLookupRetrySeconds, and only one lookup runs at a time, so a Roblox outage or a burst of requests
+-- doesn't turn every test check into a web call; until it's known, nobody is a tester.
 local groupOwner: number? = nil
+local lookupFailedAt = -math.huge
+local lookingUp = false
 
 -- May yield on a group-owned place, which asks Roblox for the group's owner the first time
 function PhysicsTestAccess.canTest(player: Player): boolean
@@ -29,10 +33,15 @@ function PhysicsTestAccess.canTest(player: Player): boolean
 	if game.CreatorType == Enum.CreatorType.User then
 		return player.UserId == game.CreatorId
 	end
-	if not groupOwner then
+	if not groupOwner and not lookingUp and os.clock() - lookupFailedAt >= Config.Debug.GroupLookupRetrySeconds then
+		lookingUp = true
 		local ok, info = pcall(GroupService.GetGroupInfoAsync, GroupService, game.CreatorId)
 		local owner = ok and type(info) == "table" and info.Owner
 		groupOwner = if type(owner) == "table" and type(owner.Id) == "number" then owner.Id else nil
+		if not groupOwner then
+			lookupFailedAt = os.clock()
+		end
+		lookingUp = false
 	end
 	return player.UserId == groupOwner
 end

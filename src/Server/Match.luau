@@ -935,6 +935,30 @@ local function useItem(match: Match, player: Seat.Seat, slot: unknown, target: u
 	end
 end
 
+-- Whether `player`'s test tools (the Give buttons, the development abilities) work in this game: they're a tester
+-- (PhysicsTestAccess), and outside Studio every other seat is Coach, so the owner's tools never reach a game against
+-- real players while Config.Debug.PhysicsTestLive is on
+local function testing(match: Match, player: Player): boolean
+	if not PhysicsTestAccess.canTest(player) then
+		return false
+	end
+	if RunService:IsStudio() then
+		return true
+	end
+	for _, other in match.seats do
+		if other ~= player and other:IsA("Player") then
+			return false
+		end
+	end
+	return true
+end
+
+-- Whether `player` may use storyboard abilities in this game: always while Config.Abilities.DevOnly is off; with it on,
+-- testers (`testing`), and anyone in the ability tutorial, whose charges are lent by the lesson (hooks.abilityEvent)
+local function devAbilities(match: Match, player: Player): boolean
+	return not Config.Abilities.DevOnly or match.hooks.abilityEvent ~= nil or testing(match, player)
+end
+
 -- The test panel's buttons (testers only, PhysicsTestAccess): puts an item in the sender's first empty slot
 local function give(match: Match, player: Player, item: unknown)
 	local seat = table.find(match.seats, player)
@@ -943,7 +967,7 @@ local function give(match: Match, player: Player, item: unknown)
 		or not seat
 		or type(item) ~= "string"
 		or not (table.find(Config.Items.List, item) or Items.isDev(item))
-		or not PhysicsTestAccess.canTest(player)
+		or not testing(match, player)
 	then
 		return
 	end
@@ -975,7 +999,7 @@ local function mayAct(match: Match, player: Seat.Seat): boolean
 		or not match.clock
 		or player ~= match.shooter
 		or not player:IsA("Player")
-		or (Config.Abilities.DevOnly and not PhysicsTestAccess.canTest(player :: Player))
+		or not devAbilities(match, player :: Player)
 		or Balls.isRolling(match.tableModel)
 		or now - (match.lastUse[player] or -math.huge) < Config.Abilities.ActivateCooldown
 	then
@@ -1059,7 +1083,7 @@ local function cancelAbility(match: Match, player: Seat.Seat)
 		or player ~= match.shooter
 		or not match.items.pending
 		or not player:IsA("Player")
-		or (Config.Abilities.DevOnly and not PhysicsTestAccess.canTest(player :: Player))
+		or not devAbilities(match, player :: Player)
 		or now - (match.lastCancel[player] or -math.huge) < Config.Abilities.ActivateCooldown
 	then
 		return
@@ -1395,15 +1419,24 @@ function Match.vote(match: Match, player: Seat.Seat, rematch: unknown)
 	for who, answer in match.votes do
 		table.insert(answers, { player = who, rematch = answer })
 	end
+	-- Whether every player still in (not Coach) has answered: once they have and anyone said no, there's no rematch
+	-- to wait for, so the table lets them go now rather than at the end screen's time
+	local answered, refused = true, false
 	local everyone = Leaving.allIn(match.states, #match.seats)
 	for _, other in match.seats do
 		everyone = everyone and match.votes[other] == true
+		if playing(match, other) and other:IsA("Player") then
+			answered = answered and match.votes[other] ~= nil
+			refused = refused or match.votes[other] == false
+		end
 		if playing(match, other) and other:IsA("Player") then
 			Remotes.Rematch:FireClient(other, match.tableModel, answers)
 		end
 	end
 	if everyone then
 		close(match, true)
+	elseif answered and refused then
+		close(match, false)
 	end
 end
 

@@ -723,6 +723,9 @@ local Config = {
 		-- Seconds per shot in the tutorial (a normal game has Config.Shot.ClockSeconds, 45): time to read the tip and try
 		-- the control. Two timeouts in a row still end it, unmarked, so an idle player isn't held there for ever
 		ShotSeconds = 120,
+		-- Training (the Play panel): a finished player can open either course again, at most once this often. A replay
+		-- records and pays nothing
+		ReplayCooldown = 10,
 		-- A beginner whose turn passes this many times in a row on a step that needs a pot gets a straight, short pot set
 		-- up while Coach has the turn (Rules/Tutorial.easyPot); they still have to sink it
 		EasyAfterMisses = 2,
@@ -916,6 +919,8 @@ local Config = {
 		PhysicsTest = true, -- R racks Table1, the shot controls work on it, sliders tune the physics live
 		-- Also runs the physics test mode in published servers, for the place's owner only. Off before launch.
 		PhysicsTestLive = true,
+		-- How long a failed lookup of a group-owned place's owner is remembered before PhysicsTestAccess asks again
+		GroupLookupRetrySeconds = 60,
 		-- The physics test mode's live sliders: the Config value each one sets, its range and its step
 		TestSliders = {
 			{ group = "Physics", name = "RollingSlowdown", min = 1, max = 24, step = 0.01 },

@@ -9,6 +9,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Abilities = require(ReplicatedStorage.Shared.Progress.Abilities)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
@@ -38,6 +41,12 @@ local shown: {
 	status: TextLabel,
 	coins: TextLabel,
 	rematch: Frame,
+	rewards: Frame,
+	countdown: TextLabel,
+	lobbyText: TextButton,
+	-- Whether it lists rewards beyond the Coins line, and whether it stayed up past the table's reset to show them
+	rewarded: boolean,
+	lingering: boolean,
 	connections: { RBXScriptConnection },
 	fit: () -> (),
 }? =
@@ -146,8 +155,11 @@ local function line(parent: Instance, order: number): TextLabel
 	return label
 end
 
+-- "Find a match" pressed while still on the table: the mode to ask Quick Play for once the table lets them go
+local findAfter: string? = nil
+
 -- The last game's payment, kept a moment in case it arrives before the end screen opens
-local paid: { coins: number, why: { string }, xp: number, at: number }? = nil
+local paid: { coins: number, why: { string }, xp: number, summary: Progress.Summary?, at: number }? = nil
 
 -- Why a game paid nothing, in words for the player (Shared/Progress/Rewards' reasons)
 local NO_COINS = {
@@ -185,6 +197,105 @@ local function showCoins(coins: number, why: { string }, xp: number)
 	end
 	screen.coins.Text = text
 	screen.coins.Visible = true
+	screen.fit()
+end
+
+-- What the game gave beyond its Coins (Progress.Summary, read back from the saved record): the level and its XP bar,
+-- "LEVEL UP!" when it rose, each achievement earned, each mastery tier reached and any box earned. Anything listed
+-- here keeps the card up after the table resets, until it's closed (`linger`)
+local function showRewards(summary: Progress.Summary)
+	local screen = shown
+	if not screen then
+		return
+	end
+	local look = Theme.ProgressUi.EndRewards
+	local holder = screen.rewards
+	for _, child in holder:GetChildren() do
+		if not child:IsA("UIListLayout") then
+			child:Destroy()
+		end
+	end
+	local level, into, needed = Levels.of(summary.xpTotal)
+	local levelRow = Instance.new("Frame")
+	levelRow.Name = "Level"
+	levelRow.LayoutOrder = 1
+	levelRow.Size = UDim2.new(1, 0, 0, look.RowHeight)
+	levelRow.BackgroundTransparency = 1
+	levelRow.Parent = holder
+	local layout = Panel.stack(levelRow, menu.Gap, true)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local levelUp = level > summary.levelFrom
+	if levelUp then
+		local tag = Panel.text(look.LevelUpText, levelRow, look.TagSize, colors.Ink)
+		tag.Name = "LevelUp"
+		tag.LayoutOrder = 0
+		tag.Size = UDim2.fromOffset(look.Tag.X, look.Tag.Y)
+		tag.BackgroundTransparency = 0
+		tag.BackgroundColor3 = colors.Mint
+	end
+	local title = Panel.text(`Level {level}`, levelRow, look.TextSize, colors.Ink)
+	title.LayoutOrder = 1
+	title.AutomaticSize = Enum.AutomaticSize.X
+	title.Size = UDim2.fromScale(0, 1)
+	local track = Instance.new("Frame")
+	track.LayoutOrder = 2
+	track.Size = UDim2.fromOffset(look.BarWidth, look.Bar)
+	track.BackgroundColor3 = colors.Dark
+	track.BorderSizePixel = 0
+	track.Parent = levelRow
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(if needed > 0 then into / needed else 1, 1)
+	fill.BackgroundColor3 = colors.Mint
+	fill.BorderSizePixel = 0
+	fill.Parent = track
+	local count = Panel.text(
+		if needed > 0 then `{into} / {needed} XP` else Theme.ProgressUi.Level.MaxText,
+		levelRow,
+		look.TextSize,
+		colors.Grey,
+		true
+	)
+	count.LayoutOrder = 3
+	count.AutomaticSize = Enum.AutomaticSize.X
+	count.Size = UDim2.fromScale(0, 1)
+
+	local lines: { string } = {}
+	for _, achievement in summary.achievements do
+		table.insert(lines, `{look.AchievementText}{achievement.name}  ·  +{achievement.coins} Coins`)
+	end
+	for _, raised in summary.mastery do
+		local ability = Abilities.get(raised.id)
+		local tier = Config.Progress.Mastery.TierNames[raised.tier]
+		if ability and tier then
+			table.insert(lines, `{ability.name} mastery: {tier}`)
+		end
+	end
+	if summary.boxes > 0 then
+		table.insert(lines, if summary.boxes == 1 then look.BoxText else `{summary.boxes} {look.BoxesText}`)
+	end
+	for i, text in lines do
+		local label = Panel.text(text, holder, look.TextSize, colors.Ink)
+		label.LayoutOrder = 1 + i
+		label.Size = UDim2.new(1, 0, 0, look.TextSize + menu.EndStatusLeading)
+	end
+	screen.rewarded = levelUp or #lines > 0
+	holder.Visible = true
+	screen.fit()
+end
+
+-- The table reset while the card lists rewards: it stays, so they can be read, with no Rematch and no countdown,
+-- until Close, Find a match or joining a table
+local function linger()
+	local screen = shown
+	if not screen then
+		return
+	end
+	screen.lingering = true
+	screen.rematch.Visible = false
+	screen.countdown.Text = ""
+	screen.status.Text = Theme.ProgressUi.EndRewards.LingerText
+	screen.lobbyText.Text = Theme.ProgressUi.EndRewards.CloseText
 	screen.fit()
 end
 
@@ -232,6 +343,16 @@ local function show(
 	local coins = line(content, 9)
 	coins.TextColor3 = colors.Ink
 	coins.Visible = false
+	-- What else it gave (showRewards): the level, achievements, mastery and boxes
+	local rewards = Instance.new("Frame")
+	rewards.Name = "Rewards"
+	rewards.Size = UDim2.fromScale(1, 0)
+	rewards.AutomaticSize = Enum.AutomaticSize.Y
+	rewards.BackgroundTransparency = 1
+	rewards.LayoutOrder = 9
+	rewards.Visible = false
+	rewards.Parent = content
+	Panel.stack(rewards, menu.Gap / 2)
 	local status = line(content, 10)
 
 	local buttons = Instance.new("Frame")
@@ -253,6 +374,13 @@ local function show(
 	lobby.holder.LayoutOrder = 1 -- after Rematch
 	lobby.holder.Size = UDim2.fromOffset(menu.EndButtonWidth, menu.ButtonHeight)
 	lobby.button.TextSize = menu.ButtonTextSize
+	-- Find a match: off this table and straight into Quick Play for the same mode (the server picks the table)
+	local find = Ui.kitButton(Theme.ProgressUi.EndRewards.FindText, colors.PastelBlue, buttons)
+	find.holder.Name = "FindMatch"
+	find.holder.LayoutOrder = 2
+	find.holder.Size = UDim2.fromOffset(menu.EndButtonWidth, menu.ButtonHeight)
+	find.button.TextSize = menu.ButtonTextSize
+	local mode = if #rows > 2 then "2v2" else "1v1"
 
 	local countdown = line(content, 12)
 
@@ -263,16 +391,37 @@ local function show(
 		Remotes.Rematch:FireServer(true)
 	end)
 	lobby.button.Activated:Connect(function()
-		Remotes.Rematch:FireServer(false)
+		if not (shown and shown.lingering) then
+			Remotes.Rematch:FireServer(false)
+		end
 		close()
+	end)
+	find.button.Activated:Connect(function()
+		local lingering = shown ~= nil and shown.lingering
+		close()
+		if lingering then
+			Remotes.PlayRequest:FireServer(mode)
+		else
+			-- Quick Play can't place a player still on this table, so ask once it lets them go (setAtTable): with
+			-- everyone answered that's at once (Match.vote), or at the end screen's time
+			findAfter = mode
+			Remotes.Rematch:FireServer(false)
+		end
 	end)
 
 	local function tick()
+		if shown and shown.lingering then
+			return
+		end
 		local left = math.ceil(closesAt - workspace:GetServerTimeNow())
 		countdown.Text = `Closes in {math.max(left, 0)}`
 		-- The server closes it; this is in case its message never comes
 		if left < -1 then
-			close()
+			if shown and shown.rewarded then
+				linger()
+			else
+				close()
+			end
 		end
 	end
 	local refit = function()
@@ -284,6 +433,11 @@ local function show(
 		status = status,
 		coins = coins,
 		rematch = rematch.holder,
+		rewards = rewards,
+		countdown = countdown,
+		lobbyText = lobby.button,
+		rewarded = false,
+		lingering = false,
 		fit = made.fit,
 		connections = {
 			RunService.Heartbeat:Connect(tick),
@@ -292,6 +446,9 @@ local function show(
 	}
 	if paid and workspace:GetServerTimeNow() - paid.at < menu.EndCoinsFresh then
 		showCoins(paid.coins, paid.why, paid.xp)
+		if paid.summary then
+			showRewards(paid.summary)
+		end
 	end
 	made.fit()
 	Panel.appear(card)
@@ -341,16 +498,37 @@ function EndScreen.start(playerGui: Instance)
 		end
 	end)
 	Remotes.Rematch.OnClientEvent:Connect(showAnswers)
-	Progress.onCoins(function(coins: number, why: { string }, xp: number)
-		paid = { coins = coins, why = why, xp = xp, at = workspace:GetServerTimeNow() }
+	Progress.onCoins(function(coins: number, why: { string }, xp: number, summary: Progress.Summary?)
+		paid = { coins = coins, why = why, xp = xp, summary = summary, at = workspace:GetServerTimeNow() }
 		showCoins(coins, why, xp)
+		if summary then
+			showRewards(summary)
+		end
 	end)
 	-- A new turn (a rematch) or no game on the table any more closes it
 	Remotes.TurnStarted.OnClientEvent:Connect(function(model: Model?, shooter: Player?, _: boolean?, seats: { Player }?)
 		if shown and model == shown.model and (shooter ~= nil or seats == nil) then
-			close()
+			if shooter == nil and shown.rewarded then
+				linger()
+			else
+				close()
+			end
 		end
 	end)
+end
+
+-- Joining a table closes a card that stayed up to show its rewards
+function EndScreen.setAtTable(at: boolean)
+	if at and shown and shown.lingering then
+		close()
+	end
+	if not at and findAfter then
+		local mode = findAfter
+		findAfter = nil
+		task.delay(Theme.ProgressUi.EndRewards.FindDelay, function()
+			Remotes.PlayRequest:FireServer(mode)
+		end)
+	end
 end
 
 return EndScreen

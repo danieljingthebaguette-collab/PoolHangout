@@ -56,22 +56,33 @@ Looks only: no cosmetic changes the physics, a shot, the rules or any stat. Sepa
 
 The owner's test panel has buttons that fire `DevCosmetics`: give a box, own every cosmetic, reset cosmetics, move the daily shop a day on, and make the next saves fail. The server ignores them outside Studio, and on a real store, so they can't reach production records. `TestCoins` (500 Coins) works the same way.
 
-## Economy estimate (2026-12-21)
+## Economy simulation (2026-12-25)
 
-`tools/EconomySim.luau` (run in Studio through the MCP) reads today's placeholder numbers from Config. Play is assumed, not measured: 4-minute games plus 1 minute between, a winner sinking all 7 of their group and a loser 0-6. Rerun after any price change, and again with playtest numbers.
+`lune run tools/EconomySim` plays simulated players through the game's own pure rules (Rewards, Levels, Achievements, Mastery, Boxes and the Ledger's buys and openings, on a real SaveData record), 200 per profile, so it follows any Config change. `lune run tools/EconomySim presets` compares alternative values; none is applied. Play is assumed, not measured (the PROFILES table): casual 30 min a day at 40% wins, regular 90 min at 50%, skilled 90 min at 65%, "one friend" 60 min always against the same friend, and a friend group rotating 3 opponents. Every profile spends greedily (abilities, then the cheapest cosmetic, boxes opened at once), so collection times are the fastest possible.
 
-| win rate | Coins a game | Coins an hour | hours to the 600 daily cap |
-|---|---|---|---|
-| 30% | 32.8 | 394 | 1.5 |
-| 50% | 37.5 | 450 | 1.3 |
-| 70% | 42.0 | 504 | 1.2 |
-
-A 20-minute session earns about 196 Coins (4 games), 45 minutes about 347 (9 games, 1.8 free boxes), 90 minutes the cap. At 50% wins, a random ability costs 2.7 games; a chosen one 4 (Common) to 32 (Epic) games; a cosmetic 3.2 (Common) to 26.5 (Epic) games.
+| | casual | regular | skilled | one friend |
+|---|---|---|---|---|
+| Coins an hour (first 10 h) | 360 | 465 | 485 | 270 |
+| level at 1 h / 10 h / 50 h | 5 / 19 / 46 | 6 / 23 / 54 | 7 / 26 / 61 | 4 / 15 / 37 |
+| first cosmetic bought | 0.3 h | 0.3 h | 0.2 h | 0.3 h |
+| first free box | 0.5 h | 0.5 h | 0.4 h | 0.5 h |
+| first ability unlocked | 3.1 h | 2.3 h | 2.1 h | 3.9 h |
+| both live abilities | 4.1 h | 3.0 h | 3.1 h | 4.5 h |
+| all 21 cosmetics | 9.2 h | 7.6 h | 6.7 h | 7.3 h |
+| a Master (tier 4) ability | 27 h | 16 h | 12 h | 15 h |
+| Coins for the 9 storyboard abilities (3,750) | 10.5 h | 7.8 h | 7.2 h | 15.5 h |
+| Coins unspent at 50 h | 20,000 | 26,800 | 27,200 | 18,100 |
 
 What it shows:
-- **Abilities run out fast:** with 5 live abilities and 3 starters, a new player owns all 5 after about 200 Coins, 5-6 games or half an hour. With all 14 live it is about 1,100 Coins by random unlocks, about 29 games or 2-3 days at the cap. Either more abilities go live before launch, or the roll costs more, or abilities need more than one unlock (levels, mastery); Daniel's call.
-- **The shop's cosmetics** (4 Common, 5 Uncommon, 1 Rare) cost 2,230 Coins, about 59 games or 5 hours: a reasonable first week. The 6 box-only items take 30 games of free boxes.
-- **Losing still pays 78% of winning** (about 32 against 41 Coins a game), so players who lose keep progressing, and throwing games or trading wins earns little: the win bonus is only 15.
+- **Too fast, then meaningless.** Everything buyable today is owned in 7-10 hours of play; after that Coins only pile up (about 20,000-27,000 unspent at 50 h). The fix is content and long goals, not prices: the 9 storyboard abilities going live (another 8-16 hours), more cosmetics per kind, and mastery and achievements that take weeks. Raising prices would only slow the first hours, which already feel right (a first cosmetic in 20 minutes, a box in 30).
+- **The repeat rule hits friends unevenly.** Two friends who only play each other get 70% of their games at the 25% rate after the first half hour, and earn 270 Coins an hour against 465; a group of 3 rotating opponents is never cut. With 6 games in 30 minutes, then 50% ("friendlier repeats"), the pair earns as much as anyone and the cut still stops nonstop farming with one alt. Recommended, for Daniel.
+- **The daily cap (600) almost never matters:** only skilled 90-minute players reach it, on 20% of their games by 50 h. It's a safety net against farming, not a pacing tool; keep it.
+- **Levels** reach 46-61 in 50 hours of the 100. "Slower levels" (each level +50 XP) gives 33-39 at 50 h, closer to a level that means something months in.
+- **Mastery** gets a Master ability in 12-27 h; tiers at 10/40/100/250 uses push that to 32-35 h for regulars and beyond 50 h for casual players. Mastery counts uses capped at 6 a game, never a power change.
+- **A box every 8 paid games** (not 5) stretches all 21 cosmetics from 7-9 h to 10-13 h without touching any price.
+
+None of these is applied: every number stays a placeholder in `Config.Progress` until Daniel picks.
+
 - **Anti-farming, proposed additions** (not built; the daily cap already counts per account, in the saved record): **built 2026-12-25:** the repeat-opponent rule counts any opponent in common (`Rewards.repeats`), so a rotated 4th player no longer resets it; still to do: keep it across servers (today `Server/Progression` keeps it in one server's memory, so moving server resets it); flag accounts whose games all end close to `MinGameSeconds` for review, rather than block them automatically.
 
 ## XP and levels (2026-12-22, behind `Config.Progress.Xp.Enabled`)

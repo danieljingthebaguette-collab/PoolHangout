@@ -404,6 +404,8 @@ local Theme = {
 		PlayTagPadding = 8, -- ...this far in from its ends
 		PlayRule = Color3.fromRGB(194, 146, 123), -- the 1 px rule under each row, kit tan
 		PlayNoteSize = 18, -- why a request was turned down, on a band-coloured box at the top...
+		PlayTrainingOrder = 2000, -- the Training band and its buttons, after every table row (rows sort up to about 1030)
+		PlayTrainingText = "Practice with Coach any time: no Coins or XP, and nothing is kept.",
 		PlayNoteSeconds = 4, -- ...shown this long
 		-- The Abilities panel: narrow, so no line runs past about 40 characters
 		AbilitiesWidth = 360,
@@ -1904,6 +1906,24 @@ local Theme = {
 	-- 1080-pixel-high screen, scaled to the real one and the UI scale setting, like the lobby row.
 	ProgressUi = {
 		EndXpJoin = "  ·  ", -- the end screen's Coins line, then the XP the game gave: "+40 Coins  ·  +65 XP"
+		-- Under the end screen's Coins line, what else the game gave (Client/EndScreen showRewards): "LEVEL UP!" on a mint tag,
+		-- the level with its XP bar, then a line for each achievement, mastery tier and box
+		EndRewards = {
+			RowHeight = 26,
+			TextSize = 17,
+			Bar = 8,
+			BarWidth = 180,
+			TagSize = 14,
+			Tag = Vector2.new(96, 22),
+			LevelUpText = "LEVEL UP!",
+			AchievementText = "Achievement: ",
+			BoxText = "+1 Reward Box: open it in the Shop's Boxes tab",
+			BoxesText = "Reward Boxes: open them in the Shop's Boxes tab",
+			FindText = "Find a match",
+			CloseText = "Close",
+			LingerText = "The table has reset. Everything above is saved.",
+			FindDelay = 0.3, -- seconds after leaving the table before Quick Play asks, so the server has let them go
+		},
 		-- The coin drawn in code wherever Coins show here: a tan disc with a darker rim and a cream "C"
 		Coin = {
 			Face = Color3.fromRGB(194, 146, 123), -- the kit's tan
@@ -1967,6 +1987,35 @@ local Theme = {
 			TagSize = 14,
 			NoneFill = KIT_BAND,
 			Gap = 8, -- at least this far from the kind
+		},
+		-- The Profile panel (Client/ProfilePanel), opened from the level card: a head with the avatar, names, level and XP,
+		-- then rows of stat tiles, mastery rows, the achievements and the collection, on the kit
+		Profile = {
+			HeadPadding = 12,
+			Avatar = 96, -- the headshot on a dark square
+			NameSize = 28, -- the display name in ink...
+			UserSize = 17, -- ...@name in warm grey...
+			LevelSize = 22, -- ..."Level 3"...
+			XpBarWidth = 300, -- ...and the XP bar with "120 / 200 XP"
+			XpTextSize = 16,
+			Bar = 8, -- every bar's height
+			TileHeight = 76, -- a stat tile: the number big, its name under it
+			TilePadding = 8,
+			TileValueSize = 30,
+			TileNameSize = 15,
+			MasteryIcon = 48,
+			MasteryNameSize = 20,
+			MasteryTextSize = 15,
+			KindWidth = 130, -- a collection row: the kind's name, a bar and "2/5  ·  Maple Cue"
+			KindBarWidth = 160,
+			EmptySize = 16,
+			ClickTint = 0.92, -- the level card under the mouse, a touch darker (its press opens the Profile)
+			LoadingText = "Loading…",
+			NoTierText = "no tier yet",
+			TopTierText = "Top tier",
+			NoGamesText = "No games yet. Finish a game at any table and it counts here.",
+			NoMasteryText = "Own an ability to start its mastery.",
+			GamesNote = "Full games are games against players that ran their course: they count for achievements and mastery.",
 		},
 		-- Achievements: a band and a row each at the foot of the Abilities panel
 		Achievements = {

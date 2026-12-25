@@ -63,8 +63,8 @@ the design; this file tracks how it's built and the open questions.
 
 - **When:** straight after the pool tutorial is finished (`Config.Tutorial.AbilityCourse`), in the same room with the
   same Coach, or on its own for a player who finished the pool course before it existed (`Progression.tutorialCourse`).
-  Skip on either course ends both. It is saved as `tutorial.abilities` (an added field, migrated to false; Daniel or
-  Shubhan to confirm, since CLAUDE.md asks before changing saved data). It pays nothing: no Coins, XP, mastery or
+  Skip on either course ends both. It is saved as `tutorial.abilities` (an added field, migrated to false; approved by
+  Shubhan on 2026-12-25). It pays nothing: no Coins, XP, mastery or
   stats, since its match never counts (`noBar`, and the room's game is never a paid one).
 - **Charges are lent, never owned:** the server puts a charge into a slot for the lesson (`Match.lend`); nothing is
   written to the collection, and the course's game ends with the room. Its abilities are the development prototypes
@@ -85,8 +85,49 @@ the design; this file tracks how it's built and the open questions.
 - **Tested:** 7 specs (the order, own-event-only, lends, checkpoints, Skip, the layout, a real-physics pad shot on all
   6 rails); live in Studio with real input, every step from 1 to 15 to the spawn, and Skip mid-course (room gone,
   no Coins added).
-- **For Daniel:** the step list and wording, whether Parry belongs in a first lesson, and whether it should use the
-  player's own loadout once the storyboard abilities are approved.
+- **Tested again 2026-12-25 on the final 15-step build,** with real input from step 1 to the spawn (opened as a
+  Training replay): Next, select, deselect, activate, the right-click cancel, the pad placed on a cushion, the pad shot
+  (two hits, the pad broke), 200% Shot past 100%, Coach's Parry, Bomb Ball parried ("Parried! ... blocked"), the shot
+  after it, a second pad with 200% Shot waiting in slot 1, the kept-turn pot, and 200% Shot into the pad. No errors.
+- **Shubhan decided 2026-12-25:** Parry stays as a simple counterplay demo, and the wording and minor step order are
+  Claude's to refine.
+- **For Daniel:** the step list and wording, and whether it should use the player's own loadout once the storyboard
+  abilities are approved.
+
+## Training (replays, built 2026-12-25)
+
+Once the pool course is done (finished or skipped) and the ability course too, the Play panel's Training band offers
+"Pool basics" and "Abilities". Either opens a private room with Coach on that course (`TutorialService.open(player,
+course)`, `room.replay`): it records nothing (no `tutorial` fields change), pays nothing (Coach games give no Coins,
+XP or mastery anyway), the pool course ends at its last step instead of going on to the ability course, and it can
+be opened at most once per `Config.Tutorial.ReplayCooldown` (10 s). The server also refuses it at a table, without a
+loaded record, or for non-testers while `TestersOnly` is on. Tested live: Training → Abilities from the lobby, all 15
+steps, back at the spawn with 0 Coins.
+
+## Regression checks (2026-12-25, Studio, one player with Coach)
+
+- **Character reset** before joining and mid-game (the break step): the character comes back in the room at the
+  table, still in the same step, with the tip card, Skip, the top-down view and the clock; the ability squares stay
+  hidden on the pool course.
+- **Two timeouts in a row** (120 s each): "ran out of time" twice, "removed after 2 timeouts in a row", the room is
+  removed, the player is back at the spawn with the normal camera and 0 Coins, and nothing is recorded, so the
+  tutorial comes back on the next join (by design, `close(room, nil)`).
+- **Skip** on the pool course: lobby, 0 Coins, the Profile and Play panel work afterwards.
+- **Not covered live yet:** leaving the server mid-tutorial and rejoining (needs a second session), several rooms at
+  once (needs several players), and the once-only 50 Coins across a rejoin (covered by `tests/tutorial.spec`).
+
+## Pacing (2026-12-25)
+
+The tips hold 128 words in the pool course and 300 in the ability course: about 1 and 2 minutes of reading at 150
+words a minute. With the shots, Coach's turns (2.5 s each) and the activation animations, a first-time player needs
+about 3-4 minutes for the pool course and 4-5 for the ability course: 7-9 minutes in all before their first real
+game, which is long. Recommendations, in order (the first two are Claude's to do under Shubhan's 2026-12-25 OK, the
+third is Daniel's):
+1. Trim the longest tips (padHit 32 words, comboShot 33, charges 29) to under 20 words each.
+2. After the pool course, offer the ability course instead of starting it: "Learn abilities now (about 4 minutes)"
+   or "Later"; Later marks it done and leaves it in Training.
+3. Split the ability course: the core (steps 1-9: select, back out, place, the pad shot, an enhancer) for everyone,
+   and Parry and the two-ability combo (10-15) as their own Training lesson.
 
 ## The economy tutorial
 

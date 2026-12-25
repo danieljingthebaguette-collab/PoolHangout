@@ -3,7 +3,8 @@
 -- Roblox's top bar while the lobby row shows (never at a table, so never over the felt in the top-down view). A cream kit
 -- card with the level's number on a dark square, "Level 3" and an XP bar filling mint with "120 / 200 XP" under it,
 -- then, under a band line, the player's Coins. It only shows what the server last sent (Client/Progress); levels are
--- for show and unlock nothing (Shared/Progress/Levels). Every size and colour is in Theme.ProgressUi.Level.
+-- for show and unlock nothing (Shared/Progress/Levels). Clicking it opens the Profile (Client/ProfilePanel). Every size and
+-- colour is in Theme.ProgressUi.Level.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local Card = require(script.Parent.Card)
 local LobbyButtons = require(script.Parent.LobbyButtons)
 local Panel = require(script.Parent.Panel)
 local Progress = require(script.Parent.Progress)
+local ProfilePanel = require(script.Parent.ProfilePanel)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
@@ -142,6 +144,26 @@ function LevelCard.build(playerGui: Instance)
 	word.AutomaticSize = Enum.AutomaticSize.X
 	word.Size = UDim2.fromScale(0, 1)
 	word.ZIndex = 3
+
+	-- The whole card is a button that opens the Profile, a touch darker under the mouse
+	local press = Instance.new("TextButton")
+	press.Name = "OpenProfile"
+	press.Text = ""
+	press.AutoButtonColor = false
+	press.BackgroundTransparency = 1
+	press.Size = UDim2.fromScale(1, 1)
+	press.ZIndex = 10
+	press.Parent = card
+	press.MouseEnter:Connect(function()
+		card.BackgroundColor3 = colors.Cream:Lerp(colors.Dark, 1 - Theme.ProgressUi.Profile.ClickTint)
+	end)
+	press.MouseLeave:Connect(function()
+		card.BackgroundColor3 = colors.Cream
+	end)
+	press.Activated:Connect(function()
+		card.BackgroundColor3 = colors.Cream
+		ProfilePanel.open()
+	end)
 
 	local function fit()
 		local inset = GuiService:GetGuiInset()

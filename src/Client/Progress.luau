@@ -17,6 +17,8 @@ export type State = {
 	level: number?,
 	achievements: { { id: string, value: number, goal: number, done: boolean } }?,
 	mastery: { [string]: number }?,
+	-- Lifetime counts the record keeps (Server/Progression view), for the Profile
+	stats: { games: number, wins: number, realGames: number, realWins: number, pots: number }?,
 	economyTip: boolean?,
 	abilities: { string },
 	loadout: { string },
@@ -27,12 +29,21 @@ export type State = {
 	prices: { [string]: number | false },
 	rollAllowed: boolean,
 }
+-- What a finished game gave, for the end screen (Server/Progression): the level before it, the XP total after it,
+-- achievements and mastery tiers reached, and boxes earned
+export type Summary = {
+	levelFrom: number,
+	xpTotal: number,
+	achievements: { { name: string, coins: number } },
+	mastery: { { id: string, tier: number } },
+	boxes: number,
+}
 export type Result = { kind: string, id: string?, duplicate: boolean?, refund: number?, why: string? }
 
 local state: State? = nil
 local changedListeners: { (State) -> () } = {}
 local resultListeners: { (Result) -> () } = {}
-local coinListeners: { (number, { string }, number) -> () } = {}
+local coinListeners: { (number, { string }, number, Summary?) -> () } = {}
 
 -- While a reveal plays, the state that arrived after its result, shown once it's done
 local holding: {}? = nil
@@ -91,8 +102,9 @@ function Progress.onResult(listener: (Result) -> ())
 	table.insert(resultListeners, listener)
 end
 
--- A game paid this player: its Coins, why (Shared/Progress/Rewards' reasons) and the XP it gave (0 if none)
-function Progress.onCoins(listener: (number, { string }, number) -> ())
+-- A game paid this player: its Coins, why (Shared/Progress/Rewards' reasons), the XP it gave (0 if none) and, after a
+-- game, its Summary
+function Progress.onCoins(listener: (number, { string }, number, Summary?) -> ())
 	table.insert(coinListeners, listener)
 end
 
@@ -126,9 +138,10 @@ function Progress.start()
 			task.spawn(listener, result)
 		end
 	end)
-	Remotes.CoinsEarned.OnClientEvent:Connect(function(coins: number, why: { string }, xp: number?)
+	Remotes.CoinsEarned.OnClientEvent:Connect(function(coins: number, why: { string }, xp: number?, summary: Summary?)
+		local given = if type(summary) == "table" then summary else nil
 		for _, listener in coinListeners do
-			task.spawn(listener, coins, why, if type(xp) == "number" then xp else 0)
+			task.spawn(listener, coins, why, if type(xp) == "number" then xp else 0, given)
 		end
 	end)
 end

@@ -11,6 +11,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Config = require(ReplicatedStorage.Shared.Config)
+local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local QuickPlay = require(ReplicatedStorage.Shared.Rules.QuickPlay)
 local Panel = require(script.Parent.Panel)
@@ -287,6 +289,36 @@ function PlayPanel.build(playerGui: Instance)
 	inset.Parent = note
 
 	Panel.band("Tables", content, 3)
+
+	-- Training, after the tables: either tutorial course again with Coach, for practice (TutorialService: a replay
+	-- records and pays nothing). Shown while the tutorial is open to this player (testers only until Daniel OKs it)
+	if not Config.Tutorial.TestersOnly or PhysicsTestAccess.canTest(Players.LocalPlayer) then
+		Panel.band("Training", content, menu.PlayTrainingOrder)
+		local training = Instance.new("Frame")
+		training.Name = "Training"
+		training.LayoutOrder = menu.PlayTrainingOrder + 1
+		training.Size = UDim2.new(1, 0, 0, menu.PlayQuickSecondHeight)
+		training.BackgroundTransparency = 1
+		training.Parent = content
+		Panel.stack(training, menu.Gap, true).VerticalAlignment = Enum.VerticalAlignment.Center
+		for i, entry in { { "Pool basics", "replayPool" }, { "Abilities", "replayAbilities" } } do
+			local button = Ui.kitButton(entry[1], kit.Colors.PastelBlue, training)
+			button.holder.Name = entry[2]
+			button.holder.LayoutOrder = i
+			button.holder.Size = UDim2.new(0.5, -menu.Gap / 2, 0, menu.PlayQuickSecondHeight)
+			button.button.TextSize = menu.PlayQuickSecondTextSize
+			button.button.Activated:Connect(function()
+				made.close()
+				Remotes.Tutorial:FireServer(entry[2])
+			end)
+		end
+		local line = Panel.text(menu.PlayTrainingText, content, menu.PlayNoteSize, kit.Colors.Grey, true)
+		line.LayoutOrder = menu.PlayTrainingOrder + 2
+		line.Size = UDim2.fromScale(1, 0)
+		line.AutomaticSize = Enum.AutomaticSize.Y
+		line.TextWrapped = true
+		line.TextXAlignment = Enum.TextXAlignment.Left
+	end
 
 	made.onOpen = function()
 		stopLive()

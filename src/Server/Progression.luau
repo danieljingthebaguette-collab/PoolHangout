@@ -65,6 +65,15 @@ local function view(player: Player, record: SaveData.Record, saving: boolean): {
 		}, record.achievements),
 		-- Uses of each ability in real games, for the mastery tiers (Progress/Mastery)
 		mastery = record.mastery,
+		-- Lifetime counts the record really keeps, for the Profile (nothing estimated for older records): every game
+		-- finished and won, and the real games, wins and own pots the achievements count (Progress/Achievements)
+		stats = {
+			games = record.stats.games,
+			wins = record.stats.wins,
+			realGames = record.stats.realGames,
+			realWins = record.stats.realWins,
+			pots = record.stats.pots,
+		},
 		-- Show the one-time pointer to Coins, the shop and the loadout (docs/TUTORIAL.md "The economy pointer")
 		economyTip = Tutorial.economyTip(record.tutorial, record.stats.paidGames, Config.Tutorial.EconomyTip),
 		abilities = record.abilities,
@@ -164,6 +173,15 @@ local function roll(player: Player)
 	send(player)
 end
 
+-- Unopened boxes the record holds, of every kind
+local function boxCount(record: SaveData.Record): number
+	local count = 0
+	for _, held in record.boxes do
+		count += held
+	end
+	return count
+end
+
 -- A decided game: pays each player who earned Coins, once per game
 local function paid(finished: Match.Finished)
 	local c = Config.Progress.Coins
@@ -200,6 +218,8 @@ local function paid(finished: Match.Finished)
 		if seat.side == finished.winner then
 			record.stats.wins += 1
 		end
+		local levelBefore = (Levels.of(record.xp))
+		local boxesBefore = boxCount(record)
 		if reward.coins > 0 and Ledger.pay(record, "game:" .. finished.id, reward.coins, "match", now) then
 			record.stats.paidGames += 1
 			for _, listener in paidListeners do
@@ -214,7 +234,19 @@ local function paid(finished: Match.Finished)
 		local raised = Mastery.countGame(record.mastery, reward.why, seat.used)
 		local earned = Achievements.award(record, seat.player.UserId, (Levels.of(record.xp)), now)
 		PlayerData.changed(seat.player, reward.coins > 0 or xp > 0 or #earned > 0 or #raised > 0)
-		Remotes.CoinsEarned:FireClient(seat.player, reward.coins, reward.why, xp)
+		-- What the end screen lists, all read back from the record after it changed, so it shows only what was given
+		local names = {}
+		for _, achievement in earned do
+			table.insert(names, { name = achievement.name, coins = achievement.coins })
+		end
+		local summary = {
+			levelFrom = levelBefore,
+			xpTotal = record.xp,
+			achievements = names,
+			mastery = raised,
+			boxes = math.max(0, boxCount(record) - boxesBefore),
+		}
+		Remotes.CoinsEarned:FireClient(seat.player, reward.coins, reward.why, xp, summary)
 		send(seat.player)
 	end
 end
@@ -233,6 +265,11 @@ function Progression.tutorialCourse(player: Player): ("pool" | "abilities")?
 		return "abilities"
 	end
 	return nil
+end
+
+-- Whether the player's record is loaded (a replay needs it, to know the tutorial is done)
+function Progression.hasRecord(player: Player): boolean
+	return PlayerData.get(player) ~= nil
 end
 
 function Progression.needsTutorial(player: Player): boolean
