@@ -1804,6 +1804,101 @@ local Theme = {
 		BushTop = 0.6, -- the top's share of the bush
 	},
 
+	-- Each table's mode, readable from across the deck (Client/TableSigns): 1v1 in mint and 2v2 in a saturated blue, so
+	-- the two kinds differ at a glance (the Play panel's pastel blue read as grey on the deck, 2026-12-25). A plate
+	-- painted on the deck at each short end of the table, like a court marking, and a sign floating over the table with
+	-- the mode, a figure per seat and what it's doing. A soft glow and one slow sheen while the table can be joined;
+	-- calm and dim while a game is on. Screen-only, built in code (waiting on Daniel's OK of the look).
+	TableSigns = {
+		Modes = {
+			["1v1"] = {
+				Color = Color3.fromRGB(56, 255, 165), -- the kit's mint, Quick Play 1v1's colour
+				SignWidth = 7.4, -- studs: the sign over the table
+			},
+			["2v2"] = {
+				Color = Color3.fromRGB(40, 160, 255), -- a saturated azure: periwinkle and the pastel read lavender-grey on the deck
+				SignWidth = 8.2, -- studs: wider, so four figures keep clear of the count
+			},
+		},
+		Ink = Color3.fromRGB(21, 19, 15), -- the kit's ink: the mode on its colour block
+		Dark = KIT_DARK, -- the plates' and the sign's dark box
+		Cream = Color3.fromRGB(254, 250, 234), -- the count
+		Grey = Color3.fromRGB(214, 208, 194), -- the state word: the kit's warm grey, much lighter to read on dark
+		-- The state word under the count, from the table's display-only Status and Joined (TableService)
+		Words = {
+			open = "OPEN",
+			waiting = "NEEDS %d MORE", -- an open table someone has joined: %d seats still free
+			starting = "STARTING",
+			playing = "PLAYING",
+			seat = "SEAT FREE",
+		},
+		Sheen = Color3.fromRGB(255, 254, 237), -- the cream-white band that sweeps across
+		SheenPeak = 0.6, -- its transparency at its brightest
+		SheenWidth = 0.12, -- the band's half width, a share of the plate
+		SheenRotation = 20, -- degrees: the band leans
+		SheenSeconds = 1.6, -- one sweep across...
+		SheenPause = 4, -- ...then this long before the next
+		SheenStagger = 0.21, -- seconds between neighbouring tables' first sweeps, so they don't all flash together
+		PulseSeconds = 1.8, -- the glow breathing in or out while the table can be joined: slow, never a flicker
+		BrightOpen = 1.3, -- SurfaceGui/BillboardGui Brightness at the pulse's top: a soft glow...
+		BrightLow = 1.05, -- ...and its foot
+		BrightCalm = 0.7, -- steady, while a game is on and nobody can join
+		CalmDim = 0.35, -- the mode colour's see-through share while calm
+		-- The floor plate, in studs, PixelsPerStud for its gui
+		Floor = {
+			Width = 7.2, -- studs across the table's end (the table is 10.2 wide)
+			Depth = 3, -- studs out from the table
+			Gap = 1.3, -- studs between the rail's end and the plate, clear of the rails and the floor shadow
+			Lift = 0.04, -- studs above the deck, so it never shares a plane with it
+			-- The plate's turn about the vertical at the table's +x end and its -x end, so both read from outside
+			TurnOut = 0,
+			TurnIn = math.pi,
+			PixelsPerStud = 60,
+			Edge = 0.15, -- studs: the one mode-coloured border round the dark plate, matte like paint
+			Brightness = 1, -- steady: the plates never glow or pulse
+			ModeShare = 0.42, -- the mode's share of the plate's width, in the middle...
+			ModeText = 0.62, -- ...and of its height
+			Figure = 0.44, -- a 1v1 side's figure, a share of the plate's height...
+			FigureTwo = 0.3, -- ...and each of a 2v2 side's two, smaller so they keep clear of the mode
+			FigureGap = 0.08, -- between a side's two figures, a share of that side's width
+			SideInset = 0.03, -- the figures' room from the plate's ends, a share of its width
+			PlateTransparency = 0.08,
+			CastDown = 12, -- studs to look down for the deck under the plate
+		},
+		-- The sign over the table, sized in studs, so it shrinks with distance like the table under it
+		Sign = {
+			HeightStuds = 2.55, -- studs: the sign's height; its width is each mode's SignWidth
+			Height = 6.8, -- studs above the felt's top: over the Join prompt (3), low enough to sit over its own table from afar
+			MaxDistance = 260, -- studs: the whole deck
+			HideNear = 28, -- studs from the camera to the table's centre: closer, the sign hides, and the floor plates,
+			-- the prompt and the Turn card speak for the table
+			FadeNear = 32, -- studs: the sign fades in between HideNear and this
+			HideFar = 55, -- studs: farther, the sign hides too, and the floor plates carry the colour; so the far signs never pile
+			-- up into one band over the skyline
+			CheckSeconds = 0.25, -- how often each screen checks that distance
+			Edge = 3, -- pixels: the mode-coloured border round the sign
+			ModeStuds = 2.96, -- studs: the mode block's width...
+			ModeText = 0.8, -- ...and "1v1", a share of the sign's height
+			TopRow = 0.3, -- the figures' and count's centre, a share of the sign's height down
+			CountText = 0.44, -- "1/2" at the right
+			WordText = 0.38, -- the state word under it, its foot WordFoot down
+			WordFoot = 0.95,
+			Pip = 0.25, -- each seat's figure, a share of the sign's height: solid in the mode colour once taken
+			PipGap = 0.02,
+			PipsWidth = 0.68, -- the figures' share of the right part's width; the count takes the rest
+			PipEmpty = 0.72, -- an empty seat's figure: see-through mode colour...
+			PipEdge = 1, -- ...with a faint cream edge this many pixels, so it reads on the dark box...
+			PipEdgeTransparency = 0.45,
+			PaddingPixels = 6, -- inside the right part, at each end
+			CountGap = 8, -- pixels kept between the last figure and the count
+			EdgeMargin = 40, -- pixels at 1080p: a sign closer than this to the screen's edge hides instead of being cut off
+			CompactBelow = 150, -- pixels at 1080p: a sign drawn narrower than this turns compact...
+			CompactReference = 7.4, -- studs: the width that test measures, the same for both modes so neighbours switch together
+			CompactWidth = 6.4, -- ...on a narrower sign, studs: the mode block and the count only...
+			CompactCountText = 0.7, -- ...the count this share of its height, at least 18 px at 1080p out to HideFar
+		},
+	},
+
 	-- The tutorial's screen (Client/Tutorial): a kit tip card at the bottom, just left of your ability bar, in the band
 	-- the top-down view keeps clear under the table, so it never covers the felt; and a quiet dark Skip button where
 	-- Leave sits (it hides here). Card sizes are for a 1080-pixel-high screen, scaled to the real one and the UI

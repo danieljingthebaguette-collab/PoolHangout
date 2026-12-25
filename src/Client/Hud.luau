@@ -41,6 +41,7 @@ local ShopPanel = require(script.Parent.ShopPanel)
 local ShotClock = require(script.Parent.ShotClock)
 local TopBar = require(script.Parent.TopBar)
 local TurnArrow = require(script.Parent.TurnArrow)
+local TableSigns = require(script.Parent.TableSigns)
 local Tray = require(script.Parent.Tray)
 local Tutorial = require(script.Parent.Tutorial)
 local Ui = require(script.Parent.Ui)
@@ -178,6 +179,7 @@ function Hud.showTable(visible: boolean)
 	-- Prompts float over the table, so in the top-down view "1/2 joined" would sit on the felt
 	ProximityPromptService.Enabled = not visible
 	TurnArrow.setHidden(visible)
+	TableSigns.setHidden(visible)
 end
 
 -- Shows the pull on the power meter, 0 to 1, or hides the meter with nil while you can't shoot
@@ -317,6 +319,7 @@ function Hud.start(tableModel: Model)
 		LobbyButtons.setAtTable(atTable)
 	end)
 	TurnArrow.start()
+	TableSigns.start()
 	NiceShot.start()
 	EndScreen.start(playerGui)
 	Banner.start(playerGui, function(model: Model): boolean
