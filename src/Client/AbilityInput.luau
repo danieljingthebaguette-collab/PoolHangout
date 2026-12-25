@@ -24,6 +24,7 @@ local ItemEffects = require(script.Parent.ItemEffects)
 local ItemSlots = require(script.Parent.ItemSlots)
 local PowerMeter = require(script.Parent.PowerMeter)
 local ShotClock = require(script.Parent.ShotClock)
+local Tutorial = require(script.Parent.Tutorial)
 
 local look = Theme.AbilityLooks
 -- How long to wait for the server to answer an activation before giving up on it here
@@ -319,9 +320,12 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 		select = function(pressed: number)
 			if state == "selected" and slot == pressed then
 				setState("idle")
+				-- The ability course's select lessons (only this screen knows these states)
+				Tutorial.report("abilityDeselected")
 			elseif state == "idle" or state == "selected" then
 				setState("selected")
 				slot = pressed
+				Tutorial.report("abilitySelected")
 			end
 		end,
 		selected = function(): number?

@@ -8,6 +8,7 @@
 -- square does what its key does (onPress). Sized for a 1080-pixel-high screen and scaled to the real one. Hud fills
 -- the squares and bar from ItemsChanged; ShotController sets picking, usable and the refusal.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -167,11 +168,19 @@ function ItemSlots.build(playerGui: Instance)
 	held, shownState = {}, nil
 end
 
--- Shows the squares and bar while this player is at a table, joined or playing, in either view
-function ItemSlots.setAtTable(atTable: boolean)
+-- Shows the squares and bar while this player is at a table, joined or playing, in either view; never in the
+-- tutorial's pool course, which has no abilities (they come in the ability course after it)
+local atTableNow = false
+local function showSquares()
 	if gui then
-		gui.Enabled = atTable
+		gui.Enabled = atTableNow and Players.LocalPlayer:GetAttribute("TutorialCourse") ~= "pool"
 	end
+end
+Players.LocalPlayer:GetAttributeChangedSignal("TutorialCourse"):Connect(showSquares)
+
+function ItemSlots.setAtTable(atTable: boolean)
+	atTableNow = atTable
+	showSquares()
 end
 
 -- A "+4" that rises from the bar's end and fades, so you learn what fills it

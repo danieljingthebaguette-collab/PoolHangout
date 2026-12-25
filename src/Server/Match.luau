@@ -120,6 +120,14 @@ export type Hooks = {
 	breakSide: EightBall.Side?,
 	-- Seconds per shot instead of Config.Shot.ClockSeconds (the tutorial gives a beginner longer to read and try)
 	clockSeconds: number?,
+	-- No bar points this game, so no charges arrive on their own (the tutorial: the pool course has none, the ability
+	-- course lends its own with Match.lend)
+	noBar: boolean?,
+	-- The game starts on the table as it is, with no break (the ability course)
+	noBreak: boolean?,
+	-- The tutorial hears the storyboard abilities: "abilityActivated" (with whether it waits to be placed),
+	-- "abilityPlaced", "abilityCancelled" and "parried"
+	abilityEvent: ((player: Seat.Seat, name: string, item: string?, waits: boolean?) -> ())?,
 }
 
 -- A decided game, for Server/Progression: each seat's player as it ended, with their side, shots, balls sunk on
@@ -531,7 +539,9 @@ function startTurn(match: Match, fresh: boolean, sameShot: boolean?)
 	fresh = fresh or (match.waiting and match.pendingFresh)
 	sameShot = not fresh and (sameShot == true or (match.waiting and match.pendingSameShot))
 	match.waiting, match.pendingFresh, match.pendingSameShot = false, false, false
-	local pop = if fresh then Items.add(match.items, match.turnSeat, Config.Items.TurnPoints, roll) else nil
+	local pop = if fresh and not match.hooks.noBar
+		then Items.add(match.items, match.turnSeat, Config.Items.TurnPoints, roll)
+		else nil
 	if pop then
 		table.insert(match.pops, pop)
 	end
@@ -764,6 +774,11 @@ function shoot(
 	local groupsBefore = table.clone(match.groups)
 	local before = Balls.get(tableModel)
 	local sim = Balls.shoot(tableModel, shot, params, Items.effects(match.items))
+	-- Whether this shot hit a pad, for the tutorial (before afterShot updates their counts and removes broken ones)
+	local padHit = false
+	for i, pad in match.items.pads do
+		padHit = padHit or (sim.padHits[i] or pad.hits) > pad.hits
+	end
 	-- Spring Pads keep the hits they took, and the broken ones leave (the screens see it in the next ItemsChanged)
 	Items.afterShot(match.items, sim.padHits, sim.wallHits)
 	local outcome = EightBall.resolveShot(match.groups, side, {
@@ -779,8 +794,10 @@ function shoot(
 	end
 	local groupBefore: EightBall.Group? = match.groups[side]
 	local pots = Items.scoringPots(groupBefore, shot.isBreak == true, outcome.foul ~= nil, Simulate.dropped(sim))
-	for _, pop in Items.afterPots(match.items, match.turnSeat, pots, roll) do
-		table.insert(match.pops, pop)
+	if not match.hooks.noBar then
+		for _, pop in Items.afterPots(match.items, match.turnSeat, pots, roll) do
+			table.insert(match.pops, pop)
+		end
 	end
 	match.groups = outcome.groups
 	EightBall.countShot(match.stats[player], side, outcome, Simulate.dropped(sim))
@@ -814,6 +831,9 @@ function shoot(
 	if event and not Seat.isBot(player) and not match.ended then
 		if hadBallInHand and type(cueX) == "number" then
 			event(player, "placedCue", before)
+		end
+		if padHit then
+			event(player, "padHit", before)
 		end
 		event(player, "shotTaken", before)
 		if outcome.groups[side] and not groupBefore then
@@ -907,6 +927,9 @@ local function useItem(match: Match, player: Seat.Seat, slot: unknown, target: u
 			log(match, `{player.Name}'s ability was parried`)
 			announceParry(match, player)
 			sendItems(match)
+			if match.hooks.abilityEvent then
+				match.hooks.abilityEvent(player, "parried")
+			end
 		end
 		Remotes.ItemRefused:FireClient(player, tableModel, slot, why)
 	end
@@ -976,6 +999,9 @@ local function activateAbility(match: Match, player: Seat.Seat, slot: unknown)
 			log(match, `{player.Name}'s ability was parried`)
 			announceParry(match, player)
 			sendItems(match)
+			if match.hooks.abilityEvent then
+				match.hooks.abilityEvent(player, "parried")
+			end
 		end
 		if why and player:IsA("Player") then
 			Remotes.ItemRefused:FireClient(player, match.tableModel, slot, why)
@@ -986,6 +1012,9 @@ local function activateAbility(match: Match, player: Seat.Seat, slot: unknown)
 	pauseClock(match, seconds)
 	match.animationEndsAt = workspace:GetServerTimeNow() + seconds
 	log(match, `{player.Name} activates {Items.NAMES[item]}{if waits then ", placing it" else ""}`)
+	if match.hooks.abilityEvent then
+		match.hooks.abilityEvent(player, "abilityActivated", item, waits)
+	end
 	Remotes.AbilityActivated:FireAllClients(
 		match.tableModel,
 		match.turnSeat,
@@ -1014,6 +1043,9 @@ local function placeAbility(match: Match, player: Seat.Seat, target: unknown)
 		log(match, `{player.Name} places {Items.NAMES[item]}`)
 		Remotes.AbilityPlaced:FireAllClients(match.tableModel, match.turnSeat, item, checked)
 		sendItems(match)
+		if match.hooks.abilityEvent then
+			match.hooks.abilityEvent(player, "abilityPlaced", item)
+		end
 	elseif why then
 		Remotes.ItemRefused:FireClient(player :: Player, match.tableModel, nil, why)
 	end
@@ -1034,6 +1066,9 @@ local function cancelAbility(match: Match, player: Seat.Seat)
 	end
 	match.lastCancel[player] = now
 	dropPending(match)
+	if match.hooks.abilityEvent then
+		match.hooks.abilityEvent(player, "abilityCancelled")
+	end
 end
 
 -- Racks the table and starts a game. A coin flip picks the side that breaks (Red is side A, Blue side B), shown to
@@ -1086,7 +1121,10 @@ function Match.new(
 	hooks: Hooks
 ): Match
 	local params = PhysicsTestAccess.params()
-	Balls.rack(tableModel, EightBall.rack(Geometry.build(params.Table), pick))
+	-- No break (the ability course): the game starts on the table as it was set
+	if not hooks.noBreak then
+		Balls.rack(tableModel, EightBall.rack(Geometry.build(params.Table), pick))
+	end
 	-- The coin: a fair 50/50 on the server, so every screen shows the face it picked
 	local winner: EightBall.Side = hooks.breakSide or TableFlow.coinSide(pick(2))
 	local breaker = TableFlow.coinBreaker(winner)
@@ -1117,7 +1155,7 @@ function Match.new(
 		ballInHand = false,
 		clockEndsAt = 0,
 		clock = nil,
-		isBreak = true,
+		isBreak = not hooks.noBreak,
 		groups = {},
 		lastRequest = {},
 		lastUse = {},
@@ -1367,6 +1405,74 @@ function Match.vote(match: Match, player: Seat.Seat, rematch: unknown)
 	if everyone then
 		close(match, true)
 	end
+end
+
+-- The ability tutorial lends `item` to `seat` for this game only: it goes in the first empty slot (false when both
+-- are full) and goes with the game, like any charge; nothing is owned or saved. Server code only: no remote reaches
+-- it (the test panel's Give is `give`, testers only).
+function Match.lend(match: Match, seat: number, item: string): boolean
+	if match.ended or not (table.find(Config.Items.List, item) or Items.isDev(item :: Items.Item)) then
+		return false
+	end
+	local lent = Items.give(match.items, seat, item :: Items.Item)
+	if lent then
+		log(match, `lent {item} to seat {TableFlow.SEAT_NAMES[seat]} (tutorial)`)
+		sendItems(match)
+	end
+	return lent
+end
+
+-- The charges in `seat`'s slots now
+function Match.holding(match: Match, seat: number): { string }
+	local held: { string } = {}
+	local bar = match.items.bars[seat]
+	if bar then
+		for _, item in bar.slots do
+			if item then
+				table.insert(held, item :: string)
+			end
+		end
+	end
+	return held
+end
+
+-- The pads `side` put down, as Placement.frame takes them, and taking them away (the ability tutorial starts a pad
+-- lesson over from placing, and "one per side" would refuse the new one)
+function Match.pads(match: Match, side: EightBall.Side): { { rail: number, from: number, to: number } }
+	local list = {}
+	for _, pad in match.items.pads do
+		if pad.side == side then
+			table.insert(list, { rail = pad.rail, from = pad.from, to = pad.to })
+		end
+	end
+	return list
+end
+
+function Match.clearPads(match: Match, side: EightBall.Side)
+	for i = #match.items.pads, 1, -1 do
+		if match.items.pads[i].side == side then
+			table.remove(match.items.pads, i)
+		end
+	end
+	sendItems(match)
+end
+
+-- Coach raises a Parry on its own turn (the ability tutorial's counterplay lesson), through the same Items.activate
+-- a player's goes through, and every screen sees it. Returns whether it's up.
+function Match.botParry(match: Match): boolean
+	local seat = match.turnSeat
+	if match.ended or not Seat.isBot(match.seats[seat]) or not Items.give(match.items, seat, "parry" :: Items.Item) then
+		return false
+	end
+	local held = Match.holding(match, seat)
+	local item = Items.activate(match.items, seat, #held, roll, match.isBreak)
+	if not item then
+		return false
+	end
+	log(match, "Coach raises a Parry (tutorial)")
+	Remotes.AbilityActivated:FireAllClients(match.tableModel, seat, item, false, match.clockEndsAt, 0)
+	sendItems(match)
+	return true
 end
 
 -- Tells every screen the turn again, as it stands now, after something outside a shot changed the table during it:

@@ -252,8 +252,9 @@ function Tutorial.eightTable(
 	return lineUp(balls, 8, group, pockets, length, width, radius, fromPocket, behind)
 end
 
--- Steps a beginner can only pass by sinking a ball (and keeping on with it)
-local POT_STEPS: { [StepId]: boolean } = { groups = true, keepShooting = true }
+-- Steps a beginner can only pass by sinking a ball (and keeping on with it, or the 8; on the 8's step the easy set-up
+-- is the 8's own straight line-up again)
+local POT_STEPS: { [StepId]: boolean } = { groups = true, keepShooting = true, eight = true }
 
 -- Coach's turn is starting: what it does ("pass", or "foul" on the ball-in-hand step), and whether to set up an easy
 -- pot first. A turn that came to Coach on a step needing a pot is a miss; every `easyAfter` misses in a row on that

@@ -221,9 +221,22 @@ end
 
 -- Whether this player should get the first-join tutorial: their record is loaded and it isn't done (finished or
 -- skipped). Without a record (it couldn't load) they go straight to the rooftop.
-function Progression.needsTutorial(player: Player): boolean
+-- Which course a loaded record still needs: the pool course, then (while Config.Tutorial.AbilityCourse is on) the
+-- ability course; nil when it needs neither, or has no record
+function Progression.tutorialCourse(player: Player): ("pool" | "abilities")?
 	local record = PlayerData.get(player)
-	return record ~= nil and not record.tutorial.done
+	if not record then
+		return nil
+	elseif not record.tutorial.done then
+		return "pool"
+	elseif Config.Tutorial.AbilityCourse and not record.tutorial.abilities then
+		return "abilities"
+	end
+	return nil
+end
+
+function Progression.needsTutorial(player: Player): boolean
+	return Progression.tutorialCourse(player) ~= nil
 end
 
 -- The tutorial ended: finished (all its steps) or skipped. Marks it done and pays its Coins once, the first time it's
@@ -239,11 +252,24 @@ function Progression.tutorialDone(player: Player, finished: boolean)
 		done = saved.done,
 		paid = record.tutorial.paid or credited == true,
 		economy = record.tutorial.economy,
+		abilities = record.tutorial.abilities,
 	}
 	PlayerData.changed(player, true)
 	if credited then
 		Remotes.CoinsEarned:FireClient(player, pay, { "tutorial" })
 	end
+	send(player)
+end
+
+-- The ability course ended, finished or skipped: it doesn't come back. It pays nothing (its charges were lent, and
+-- nothing in it counts for Coins, XP or mastery).
+function Progression.abilityTutorialDone(player: Player)
+	local record = PlayerData.get(player)
+	if not record or record.tutorial.abilities then
+		return
+	end
+	record.tutorial.abilities = true
+	PlayerData.changed(player, true)
 	send(player)
 end
 

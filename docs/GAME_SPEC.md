@@ -64,6 +64,7 @@ An intense, item-based pool game: 8-ball, 1v1 or 2v2, at tables in a big, warm w
   5. **Calling the 8:** with only their last ball and the 8 left, they call a pocket and sink the 8 there.
   6. **Items:** Coach gives them an item to try *(default: Power Shot)*, and the bar under their ability squares fills.
   - Coach takes short, easy turns between steps, slow enough to watch. A miss just tries the step again.
+- **The ability tutorial** (Shubhan, 2026-12-25; waiting on my OK): right after it, in the same room, Coach teaches abilities in 15 short steps with charges lent for the lesson, never owned: selecting and backing out, placing a Spring Pad and shooting into it, a shot enhancer, a Parry, and two abilities in one turn (docs/TUTORIAL.md). During the first tutorial the ability squares and the bar are off. Skip ends both, and neither course pays more than the first tutorial's 50 Coins.
 - **Skip:** a Skip button top right, any time.
 - **After:** at the end, or on Skip, they're put straight into the lodge, at its spawn, and their room goes away. Finishing or skipping is saved, so each player sees it once *(saving needs my OK when it's built)*. Returning players start in the lodge.
 - Coach only ever plays in the tutorial, never in a normal match. In Studio, Coach is also my test opponent (`Config.Debug.Coach`).

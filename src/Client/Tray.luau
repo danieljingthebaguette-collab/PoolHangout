@@ -4,6 +4,7 @@
 -- ball joins it when its part is hidden (it dropped) and leaves when it's shown again (a rack). The first ball sunk sits
 -- at the bottom.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
@@ -66,6 +67,13 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 		update()
 		table.insert(connections, part:GetPropertyChangedSignal("Transparency"):Connect(update))
 	end
+	-- The ability course sets most balls aside before it starts: none of them was sunk, so the tray has nothing to say
+	local player = Players.LocalPlayer
+	local function course()
+		box.Visible = player:GetAttribute("TutorialCourse") ~= "abilities"
+	end
+	course()
+	table.insert(connections, player:GetAttributeChangedSignal("TutorialCourse"):Connect(course))
 	return function()
 		for _, connection in connections do
 			connection:Disconnect()

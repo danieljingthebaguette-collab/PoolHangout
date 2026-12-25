@@ -1,0 +1,347 @@
+--!strict
+-- The ability tutorial's steps (docs/TUTORIAL.md "The ability course"), as a pure state machine, after the pool course
+-- in the same room with Coach. Lessons A to H: what abilities are (owned, loadout, match charges, bar, 2 slots),
+-- selecting and activating, placing (moving, invalid spots, cancelling), the Spring Pad hit, a shot enhancer, Coach's
+-- Parry as counterplay, and two abilities in one turn.
+--
+-- Every charge here is lent for this game only: the server puts it in a slot (Match.lend) and it goes with the game,
+-- so nothing is owned and nothing counts for mastery, XP or Coins (Progression only pays finished real games).
+--
+-- The game sends events (EVENTS); `advance` returns what the server should do: lend charges, set the table up, raise
+-- Coach's Parry, or finish. A step that needs something on the table (a pad) or in a slot goes back to its checkpoint
+-- when the turn is lost without it (`turnLost`), lending again what that checkpoint needs.
+
+local AbilityTutorial = {}
+
+export type StepId =
+	"owned"
+	| "charges"
+	| "select"
+	| "deselect"
+	| "activate"
+	| "cancel"
+	| "place"
+	| "padHit"
+	| "enhancer"
+	| "counterWait"
+	| "counter"
+	| "afterParry"
+	| "comboPad"
+	| "comboPot"
+	| "comboShot"
+export type Setup = "padShot" | "easyPot"
+export type Step = {
+	id: StepId,
+	waitsFor: string,
+	tip: string,
+	-- Shows a Next button: the step only needs reading
+	ack: boolean?,
+	-- Charges lent as the step starts (and again when a lost turn comes back to it)
+	lend: { string }?,
+	-- How the table is set up once the step starts and the balls stop
+	setup: Setup?,
+	-- Where a lost turn goes back to
+	back: StepId?,
+	-- Coach raises a Parry on its next turn
+	coachParry: boolean?,
+	-- Charges the step needs in a slot: lent again if a lost turn finds them gone
+	needs: { string }?,
+}
+export type State = {
+	index: number,
+	finished: boolean,
+	skipped: boolean,
+	-- Passed turns on the current step, for an easier set-up
+	misses: number,
+}
+export type Action =
+	{ kind: "lend", items: { string } }
+	| { kind: "setup", setup: Setup }
+	| { kind: "clearPads" }
+	| { kind: "finish" }
+export type Result = { actions: { Action }, message: string? }
+
+AbilityTutorial.STEPS = {
+	{
+		id = "owned",
+		waitsFor = "ack",
+		ack = true,
+		tip = "Abilities you unlock are yours for good. Up to 3 go in your loadout, and a game only gives you those.",
+	},
+	{
+		id = "charges",
+		waitsFor = "ack",
+		ack = true,
+		lend = { "springPad" },
+		tip = "In a game the bar under your squares fills as you play. Full, it gives a charge, 2 at most, gone when the game ends. Coach lent you one.",
+	},
+	{
+		id = "select",
+		needs = { "springPad" },
+		waitsFor = "abilitySelected",
+		tip = "On your turn, press 1 to pick the Spring Pad. Its square lights up, but nothing is used yet.",
+	},
+	{ id = "deselect", waitsFor = "abilityDeselected", needs = { "springPad" }, tip = "Press 1 again to put it back." },
+	{
+		id = "activate",
+		needs = { "springPad" },
+		waitsFor = "abilityActivated",
+		tip = "Press 1, then click to use it. Your clock stops while it gets ready.",
+	},
+	{
+		id = "cancel",
+		needs = { "springPad" },
+		waitsFor = "abilityCancelled",
+		tip = "Move the mouse: the pad snaps to the nearest cushion, red where it can't go. Right-click to back out: you keep the charge.",
+	},
+	{
+		id = "place",
+		needs = { "springPad" },
+		waitsFor = "abilityPlaced",
+		tip = "Press 1, click, then click a cushion where the pad shows pale, not red, to put it down.",
+	},
+	{
+		id = "padHit",
+		waitsFor = "padHit",
+		setup = "padShot",
+		back = "place",
+		tip = "The cue ball is lined up: shoot it into the pad and it springs back twice as fast. Hitting no ball is a foul, fine here. A pad breaks after 2 hits.",
+	},
+	{
+		id = "enhancer",
+		waitsFor = "enhancedShot",
+		lend = { "shot200" },
+		back = "enhancer",
+		tip = "Some abilities change your next shot instead. Press 1 and click for 200% Shot, then pull past 100%. Spin works as always.",
+	},
+	{
+		id = "counterWait",
+		waitsFor = "parryUp",
+		coachParry = true,
+		tip = "Abilities can be answered. Finish your turn and watch what Coach does.",
+	},
+	{
+		id = "counter",
+		waitsFor = "parried",
+		lend = { "bombBall" },
+		back = "counterWait",
+		tip = "Coach raised a Parry: the next ability you use does nothing. Press 1 and click to try Bomb Ball and see.",
+	},
+	{
+		id = "afterParry",
+		waitsFor = "shotTaken",
+		tip = "Parried: abilities aren't sure wins, and that was this shot's one ability. Take the shot as it is.",
+	},
+	{
+		id = "comboPad",
+		waitsFor = "abilityPlaced",
+		lend = { "springPad", "shot200" },
+		back = "comboPad",
+		tip = "Now two abilities in one turn. Press 1 and place a Spring Pad.",
+	},
+	{
+		id = "comboPot",
+		waitsFor = "keptTurn",
+		setup = "easyPot",
+		back = "comboPad",
+		tip = "Sink the lined-up ball to keep your turn: one ability per shot, but a turn can use two.",
+	},
+	{
+		id = "comboShot",
+		waitsFor = "comboShot",
+		setup = "padShot",
+		back = "comboPad",
+		tip = "Now use 200% Shot (its square moved up to 1 when the pad was used) and drive the cue ball into the pad: the harder you hit it, the harder it springs back.",
+	},
+} :: { Step }
+
+-- Every event the game may send; others are ignored, so a client can't invent progress. The client sends only ack,
+-- abilitySelected, abilityDeselected and skip (display progress for its own screen's states); the server sends the rest.
+AbilityTutorial.EVENTS = {
+	ack = true,
+	abilitySelected = true,
+	abilityDeselected = true,
+	abilityActivated = true,
+	abilityCancelled = true,
+	abilityPlaced = true,
+	padHit = true,
+	enhancedShot = true,
+	parryUp = true,
+	parried = true,
+	keptTurn = true,
+	comboShot = true,
+	shotTaken = true,
+	skip = true,
+}
+-- The ones a client may send
+AbilityTutorial.CLIENT_EVENTS = { ack = true, abilitySelected = true, abilityDeselected = true, skip = true }
+
+function AbilityTutorial.new(): State
+	return { index = 1, finished = false, skipped = false, misses = 0 }
+end
+
+function AbilityTutorial.current(state: State): Step?
+	return AbilityTutorial.STEPS[state.index]
+end
+
+local function indexOf(id: StepId): number
+	for index, step in AbilityTutorial.STEPS do
+		if step.id == id then
+			return index
+		end
+	end
+	error(`no step {id}`)
+end
+
+-- What starting the current step asks for
+local function enter(state: State, actions: { Action })
+	local step = AbilityTutorial.STEPS[state.index]
+	if not step then
+		state.finished = true
+		table.insert(actions, { kind = "finish" })
+		return
+	end
+	if step.lend then
+		table.insert(actions, { kind = "lend", items = step.lend })
+	end
+	if step.setup then
+		table.insert(actions, { kind = "setup", setup = step.setup })
+	end
+end
+
+-- Where the course starts: the first step's lends and set-up
+function AbilityTutorial.start(state: State): Result
+	local actions: { Action } = {}
+	enter(state, actions)
+	return { actions = actions }
+end
+
+-- The game reports `event`; returns the new state (changed in place) and what to do. Only the current step's own
+-- event moves it on, so actions done out of order (placing during the select step) wait to be done in their turn.
+function AbilityTutorial.advance(state: State, event: string): (State, Result)
+	local actions: { Action } = {}
+	if state.finished or state.skipped or not AbilityTutorial.EVENTS[event] then
+		return state, { actions = actions }
+	end
+	if event == "skip" then
+		state.skipped = true
+		table.insert(actions, { kind = "finish" })
+		return state, { actions = actions }
+	end
+	local step = AbilityTutorial.STEPS[state.index] :: Step
+	if event ~= step.waitsFor then
+		return state, { actions = actions }
+	end
+	state.index += 1
+	state.misses = 0
+	enter(state, actions)
+	return state, { actions = actions }
+end
+
+-- The player's turn passed without finishing the step. A step with a checkpoint goes back to it: a pad lasts only to
+-- the end of the other side's next turn, so a pad step always starts over from placing (and the server clears any
+-- pad still there, or "one per side" would refuse the new one); a Parry lasts only through the player's next turn, so
+-- the counter step starts over with Coach raising it. Returns what to do: clear pads, and lend again what the step
+-- needs (the server lends only what isn't already in a slot). Misses count up for an easier set-up, and only reset
+-- when a step is passed.
+function AbilityTutorial.turnLost(state: State): Result
+	local actions: { Action } = {}
+	local step = AbilityTutorial.STEPS[state.index]
+	if not step or state.finished or state.skipped then
+		return { actions = actions }
+	end
+	state.misses += 1
+	if step.back then
+		state.index = indexOf(step.back)
+		if step.id == "padHit" or step.id == "comboPot" or step.id == "comboShot" then
+			table.insert(actions, { kind = "clearPads" })
+		end
+	end
+	local target = AbilityTutorial.STEPS[state.index]
+	local needed = target.lend or target.needs
+	if needed then
+		table.insert(actions, { kind = "lend", items = needed })
+	end
+	return { actions = actions }
+end
+
+-- Whether Coach raises its Parry on this turn
+function AbilityTutorial.coachParries(state: State): boolean
+	local step = AbilityTutorial.STEPS[state.index]
+	return step ~= nil and step.coachParry == true
+end
+
+type Ball = { id: number, x: number, y: number, vx: number, vy: number, pocket: number? }
+
+-- The course's table: no break, the cue ball on the head spot, two solids, two stripes and the 8 spread out on the
+-- foot half, everything else down. `headX` is the head spot's x. Returns a new list.
+function AbilityTutorial.layout(
+	balls: { Ball },
+	length: number,
+	width: number,
+	_radius: number,
+	headX: number
+): { Ball }
+	local spots: { [number]: { x: number, y: number } } = {
+		[0] = { x = headX, y = 0 },
+		[8] = { x = length * 0.3, y = 0 },
+		[1] = { x = length * 0.15, y = -width * 0.25 },
+		[2] = { x = length * 0.35, y = width * 0.28 },
+		[9] = { x = length * 0.15, y = width * 0.25 },
+		[10] = { x = length * 0.38, y = -width * 0.3 },
+	}
+	local out: { Ball } = {}
+	for _, ball in balls do
+		local spot = spots[ball.id]
+		local copy = table.clone(ball)
+		copy.vx, copy.vy = 0, 0
+		if spot then
+			copy.x, copy.y, copy.pocket = spot.x, spot.y, nil
+		else
+			copy.pocket = copy.pocket or 1
+		end
+		table.insert(out, copy)
+	end
+	return out
+end
+
+-- The cue ball `distance` studs straight out from a pad's middle (Placement.frame's x, y and inward normal), so a
+-- straight shot hits the pad square. Balls in the way (within two radii of that line) move along the cushion out of
+-- it. Returns a new list.
+function AbilityTutorial.padShot(
+	balls: { Ball },
+	pad: { x: number, y: number, nx: number, ny: number },
+	distance: number,
+	radius: number,
+	length: number,
+	width: number
+): { Ball }
+	local cueX = math.clamp(pad.x + pad.nx * distance, -length / 2 + 2 * radius, length / 2 - 2 * radius)
+	local cueY = math.clamp(pad.y + pad.ny * distance, -width / 2 + 2 * radius, width / 2 - 2 * radius)
+	local out: { Ball } = {}
+	for _, ball in balls do
+		local copy = table.clone(ball)
+		copy.vx, copy.vy = 0, 0
+		if copy.id == 0 then
+			copy.x, copy.y, copy.pocket = cueX, cueY, nil
+		elseif not copy.pocket then
+			-- Distance from the ball to the segment from the pad to the cue ball
+			local lx, ly = cueX - pad.x, cueY - pad.y
+			local t = math.clamp(((copy.x - pad.x) * lx + (copy.y - pad.y) * ly) / (lx * lx + ly * ly), 0, 1)
+			local px, py = pad.x + lx * t, pad.y + ly * t
+			local off = math.sqrt((copy.x - px) ^ 2 + (copy.y - py) ^ 2)
+			if off < 3 * radius then
+				-- Along the cushion (perpendicular to the normal), to whichever side is nearer the middle
+				local ax, ay = -pad.ny, pad.nx
+				local side = if (copy.x * ax + copy.y * ay) > 0 then -1 else 1
+				local shift = 6 * radius
+				copy.x = math.clamp(px + ax * side * shift, -length / 2 + 2 * radius, length / 2 - 2 * radius)
+				copy.y = math.clamp(py + ay * side * shift, -width / 2 + 2 * radius, width / 2 - 2 * radius)
+			end
+		end
+		table.insert(out, copy)
+	end
+	return out
+end
+
+return AbilityTutorial

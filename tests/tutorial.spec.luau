@@ -206,6 +206,16 @@ return function(test, check)
 		check.equal(easy, false)
 	end)
 
+	test("missing the 8 twice asks for its straight set-up again, where the balls stopped could be any cut", function()
+		local state = Tutorial.new()
+		while (Tutorial.current(state) :: Tutorial.Step).id ~= "eight" do
+			state.index += 1
+		end
+		check.equal(select(2, Tutorial.coachTurn(state, 2)), false, "one miss")
+		check.equal(select(2, Tutorial.coachTurn(state, 2)), true, "two misses on the 8")
+		check.equal((Tutorial.current(state) :: Tutorial.Step).id, "eight", "the player still sinks it")
+	end)
+
 	test("the easy pot: one legal ball lined up, nothing sunk, and a soft straight shot sinks it", function()
 		for _, group in { "solids", "stripes", "open" } do
 			local before = rack()

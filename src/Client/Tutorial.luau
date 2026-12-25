@@ -82,6 +82,8 @@ type Screen = {
 	stack: UIListLayout,
 	skipGui: ScreenGui,
 	skip: Frame,
+	-- Under the tip on a step that only needs reading: its click is the step done
+	next: Frame,
 }
 local screen: Screen? = nil
 local fade: Tween? = nil
@@ -137,6 +139,7 @@ local function place()
 	made.row.Size = UDim2.new(1, 0, 0, math.round(look.StepTextSize * scale))
 	made.step.TextSize = math.round(look.StepTextSize * scale)
 	made.tip.TextSize = math.round(look.TipTextSize * scale)
+	made.next.Size = UDim2.fromOffset(math.round(look.NextWidth * scale), math.round(look.NextHeight * scale))
 	local side = math.max(math.round(look.StepSquare * scale), 2)
 	for _, square in made.squares:GetChildren() do
 		if square:IsA("Frame") then
@@ -244,6 +247,16 @@ local function build(playerGui: Instance): Screen
 	tip.TextWrapped = true
 	tip.TextXAlignment = Enum.TextXAlignment.Left
 	tip.ZIndex = 3
+	local nextButton = Ui.kitButton("Next", nil, body)
+	nextButton.holder.LayoutOrder = 3
+	nextButton.holder.Visible = false
+	nextButton.button.Activated:Connect(function()
+		if inTutorial() and nextButton.holder.Visible then
+			-- Once per step: the next step's card shows it again if that one needs reading too
+			nextButton.holder.Visible = false
+			send("ack")
+		end
+	end)
 	gui.Parent = playerGui
 
 	-- Skip: a quiet dark kit button in Leave's row, on its own screen with the UI scale, like Leave's
@@ -277,16 +290,18 @@ local function build(playerGui: Instance): Screen
 		stack = stack,
 		skipGui = skipGui,
 		skip = skip.holder,
+		next = nextButton.holder,
 	}
 end
 
 -- Shows a step: the card fades in on a new step, at once with the Reduced motion camera
 local shownStep: number? = nil
-local function show(step: number, of: number, tip: string)
+local function show(step: number, of: number, tip: string, ack: boolean?)
 	local made = screen
 	if not made then
 		return
 	end
+	made.next.Visible = ack == true
 	made.step.Text = `STEP {step} OF {of}`
 	made.tip.Text = tip
 	fitTip()
@@ -327,6 +342,14 @@ local function hide()
 	end
 end
 
+-- Something this screen did that a lesson waits for (the ability course: selecting and deselecting an ability, which
+-- only this screen knows about). Display progress only: the server moves on only for the current step's own event.
+function Tutorial.report(event: string)
+	if inTutorial() then
+		send(event)
+	end
+end
+
 function Tutorial.start(playerGui: Instance)
 	screen = build(playerGui)
 	local made = screen :: Screen
@@ -334,16 +357,18 @@ function Tutorial.start(playerGui: Instance)
 	UiScale.onChanged(place)
 	place()
 
-	Remotes.Tutorial.OnClientEvent:Connect(function(step: number?, of: number?, tip: string?, note: string?)
-		if typeof(step) ~= "number" or typeof(of) ~= "number" or typeof(tip) ~= "string" then
-			hide()
-			return
+	Remotes.Tutorial.OnClientEvent:Connect(
+		function(step: number?, of: number?, tip: string?, note: string?, ack: boolean?)
+			if typeof(step) ~= "number" or typeof(of) ~= "number" or typeof(tip) ~= "string" then
+				hide()
+				return
+			end
+			show(step, of, tip, ack == true)
+			if typeof(note) == "string" and note ~= "" then
+				Banner.show(note, look.NoteSeconds)
+			end
 		end
-		show(step, of, tip)
-		if typeof(note) == "string" and note ~= "" then
-			Banner.show(note, look.NoteSeconds)
-		end
-	end)
+	)
 	-- Out of the room by any road (Skip, the end, a reset): the card goes with it
 	player:GetAttributeChangedSignal("InTutorial"):Connect(function()
 		if not inTutorial() then

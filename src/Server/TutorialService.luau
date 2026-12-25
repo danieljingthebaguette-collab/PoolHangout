@@ -12,12 +12,15 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
+local AbilityTutorial = require(ReplicatedStorage.Shared.Rules.AbilityTutorial)
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EightBall = require(ReplicatedStorage.Shared.Rules.EightBall)
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
+local Placement = require(ReplicatedStorage.Shared.Placement)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
 local Theme = require(ReplicatedStorage.Shared.Theme)
@@ -40,6 +43,11 @@ type Room = {
 	snapshot: { Simulate.Ball }?,
 	ending: boolean,
 	connections: { RBXScriptConnection },
+	-- Which course runs: the pool course, then the ability course (Rules/AbilityTutorial) in the same room
+	course: "pool" | "abilities",
+	ability: AbilityTutorial.State,
+	-- A shot enhancer (200% Shot, say) was activated and its shot hasn't gone yet
+	armed: boolean,
 }
 
 local rooms: { [Player]: Room } = {}
@@ -62,6 +70,25 @@ end
 
 -- Tells the player's screen the step they're on (or that it's over, with nil)
 local function sendStep(room: Room, note: string?)
+	if room.course == "abilities" then
+		-- Not at the table yet (a returning player starting here): the pool course's first tip, press E
+		if not room.match then
+			Remotes.Tutorial:FireClient(room.player, 1, #AbilityTutorial.STEPS, Tutorial.STEPS[1].tip, note, false)
+			return
+		end
+		local step = AbilityTutorial.current(room.ability)
+		if step and not room.ability.finished and not room.ability.skipped then
+			Remotes.Tutorial:FireClient(
+				room.player,
+				room.ability.index,
+				#AbilityTutorial.STEPS,
+				step.tip,
+				note,
+				step.ack == true
+			)
+		end
+		return
+	end
 	local step = Tutorial.current(room.state)
 	if step and not room.state.finished and not room.state.skipped then
 		Remotes.Tutorial:FireClient(room.player, room.state.index, #Tutorial.STEPS, step.tip, note)
@@ -258,13 +285,21 @@ local function close(room: Room, finished: boolean?)
 		room.match = nil
 	end
 	if finished ~= nil then
-		Progression.tutorialDone(player, finished)
+		if room.course == "pool" then
+			Progression.tutorialDone(player, finished)
+		end
+		-- Finishing the ability course, or skipping either (Skip leaves all the training), marks the ability course
+		-- done too, so a returning player isn't sent back through it
+		if room.course == "abilities" or not finished then
+			Progression.abilityTutorialDone(player)
+		end
 	end
 	task.delay(if finished then Config.Tutorial.EndSeconds else 0, function()
 		tidy()
 		if player.Parent then
 			Remotes.Tutorial:FireClient(player, nil)
 			player:SetAttribute("InTutorial", nil)
+			player:SetAttribute("TutorialCourse", nil)
 			player:SetAttribute("JoinedTable", nil)
 			local character = player.Character
 			if character then
@@ -349,6 +384,9 @@ local function setUpEasy(room: Room): boolean
 end
 
 -- An event for the step machine, from Match or the player's screen. Returns balls to put back for an illegal 8.
+-- Defined with the ability course, below
+local startAbilities: (room: Room) -> ()
+
 local function feed(room: Room, event: string): { Simulate.Ball }?
 	if room.ending then
 		return nil
@@ -364,6 +402,16 @@ local function feed(room: Room, event: string): { Simulate.Ball }?
 				(restore :: { Simulate.Ball })[i] = table.clone(ball)
 			end
 		elseif action == "finish" then
+			if room.state.finished and Config.Tutorial.AbilityCourse then
+				-- The pool course is done and paid; the ability course follows in the same room
+				Progression.tutorialDone(room.player, true)
+				task.delay(Config.Tutorial.EndSeconds, function()
+					if not room.ending then
+						startAbilities(room)
+					end
+				end)
+				return restore
+			end
 			close(room, room.state.finished)
 		end
 	end
@@ -373,16 +421,213 @@ local function feed(room: Room, event: string): { Simulate.Ball }?
 	return restore
 end
 
+-- The ability course (Rules/AbilityTutorial) ---------------------------------------------------------------------
+
+-- Lends the player each of `items` they don't already hold (Match.lend: this game only, nothing owned)
+local function lendAll(room: Room, items: { string })
+	local match = room.match
+	if not match then
+		return
+	end
+	local held = Match.holding(match, 1)
+	for _, item in items do
+		local at = table.find(held, item)
+		if at then
+			table.remove(held, at)
+		else
+			Match.lend(match, 1, item)
+		end
+	end
+end
+
+-- Sets the table up for a lesson once no shot is rolling: the cue ball straight out from the player's pad, or one of
+-- their balls lined up on a corner pocket. The shooter's screen hears the turn again with the new table.
+local function setUpLesson(room: Room, setup: AbilityTutorial.Setup)
+	local match = room.match
+	task.spawn(function()
+		while room.match == match and not room.ending and Balls.isRolling(room.tableModel) do
+			task.wait(0.1)
+		end
+		if not match or room.match ~= match or room.ending then
+			return
+		end
+		local params = PhysicsTestAccess.params()
+		local t = params.Table
+		local balls: { Simulate.Ball }? = nil
+		if setup == "padShot" then
+			local pad = Match.pads(match, "A")[1]
+			local frame = pad and Placement.frame(t, pad)
+			if frame then
+				local distance = math.max(
+					Config.Tutorial.PadShotNearest,
+					Config.Tutorial.PadShotDistance - room.ability.misses * Config.Tutorial.PadShotCloser
+				)
+				balls = AbilityTutorial.padShot(
+					Balls.get(room.tableModel) :: any,
+					frame,
+					distance,
+					t.BallRadius,
+					t.Length,
+					t.Width
+				) :: any
+			end
+		else
+			local layout = Geometry.build(t)
+			balls = Tutorial.easyPot(
+				Balls.get(room.tableModel) :: any,
+				(match.groups :: any).A,
+				layout.pockets,
+				t.Length,
+				t.Width,
+				t.BallRadius,
+				Config.Tutorial.EasyFromPocket,
+				Config.Tutorial.EasyCueBehind
+			) :: any
+		end
+		if balls then
+			Balls.place(room.tableModel, balls)
+			Match.refreshTurn(match)
+			print(`[{room.tableModel.Name}] {setup} set up for {room.player.Name}`)
+		end
+	end)
+end
+
+local function apply(room: Room, result: AbilityTutorial.Result)
+	for _, action in result.actions do
+		if action.kind == "lend" then
+			lendAll(room, (action :: any).items)
+		elseif action.kind == "setup" then
+			setUpLesson(room, (action :: any).setup)
+		elseif action.kind == "clearPads" and room.match then
+			Match.clearPads(room.match, "A")
+		elseif action.kind == "finish" then
+			close(room, room.ability.finished)
+		end
+	end
+end
+
+local function feedAbility(room: Room, event: string, note: string?)
+	if room.ending or room.course ~= "abilities" or (not room.match and event ~= "skip") then
+		return
+	end
+	local before = room.ability.index
+	local _, result = AbilityTutorial.advance(room.ability, event)
+	apply(room, result)
+	if not room.ending and (room.ability.index ~= before or note) then
+		sendStep(room, note)
+	end
+end
+
+-- Starts the ability course on the room's table: the old game goes, the table is the course's spread (no break), and
+-- a new game with Coach starts with the player to shoot, no bar points, and the course's first lesson
+startAbilities = function(room: Room)
+	if room.ending then
+		return
+	end
+	if room.match then
+		Match.destroy(room.match)
+		room.match = nil
+	end
+	room.course = "abilities"
+	room.ability = AbilityTutorial.new()
+	room.armed = false
+	room.player:SetAttribute("TutorialCourse", "abilities")
+	local tableModel = room.tableModel
+	local t = PhysicsTestAccess.params().Table
+	Balls.place(
+		tableModel,
+		AbilityTutorial.layout(
+			Balls.get(tableModel) :: any,
+			t.Length,
+			t.Width,
+			t.BallRadius,
+			Geometry.build(t).headLineX
+		) :: any
+	)
+	local coach = room.coach
+	if not coach then
+		coach = TableService.spawnCoach(tableModel, 2, 1)
+		room.coach = coach
+	end
+	local hooks: Match.Hooks = {
+		changed = function() end,
+		offTable = function() end,
+		reset = function()
+			close(room, nil)
+		end,
+		event = function(_player, name: string, before: { Simulate.Ball }): { Simulate.Ball }?
+			if name == "padHit" then
+				feedAbility(room, "padHit")
+				if room.armed then
+					feedAbility(room, "comboShot")
+				end
+			elseif name == "shotTaken" then
+				if room.armed then
+					feedAbility(room, "enhancedShot")
+				end
+				room.armed = false
+				feedAbility(room, "shotTaken")
+			elseif name == "keptTurn" then
+				feedAbility(room, "keptTurn")
+			elseif name == "eightIllegal" or name == "eightLegal" then
+				-- The 8 isn't this course's lesson: it goes back, and the same player shoots again
+				local copy: { Simulate.Ball } = {}
+				for i, ball in before do
+					copy[i] = table.clone(ball)
+				end
+				return copy
+			end
+			return nil
+		end,
+		abilityEvent = function(_player, name: string, _item: string?, waits: boolean?)
+			if name == "abilityActivated" and not waits then
+				room.armed = true
+			end
+			feedAbility(room, name)
+		end,
+		coachPlan = function(): (string?, string?)
+			-- Coach's turn: the player's ended without the lesson, so it may go back to its checkpoint
+			apply(room, AbilityTutorial.turnLost(room.ability))
+			local banner: string? = nil
+			if AbilityTutorial.coachParries(room.ability) and room.match and Match.botParry(room.match) then
+				banner = Config.Tutorial.ParryText
+				feedAbility(room, "parryUp")
+			end
+			sendStep(room, nil)
+			return "pass", banner
+		end,
+		breakSide = "A" :: EightBall.Side,
+		clockSeconds = Config.Tutorial.ShotSeconds,
+		noBar = true,
+		noBreak = true,
+	}
+	room.match = Match.new(tableModel, { room.player, coach :: Model }, pick, function(_rematch: boolean)
+		if not room.ending then
+			close(room, nil)
+		end
+	end, hooks)
+	apply(room, AbilityTutorial.start(room.ability))
+	sendStep(room, nil)
+end
+
 -- The player pressed E at the room's table: Coach takes the other seat and the game starts, the player breaking
 local function begin(room: Room)
 	if room.match or room.ending then
+		return
+	end
+	local marker = TableService.seatMarker(room.tableModel, 1)
+	-- A returning player who finished the pool course starts on the ability course
+	if room.course == "abilities" then
+		if marker then
+			TableService.moveToSeat(room.player, marker, room.tableModel:FindFirstChild("Felt") :: BasePart)
+		end
+		startAbilities(room)
 		return
 	end
 	local tableModel = room.tableModel
 	local felt = tableModel:FindFirstChild("Felt") :: BasePart
 	local coach = TableService.spawnCoach(tableModel, 2, 1)
 	room.coach = coach
-	local marker = TableService.seatMarker(tableModel, 1)
 	if marker then
 		TableService.moveToSeat(room.player, marker, felt)
 	end
@@ -415,6 +660,11 @@ local function begin(room: Room)
 		coachPlan = function(): (string?, string?)
 			local plan, easy = Tutorial.coachTurn(room.state, Config.Tutorial.EasyAfterMisses)
 			-- A beginner who keeps missing gets a straight, short pot set up for their next turn (they still sink it)
+			local step = Tutorial.current(room.state)
+			if easy and step and step.id == "eight" then
+				setUpEight(room)
+				return plan, Config.Tutorial.EasyText
+			end
 			if easy and setUpEasy(room) then
 				return plan, Config.Tutorial.EasyText
 			end
@@ -422,6 +672,8 @@ local function begin(room: Room)
 		end,
 		breakSide = "A" :: EightBall.Side,
 		clockSeconds = Config.Tutorial.ShotSeconds,
+		-- Pool training: no charges arrive (abilities are the next course)
+		noBar = true,
 	}
 	room.match = Match.new(tableModel, { room.player, coach }, pick, function(_rematch: boolean)
 		-- The end screen closed without the tutorial ending it (a loss it couldn't put back): nothing is marked
@@ -513,9 +765,16 @@ local function open(player: Player)
 		snapshot = nil,
 		ending = false,
 		connections = {},
+		course = (if RunService:IsStudio() and Config.Debug.TutorialCourse == "abilities" then "abilities" else nil)
+			or Progression.tutorialCourse(player)
+			or "pool",
+		ability = AbilityTutorial.new(),
+		armed = false,
 	}
 	rooms[player] = made
 	player:SetAttribute("InTutorial", true)
+	-- Display only: the pool course hides the ability squares
+	player:SetAttribute("TutorialCourse", made.course)
 	-- Display only: their screen follows this table (Client/ActiveTable), as it does a lodge table they joined
 	player:SetAttribute("JoinedTable", copy.Name)
 	Balls.create(copy)
@@ -569,6 +828,11 @@ function TutorialService.start()
 			if not room and wants(player) then
 				open(player)
 			end
+		elseif room and room.course == "abilities" then
+			-- Only the reading, the screen's own select states and Skip come from a client; the server reports the rest
+			if AbilityTutorial.CLIENT_EVENTS[event] then
+				feedAbility(room, event)
+			end
 		elseif room and (event == "spinSet" or event == "viewToggled" or event == "skip") then
 			feed(room, event)
 		elseif event == "economySeen" then
@@ -579,7 +843,11 @@ function TutorialService.start()
 	Remotes.LeaveTable.OnServerEvent:Connect(function(player: Player)
 		local room = rooms[player]
 		if room then
-			feed(room, "skip")
+			if room.course == "abilities" then
+				feedAbility(room, "skip")
+			else
+				feed(room, "skip")
+			end
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)

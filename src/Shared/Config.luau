@@ -727,6 +727,15 @@ local Config = {
 		-- up while Coach has the turn (Rules/Tutorial.easyPot); they still have to sink it
 		EasyAfterMisses = 2,
 		EasyText = "Coach lined up an easy one: aim straight through the ball at the pocket behind it, with a soft pull.",
+		-- The ability course (Rules/AbilityTutorial, docs/TUTORIAL.md) after the pool course, in the same room. Its charges
+		-- are lent for the game only. Off: the pool course alone, as before.
+		AbilityCourse = true,
+		-- The pad lesson lines the cue ball up this many studs straight out from the pad, closer by PadShotCloser for each
+		-- lost try, down to PadShotNearest
+		PadShotDistance = 3,
+		PadShotCloser = 0.6,
+		PadShotNearest = 1.2,
+		ParryText = "Coach raised a Parry: the next ability you use is stopped and spent.",
 		CoachPassText = "Coach passes. Your turn.",
 		CoachFoulText = "Foul: Coach scratched on purpose. You have ball in hand.",
 		-- After the last step (or Skip), this long before the player goes to the rooftop, so the end can be read
@@ -893,6 +902,9 @@ local Config = {
 
 	Debug = {
 		SoloTables = true,
+		-- In Studio only: the tutorial room opens on this course ("abilities"), to test the ability course without playing
+		-- the pool course first. Nil in normal use; never read outside Studio.
+		TutorialCourse = nil :: string?,
 		-- Coach takes every other seat when a tester (PhysicsTestAccess) alone in the server joins a table, instead of
 		-- solo play. Like the test mode, it also works in published servers for the owner while PhysicsTestLive is on.
 		Coach = true,
