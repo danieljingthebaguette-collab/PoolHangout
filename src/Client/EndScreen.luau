@@ -184,6 +184,11 @@ local function showCoins(coins: number, why: { string }, xp: number)
 	local text
 	if coins > 0 then
 		text = `+{coins} Coins`
+		if table.find(why, "repeat") then
+			text ..= Theme.ProgressUi.EndRepeatNote
+		elseif table.find(why, "repeatReal") then
+			text ..= Theme.ProgressUi.EndRepeatRealNote
+		end
 		if table.find(why, "cap") then
 			text ..= " (today's limit reached)"
 		end

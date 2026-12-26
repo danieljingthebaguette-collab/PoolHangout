@@ -23,7 +23,10 @@ return function(test, check)
 			check.truthy(not seen[cosmetic.id], "repeated id " .. cosmetic.id)
 			seen[cosmetic.id] = true
 			check.truthy(table.find(Cosmetics.KINDS, cosmetic.kind), cosmetic.id .. " kind")
-			check.truthy(#cosmetic.name > 0 and #cosmetic.line > 0 and #cosmetic.look > 0 and #cosmetic.icon > 0, cosmetic.id)
+			check.truthy(
+				#cosmetic.name > 0 and #cosmetic.line > 0 and #cosmetic.look > 0 and #cosmetic.icon > 0,
+				cosmetic.id
+			)
 		end
 		for _, kind in Cosmetics.KINDS do
 			local default = Cosmetics.get(Cosmetics.DEFAULTS[kind])
@@ -201,5 +204,31 @@ return function(test, check)
 		check.equal(record.fresh[1], "cueMint")
 		check.equal(record.stats.paidGames, 0, "the paid-games count starts at 0")
 		check.equal(SaveData.migrate({ stats = { paidGames = 7 } }).stats.paidGames, 7, "and is kept")
+	end)
+	test("every cosmetic belongs to a known collection, and every collection has items to get", function()
+		local known = {}
+		for _, name in Cosmetics.COLLECTIONS do
+			known[name] = 0
+			check.truthy(Cosmetics.COLLECTION_LINES[name] ~= nil, `{name} has a line`)
+		end
+		for _, cosmetic in Cosmetics.LIST do
+			check.truthy(known[cosmetic.collection] ~= nil, `{cosmetic.id}: {cosmetic.collection}`)
+			if cosmetic.source ~= "default" then
+				known[cosmetic.collection] += 1
+			end
+		end
+		for name, count in known do
+			check.truthy(count >= 3, `{name} has {count} items to get`)
+		end
+		-- Every kind can be bought directly, not only from boxes
+		for _, kind in Cosmetics.KINDS do
+			local shop = 0
+			for _, cosmetic in Cosmetics.ofKind(kind) do
+				if cosmetic.source == "shop" then
+					shop += 1
+				end
+			end
+			check.truthy(shop >= 3, `{kind}: {shop} in the shop`)
+		end
 	end)
 end

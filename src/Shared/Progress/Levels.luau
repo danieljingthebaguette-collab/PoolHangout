@@ -21,6 +21,8 @@ function Levels.forGame(why: { string }, sunk: number, won: boolean): number
 	end
 	if table.find(why, "repeat") then
 		xp = math.floor(xp * Config.Progress.Coins.RepeatShare)
+	elseif table.find(why, "repeatReal") then
+		xp = math.floor(xp * Config.Progress.Coins.RepeatQualityShare)
 	end
 	return xp
 end

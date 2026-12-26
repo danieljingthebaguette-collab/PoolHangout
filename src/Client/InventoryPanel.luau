@@ -120,7 +120,8 @@ local function detail(parent: Frame, cosmetic: Cosmetics.Cosmetic)
 	parent:ClearAllChildren()
 	local layout = Panel.stack(parent, menu.Gap, true)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Top
-	local view = CosmeticPreview.view(cosmetic.id, parent, UDim2.fromOffset(menu.InventoryPreview, menu.InventoryPreview))
+	local view =
+		CosmeticPreview.view(cosmetic.id, parent, UDim2.fromOffset(menu.InventoryPreview, menu.InventoryPreview))
 	view.LayoutOrder = 1
 	local words = Instance.new("Frame")
 	words.LayoutOrder = 2
@@ -130,7 +131,7 @@ local function detail(parent: Frame, cosmetic: Cosmetics.Cosmetic)
 	Panel.stack(words, menu.Gap / 2)
 	label(cosmetic.name, words, 1, menu.RevealNameSize, colors.Ink)
 	label(
-		`{string.upper(cosmetic.rarity)} · {Cosmetics.KIND_NAMES[cosmetic.kind]}`,
+		`{string.upper(cosmetic.rarity)} · {Cosmetics.KIND_NAMES[cosmetic.kind]} · {cosmetic.collection}`,
 		words,
 		2,
 		menu.RevealRaritySize,
@@ -275,7 +276,8 @@ function InventoryPanel.build(playerGui: Instance)
 		local pick = if chosen then Cosmetics.get(chosen) else nil
 		if not pick or pick.kind ~= kind() then
 			local state = CosmeticStore.get()
-			pick = Cosmetics.get(if state then state.equipped[kind()] else nil) or Cosmetics.get(Cosmetics.DEFAULTS[kind()])
+			pick = Cosmetics.get(if state then state.equipped[kind()] else nil)
+				or Cosmetics.get(Cosmetics.DEFAULTS[kind()])
 		end
 		-- The turning preview only while the panel shows
 		if pick and made.isOpen() then

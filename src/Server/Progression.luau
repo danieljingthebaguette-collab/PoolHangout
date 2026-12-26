@@ -10,6 +10,7 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
@@ -35,8 +36,21 @@ local lastRequest: { [Player]: number } = {}
 -- so Roblox's paid random item rules don't apply today; checking anyway keeps a later paid path honest.
 local rollsAllowed: { [Player]: boolean } = {}
 -- Recent games per player (user id): the opponents' ids joined, and when, for Rewards' repeat rule. Kept for this
--- server only.
+-- server only, unless PersistRepeats keeps them in each player's record instead (repeatList)
 local recent: { [number]: { { opponents: { number }, at: number } } } = {}
+
+-- Where a player's recent games live: their saved record's `recent` (SaveData v5) when PersistRepeats is on, or in
+-- Studio with Config.Debug.PersistRepeatsInStudio and the in-memory test store; otherwise this server's table
+local function repeatList(id: number, record: SaveData.Record?): { { opponents: { number }, at: number } }
+	local persist = Config.Progress.Coins.PersistRepeats
+		or (RunService:IsStudio() and Config.Debug.PersistRepeatsInStudio and Config.Debug.TestStore)
+	if persist and record then
+		return record.recent
+	end
+	local list = recent[id] or {}
+	recent[id] = list
+	return list
+end
 -- Called for each player a game paid, after the payment (Server/Cosmetics gives free boxes from it)
 local paidListeners: { (Player, SaveData.Record, string) -> () } = {}
 
@@ -188,6 +202,7 @@ local function paid(finished: Match.Finished)
 	local now = os.time()
 	local seats: { Rewards.Seat } = {}
 	local history: { [number]: Rewards.History } = {}
+	local allPresent = true
 	for _, seat in finished.seats do
 		local id = seat.player.UserId
 		local opponents = {}
@@ -196,16 +211,25 @@ local function paid(finished: Match.Finished)
 				table.insert(opponents, other.player.UserId)
 			end
 		end
-		-- Any opponent in common counts as a repeat, so rotating one player through a 2v2 group doesn't reset it
-		local list = recent[id] or {}
-		local repeats = Rewards.repeats(list, opponents, now, c.RepeatWindowSeconds)
-		recent[id] = list
+		-- Any opponent in common counts as a repeat, so rotating one player through a 2v2 group doesn't reset it. A game
+		-- under MinGameSeconds pays nobody and isn't remembered, so quick games can't push real ones out of the list
 		local record = PlayerData.get(seat.player)
+		local list = repeatList(id, record)
+		local repeats = if finished.seconds >= c.MinGameSeconds
+			then Rewards.repeats(list, opponents, now, c.RepeatWindowSeconds, c.RecentKept)
+			else 0
 		history[id] = { earnedToday = if record then Ledger.earnedToday(record, now) else 0, repeats = repeats }
 		table.insert(seats, { id = id, side = seat.side, shots = seat.shots, sunk = seat.sunk, present = seat.present })
+		allPresent = allPresent and seat.present
 	end
 	local rewards = Rewards.forGame(
-		{ seconds = finished.seconds, winner = finished.winner, bot = finished.bot, seats = seats },
+		{
+			seconds = finished.seconds,
+			winner = finished.winner,
+			bot = finished.bot,
+			seats = seats,
+			allPresent = allPresent,
+		},
 		history
 	)
 	for _, seat in finished.seats do

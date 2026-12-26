@@ -7,7 +7,9 @@
 -- Coins, the last transactions (so a repeated one is caught) and the session lock. Version 3 (2026-12-22) adds XP
 -- (Progress/Levels); an older record starts at 0. Version 4 (2026-12-25) adds achievements earned and three
 -- counters of real games only (games, wins, own pots; Progress/Achievements), and ability mastery
--- (uses of each ability in real games; Progress/Mastery). Each later version bumps VERSION
+-- (uses of each ability in real games; Progress/Mastery). Version 5 (2026-12-25) adds `recent`: the player's last
+-- games' opponents and when (at most Config.Progress.Coins.RecentKept, none older than the repeat window), so the
+-- repeat rule follows them across servers; it stays empty while Config.Progress.Coins.PersistRepeats is off. Each later version bumps VERSION
 -- and adds a step in `migrate`, so older records keep working.
 
 local Config = require("./Config")
@@ -16,7 +18,7 @@ local Loadout = require("./Progress/Loadout")
 
 local SaveData = {}
 
-SaveData.VERSION = 4
+SaveData.VERSION = 5
 
 export type Settings = {
 	music: number,
@@ -73,6 +75,8 @@ export type Record = {
 	mastery: { [string]: number },
 	-- Total XP earned (Progress/Levels works out the level)
 	xp: number,
+	-- Recent games' opponents (user ids) and when (os.time), newest last, for the repeat rule across servers
+	recent: { { opponents: { number }, at: number } },
 	-- The UTC day (Rewards.day) and the match Coins earned on it, for the daily cap
 	daily: { day: number, coins: number },
 	ledger: { Entry },
@@ -131,6 +135,7 @@ function SaveData.new(): Record
 		achievements = {},
 		mastery = {},
 		xp = 0,
+		recent = {},
 		daily = { day = 0, coins = 0 },
 		ledger = {},
 		lock = nil,
@@ -298,6 +303,28 @@ function SaveData.migrate(raw: unknown): Record
 		end
 	end
 	record.mastery = mastery
+	-- Recent opponents (version 5): a list of { opponents = up to 3 user ids, at = a time }, newest last, cut to
+	-- RecentKept; anything malformed is dropped, so a damaged list only forgets, never blocks a load
+	local recent = {}
+	if type(record.recent) == "table" then
+		for _, entry in record.recent :: { any } do
+			if type(entry) == "table" and isNumber(entry.at) and type(entry.opponents) == "table" then
+				local opponents = {}
+				for _, id in entry.opponents :: { any } do
+					if isNumber(id) and #opponents < 3 then
+						table.insert(opponents, math.floor(id))
+					end
+				end
+				if #opponents > 0 then
+					table.insert(recent, { opponents = opponents, at = entry.at })
+				end
+			end
+		end
+	end
+	while #recent > Config.Progress.Coins.RecentKept do
+		table.remove(recent, 1)
+	end
+	record.recent = recent
 	local daily = if type(record.daily) == "table" then record.daily else {}
 	record.daily = { day = count(daily.day), coins = count(daily.coins) }
 	local ledger = {}

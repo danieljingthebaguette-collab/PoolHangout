@@ -853,9 +853,21 @@ local Config = {
 			DailyCap = 600, -- match Coins per UTC day; the tutorial doesn't count
 			MinShots = 3, -- a player who took fewer shots than this in a game earns nothing from it
 			MinGameSeconds = 60, -- a game decided sooner pays nobody (quick forfeits, arranged losses)
+			ForfeitMinSeconds = 150, -- a game someone left (Leave, a disconnect) sooner than this pays nobody either
 			RepeatWindowSeconds = 1800, -- games against the same opponents within this...
 			RepeatLimit = 3, -- ...pay in full this many times...
 			RepeatShare = 0.25, -- ...and this share of it after that
+			-- A repeat that was a real game (Rewards.quality) pays RepeatQualityShare instead: friends playing each other
+			-- aren't farming. Real means at least QualitySeconds long, QualityShots shots on each side, nobody left
+			RepeatQuality = true,
+			RepeatQualityShare = 1, -- recommended 2026-12-25 (docs/PROGRESSION.md "Playing with friends"); 0.75 was tried
+			QualitySeconds = 150,
+			QualityShots = 6,
+			-- Keep each player's recent opponents in their saved record (SaveData v5 `recent`), so hopping servers doesn't
+			-- reset the repeat rule. Development: off until Daniel OKs the new saved field; Studio uses it anyway with
+			-- Config.Debug.PersistRepeatsInStudio, on the in-memory test store only
+			PersistRepeats = false,
+			RecentKept = 30, -- at most this many recent games kept per record (a 30-minute window holds at most 30 games of 60 s)
 		},
 		Loadout = {
 			Slots = 3, -- abilities a player brings into a game (2, 3 and 4 to be tried: docs/PROGRESSION.md)
@@ -913,6 +925,9 @@ local Config = {
 		-- In Studio only: the tutorial room opens on this course ("abilities"), to test the ability course without playing
 		-- the pool course first. Nil in normal use; never read outside Studio.
 		TutorialCourse = nil :: string?,
+		-- In Studio only: keep recent opponents in the record (Config.Progress.Coins.PersistRepeats) though that is off.
+		-- Studio saves go to the in-memory test store (Server/TestStore), never real records
+		PersistRepeatsInStudio = true,
 		-- Coach takes every other seat when a tester (PhysicsTestAccess) alone in the server joins a table, instead of
 		-- solo play. Like the test mode, it also works in published servers for the owner while PhysicsTestLive is on.
 		Coach = true,

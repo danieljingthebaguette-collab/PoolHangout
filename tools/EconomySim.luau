@@ -32,6 +32,12 @@ type Profile = {
 	opponents: number, -- distinct opponents met in turn: 1 is one friend every game
 	usesPerGame: number, -- abilities used a game, spread over the loadout
 	leaveShare: number, -- share of games the player leaves before the end (pays nothing)
+	-- Optional, for the social and farming profiles (defaults: 12 shots a side, nobody leaves, no 2v2, one server)
+	shotsMine: number?, -- the player's shots a game
+	shotsTheirs: number?, -- the other side's shots a game
+	opponentLeaves: number?, -- share of games the other side forfeits (Leave) before the end: allPresent false
+	team: boolean?, -- 2v2 with a fixed group of four: two of the other three are the opponents, rotating
+	hopEvery: number?, -- moves to a new server after this many games (resets the repeat list unless PersistRepeats)
 }
 
 local PROFILES: { Profile } = {
@@ -95,6 +101,67 @@ local PROFILES: { Profile } = {
 		usesPerGame = 2,
 		leaveShare = 0,
 	},
+	{
+		name = "four friends 2v2",
+		minutesPerDay = 60,
+		gameMinutes = 5.5,
+		betweenMinutes = 1,
+		winRate = 0.5,
+		potsWon = 3.5,
+		potsLost = 1.8,
+		opponents = 3,
+		usesPerGame = 1.5,
+		leaveShare = 0,
+		shotsMine = 7,
+		shotsTheirs = 14,
+		team = true,
+	},
+	{
+		name = "rotating strangers, hopping servers",
+		minutesPerDay = 60,
+		gameMinutes = 4.5,
+		betweenMinutes = 1,
+		winRate = 0.5,
+		potsWon = 6.8,
+		potsLost = 3.5,
+		opponents = 1000,
+		usesPerGame = 2,
+		leaveShare = 0,
+		hopEvery = 3,
+	},
+	{
+		-- The other side forfeits as soon as a game can pay (61 s): an arranged quick win, over and over
+		name = "quick forfeits by a friend",
+		minutesPerDay = 60,
+		gameMinutes = 1.02,
+		betweenMinutes = 0.5,
+		winRate = 1,
+		potsWon = 1,
+		potsLost = 0,
+		opponents = 1,
+		usesPerGame = 0,
+		leaveShare = 0,
+		shotsMine = 3,
+		shotsTheirs = 3,
+		opponentLeaves = 1,
+	},
+	{
+		-- Two accounts of one person: the main always wins, as fast as a game can be called real (2.5 min, 6 shots a
+		-- side), hopping servers to dodge the repeat rule
+		name = "alt account, real-length games, hopping",
+		minutesPerDay = 120,
+		gameMinutes = 2.55,
+		betweenMinutes = 0.5,
+		winRate = 1,
+		potsWon = 7,
+		potsLost = 0,
+		opponents = 1,
+		usesPerGame = 0,
+		leaveShare = 0,
+		shotsMine = 8,
+		shotsTheirs = 6,
+		hopEvery = 3,
+	},
 }
 
 -- A small seeded generator with Random's two methods (Lune has no Random)
@@ -115,7 +182,7 @@ local function newRandom(seed: number): Random
 	}
 end
 
-local CHECKPOINTS = { 0.25, 0.5, 1, 3, 10, 25, 50 } -- hours played
+local CHECKPOINTS = { 0.25, 0.5, 1, 3, 5, 10, 25, 50, 100 } -- hours played
 local RUNS = 200 -- players per profile; the tables show their mean
 local DAY = 86400
 local START = 1_800_000_000 -- a UTC midnight-aligned start doesn't matter: each session starts at 18:00 UTC
@@ -180,7 +247,7 @@ local function roundPots(mean: number, rng: Random): number
 	return math.clamp(whole + (if rng:NextNumber() < mean - whole then 1 else 0), 0, 7)
 end
 
--- One simulated player: plays sessions day by day until 50 hours, noting the checkpoints and when milestones fall
+-- One simulated player: plays sessions day by day until the last checkpoint, noting the checkpoints and when milestones fall
 local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 	local record = SaveData.new()
 	local recent: { { opponents: { number }, at: number } } = {}
@@ -231,23 +298,45 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 			games += 1
 			nextOpponent = nextOpponent % profile.opponents + 1
 			local opponent = 1_000_000 + nextOpponent
+			-- 2v2 in a group of four: the two of the other three who aren't the teammate this game
+			local opponents = { opponent }
+			if profile.team then
+				opponents = {}
+				for other = 1, 3 do
+					if other ~= nextOpponent then
+						table.insert(opponents, 1_000_000 + other)
+					end
+				end
+			end
+			-- A new server forgets this player's recent games, unless the record keeps them
+			if profile.hopEvery and games % profile.hopEvery == 1 and not Config.Progress.Coins.PersistRepeats then
+				table.clear(recent)
+			end
+			local theyLeave = rng:NextNumber() < (profile.opponentLeaves or 0)
 			local won = rng:NextNumber() < profile.winRate
 			local present = rng:NextNumber() >= profile.leaveShare
 			local sunk = roundPots(if won then profile.potsWon else profile.potsLost, rng)
-			local repeats = Rewards.repeats(recent, { opponent }, now, Config.Progress.Coins.RepeatWindowSeconds)
+			local repeats = Rewards.repeats(
+				recent,
+				opponents,
+				now,
+				Config.Progress.Coins.RepeatWindowSeconds,
+				Config.Progress.Coins.RecentKept
+			)
 			local reward = Rewards.forGame({
 				seconds = profile.gameMinutes * 60,
 				winner = if won then "A" else "B",
 				bot = false,
+				allPresent = present and not theyLeave,
 				seats = {
-					{ id = 1, side = "A", shots = 12, sunk = sunk, present = present },
-					{ id = opponent, side = "B", shots = 12, sunk = 3, present = true },
+					{ id = 1, side = "A", shots = profile.shotsMine or 12, sunk = sunk, present = present },
+					{ id = opponent, side = "B", shots = profile.shotsTheirs or 12, sunk = 3, present = not theyLeave },
 				},
 			}, { [1] = { earnedToday = Ledger.earnedToday(record, now), repeats = repeats } })[1]
 			if table.find(reward.why, "cap") then
 				capped += 1
 			end
-			if table.find(reward.why, "repeat") then
+			if table.find(reward.why, "repeat") or table.find(reward.why, "repeatReal") then
 				repeatGames += 1
 			end
 			-- The same steps as Server/Progression's payout
@@ -359,14 +448,32 @@ local MILESTONES = {
 -- be compared before Daniel picks (none is applied to Config). Each preset sets a few values for its run, then puts
 -- them back.
 type Preset = { name: string, set: { { group: { [string]: any }, key: string, value: any } } }
+local C = Config.Progress.Coins
 local PRESETS: { Preset } = {
-	{ name = "today's values", set = {} },
 	{
-		name = "friendlier repeats (6 in 30 min, then 50%)",
+		name = "old rule (3 in 30 min, then 25%, every repeat; forfeits paid from 60 s)",
 		set = {
-			{ group = Config.Progress.Coins, key = "RepeatLimit", value = 6 },
-			{ group = Config.Progress.Coins, key = "RepeatShare", value = 0.5 },
+			{ group = C, key = "RepeatQuality", value = false },
+			{ group = C, key = "ForfeitMinSeconds", value = 0 },
 		},
+	},
+	{
+		name = "friendlier count (6 in 30 min, then 50%)",
+		set = {
+			{ group = C, key = "RepeatQuality", value = false },
+			{ group = C, key = "ForfeitMinSeconds", value = 0 },
+			{ group = C, key = "RepeatLimit", value = 6 },
+			{ group = C, key = "RepeatShare", value = 0.5 },
+		},
+	},
+	{
+		name = "quality rule, real repeats 75%",
+		set = { { group = C, key = "RepeatQualityShare", value = 0.75 } },
+	},
+	{ name = "today: quality rule, real repeats in full, early forfeits unpaid", set = {} },
+	{
+		name = "quality rule + PersistRepeats (cross-server)",
+		set = { { group = C, key = "PersistRepeats", value = true } },
 	},
 	{
 		name = "slower levels (each level +50 XP, not +25)",
@@ -376,10 +483,15 @@ local PRESETS: { Preset } = {
 		name = "a free box every 8 paid games, not 5",
 		set = { { group = Config.Progress.Boxes, key = "GamesPerBox", value = 8 } },
 	},
-	{
-		name = "mastery tiers at 10/40/100/250 uses",
-		set = { { group = Config.Progress.Mastery, key = "Tiers", value = { 10, 40, 100, 250 } } },
-	},
+}
+-- The profiles the presets compare
+local COMPARED = {
+	casual = true,
+	["one friend"] = true,
+	["four friends 2v2"] = true,
+	["rotating strangers, hopping servers"] = true,
+	["quick forfeits by a friend"] = true,
+	["alt account, real-length games, hopping"] = true,
 }
 local process = require("@lune/process")
 if process.args[1] == "presets" then
@@ -394,17 +506,17 @@ if process.args[1] == "presets" then
 			change.group[change.key] = change.value
 		end
 		for _, profile in PROFILES do
-			if profile.name ~= "casual" and profile.name ~= "regular" and profile.name ~= "one friend" then
+			if not COMPARED[profile.name] then
 				continue
 			end
 			local coins10, held50, level50, repeats = 0, 0, 0, 0
 			local cosmetic, master = {}, {}
 			for run = 1, runs do
 				local snapshots, milestones = play(profile, newRandom(run))
-				coins10 += snapshots[5].earned / 10
-				held50 += snapshots[7].held
-				level50 += snapshots[7].level
-				repeats += snapshots[7].repeatGames / snapshots[7].games
+				coins10 += snapshots[6].earned / 10
+				held50 += snapshots[8].held
+				level50 += snapshots[8].level
+				repeats += snapshots[8].repeatGames / snapshots[8].games
 				table.insert(cosmetic, milestones["every cosmetic"] or math.huge)
 				table.insert(master, milestones["a mastery tier 4"] or math.huge)
 			end
@@ -437,7 +549,7 @@ end
 
 local c = Config.Progress.Coins
 say(
-	`Rules: Coins {c.Complete} + {c.PerPot}/pot (cap {c.PotCap}) + {c.Win} win, daily cap {c.DailyCap}, repeat {c.RepeatLimit} in {c.RepeatWindowSeconds // 60} min then {c.RepeatShare * 100}%; XP {Config.Progress.Xp.Complete} + {Config.Progress.Xp.PerPot}/pot + {Config.Progress.Xp.Win} win`
+	`Rules: Coins {c.Complete} + {c.PerPot}/pot (cap {c.PotCap}) + {c.Win} win, daily cap {c.DailyCap}, repeat {c.RepeatLimit} in {c.RepeatWindowSeconds // 60} min then {c.RepeatShare * 100}% (real games {c.RepeatQualityShare * 100}%), forfeits under {c.ForfeitMinSeconds} s unpaid; XP {Config.Progress.Xp.Complete} + {Config.Progress.Xp.PerPot}/pot + {Config.Progress.Xp.Win} win`
 )
 say(
 	`Catalog: {#shopAbilities} live abilities to unlock, 9 storyboard abilities ({storyboardCost} Coins at today's direct prices), {cosmeticsTotal} cosmetics ({defaults} owned from the start, {#shopCosmetics} in the shop, the rest from boxes), a free box every {Config.Progress.Boxes.GamesPerBox} paid games`

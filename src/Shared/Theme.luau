@@ -1630,6 +1630,56 @@ local Theme = {
 				Glow = Color3.fromRGB(150, 120, 255),
 				Shift = { Color3.fromRGB(110, 160, 255), Color3.fromRGB(190, 110, 255), Color3.fromRGB(90, 230, 200) },
 			},
+			cueWalnut = {
+				Shaft = Color3.fromRGB(120, 78, 48),
+				Grip = Color3.fromRGB(60, 38, 26),
+				End = Color3.fromRGB(214, 172, 92),
+			},
+			cuePastel = {
+				Shaft = Color3.fromRGB(246, 196, 214),
+				Grip = Color3.fromRGB(170, 210, 245),
+				End = Color3.fromRGB(255, 254, 237),
+			},
+			cueSteel = {
+				Shaft = Color3.fromRGB(176, 182, 190),
+				Grip = Color3.fromRGB(34, 36, 40),
+				End = Color3.fromRGB(230, 232, 236),
+			},
+			cueMarble = {
+				Shaft = Color3.fromRGB(236, 230, 218),
+				Grip = Color3.fromRGB(120, 118, 116),
+				End = Color3.fromRGB(200, 170, 110),
+			},
+			cueCandy = {
+				Shaft = Color3.fromRGB(220, 50, 60),
+				Grip = Color3.fromRGB(250, 248, 240),
+				End = Color3.fromRGB(255, 254, 237),
+				Shift = { Color3.fromRGB(220, 50, 60), Color3.fromRGB(250, 246, 240) },
+			},
+			cueFrost = {
+				Shaft = Color3.fromRGB(170, 220, 255),
+				Grip = Color3.fromRGB(60, 100, 150),
+				End = Color3.fromRGB(240, 250, 255),
+				Glow = Color3.fromRGB(150, 210, 255),
+			},
+			cueCarbon = {
+				Shaft = Color3.fromRGB(48, 50, 54),
+				Grip = Color3.fromRGB(24, 25, 28),
+				End = Color3.fromRGB(120, 220, 190),
+			},
+			cueEbony = {
+				Shaft = Color3.fromRGB(30, 24, 22),
+				Grip = Color3.fromRGB(214, 172, 70),
+				End = Color3.fromRGB(240, 200, 90),
+				Glow = Color3.fromRGB(255, 200, 90),
+			},
+			cueCelestial = {
+				Shaft = Color3.fromRGB(40, 50, 120),
+				Grip = Color3.fromRGB(20, 20, 50),
+				End = Color3.fromRGB(255, 240, 200),
+				Glow = Color3.fromRGB(140, 120, 255),
+				Shift = { Color3.fromRGB(40, 50, 120), Color3.fromRGB(100, 60, 160), Color3.fromRGB(30, 80, 140) },
+			},
 		},
 		CueShiftSeconds = 4, -- one full cycle of a shifting cue's colors
 		CueGlowBrightness = 1.2,
@@ -1641,6 +1691,18 @@ local Theme = {
 			ballsInk = { EdgeScale = 1.6 },
 			ballsGold = { Edge = Color3.fromRGB(240, 196, 70), EdgeScale = 1.3 },
 			ballsNeon = { Edge = Color3.fromRGB(90, 240, 255), EdgeScale = 1.4, CueGlow = Color3.fromRGB(90, 240, 255) },
+			ballsRetro = { Edge = Color3.fromRGB(110, 60, 30), EdgeScale = 1.3 },
+			ballsSteel = { Edge = Color3.fromRGB(190, 196, 204), EdgeScale = 1.3 },
+			ballsFrost = {
+				Edge = Color3.fromRGB(150, 210, 255),
+				EdgeScale = 1.3,
+				CueGlow = Color3.fromRGB(190, 230, 255),
+			},
+			ballsCelestial = {
+				Edge = Color3.fromRGB(150, 110, 255),
+				EdgeScale = 1.4,
+				CueGlow = Color3.fromRGB(200, 180, 255),
+			},
 		},
 		CueBallGlowBrightness = 1.5,
 		CueBallGlowRange = 3,
@@ -1676,6 +1738,37 @@ local Theme = {
 				Width = 0.4,
 				Light = 0.5,
 			},
+			effectInk = { Colors = { Color3.fromRGB(30, 26, 34) }, Lifetime = 0.35, Width = 0.25 },
+			effectSoft = { Colors = { Color3.fromRGB(255, 244, 214) }, Lifetime = 0.4, Width = 0.35, Light = 0.3 },
+			effectFrost = {
+				Colors = { Color3.fromRGB(230, 245, 255), Color3.fromRGB(120, 190, 255) },
+				Lifetime = 0.45,
+				Width = 0.35,
+				Light = 0.3,
+			},
+			effectStars = {
+				Colors = { Color3.fromRGB(255, 225, 120), Color3.fromRGB(255, 255, 255) },
+				Lifetime = 0.55,
+				Width = 0.35,
+				Light = 0.5,
+			},
+			effectElectric = {
+				Colors = { Color3.fromRGB(120, 255, 255), Color3.fromRGB(60, 140, 255) },
+				Lifetime = 0.35,
+				Width = 0.3,
+				Light = 0.7,
+			},
+			effectConfetti = {
+				Colors = {
+					Color3.fromRGB(255, 90, 120),
+					Color3.fromRGB(255, 220, 80),
+					Color3.fromRGB(80, 220, 160),
+					Color3.fromRGB(110, 160, 255),
+				},
+				Lifetime = 0.6,
+				Width = 0.4,
+				Light = 0.4,
+			},
 		},
 		-- Victory: a pose on the winner's character for `Seconds`, with an optional burst over them
 		Victory = {
@@ -1693,6 +1786,33 @@ local Theme = {
 				BurstCount = 90,
 				Rise = 8, -- studs above the head the burst goes off
 			},
+			victorySpotlight = {
+				Pose = "cheer",
+				Seconds = 3,
+				Burst = { Color3.fromRGB(255, 244, 214) },
+				BurstCount = 30,
+				Rise = 10,
+			},
+			victorySnow = {
+				Pose = "cheer",
+				Seconds = 3,
+				Burst = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 230, 255) },
+				BurstCount = 70,
+			},
+			victoryStars = {
+				Pose = "cheer",
+				Seconds = 3.5,
+				Burst = { Color3.fromRGB(255, 225, 120), Color3.fromRGB(200, 180, 255) },
+				BurstCount = 80,
+				Rise = 9,
+			},
+			victoryTrophy = {
+				Pose = "cheer",
+				Seconds = 4,
+				Burst = { Color3.fromRGB(255, 210, 80), Color3.fromRGB(255, 240, 170), Color3.fromRGB(220, 160, 40) },
+				BurstCount = 100,
+				Rise = 8,
+			},
 		},
 		-- Emotes: a pose (Poses below), played for `Seconds`
 		Emotes = {
@@ -1700,6 +1820,9 @@ local Theme = {
 			emoteClap = { Pose = "clap", Seconds = 2.2 },
 			emoteThink = { Pose = "think", Seconds = 2.5 },
 			emoteSpin = { Pose = "spin", Seconds = 1.6 },
+			emoteBow = { Pose = "bow", Seconds = 2 },
+			emoteCheer = { Pose = "cheer", Seconds = 2.2 },
+			emoteThumbs = { Pose = "thumbs", Seconds = 2 },
 		},
 		-- R6 poses as keyframes: each joint's turn in degrees (x, y, z) at a share of the pose's time, eased between.
 		-- Joints: "Right Shoulder", "Left Shoulder", "Neck", "RootJoint", "Right Hip", "Left Hip"
@@ -1732,6 +1855,18 @@ local Theme = {
 				{ at = 0, joints = {} },
 				{ at = 0.25, joints = { ["Right Shoulder"] = { 0, -40, 120 }, ["Neck"] = { 15, 0, 0 } } },
 				{ at = 0.75, joints = { ["Right Shoulder"] = { 0, -40, 120 }, ["Neck"] = { 15, 15, 0 } } },
+				{ at = 1, joints = {} },
+			},
+			bow = {
+				{ at = 0, joints = {} },
+				{ at = 0.3, joints = { ["RootJoint"] = { -35, 0, 0 }, ["Neck"] = { 15, 0, 0 } } },
+				{ at = 0.7, joints = { ["RootJoint"] = { -35, 0, 0 }, ["Neck"] = { 15, 0, 0 } } },
+				{ at = 1, joints = {} },
+			},
+			thumbs = {
+				{ at = 0, joints = {} },
+				{ at = 0.25, joints = { ["Right Shoulder"] = { 0, 0, 90 } } },
+				{ at = 0.75, joints = { ["Right Shoulder"] = { 0, 0, 95 } } },
 				{ at = 1, joints = {} },
 			},
 			spin = {
@@ -1912,6 +2047,10 @@ local Theme = {
 	-- 1080-pixel-high screen, scaled to the real one and the UI scale setting, like the lobby row.
 	ProgressUi = {
 		EndXpJoin = "  ·  ", -- the end screen's Coins line, then the XP the game gave: "+40 Coins  ·  +65 XP"
+		-- After the Coins when the repeat rule cut them (Progress/Rewards: "repeat" for quick or one-sided repeats,
+		-- "repeatReal" for real games against the same players)
+		EndRepeatNote = " (less: same players, short games)",
+		EndRepeatRealNote = " (a bit less: same players again)",
 		-- Under the end screen's Coins line, what else the game gave (Client/EndScreen showRewards): "LEVEL UP!" on a mint tag,
 		-- the level with its XP bar, then a line for each achievement, mastery tier and box
 		EndRewards = {
@@ -2026,6 +2165,9 @@ local Theme = {
 			MasteryTextSize = 15,
 			KindWidth = 130, -- a collection row: the kind's name, a bar and "2/5  ·  Maple Cue"
 			KindBarWidth = 160,
+			-- The line under the kinds: each collection (Shared/Progress/Cosmetics.COLLECTIONS) owned out of its items
+			SetsText = "Sets: ",
+			SetsJoin = "  ·  ",
 			EmptySize = 16,
 			ClickTint = 0.92, -- the level card under the mouse, a touch darker (its press opens the Profile)
 			LoadingText = "Loading…",

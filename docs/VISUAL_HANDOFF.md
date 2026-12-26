@@ -103,3 +103,9 @@ Development prototypes, functional looks only, all in `Theme.AbilityLooks` and d
 - **The Profile** (Client/ProfilePanel, `Theme.ProgressUi.Profile`): built on the kit panel (head with avatar, level and XP bar; Games tiles; Mastery rows; Achievements; Collection bars). Not yet reviewed by the art director: due with the next visual pass.
 - **The Play panel's Training band** now sits between Quick Play and the tables (`Theme.Menu.PlayTrainingOrder`), with two pastel buttons and a grey note.
 - **For Daniel:** all three looks, and whether achievements also deserve a short toast in the lobby.
+
+## More cosmetics and collections (2026-12-25)
+
+26 more placeholders (47 in all), each a Theme entry drawn by the existing code, so none needed a new asset: 9 cues (Walnut, Pastel, Steel, Marble, Candy Cane with a two-color shift, Frost, Carbon, Gilded Ebony, Celestial), 4 ball sets (Retro, Silver Rim, Frosted, Celestial: outline colors and a cue-ball glow only, so every ball reads the same), 6 shot effects (Ink Line, Soft Light, Frost Trail, Stardust, Electric, Confetti Trail), 4 victories (Spotlight, Snow Burst, Starfall, Trophy) and 3 emotes (Bow, Cheer, Thumbs Up, with two new R6 poses, `bow` and `thumbs`).
+
+Every cosmetic now belongs to one of 6 collections (`Cosmetics.COLLECTIONS`: Classic, Winter, Modern, Celestial, Retro, Luxury), shown on the Inventory's detail line ("RARE · Cues · Winter") and as one "Sets" line of owned out of each set in the Profile. For the art pass: give each collection one shared accent so a set reads as a set, and replace the code-drawn icons per item. Names, rarities, prices and which are box-only are placeholders for Daniel. Cosmetics never touch a shot: cue colors only, never shape, length or tip.

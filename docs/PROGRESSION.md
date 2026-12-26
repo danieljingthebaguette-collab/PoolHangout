@@ -62,20 +62,20 @@ The owner's test panel has buttons that fire `DevCosmetics`: give a box, own eve
 
 | | casual | regular | skilled | one friend |
 |---|---|---|---|---|
-| Coins an hour (first 10 h) | 360 | 465 | 485 | 270 |
-| level at 1 h / 10 h / 50 h | 5 / 19 / 46 | 6 / 23 / 54 | 7 / 26 / 61 | 4 / 15 / 37 |
+| Coins an hour (first 10 h) | 362 | 463 | 484 | 492 (was 270) |
+| level at 10 h / 50 h / 100 h | 19 / 46 / 66 | 23 / 54 / 78 | 26 / 61 / 87 | 24 / 56 / 80 |
 | first cosmetic bought | 0.3 h | 0.3 h | 0.2 h | 0.3 h |
 | first free box | 0.5 h | 0.5 h | 0.4 h | 0.5 h |
 | first ability unlocked | 3.1 h | 2.3 h | 2.1 h | 3.9 h |
 | both live abilities | 4.1 h | 3.0 h | 3.1 h | 4.5 h |
-| all 21 cosmetics | 9.2 h | 7.6 h | 6.7 h | 7.3 h |
+| all 47 cosmetics (21 before 2026-12-25) | 19.9 h | 15.4 h | 15.7 h | 14.2 h |
 | a Master (tier 4) ability | 27 h | 16 h | 12 h | 15 h |
 | Coins for the 9 storyboard abilities (3,750) | 10.5 h | 7.8 h | 7.2 h | 15.5 h |
-| Coins unspent at 50 h | 20,000 | 26,800 | 27,200 | 18,100 |
+| Coins unspent at 50 h | 16,100 | 22,800 | 23,200 | 24,800 |
 
 What it shows:
-- **Too fast, then meaningless.** Everything buyable today is owned in 7-10 hours of play; after that Coins only pile up (about 20,000-27,000 unspent at 50 h). The fix is content and long goals, not prices: the 9 storyboard abilities going live (another 8-16 hours), more cosmetics per kind, and mastery and achievements that take weeks. Raising prices would only slow the first hours, which already feel right (a first cosmetic in 20 minutes, a box in 30).
-- **The repeat rule hits friends unevenly.** Two friends who only play each other get 70% of their games at the 25% rate after the first half hour, and earn 270 Coins an hour against 465; a group of 3 rotating opponents is never cut. With 6 games in 30 minutes, then 50% ("friendlier repeats"), the pair earns as much as anyone and the cut still stops nonstop farming with one alt. Recommended, for Daniel.
+- **Too fast, then meaningless** (eased 2026-12-25 by 26 more cosmetics: everything now takes 14-20 h). Before, everything buyable was owned in 7-10 hours of play; after that Coins only pile up (about 20,000-27,000 unspent at 50 h). The fix is content and long goals, not prices: the 9 storyboard abilities going live (another 8-16 hours), more cosmetics per kind, and mastery and achievements that take weeks. Raising prices would only slow the first hours, which already feel right (a first cosmetic in 20 minutes, a box in 30).
+- **The repeat rule hit friends unevenly** (fixed: "Playing with friends" below).
 - **The daily cap (600) almost never matters:** only skilled 90-minute players reach it, on 20% of their games by 50 h. It's a safety net against farming, not a pacing tool; keep it.
 - **Levels** reach 46-61 in 50 hours of the 100. "Slower levels" (each level +50 XP) gives 33-39 at 50 h, closer to a level that means something months in.
 - **Mastery** gets a Master ability in 12-27 h; tiers at 10/40/100/250 uses push that to 32-35 h for regulars and beyond 50 h for casual players. Mastery counts uses capped at 6 a game, never a power change.
@@ -83,7 +83,43 @@ What it shows:
 
 None of these is applied: every number stays a placeholder in `Config.Progress` until Daniel picks.
 
-- **Anti-farming, proposed additions** (not built; the daily cap already counts per account, in the saved record): **built 2026-12-25:** the repeat-opponent rule counts any opponent in common (`Rewards.repeats`), so a rotated 4th player no longer resets it; still to do: keep it across servers (today `Server/Progression` keeps it in one server's memory, so moving server resets it); flag accounts whose games all end close to `MinGameSeconds` for review, rather than block them automatically.
+- **Anti-farming, proposed additions** (not built; the daily cap already counts per account, in the saved record): **built 2026-12-25:** the repeat-opponent rule counts any opponent in common (`Rewards.repeats`), so a rotated 4th player no longer resets it; built behind `PersistRepeats` (off): keeping it across servers (above, "Across servers"); flag accounts whose games all end close to `MinGameSeconds` for review, rather than block them automatically.
+
+## Playing with friends, and the repeat rule across servers (2026-12-25)
+
+**The problem.** The repeat rule (3 games with any opponent in common within 30 min, then 25%) treated friends playing each other as farming. Simulated: one friend 270 Coins an hour and four friends rotating in 2v2 218, against 492 for players meeting strangers. Meanwhile a friend leaving each game early, just past `MinGameSeconds`, still paid the winner in full.
+
+**What's built** (`Shared/Progress/Rewards`, `Config.Progress.Coins`, all placeholders):
+- **Real games aren't cut.** A repeat that was a real game (`Rewards.quality`: everyone stayed, at least `QualitySeconds` 150 s, and both sides took at least `QualityShots` 6 shots) pays `RepeatQualityShare` (1, so in full) and XP the same. A short or one-sided repeat still pays `RepeatShare` (25%). The end screen says which: "(a bit less: same players again)" or "(less: same players, short games)".
+- **Early forfeits pay nobody.** A game someone left (Leave or a disconnect) before `ForfeitMinSeconds` (150 s) pays no Coins or XP to anyone, like a game under `MinGameSeconds`. A legitimate early leaver is rare and loses little; an arranged quick forfeit gets nothing.
+- **Only real-length games count toward the repeat rule.** A game under `MinGameSeconds` pays nothing and isn't remembered.
+
+**Compared** (`lune run tools/EconomySim presets`, Coins an hour over the first 10 h):
+
+| | casual | one friend | 4 friends 2v2 | strangers, hopping | quick forfeits | alt, real games, hopping |
+|---|---|---|---|---|---|---|
+| old rule | 362 | 270 | 218 | 492 | 523 | 385 |
+| 6 in 30 min, then 50% | 362 | 492 | 368 | 492 | 694 | 385 |
+| quality rule, real repeats 75% | 362 | 415 | 317 | 492 | 0 | 385 |
+| **today: real repeats in full, early forfeits unpaid** | 362 | **492** | **368** | 492 | **0** | 385 |
+
+**Recommended (built as the default):** today's row. Friends earn exactly what anyone else does, quick forfeits earn nothing, and the only abuse left (an alt account playing full real games) costs the farmer real time at the normal rate, under the daily cap (600). The "friendlier count" alternative fixes friends too, but pays quick forfeits even more (694).
+
+**What no rule can tell apart:** a second account playing real, full-length games looks exactly like a friend. It earns the normal rate, under the daily cap, so it can't earn faster than playing yourself. The answer for that is review (accounts whose every game is against one account), never automatic punishment.
+
+**XP has no daily cap** (found in the simulation): the same alt reaches level 37 in 10 h, against 23 for a regular player, and level 100 by 100 h, since short real games pay XP at the full rate with nothing like Coins' `DailyCap`. Recommended for Daniel: an XP cap a day the same way (about 1,500 XP, which a regular player's 90 minutes never reaches). Not built; levels are behind `Config.Progress.Xp.Enabled`.
+
+### Across servers (behind `Config.Progress.Coins.PersistRepeats`, off)
+
+Today the repeat list is kept in one server's memory, so moving server resets it. With `PersistRepeats` on, `Server/Progression` reads and writes it in the player's saved record instead.
+
+- **Schema (SaveData version 5):** `recent: { { opponents: { number }, at: number } }`, the newest last. Each entry is one paid real-length game: the opponents' user ids (at most 3, so 2v2's opponents plus a teammate) and its time.
+- **Bounds:** at most `RecentKept` (30) entries, trimmed on every write (`Rewards.repeats(..., keep)`) and on load. Older than `RepeatWindowSeconds` (30 min) they stop counting. About 30 × 60 bytes, so under 2 KB of the 4 MB record.
+- **Migration:** `SaveData.migrate` adds an empty list to version 4 records and cleans damaged ones (drops malformed entries, keeps 3 opponents, cuts to 30). Coins, XP, achievements and everything else are untouched (tests/progress.spec "the recent list").
+- **Rollback:** a server running older code keeps fields it doesn't know (migrate copies the record), so a v5 record survives a rollback and its list is still there if the flag comes back. Turning the flag off simply goes back to the per-server list. Nothing else reads `recent`.
+- **Failure:** without a loaded record (a failed load) the rule falls back to the per-server list, so a player is never paid more than once for a game, and never refused for a store error.
+- **Testing:** in Studio it runs only against the in-memory test store (`Config.Debug.PersistRepeatsInStudio` with `Config.Debug.TestStore`), never real records. Simulated hopping: the "alt account, hopping" profile reaches the repeat rate on 92% of its games with the flag on, 0% without; friends are unchanged either way, since their real games pay in full.
+- **Waiting on Daniel:** turning `PersistRepeats` on for real servers (it changes what's saved).
 
 ## XP and levels (2026-12-22, behind `Config.Progress.Xp.Enabled`)
 

@@ -6,10 +6,14 @@
 -- balls sunk; the winning side earns a bonus on top. Nobody earns anything from:
 -- * a game with Coach or any other bot in it (testing),
 -- * a game decided in under MinGameSeconds (a quick forfeit or an arranged loss),
+-- * a game someone left (Leave, a disconnect) within ForfeitMinSeconds,
 -- * a game they left before the end, or took fewer than MinShots shots in (idling).
 -- The win bonus needs the losing side to have played too, so throwing a game pays the winner less. Games against the
 -- same opponents pay in full RepeatLimit times in RepeatWindowSeconds, then RepeatShare, and match Coins stop at
 -- DailyCap a day.
+-- A repeat that was a real game (Rewards.quality: long enough, enough shots on both sides, nobody left) pays
+-- RepeatQualityShare instead, so friends playing each other aren't treated as farming; only quick or one-sided repeats
+-- drop to RepeatShare (docs/PROGRESSION.md "Playing with friends").
 
 local Config = require("../Config")
 
@@ -31,10 +35,27 @@ export type Game = {
 	seats: { Seat },
 	-- A bot (Coach) played a seat
 	bot: boolean,
+	-- Every seat was still in the game when it was decided (no Leave, disconnect or removal)
+	allPresent: boolean?,
 }
 -- What this player has already earned today, and how many games against these same opponents they've had lately
 export type History = { earnedToday: number, repeats: number }
 export type Reward = { coins: number, why: { string } }
+
+-- Whether a game was a real one for the repeat rule: it lasted QualitySeconds, each side took QualityShots shots,
+-- and every seat stayed to the end. An arranged game between two accounts can still meet it, but only by taking
+-- about as long as a real game, so it earns no faster than playing, and the daily cap still holds.
+function Rewards.quality(game: Game): boolean
+	local c = Config.Progress.Coins
+	local sideShots: { [string]: number } = { A = 0, B = 0 }
+	for _, seat in game.seats do
+		sideShots[seat.side] += seat.shots
+	end
+	return game.allPresent ~= false
+		and game.seconds >= c.QualitySeconds
+		and sideShots.A >= c.QualityShots
+		and sideShots.B >= c.QualityShots
+end
 
 function Rewards.forGame(game: Game, history: { [number]: History }): { [number]: Reward }
 	local c = Config.Progress.Coins
@@ -43,12 +64,17 @@ function Rewards.forGame(game: Game, history: { [number]: History }): { [number]
 	for _, seat in game.seats do
 		sideShots[seat.side] += seat.shots
 	end
+	local real = c.RepeatQuality and Rewards.quality(game)
 	for _, seat in game.seats do
 		local why: { string } = {}
 		local coins = 0
 		if game.bot then
 			table.insert(why, "bot")
-		elseif game.seconds < c.MinGameSeconds then
+		elseif
+			game.seconds < c.MinGameSeconds
+			-- Someone left before the game was a real one: an arranged quick forfeit pays nobody
+			or (game.allPresent == false and game.seconds < c.ForfeitMinSeconds)
+		then
 			table.insert(why, "short")
 		elseif not seat.present then
 			table.insert(why, "left")
@@ -64,8 +90,9 @@ function Rewards.forGame(game: Game, history: { [number]: History }): { [number]
 			end
 			local past = history[seat.id] or { earnedToday = 0, repeats = 0 }
 			if past.repeats >= c.RepeatLimit then
-				coins = math.floor(coins * c.RepeatShare)
-				table.insert(why, "repeat")
+				-- "repeatReal": a real game against the same people (Levels and the end screen read it)
+				coins = math.floor(coins * (if real then c.RepeatQualityShare else c.RepeatShare))
+				table.insert(why, if real then "repeatReal" else "repeat")
 			end
 			local room = math.max(0, c.DailyCap - past.earnedToday)
 			if coins > room then
@@ -81,12 +108,13 @@ end
 -- The UTC day a time falls on, for the daily cap and the daily shop
 -- How many recent games (within `window` seconds of `now`) were against any of the same opponents, so rotating one
 -- player in or out of a 2v2 group doesn't reset the repeat rule. Drops entries older than the window from `list`,
--- then adds this game. `list` holds { opponents = sorted ids, at = time }
+-- then adds this game, keeping at most `keep` entries (the newest) when given. `list` holds { opponents = ids, at = time }
 function Rewards.repeats(
 	list: { { opponents: { number }, at: number } },
 	opponents: { number },
 	now: number,
-	window: number
+	window: number,
+	keep: number?
 ): number
 	local count = 0
 	for i = #list, 1, -1 do
@@ -103,6 +131,9 @@ function Rewards.repeats(
 		end
 	end
 	table.insert(list, { opponents = table.clone(opponents), at = now })
+	while keep and #list > keep do
+		table.remove(list, 1)
+	end
 	return count
 end
 

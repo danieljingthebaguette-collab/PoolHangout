@@ -438,6 +438,21 @@ function ProfilePanel.build(playerGui: Instance)
 			counts.Size = UDim2.fromOffset(0, look.MasteryNameSize + 4)
 		end
 		paragraph(`{ownedAll} of {total} cosmetics owned`, collection, 1, look.EmptySize, colors.Grey, true)
+		-- Each collection, owned out of its items, on one line
+		local sets: { string } = {}
+		for _, set in Cosmetics.COLLECTIONS do
+			local owned, count = 0, 0
+			for _, cosmetic in Cosmetics.LIST do
+				if cosmetic.collection == set then
+					count += 1
+					if cosmetic.source == "default" or table.find(cosmetics.owned, cosmetic.id) then
+						owned += 1
+					end
+				end
+			end
+			table.insert(sets, `{set} {owned}/{count}`)
+		end
+		paragraph(look.SetsText .. table.concat(sets, look.SetsJoin), collection, 7, look.EmptySize, colors.Grey, true)
 	end
 
 	Progress.onChanged(function()
