@@ -1,0 +1,37 @@
+# Release blockers
+
+Everything that has to be settled before the public launch (provisionally Jan 15, 2027), worst first. Written 2026-12-25 from BUILD_PLAN's Status and known issues, GAME_SPEC's open *(default)* items and this session's findings. Each row says who unblocks it. When one is cleared, strike it here and update the doc that owns it.
+
+## Must fix or decide
+
+| # | Blocker | Why it blocks | Who | Where |
+|---|---|---|---|---|
+| 1 | No real multiplayer session with 4 players since 2026-12-03 for the current build: 2v2 with abilities, early forfeits paying the stayer half, two tables paying at once | Coach tests can't show multiplayer correctness. Studio's 4-client test doesn't fit this PC's memory (about 3.7 GB free with Studio at 3.7 GB), and on 2026-12-25 simulated clicks on Studio's toolbar stopped landing, so not even 2 clients could start | Daniel or Shubhan: Test ▾ → Server & Clients → 2 (then 4) players → Play | ACCEPTANCE.md, PROGRESSION.md "Early forfeits, revised" |
+| 2 | Friends playtest (Phase 3) and 4-friend playtest (Phase 4) | They're the "Done when" gates for items and the tables | Daniel | BUILD_PLAN Phases 3–4 |
+| 3 | Age check, Maturity & Compliance Questionnaire, store page | Needed before anyone outside Team Create can play | Daniel | BUILD_PLAN Phase 3 |
+| 4 | Music and final sounds | No sound picks yet (placeholders); copyright-safe free audio only | Daniel picks, Claude wires | BUILD_PLAN Phase 4 |
+| 5 | Every economy amount, price, rarity and box chance | Placeholders; the economy shapes retention and fairness | Daniel | PROGRESSION.md, Config.Progress |
+| 6 | Turning on `PersistRepeats` (saves `recent`, `daily.xp`, `daily.abandoned`) | Without it the repeat rule and the 3-a-day forfeit cap reset when a player changes servers. Saving new fields needs Daniel's OK (CLAUDE.md) | Daniel | PROGRESSION.md "Across servers" |
+| 7 | A real-DataStore session-lock test in a separate test experience | Saves have only run against the in-memory test store; real records must never be used for tests | Daniel creates the experience | PROGRESSION.md "Testing saves without real data" |
+| 8 | Script Sync's stale-copy overwrites (four so far) | A stale cloud copy has replaced the scripts four times. The Rojo one-way flow is waiting on approval | Daniel approves the switch | SYNC_MIGRATION.md |
+| 9 | Mobile phase (touch, phone HUD, 30 fps on a mid-range phone) | Most players are on phones; deferred by decision, but launch needs it | Claude builds, Daniel tests on a phone | BUILD_PLAN Phase 5 |
+| 10 | `Config.Debug.PhysicsTestLive` off, Coach only in the tutorial | Owner test tools must not reach public servers | Claude, at launch prep | CLAUDE.md "Before launch" |
+| 11 | Client frame time on a real PC and phone with the city | Couldn't be measured in Studio (background windows held at 15 fps) | Daniel runs, Claude reads | BUILD_PLAN known issues (Rooftop) |
+| 12 | The looks waiting on Daniel's OK: rooftop direction, Christmas, opening, HUD on the kit, signs, Profile, end-screen rewards, 47 cosmetics | Visual design is Daniel's call | Daniel | STYLE.md, VISUAL_HANDOFF.md |
+
+## Should settle before launch
+
+| Item | Status | Where |
+|---|---|---|
+| The storyboard abilities (9) | Development prototypes, testers only, never in the reward pool; specs and numbers waiting on Daniel | ABILITIES.md |
+| Vortex model | Today's model bends only slow balls; "turn" with `TurnRate` 1 is built and off, recommended | ABILITIES.md |
+| Ratio | A stand-in (timed boost); real extra balls need Daniel's decision and can't be permanent scoring balls | ABILITIES.md |
+| XP by game length (`ScaleAll` on) and no daily XP cap | Recommended and on as a placeholder; caps built and off | PROGRESSION.md "XP and how often you play" |
+| Early forfeit share (`AbandonShare` 0.5, 3 a day) | On as a placeholder | PROGRESSION.md |
+| Spin calibration against recordings, and Stage G (the cue tip at the strike point) | Waiting on recordings and on Daniel's Cue.luau and ShotController.luau work | BUILD_PLAN Core spin |
+| Custom winter-sunset skybox upload | Generated, not uploaded (asset uploads need approval) | BUILD_PLAN Status 2026-12-14 |
+| The level card's dead zone was Roblox's player list | Fixed by moving the card clear of it (2026-12-25); check on a real client at 1366 × 768 and 1920 × 1080 | LevelCard.luau |
+
+## Not blockers (decided)
+
+Streaks, challenges, purchases, paid rolls, passes and gifting stay off until decided (GAME_SPEC "Raised but not decided"). Mobile is deferred to its phase, not dropped.
