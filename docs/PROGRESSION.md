@@ -114,7 +114,7 @@ None of these is applied: every number stays a placeholder in `Config.Progress` 
 Paying nobody when someone left within 150 s punished the wrong person: an opponent could leave on purpose to deny the other player everything. Now (`Rewards.forGame`, all in `Config.Progress.Coins`):
 
 - **The leaver** gets nothing, as before ("left").
-- **A player who stayed and played** (at least `MinShots`) gets `AbandonShare` (half) of a finished game's Coins and XP, never the win bonus, at most `AbandonDaily` (3) times a UTC day (`daily.abandoned` in the record), and against the same leaver again and again the repeat rule's 25% on top ("abandoned"; the end screen says "part: the other side left early").
+- **A player who stayed and played** (at least `MinShots`) gets `AbandonShare` (half) of a finished game's Coins and XP, never the win bonus, at most `AbandonDaily` (3) times a UTC day, and against the same leaver again and again the repeat rule's 25% on top ("abandoned"; the end screen says "part: the other side left early").
 - Under `MinGameSeconds` (60 s) nobody is paid either way: too little was played.
 - **Natural endings aren't forfeits:** a game decided on the 8 with everyone there counts as a real game for the repeat rule however few shots the loser took, so a quick legal win isn't treated like farming (`Rewards.quality`; `QualitySeconds` 90).
 
@@ -123,6 +123,8 @@ Paying nobody when someone left within 150 s punished the wrong person: an oppon
 | paid in full (before 2026-12-25) | 468 | 523 |
 | paid to nobody (this morning) | 371 | 0 |
 | **half, 3 a day (now)** | **405** | **36** |
+
+**Where the 3-a-day count lives (and what it protects):** with `PersistRepeats` off (live servers today) the count, like the repeat list and today's XP, is kept by the server, by user id, for that server's life: leaving and rejoining the same server keeps it, but a new server starts at 0, so a player hopping servers could collect the half share more than 3 times a day (Coins still stop at the 600 daily cap, which is saved). That is session-only protection, not a daily limit. With the flag on it's `daily.abandoned` in the record and follows the player everywhere. Only the in-memory test store has run with it on.
 
 ### XP and how often you play (2026-12-25)
 

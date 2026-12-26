@@ -21,7 +21,13 @@ local function load(store: TestStore.Store, job: string, now: number): SaveData.
 end
 
 -- What PlayerData's save does: false when another server took the record over
-local function save(store: TestStore.Store, job: string, record: SaveData.Record, now: number, release: boolean?): boolean
+local function save(
+	store: TestStore.Store,
+	job: string,
+	record: SaveData.Record,
+	now: number,
+	release: boolean?
+): boolean
 	local taken = false
 	store:UpdateAsync(KEY, function(old)
 		local written, wasTaken = SaveData.write(old, record, job, now, release)
@@ -128,6 +134,47 @@ return function(test, check)
 		check.equal(Ledger.pay(again, "game:abc", 35, "match", NOW + 2), false, "repeated after a reload")
 		check.equal(again.coins, 35)
 	end)
+
+	test(
+		"the optional repeat list and daily counters: hop with the record, expire, and survive a server that doesn't write them",
+		function()
+			local Rewards = require("../src/Shared/Progress/Rewards")
+			local c = Config.Progress.Coins
+			local store = TestStore.new()
+			-- Server A, saving them (PersistRepeats on): two games against player 2 and an early-forfeit payout
+			local a = load(store, "server-a", NOW) :: SaveData.Record
+			check.equal(a.recent, nil, "a new record has no list until one is saved")
+			a.recent = {}
+			Rewards.repeats(a.recent, { 2 }, NOW, c.RepeatWindowSeconds, c.RecentKept)
+			Rewards.repeats(a.recent, { 2 }, NOW + 300, c.RepeatWindowSeconds, c.RecentKept)
+			Ledger.noteGame(a, 40, true, NOW + 300)
+			save(store, "server-a", a, NOW + 301, true)
+			-- Server B (hopped to): the list and today's count came along
+			local b = load(store, "server-b", NOW + 400) :: SaveData.Record
+			check.equal(Rewards.repeats(b.recent :: any, { 2 }, NOW + 400, c.RepeatWindowSeconds, c.RecentKept), 2)
+			check.equal(Ledger.abandonedToday(b, NOW + 400), 1)
+			check.equal(Ledger.xpToday(b, NOW + 400), 40)
+			-- A server with the flag off never touches them, so saving there keeps them as they were (a rollback too)
+			local before = #(b.recent :: any)
+			save(store, "server-b", b, NOW + 401, true)
+			local off = load(store, "server-c", NOW + 500) :: SaveData.Record
+			Ledger.pay(off, "game:x", 10, "match", NOW + 500)
+			save(store, "server-c", off, NOW + 501, true)
+			local back = load(store, "server-d", NOW + 600) :: SaveData.Record
+			check.equal(#(back.recent :: any), before, "the list survived")
+			check.equal(Ledger.abandonedToday(back, NOW + 600), 1, "a payment the same day keeps the count")
+			-- Entries past the repeat window drop out the next time the list is used, and the next UTC day starts at 0
+			local later = NOW + 600 + c.RepeatWindowSeconds + 1
+			check.equal(Rewards.repeats(back.recent :: any, { 2 }, later, c.RepeatWindowSeconds, c.RecentKept), 0)
+			check.equal(#(back.recent :: any), 1, "only the new game left")
+			check.equal(Ledger.abandonedToday(back, NOW + 86400 * 2), 0)
+			-- Never more than RecentKept, however long a player plays
+			for i = 1, c.RecentKept * 3 do
+				Rewards.repeats(back.recent :: any, { 100 + i }, later + i, c.RepeatWindowSeconds, c.RecentKept)
+			end
+			check.equal(#(back.recent :: any), c.RecentKept)
+		end
+	)
 
 	test("a player who leaves mid-load has the claim taken back", function()
 		local store = TestStore.new()

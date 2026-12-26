@@ -82,7 +82,7 @@ AbilityTutorial.STEPS = {
 		waitsFor = "ack",
 		ack = true,
 		lend = { "springPad" },
-		tip = "The bar under your squares fills as you play. Full, it gives a charge. Coach lent you one.",
+		tip = "Your bar fills as you play and gives a charge. Coach lent you one.",
 	},
 	{
 		id = "select",
@@ -101,7 +101,7 @@ AbilityTutorial.STEPS = {
 		id = "cancel",
 		needs = { "springPad" },
 		waitsFor = "abilityCancelled",
-		tip = "The pad snaps to a cushion, red where it can't go. Right-click to back out and keep it.",
+		tip = "The pad snaps to a cushion. Red means no. Right-click backs out.",
 	},
 	{
 		id = "place",
@@ -114,7 +114,7 @@ AbilityTutorial.STEPS = {
 		waitsFor = "padHit",
 		setup = "padShot",
 		back = "place",
-		tip = "Shoot the cue ball into the pad: it springs back twice as fast. A foul is fine here.",
+		tip = "Shoot into the pad: it springs back twice as fast. Fouls are fine here.",
 	},
 	{
 		id = "enhancer",
