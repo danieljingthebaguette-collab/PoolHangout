@@ -45,6 +45,13 @@ local Config = {
 		RailEnglish = 0.2,
 		-- How quickly side spin fades on the cloth, studs/s² of R·ω (it never curves the path: no massé)
 		SideDecay = 3,
+		-- What a hit (ball, cushion, frozen ball, lid, barrier) does to a spinning ball (docs/PHYSICS_SPIN.md). "slip"
+		-- (today): the slip carries through unchanged, so a drawn ball can leave a hit spinning harder than it came in
+		-- (a full-draw rebound off a cushion speeds up to 1.49×). "capped" (a calibration candidate, waiting on Daniel):
+		-- the same, except a hit may never leave a ball spinning faster than before it, so no hit adds energy (it also
+		-- halves draw off an object ball). "rails" (the recommended candidate): capped at cushions, lids, frozen balls and
+		-- barriers only, so draw off an object ball stays as today. Shots without spin play the same in every mode.
+		SpinHits = "slip",
 	},
 
 	-- Where the cue may strike the cue ball (GAME_SPEC: Spin)

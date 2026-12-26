@@ -356,6 +356,27 @@ function Simulate.step(sim: Sim, count: number): boolean
 		ball.vy += railEnglish * sz * nx
 		ball.sz = sz * (1 - 2.5 * railEnglish)
 	end
+	-- SpinHits "capped" (or "rails": at cushions, lids, frozen balls and barriers only): after a hit that changed
+	-- `ball`'s velocity from (vx0, vy0), its rolling-axis spin R·ω = v − slip may be no faster than it was before, so the
+	-- hit takes energy or leaves it, never adds it (docs/PHYSICS_SPIN.md).
+	-- The slip is set so R·ω keeps its new direction at the old size. A ball with no slip rolls, and is left alone.
+	local spinHits = sim.params.Physics.SpinHits
+	local capHits = spinHits == "capped" or spinHits == "rails" -- cushions, lids, frozen balls and barriers
+	local capBalls = spinHits == "capped" -- hits between moving balls too
+	local function capSpin(ball: Ball, vx0: number, vy0: number)
+		local sx, sy = ball.sx, ball.sy
+		if not sx or not sy then
+			return
+		end
+		local bx, by = vx0 - sx, vy0 - sy
+		local ax, ay = ball.vx - sx, ball.vy - sy
+		local beforeSq, afterSq = bx * bx + by * by, ax * ax + ay * ay
+		if afterSq <= beforeSq then
+			return
+		end
+		local scale = math.sqrt(beforeSq / afterSq)
+		ball.sx, ball.sy = ball.vx - ax * scale, ball.vy - ay * scale
+	end
 	-- Spring Pads (development, Config.Abilities.SpringPad): a ball that has just bounced off the cushion where a pad
 	-- still has hits left leaves faster, at Boost times its rebound speed ("double") or at FixedLaunch of full-power
 	-- speed ("fixed"), never faster than MaxSpeedShare of the break's speed, so it stays inside what one physics step
@@ -515,9 +536,13 @@ function Simulate.step(sim: Sim, count: number): boolean
 			local other = if aFrozen then b else a
 			local mx, my = if aFrozen then nx else -nx, if aFrozen then ny else -ny
 			local into = -(other.vx * mx + other.vy * my)
+			local vx0, vy0 = other.vx, other.vy
 			other.vx = (other.vx + 2 * into * mx) * physics.RailBounce
 			other.vy = (other.vy + 2 * into * my) * physics.RailBounce
 			if spinning then
+				if capHits then
+					capSpin(other, vx0, vy0)
+				end
 				english(other, mx, my)
 			end
 		else
@@ -525,10 +550,15 @@ function Simulate.step(sim: Sim, count: number): boolean
 			-- Every moving ball counts as rolling, even one that was only just hit.
 			local pushA = if aInto > 0 then push * (1 - physics.Follow) else push
 			local pushB = if bInto > 0 then push * (1 - physics.Follow) else push
+			local avx, avy, bvx, bvy = a.vx, a.vy, b.vx, b.vy
 			a.vx -= pushA * nx
 			a.vy -= pushA * ny
 			b.vx += pushB * nx
 			b.vy += pushB * ny
+			if spinning and capBalls then
+				capSpin(a, avx, avy)
+				capSpin(b, bvx, bvy)
+			end
 		end
 
 		a.x += a.vx * back
@@ -833,9 +863,13 @@ function Simulate.step(sim: Sim, count: number): boolean
 					table.insert(events, event)
 					ball.x -= ball.vx * back
 					ball.y -= ball.vy * back
+					local vx0, vy0 = ball.vx, ball.vy
 					ball.vx = (ball.vx + 2 * into * nx) * physics.RailBounce
 					ball.vy = (ball.vy + 2 * into * ny) * physics.RailBounce
 					if spinning then
+						if capHits then
+							capSpin(ball, vx0, vy0)
+						end
 						english(ball, nx, ny)
 					end
 					if hasPads and pads[railIndex] then
