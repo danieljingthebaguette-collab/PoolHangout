@@ -60,6 +60,33 @@ function Ledger.earnedToday(record: SaveData.Record, now: number): number
 	return if record.daily.day == Rewards.day(now) then record.daily.coins else 0
 end
 
+-- Today's daily counters, started fresh on a new UTC day
+local function today(record: SaveData.Record, now: number)
+	local day = Rewards.day(now)
+	if record.daily.day ~= day then
+		record.daily = { day = day, coins = 0 }
+	end
+	return record.daily
+end
+
+-- XP from games already earned today, and early-forfeit payouts today (Xp.DailyCap/SoftCap, Coins.AbandonDaily)
+function Ledger.xpToday(record: SaveData.Record, now: number): number
+	return if record.daily.day == Rewards.day(now) then record.daily.xp or 0 else 0
+end
+function Ledger.abandonedToday(record: SaveData.Record, now: number): number
+	return if record.daily.day == Rewards.day(now) then record.daily.abandoned or 0 else 0
+end
+
+-- Counts a game's XP and, when it paid for an early forfeit, that payout, toward today (in the record, so only while
+-- Server/Progression saves these counters: Config.Progress.Coins.PersistRepeats or Studio's test store)
+function Ledger.noteGame(record: SaveData.Record, xp: number, abandoned: boolean, now: number)
+	local daily = today(record, now)
+	daily.xp = (daily.xp or 0) + math.max(0, math.floor(xp))
+	if abandoned then
+		daily.abandoned = (daily.abandoned or 0) + 1
+	end
+end
+
 local function owns(record: SaveData.Record, id: string): boolean
 	return table.find(record.abilities, id) ~= nil
 end
@@ -190,7 +217,13 @@ end
 -- Opens one of the player's box `boxId`: the box is used up and its item owned in the same step, landing where `r`
 -- (0 up to 1) says among Boxes.odds, before anything is shown. A box with nothing left to give is used up for a
 -- refund. Returns what it gave, or nil and why not.
-function Ledger.openBox(record: SaveData.Record, boxId: string, r: number, txId: string, now: number): (Opened?, string?)
+function Ledger.openBox(
+	record: SaveData.Record,
+	boxId: string,
+	r: number,
+	txId: string,
+	now: number
+): (Opened?, string?)
 	if not Boxes.get(boxId) then
 		return nil, "Unknown box"
 	elseif Ledger.seen(record, txId) then

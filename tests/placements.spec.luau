@@ -432,4 +432,42 @@ return function(test, check)
 		check.equal(a.steps, b.steps)
 		check.equal(#a.events, #b.events)
 	end)
+	test("Vortex's turn model: the same bend at every speed, never faster, every shot ends", function()
+		local V = Config.Abilities.Vortex
+		local saved = { V.Model, V.TurnRate }
+		V.Model, V.TurnRate = "turn", 1
+		local function pass(speed: number): (number, boolean)
+			local sim = shoot({ { id = 0, x = -10 * RADIUS, y = 2 * RADIUS, vx = 0, vy = 0 } }, 1, 0, speed, {
+				vortices = { { x = 0, y = 0 } },
+			})
+			local ball = sim.balls[1]
+			local faster = false
+			local last = speed
+			while not sim.done and ball.x < 8 * RADIUS do
+				Simulate.step(sim, 1)
+				local now = speedOf(ball)
+				faster = faster or now > last + 1e-9
+				last = now
+			end
+			return (2 * RADIUS - ball.y) / (2 * RADIUS), faster
+		end
+		local slow, fasterSlow = pass(4)
+		local medium, fasterMedium = pass(10)
+		local fast, fasterFast = pass(20)
+		check.truthy(medium > 1, `a medium shot bends: {medium} ball widths`)
+		check.near(fast, medium, 0.1, "the same bend fast as medium")
+		check.truthy(slow > 1, `and slow: {slow}`)
+		check.equal(fasterSlow or fasterMedium or fasterFast, false, "never faster")
+		-- A ball rolled straight at the centre still stops: the cloth slows it as usual
+		local sim = shoot({ { id = 0, x = -10 * RADIUS, y = 0.01, vx = 0, vy = 0 } }, 1, 0, 3, {
+			vortices = { { x = 0, y = 0 } },
+		})
+		local steps = 0
+		while not sim.done do
+			Simulate.step(sim, 1)
+			steps += 1
+		end
+		check.truthy(steps < LAST_STEP, "the shot ended on its own")
+		V.Model, V.TurnRate = saved[1], saved[2]
+	end)
 end

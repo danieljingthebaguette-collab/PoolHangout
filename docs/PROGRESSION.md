@@ -91,7 +91,7 @@ None of these is applied: every number stays a placeholder in `Config.Progress` 
 
 **What's built** (`Shared/Progress/Rewards`, `Config.Progress.Coins`, all placeholders):
 - **Real games aren't cut.** A repeat that was a real game (`Rewards.quality`: everyone stayed, at least `QualitySeconds` 150 s, and both sides took at least `QualityShots` 6 shots) pays `RepeatQualityShare` (1, so in full) and XP the same. A short or one-sided repeat still pays `RepeatShare` (25%). The end screen says which: "(a bit less: same players again)" or "(less: same players, short games)".
-- **Early forfeits pay nobody.** A game someone left (Leave or a disconnect) before `ForfeitMinSeconds` (150 s) pays no Coins or XP to anyone, like a game under `MinGameSeconds`. A legitimate early leaver is rare and loses little; an arranged quick forfeit gets nothing.
+- **Early forfeits:** the leaver gets nothing; the player who stayed gets a capped share ("Early forfeits, revised" below).
 - **Only real-length games count toward the repeat rule.** A game under `MinGameSeconds` pays nothing and isn't remembered.
 
 **Compared** (`lune run tools/EconomySim presets`, Coins an hour over the first 10 h):
@@ -101,22 +101,51 @@ None of these is applied: every number stays a placeholder in `Config.Progress` 
 | old rule | 362 | 270 | 218 | 492 | 523 | 385 |
 | 6 in 30 min, then 50% | 362 | 492 | 368 | 492 | 694 | 385 |
 | quality rule, real repeats 75% | 362 | 415 | 317 | 492 | 0 | 385 |
-| **today: real repeats in full, early forfeits unpaid** | 362 | **492** | **368** | 492 | **0** | 385 |
+| **today: real repeats in full, early forfeits a capped half** | 362 | **492** | **368** | 492 | **36** | 385 |
 
 **Recommended (built as the default):** today's row. Friends earn exactly what anyone else does, quick forfeits earn nothing, and the only abuse left (an alt account playing full real games) costs the farmer real time at the normal rate, under the daily cap (600). The "friendlier count" alternative fixes friends too, but pays quick forfeits even more (694).
 
 **What no rule can tell apart:** a second account playing real, full-length games looks exactly like a friend. It earns the normal rate, under the daily cap, so it can't earn faster than playing yourself. The answer for that is review (accounts whose every game is against one account), never automatic punishment.
 
-**XP has no daily cap** (found in the simulation): the same alt reaches level 37 in 10 h, against 23 for a regular player, and level 100 by 100 h, since short real games pay XP at the full rate with nothing like Coins' `DailyCap`. Recommended for Daniel: an XP cap a day the same way (about 1,500 XP, which a regular player's 90 minutes never reaches). Not built; levels are behind `Config.Progress.Xp.Enabled`.
+**XP for very short games** (found in the simulation): an alt playing short real games reached level 37 in 10 h against 23 for a regular player. Fixed by scaling XP by each game's length, not a daily cap ("XP and how often you play" below).
+
+### Early forfeits, revised (2026-12-25, later the same day)
+
+Paying nobody when someone left within 150 s punished the wrong person: an opponent could leave on purpose to deny the other player everything. Now (`Rewards.forGame`, all in `Config.Progress.Coins`):
+
+- **The leaver** gets nothing, as before ("left").
+- **A player who stayed and played** (at least `MinShots`) gets `AbandonShare` (half) of a finished game's Coins and XP, never the win bonus, at most `AbandonDaily` (3) times a UTC day (`daily.abandoned` in the record), and against the same leaver again and again the repeat rule's 25% on top ("abandoned"; the end screen says "part: the other side left early").
+- Under `MinGameSeconds` (60 s) nobody is paid either way: too little was played.
+- **Natural endings aren't forfeits:** a game decided on the 8 with everyone there counts as a real game for the repeat rule however few shots the loser took, so a quick legal win isn't treated like farming (`Rewards.quality`; `QualitySeconds` 90).
+
+| Coins an hour, first 10 h | innocent player, opponent leaves at 2 min one game in 4 | arranged quick forfeits |
+|---|---|---|
+| paid in full (before 2026-12-25) | 468 | 523 |
+| paid to nobody (this morning) | 371 | 0 |
+| **half, 3 a day (now)** | **405** | **36** |
+
+### XP and how often you play (2026-12-25)
+
+Compared in `lune run tools/EconomySim presets XP` (level at 10 h / 50 h):
+
+| | regular | skilled, quick legal wins | alt account, short real games |
+|---|---|---|---|
+| per game, no scaling | 22.8 / 54.1 | 31.8 / 74.3 | 37 / 86 |
+| hard cap 1,500 a day | 22.8 / 54.1 | 26 / 61 | 22 / 53 |
+| half past 1,000 a day | 21.9 / 51.9 | | |
+| only Complete scaled by length | 22.8 / 54.1 | 29.9 / 69.9 | 34 / 79 |
+| **whole game scaled by length (now)** | **22.8 / 54.1** | **27.2 / 64.0** | **29 / 68** |
+
+A hard cap punishes a strong, dedicated player as much as an alt (it can't tell them apart), and a soft cap trims ordinary regulars. Scaling each game's XP by its length (`Xp.FullSeconds` 240, never under `FullFloor` 0.5, `ScaleAll`) touches nobody playing normal-length games and makes XP an hour about the same however quick the games are, which is what "rewards for participation" means; an alt still earns no faster than a player who wins as often. `DailyCap` and `SoftCap` stay built and off. Coins keep their daily cap of 600.
 
 ### Across servers (behind `Config.Progress.Coins.PersistRepeats`, off)
 
 Today the repeat list is kept in one server's memory, so moving server resets it. With `PersistRepeats` on, `Server/Progression` reads and writes it in the player's saved record instead.
 
-- **Schema (SaveData version 5):** `recent: { { opponents: { number }, at: number } }`, the newest last. Each entry is one paid real-length game: the opponents' user ids (at most 3, so 2v2's opponents plus a teammate) and its time.
+- **Schema (optional fields, no version bump; changed 2026-12-25):** `recent: { { opponents: { number }, at: number } }?`, the newest last, plus `daily.xp` and `daily.abandoned` (for XP limits and the early-forfeit cap). They are written only while the flag is on (or in Studio's test store), so a record a live server saves with the flag off is byte-for-byte what it was before; with it off, the server keeps them per server. `SaveData.VERSION` stays 4: saving these needs Daniel's OK under CLAUDE.md, and a record that never has them needs no migration. Each entry is one paid real-length game: the opponents' user ids (at most 3, so 2v2's opponents plus a teammate) and its time.
 - **Bounds:** at most `RecentKept` (30) entries, trimmed on every write (`Rewards.repeats(..., keep)`) and on load. Older than `RepeatWindowSeconds` (30 min) they stop counting. About 30 × 60 bytes, so under 2 KB of the 4 MB record.
 - **Migration:** `SaveData.migrate` adds an empty list to version 4 records and cleans damaged ones (drops malformed entries, keeps 3 opponents, cuts to 30). Coins, XP, achievements and everything else are untouched (tests/progress.spec "the recent list").
-- **Rollback:** a server running older code keeps fields it doesn't know (migrate copies the record), so a v5 record survives a rollback and its list is still there if the flag comes back. Turning the flag off simply goes back to the per-server list. Nothing else reads `recent`.
+- **Rollback:** a server running older code keeps fields it doesn't know (migrate copies the record), so a record with these fields survives a rollback and its list is still there if the flag comes back. Turning the flag off simply goes back to the per-server list. Nothing else reads `recent`.
 - **Failure:** without a loaded record (a failed load) the rule falls back to the per-server list, so a player is never paid more than once for a game, and never refused for a store error.
 - **Testing:** in Studio it runs only against the in-memory test store (`Config.Debug.PersistRepeatsInStudio` with `Config.Debug.TestStore`), never real records. Simulated hopping: the "alt account, hopping" profile reaches the repeat rate on 92% of its games with the flag on, 0% without; friends are unchanged either way, since their real games pay in full.
 - **Waiting on Daniel:** turning `PersistRepeats` on for real servers (it changes what's saved).

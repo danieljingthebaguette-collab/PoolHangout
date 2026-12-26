@@ -30,6 +30,18 @@ Built as development prototypes only: `Config.Abilities.Dev` lists them, they're
 
 **Vortex strength, measured (2026-12-21, real physics in a Studio server):** a ball rolling past 2 ball radii from the centre ends this far sideways: 30% (the spec) 0.1–0.2 ball widths; 50% 0.2–0.4; 70% 0.3–0.6; 90% 0.3–0.7. Never faster, every shot ends. Recommendation: try 70% in a playtest; unchanged until Daniel decides.
 
+**Vortex strength, measured again (2026-12-25, `lune run tools/VortexLab`: identical shots past one vortex, 1-3 ball radii off its centre, at 4, 10 and 20 studs/s).** The spec's model (a pull of `Strength` times the cloth's slowdown) bends a ball by the square of the time it spends inside, so only slow balls feel it: at 0.3 a 4 studs/s roll bends 0.05-0.14 ball widths and a 10 studs/s shot 0.01; even at 4 (13 times the spec) a medium shot bends 0.16 while a slow one nearly stops (21% of its speed left). No single `Strength` is useful at both speeds. Built beside it, behind `Vortex.Model = "turn"`: the pull bends a ball by `TurnRate` per stud travelled at the centre, whatever its speed (the same cap: never faster, the cloth still slows it, so every shot ends).
+
+| TurnRate | bend at 1 / 2 / 3 ball radii off (every speed) | speed kept leaving it | shot length |
+|---|---|---|---|
+| 0.5 | 1.0 / 0.9 / 0.4 ball widths | 87-98% | +0.01-0.05 s |
+| **1** | **2.2 / 2.1 / 0.9** | 74-97% | +0.02-0.1 s |
+| 1.5 | 3.8 / 4.2 / 1.5 | 61-94% | up to +0.2 s |
+| 2 | 6.4 / 5.9 / 2.4, a slow ball held | 49-92% | up to +1 s |
+| 3 | balls curl round it and back | 30-82% | up to +3 s |
+
+**Recommendation: `Model = "turn"`, `TurnRate = 1`** (provisional): a pass near the centre bends about two ball widths at any power, readable and useful for curving round a blocker, with nothing held and shots barely longer; 2 and up starts holding and orbiting balls. The default stays `"slow"` until it's switched, because the placements fingerprint (NativeCheck's 4th) covers vortex shots: switching it changes that fingerprint, which must then match again in Lune and on a native Studio server. tests/placements.spec checks the turn model bends the same at 10 and 20 studs/s, never speeds a ball up, and ends a shot aimed at the centre.
+
 **Ratio, what the prototype is and isn't:** the storyboard says the marked ball "splits into different ratios when hit". A real split adds a ball mid-game, which needs these decisions first: (1) both halves must go down, or either? (2) a half's size and mass; (3) can the 8 or the cue ball be marked (prototype: neither); (4) what the marker's timing changes. Compared: real extra balls (rules and fingerprint changes, not built), a split-impact effect (the stand-in built: timing rewards a stronger hit), a ratio-based direction split (the hit ball's speed shared between two directions; deterministic, no extra ball; a good next step if Daniel wants a "split" feel), a drawn-only split (visual, no rules). The marker's value comes from the client like power does: a cheater could always send the sweet spot, as an aimbot could aim perfectly; the server checks it's a finite number from 0 to 1.
 
 `tools/NativeCheck.luau` has a fourth fingerprint for placement shots and a fifth for the enhancers, all matched in Lune, a native Studio server and a client (2026-12-19: 692757477 and 440575062).

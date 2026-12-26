@@ -419,6 +419,9 @@ function Simulate.step(sim: Sim, count: number): boolean
 	local vortexReachSq = vortexReach * vortexReach
 	local vortexPull = vortexConfig.Strength * slowdown
 	local vortexLinear = vortexConfig.Falloff == "linear"
+	-- Model "turn": the pull bends a ball by TurnRate (per stud travelled, at the centre) whatever its speed, instead of a
+	-- fixed share of the slowdown that only slow balls feel (docs/ABILITIES.md "Vortex strength")
+	local vortexTurn = if vortexConfig.Model == "turn" then vortexConfig.TurnRate else 0
 	local spaceReach = spaceConfig.Radius * radius
 	local spaceReachSq = spaceReach * spaceReach
 	local creepSpeed = spaceConfig.CreepSpeed
@@ -886,7 +889,10 @@ function Simulate.step(sim: Sim, count: number): boolean
 						if dSq < vortexReachSq and dSq > 0 then
 							local d = math.sqrt(dSq)
 							local share = if vortexLinear then 1 - d / vortexReach else 1
-							local pull = vortexPull * share * h / d
+							local pull = (if vortexTurn > 0 then vortexTurn * speed * speed else vortexPull)
+								* share
+								* h
+								/ d
 							ball.vx += dx * pull
 							ball.vy += dy * pull
 							pulled = true

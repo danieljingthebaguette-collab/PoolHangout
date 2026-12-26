@@ -200,6 +200,11 @@ local Config = {
 			-- one heading out, but never makes a ball faster, so it can't add energy or keep a shot going.
 			Strength = 0.3, -- ABILITIES.md: "about 30% of the normal slowdown rate"
 			Falloff = "linear", -- "linear": full at the centre, nothing at the edge; "none": the same everywhere inside
+			-- "slow" (the spec): a pull of Strength times the slowdown, which bends slow balls and barely touches fast ones
+			-- (tools/VortexLab). "turn": a bend of TurnRate per stud travelled at the centre, the same at every speed. Both
+			-- keep the cap: a ball is never made faster, the cloth still slows it, so every shot ends
+			Model = "slow",
+			TurnRate = 1,
 			-- Only moving balls feel it: a ball resting inside isn't moved until something hits it
 			PocketClearance = 0, -- ball radii its edge keeps from a pocket's mouth (0: it may cover one)
 			Lifetime = "turn",
@@ -843,6 +848,17 @@ local Config = {
 			LevelBase = 100, -- XP from level 1 to 2
 			LevelStep = 25, -- each later level needs this much more than the one before
 			MaxLevel = 100,
+			-- XP for participation, not for games started (docs/PROGRESSION.md "XP and how often you play"): a finished
+			-- game's Complete XP grows with its length up to FullSeconds, so short games can't out-earn real play. 0 turns it off
+			FullSeconds = 240,
+			FullFloor = 0.5, -- the least share of Complete a paid game gets, so a quick legal win still counts
+			-- true (recommended 2026-12-25, docs/PROGRESSION.md "XP and how often you play"): the whole game's XP, pots and win
+			-- too, scales with its length, so XP an hour is about the same however quick the games; false: only Complete
+			ScaleAll = true,
+			-- Alternatives, off (0) by default: a hard cap a day, or a soft one past which XP is SoftShare
+			DailyCap = 0,
+			SoftCap = 0,
+			SoftShare = 0.5,
 		},
 		Coins = {
 			Complete = 20, -- finishing a game you played in meaningfully, win or lose
@@ -853,15 +869,18 @@ local Config = {
 			DailyCap = 600, -- match Coins per UTC day; the tutorial doesn't count
 			MinShots = 3, -- a player who took fewer shots than this in a game earns nothing from it
 			MinGameSeconds = 60, -- a game decided sooner pays nobody (quick forfeits, arranged losses)
-			ForfeitMinSeconds = 150, -- a game someone left (Leave, a disconnect) sooner than this pays nobody either
+			ForfeitMinSeconds = 150, -- a game someone left (Leave, a disconnect) sooner than this: the leaver gets nothing...
+			AbandonShare = 0.5, -- ...and a player who stayed and played gets this share of a finished game, no win bonus...
+			AbandonDaily = 3, -- ...this many times a day, then nothing, so arranged quick forfeits earn next to nothing
 			RepeatWindowSeconds = 1800, -- games against the same opponents within this...
 			RepeatLimit = 3, -- ...pay in full this many times...
 			RepeatShare = 0.25, -- ...and this share of it after that
 			-- A repeat that was a real game (Rewards.quality) pays RepeatQualityShare instead: friends playing each other
 			-- aren't farming. Real means at least QualitySeconds long, QualityShots shots on each side, nobody left
+			-- (or decided on the 8 with nobody gone: a quick legal win is a real game too)
 			RepeatQuality = true,
 			RepeatQualityShare = 1, -- recommended 2026-12-25 (docs/PROGRESSION.md "Playing with friends"); 0.75 was tried
-			QualitySeconds = 150,
+			QualitySeconds = 90,
 			QualityShots = 6,
 			-- Keep each player's recent opponents in their saved record (SaveData v5 `recent`), so hopping servers doesn't
 			-- reset the repeat rule. Development: off until Daniel OKs the new saved field; Studio uses it anyway with

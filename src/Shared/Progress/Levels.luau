@@ -10,19 +10,39 @@ local Levels = {}
 
 -- The XP a finished game gives one player, from their Coins reward's reasons (`why`), the balls they sank on shots
 -- that weren't fouls, and whether their side won
-function Levels.forGame(why: { string }, sunk: number, won: boolean): number
+-- `seconds` (the game's length) scales Complete by participation (Xp.FullSeconds); `xpToday` (XP already earned today)
+-- applies the daily alternatives (Xp.DailyCap, Xp.SoftCap). Both optional, so older callers get the plain rule.
+function Levels.forGame(why: { string }, sunk: number, won: boolean, seconds: number?, xpToday: number?): number
 	local x = Config.Progress.Xp
-	if not x.Enabled or not table.find(why, "complete") then
+	local abandoned = table.find(why, "abandoned") ~= nil
+	if not x.Enabled or not (table.find(why, "complete") or abandoned) then
 		return 0
 	end
-	local xp = x.Complete + math.min(math.max(0, math.floor(sunk)), x.PotCap) * x.PerPot
+	local share = if seconds and x.FullSeconds > 0 then math.clamp(seconds / x.FullSeconds, x.FullFloor, 1) else 1
+	local complete = if x.ScaleAll then x.Complete else math.floor(x.Complete * share)
+	local xp = complete + math.min(math.max(0, math.floor(sunk)), x.PotCap) * x.PerPot
 	if won and table.find(why, "win") then
 		xp += x.Win
+	end
+	-- ScaleAll: the whole game's XP by its length, so XP an hour is about the same however quick the games are
+	if x.ScaleAll then
+		xp = math.floor(xp * share)
 	end
 	if table.find(why, "repeat") then
 		xp = math.floor(xp * Config.Progress.Coins.RepeatShare)
 	elseif table.find(why, "repeatReal") then
 		xp = math.floor(xp * Config.Progress.Coins.RepeatQualityShare)
+	end
+	if abandoned then
+		xp = math.floor(xp * Config.Progress.Coins.AbandonShare)
+	end
+	local today = math.max(0, xpToday or 0)
+	if x.SoftCap > 0 and today + xp > x.SoftCap then
+		local over = today + xp - math.max(today, x.SoftCap)
+		xp = xp - over + math.floor(over * x.SoftShare)
+	end
+	if x.DailyCap > 0 then
+		xp = math.min(xp, math.max(0, x.DailyCap - today))
 	end
 	return xp
 end

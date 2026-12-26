@@ -277,6 +277,10 @@ return function(test, check)
 			check.equal(Rewards.forGame(short, history)[2].coins, math.floor(c.Complete * c.RepeatShare))
 			local oneSided = table.clone(real)
 			oneSided.seats = { seat(1, "A", c.QualityShots, 0), seat(2, "B", c.QualityShots - 1, 0) }
+			-- A quick legal win on the 8 with everyone there is real however few shots the loser took...
+			check.truthy(Rewards.quality(oneSided))
+			-- ...but without a decided winner the shots on each side are what count
+			oneSided.winner = nil
 			check.equal(Rewards.quality(oneSided), false)
 			local forfeit = table.clone(real)
 			forfeit.allPresent = false
@@ -292,56 +296,141 @@ return function(test, check)
 		end
 	)
 
-	test("the recent list: bounded to `keep`, and version 5 records carry it, cleaned, across servers", function()
-		local list = {}
-		for i = 1, 40 do
-			Rewards.repeats(list, { 2 }, i * 61, 1800, c.RecentKept)
+	test(
+		"the recent list: bounded to `keep`, optional in the record, and carried cleaned across servers when saved",
+		function()
+			local list = {}
+			for i = 1, 40 do
+				Rewards.repeats(list, { 2 }, i * 61, 1800, c.RecentKept)
+			end
+			check.equal(#list, c.RecentKept)
+			check.equal(list[#list].at, 40 * 61, "the newest kept")
+			-- A record without `recent` loads without one (nothing is added until it's saved) and keeps everything else
+			local old = { version = 4, coins = 120, xp = 50, achievements = { "firstWin" } }
+			local record = SaveData.migrate(old)
+			check.equal(record.version, SaveData.VERSION)
+			check.equal(record.recent, nil)
+			check.equal(record.coins, 120)
+			check.equal(record.xp, 50)
+			-- A damaged list only forgets: junk entries dropped, at most 3 opponents, cut to RecentKept
+			local damaged = {
+				recent = {
+					"x",
+					{ at = "soon" },
+					{ at = 5, opponents = { 1, 2, 3, 4, "y" } },
+					{ at = 6, opponents = {} },
+				},
+			}
+			local cleaned = SaveData.migrate(damaged)
+			check.equal(#cleaned.recent, 1)
+			check.equal(#cleaned.recent[1].opponents, 3)
+			local long = { recent = {} }
+			for i = 1, 50 do
+				table.insert(long.recent, { at = i, opponents = { 7 } })
+			end
+			check.equal(#SaveData.migrate(long).recent, c.RecentKept)
+			-- The list goes with the record: a second server (a new migrate of the saved copy) still sees the games
+			local first = SaveData.new()
+			check.equal(first.recent, nil, "a new record has no list")
+			first.recent = {}
+			Rewards.repeats(first.recent, { 2 }, NOW, 1800, c.RecentKept)
+			Rewards.repeats(first.recent, { 2 }, NOW + 300, 1800, c.RecentKept)
+			local hopped = SaveData.migrate(first)
+			check.equal(Rewards.repeats(hopped.recent :: any, { 2 }, NOW + 600, 1800, c.RecentKept), 2)
+			-- A newer field is kept by an older server's migrate (rollback): unknown fields survive
+			check.equal(SaveData.migrate({ future = { 1 } }).future[1], 1)
 		end
-		check.equal(#list, c.RecentKept)
-		check.equal(list[#list].at, 40 * 61, "the newest kept")
-		-- A version 4 record (before `recent`) loads with an empty list and keeps everything else
-		local old = { version = 4, coins = 120, xp = 50, achievements = { "firstWin" } }
-		local record = SaveData.migrate(old)
-		check.equal(record.version, SaveData.VERSION)
-		check.equal(#record.recent, 0)
-		check.equal(record.coins, 120)
-		check.equal(record.xp, 50)
-		-- A damaged list only forgets: junk entries dropped, at most 3 opponents, cut to RecentKept
-		local damaged = {
-			recent = { "x", { at = "soon" }, { at = 5, opponents = { 1, 2, 3, 4, "y" } }, { at = 6, opponents = {} } },
-		}
-		local cleaned = SaveData.migrate(damaged)
-		check.equal(#cleaned.recent, 1)
-		check.equal(#cleaned.recent[1].opponents, 3)
-		local long = { recent = {} }
-		for i = 1, 50 do
-			table.insert(long.recent, { at = i, opponents = { 7 } })
+	)
+	test(
+		"an early forfeit: the leaver gets nothing, the player who stayed a capped share, the win bonus never",
+		function()
+			local game: Rewards.Game = {
+				seconds = c.ForfeitMinSeconds - 1,
+				winner = "A",
+				bot = false,
+				allPresent = false,
+				seats = { seat(1, "A", 4, 1), seat(2, "B", 3, 0, false) },
+			}
+			local early = Rewards.forGame(game, {})
+			check.equal(early[1].coins, math.floor((c.Complete + c.PerPot) * c.AbandonShare))
+			check.truthy(table.find(early[1].why, "abandoned") ~= nil)
+			check.equal(table.find(early[1].why, "win"), nil, "no win bonus")
+			check.equal(early[2].coins, 0, "the leaver")
+			-- After AbandonDaily payouts today, nothing; against the same leaver again and again, the repeat share
+			check.equal(
+				Rewards.forGame(game, { [1] = { earnedToday = 0, repeats = 0, abandonedToday = c.AbandonDaily } })[1].coins,
+				0
+			)
+			check.equal(
+				Rewards.forGame(game, { [1] = { earnedToday = 0, repeats = c.RepeatLimit } })[1].coins,
+				math.floor(math.floor((c.Complete + c.PerPot) * c.AbandonShare) * c.RepeatShare)
+			)
+			-- A stayer who barely played (under MinShots) gets nothing, and so does anyone under MinGameSeconds
+			game.seats = { seat(1, "A", c.MinShots - 1, 0), seat(2, "B", 3, 0, false) }
+			check.equal(Rewards.forGame(game, {})[1].coins, 0)
+			game.seats = { seat(1, "A", 4, 1), seat(2, "B", 3, 0, false) }
+			game.seconds = c.MinGameSeconds - 1
+			check.equal(Rewards.forGame(game, {})[1].coins, 0)
+			-- From ForfeitMinSeconds on, the winner is paid in full as before
+			game.seconds = c.ForfeitMinSeconds
+			check.equal(Rewards.forGame(game, {})[1].coins, c.Complete + c.PerPot + c.Win)
+			-- A game everyone finished isn't a forfeit, however short past MinGameSeconds
+			game.seconds, game.allPresent = c.MinGameSeconds, true
+			check.truthy(Rewards.forGame(game, {})[1].coins > 0)
 		end
-		check.equal(#SaveData.migrate(long).recent, c.RecentKept)
-		-- The list goes with the record: a second server (a new migrate of the saved copy) still sees the games
-		local first = SaveData.new()
-		Rewards.repeats(first.recent, { 2 }, NOW, 1800, c.RecentKept)
-		Rewards.repeats(first.recent, { 2 }, NOW + 300, 1800, c.RecentKept)
-		local hopped = SaveData.migrate(first)
-		check.equal(Rewards.repeats(hopped.recent, { 2 }, NOW + 600, 1800, c.RecentKept), 2)
-		-- A newer field is kept by an older server's migrate (rollback): unknown fields survive
-		check.equal(SaveData.migrate({ future = { 1 } }).future[1], 1)
+	)
+
+	test("XP: scaled by the game's length, the abandoned share, and the daily alternatives when turned on", function()
+		local Levels = require("../src/Shared/Progress/Levels")
+		local x = Config.Progress.Xp
+		local scaleAll = x.ScaleAll
+		x.ScaleAll = false
+		check.equal(Levels.forGame({ "complete" }, 0, false, x.FullSeconds), x.Complete)
+		check.equal(Levels.forGame({ "complete" }, 0, false, x.FullSeconds * 10), x.Complete, "never more than full")
+		check.equal(Levels.forGame({ "complete" }, 0, false, x.FullSeconds / 4), math.floor(x.Complete * x.FullFloor))
+		check.equal(
+			Levels.forGame({ "complete" }, 2, false, x.FullSeconds * 0.75),
+			math.floor(x.Complete * 0.75) + 2 * x.PerPot
+		)
+		check.equal(Levels.forGame({ "abandoned" }, 0, false, x.FullSeconds), math.floor(x.Complete * c.AbandonShare))
+		local old = { x.DailyCap, x.SoftCap }
+		x.DailyCap = 100
+		check.equal(Levels.forGame({ "complete" }, 0, false, x.FullSeconds, 90), 10)
+		check.equal(Levels.forGame({ "complete" }, 0, false, x.FullSeconds, 200), 0)
+		x.DailyCap, x.SoftCap = 0, 100
+		check.equal(
+			Levels.forGame({ "complete" }, 0, false, x.FullSeconds, 80),
+			20 + math.floor((x.Complete - 20) * x.SoftShare)
+		)
+		check.equal(Levels.forGame({ "complete" }, 0, false, x.FullSeconds, 300), math.floor(x.Complete * x.SoftShare))
+		x.DailyCap, x.SoftCap = old[1], old[2]
+		-- ScaleAll: pots and the win bonus scale with the length too
+		x.ScaleAll = true
+		check.equal(
+			Levels.forGame({ "complete", "win" }, 4, true, x.FullSeconds * 0.75),
+			math.floor((x.Complete + 4 * x.PerPot + x.Win) * 0.75)
+		)
+		x.ScaleAll = scaleAll
 	end)
-	test("an early forfeit pays nobody; after ForfeitMinSeconds the winner is paid as before", function()
-		local game: Rewards.Game = {
-			seconds = c.ForfeitMinSeconds - 1,
-			winner = "A",
-			bot = false,
-			allPresent = false,
-			seats = { seat(1, "A", 4, 1), seat(2, "B", 3, 0, false) },
-		}
-		local early = Rewards.forGame(game, {})
-		check.equal(early[1].coins, 0)
-		check.truthy(table.find(early[1].why, "short") ~= nil)
-		game.seconds = c.ForfeitMinSeconds
-		check.equal(Rewards.forGame(game, {})[1].coins, c.Complete + c.PerPot + c.Win)
-		-- A game everyone finished isn't a forfeit, however short past MinGameSeconds
-		game.seconds, game.allPresent = c.MinGameSeconds, true
-		check.truthy(Rewards.forGame(game, {})[1].coins > 0)
+
+	test("daily counters: XP and early-forfeit payouts count toward today and start fresh tomorrow", function()
+		local Ledger = require("../src/Shared/Progress/Ledger")
+		local record = SaveData.new()
+		Ledger.noteGame(record, 55, true, NOW)
+		Ledger.noteGame(record, 40, false, NOW + 60)
+		check.equal(Ledger.xpToday(record, NOW + 60), 95)
+		check.equal(Ledger.abandonedToday(record, NOW + 60), 1)
+		check.equal(Ledger.xpToday(record, NOW + 86400), 0)
+		Ledger.pay(record, "game:x", 10, "match", NOW + 120)
+		check.equal(Ledger.xpToday(record, NOW + 120), 95, "a payment the same day keeps the XP")
+		-- A record without the counters keeps none (nothing added until saved); one with them keeps them, cleaned
+		local old = SaveData.migrate({ version = 4, daily = { day = 5, coins = 30 } })
+		check.equal(old.daily.coins, 30)
+		check.equal(old.daily.xp, nil)
+		check.equal(old.daily.abandoned, nil)
+		local kept = SaveData.migrate({ daily = { day = 5, coins = 30, xp = 12.7, abandoned = "x" } })
+		check.equal(kept.daily.xp, 12)
+		check.equal(kept.daily.abandoned, 0)
+		check.equal(SaveData.new().daily.xp, nil, "a new record writes no counters")
 	end)
 end

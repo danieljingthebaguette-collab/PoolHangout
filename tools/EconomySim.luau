@@ -38,6 +38,7 @@ type Profile = {
 	opponentLeaves: number?, -- share of games the other side forfeits (Leave) before the end: allPresent false
 	team: boolean?, -- 2v2 with a fixed group of four: two of the other three are the opponents, rotating
 	hopEvery: number?, -- moves to a new server after this many games (resets the repeat list unless PersistRepeats)
+	leaveMinutes: number?, -- how far into a game the other side leaves, when it does (default: the game's length)
 }
 
 local PROFILES: { Profile } = {
@@ -161,6 +162,36 @@ local PROFILES: { Profile } = {
 		shotsMine = 8,
 		shotsTheirs = 6,
 		hopEvery = 3,
+	},
+	{
+		-- An ordinary player whose opponent leaves 2 minutes in, one game in four (rage quits, disconnects, griefing)
+		name = "regular, opponents leave early 1 in 4",
+		minutesPerDay = 90,
+		gameMinutes = 5,
+		betweenMinutes = 0.5,
+		winRate = 0.5,
+		potsWon = 7,
+		potsLost = 3,
+		opponents = 1000,
+		usesPerGame = 2,
+		leaveShare = 0.03,
+		opponentLeaves = 0.25,
+		leaveMinutes = 2,
+	},
+	{
+		-- A strong player who often runs out quickly: short games, few shots for the other side
+		name = "skilled, quick legal wins",
+		minutesPerDay = 90,
+		gameMinutes = 3,
+		betweenMinutes = 0.5,
+		winRate = 0.75,
+		potsWon = 7,
+		potsLost = 3,
+		opponents = 1000,
+		usesPerGame = 2,
+		leaveShare = 0.02,
+		shotsMine = 10,
+		shotsTheirs = 4,
 	},
 }
 
@@ -324,7 +355,8 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 				Config.Progress.Coins.RecentKept
 			)
 			local reward = Rewards.forGame({
-				seconds = profile.gameMinutes * 60,
+				seconds = (if theyLeave and profile.leaveMinutes then profile.leaveMinutes else profile.gameMinutes)
+					* 60,
 				winner = if won then "A" else "B",
 				bot = false,
 				allPresent = present and not theyLeave,
@@ -332,7 +364,13 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 					{ id = 1, side = "A", shots = profile.shotsMine or 12, sunk = sunk, present = present },
 					{ id = opponent, side = "B", shots = profile.shotsTheirs or 12, sunk = 3, present = not theyLeave },
 				},
-			}, { [1] = { earnedToday = Ledger.earnedToday(record, now), repeats = repeats } })[1]
+			}, {
+				[1] = {
+					earnedToday = Ledger.earnedToday(record, now),
+					repeats = repeats,
+					abandonedToday = Ledger.abandonedToday(record, now),
+				},
+			})[1]
 			if table.find(reward.why, "cap") then
 				capped += 1
 			end
@@ -355,7 +393,11 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 					mark("first box")
 				end
 			end
-			record.xp += Levels.forGame(reward.why, sunk, won)
+			local length = (if theyLeave and profile.leaveMinutes then profile.leaveMinutes else profile.gameMinutes)
+				* 60
+			local xp = Levels.forGame(reward.why, sunk, won, length, Ledger.xpToday(record, now))
+			record.xp += xp
+			Ledger.noteGame(record, xp, table.find(reward.why, "abandoned") ~= nil, now)
 			Achievements.countGame(record, reward.why, sunk, won)
 			local used: { [string]: number } = {}
 			local uses = math.floor(profile.usesPerGame + rng:NextNumber())
@@ -470,10 +512,36 @@ local PRESETS: { Preset } = {
 		name = "quality rule, real repeats 75%",
 		set = { { group = C, key = "RepeatQualityShare", value = 0.75 } },
 	},
-	{ name = "today: quality rule, real repeats in full, early forfeits unpaid", set = {} },
+	{ name = "today: real repeats in full, abandoned games half (3 a day), XP by length", set = {} },
 	{
 		name = "quality rule + PersistRepeats (cross-server)",
 		set = { { group = C, key = "PersistRepeats", value = true } },
+	},
+	{
+		name = "XP: per game, no length scaling",
+		set = { { group = Config.Progress.Xp, key = "FullSeconds", value = 0 } },
+	},
+	{
+		name = "XP: the whole game by length (ScaleAll)",
+		set = { { group = Config.Progress.Xp, key = "ScaleAll", value = true } },
+	},
+	{
+		name = "XP: per game, hard cap 1,500 a day",
+		set = {
+			{ group = Config.Progress.Xp, key = "FullSeconds", value = 0 },
+			{ group = Config.Progress.Xp, key = "DailyCap", value = 1500 },
+		},
+	},
+	{
+		name = "XP: per game, half past 1,000 a day",
+		set = {
+			{ group = Config.Progress.Xp, key = "FullSeconds", value = 0 },
+			{ group = Config.Progress.Xp, key = "SoftCap", value = 1000 },
+		},
+	},
+	{
+		name = "early forfeits pay nobody (AbandonShare 0)",
+		set = { { group = C, key = "AbandonShare", value = 0 } },
 	},
 	{
 		name = "slower levels (each level +50 XP, not +25)",
@@ -492,14 +560,21 @@ local COMPARED = {
 	["rotating strangers, hopping servers"] = true,
 	["quick forfeits by a friend"] = true,
 	["alt account, real-length games, hopping"] = true,
+	regular = true,
+	["regular, opponents leave early 1 in 4"] = true,
+	["skilled, quick legal wins"] = true,
 }
 local process = require("@lune/process")
 if process.args[1] == "presets" then
 	local runs = 60
 	print(
-		"preset | profile | Coins/h at 10 h | Coins held at 50 h | level at 50 h | every cosmetic | mastery tier 4 | repeat-rate games by 50 h"
+		"preset | profile | Coins/h at 10 h | Coins held at 50 h | level at 10 h | level at 50 h | every cosmetic | mastery tier 4 | repeat-rate games by 50 h"
 	)
 	for _, preset in PRESETS do
+		-- `presets <word>`: only the presets whose name holds it
+		if process.args[2] and not string.find(preset.name, process.args[2], 1, true) then
+			continue
+		end
 		local saved = {}
 		for i, change in preset.set do
 			saved[i] = change.group[change.key]
@@ -509,12 +584,13 @@ if process.args[1] == "presets" then
 			if not COMPARED[profile.name] then
 				continue
 			end
-			local coins10, held50, level50, repeats = 0, 0, 0, 0
+			local coins10, held50, level10, level50, repeats = 0, 0, 0, 0, 0
 			local cosmetic, master = {}, {}
 			for run = 1, runs do
 				local snapshots, milestones = play(profile, newRandom(run))
 				coins10 += snapshots[6].earned / 10
 				held50 += snapshots[8].held
+				level10 += snapshots[6].level
 				level50 += snapshots[8].level
 				repeats += snapshots[8].repeatGames / snapshots[8].games
 				table.insert(cosmetic, milestones["every cosmetic"] or math.huge)
@@ -528,11 +604,12 @@ if process.args[1] == "presets" then
 			end
 			print(
 				string.format(
-					"%s | %s | %.0f | %.0f | %.1f | %s | %s | %.0f%%",
+					"%s | %s | %.0f | %.0f | %.1f | %.1f | %s | %s | %.0f%%",
 					preset.name,
 					profile.name,
 					coins10 / runs,
 					held50 / runs,
+					level10 / runs,
 					level50 / runs,
 					median(cosmetic),
 					median(master),

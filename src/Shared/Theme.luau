@@ -2051,6 +2051,7 @@ local Theme = {
 		-- "repeatReal" for real games against the same players)
 		EndRepeatNote = " (less: same players, short games)",
 		EndRepeatRealNote = " (a bit less: same players again)",
+		EndAbandonedNote = " (part: the other side left early)",
 		-- Under the end screen's Coins line, what else the game gave (Client/EndScreen showRewards): "LEVEL UP!" on a mint tag,
 		-- the level with its XP bar, then a line for each achievement, mastery tier and box
 		EndRewards = {
@@ -2092,6 +2093,9 @@ local Theme = {
 		-- square with "Level 3", an XP bar and "120 / 200 XP", then under a band line your Coins
 		Level = {
 			Margin = 12, -- in from the screen's right edge (where Leave sits at a table) and down from under the top bar
+			-- Roblox's player list sits in the top-right corner under the top bar and takes clicks there (measured 2026-12-25:
+			-- about 172 px wide, a row per player), so while it's on the card sits this far further left, all of it clickable
+			PlayerListClearance = 180,
 			Width = 300,
 			Height = 76, -- the level row...
 			CoinHeight = 52, -- ...the Coins row under it...

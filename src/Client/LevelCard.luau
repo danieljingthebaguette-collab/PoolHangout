@@ -8,6 +8,7 @@
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
@@ -44,7 +45,15 @@ function LevelCard.build(playerGui: Instance)
 	local card = Instance.new("Frame")
 	card.Name = "Card"
 	card.AnchorPoint = Vector2.new(1, 0)
-	card.Position = UDim2.new(1, -look.Margin, 0, look.Margin)
+	-- Clear of Roblox's player list (Theme: PlayerListClearance), which would otherwise take the clicks on the card's top
+	local function place()
+		local listOn = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList)
+		card.Position = UDim2.new(1, -look.Margin - (if listOn then look.PlayerListClearance else 0), 0, look.Margin)
+	end
+	-- (Game scripts can't listen for core GUI changes, and this game never turns the list off, so it's checked here and
+	-- whenever the screen changes size)
+	place()
+	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	card.Size = UDim2.fromOffset(look.Width, look.Height + look.Rule + look.CoinHeight)
 	card.ClipsDescendants = true
 	card.Parent = screen

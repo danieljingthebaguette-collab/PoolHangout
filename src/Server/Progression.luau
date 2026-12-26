@@ -39,17 +39,42 @@ local rollsAllowed: { [Player]: boolean } = {}
 -- server only, unless PersistRepeats keeps them in each player's record instead (repeatList)
 local recent: { [number]: { { opponents: { number }, at: number } } } = {}
 
--- Where a player's recent games live: their saved record's `recent` (SaveData v5) when PersistRepeats is on, or in
--- Studio with Config.Debug.PersistRepeatsInStudio and the in-memory test store; otherwise this server's table
-local function repeatList(id: number, record: SaveData.Record?): { { opponents: { number }, at: number } }
-	local persist = Config.Progress.Coins.PersistRepeats
+-- Today's XP and early-forfeit payouts per player (user id), for this server only while they aren't saved (persist)
+local counters: { [number]: { day: number, coins: number, xp: number?, abandoned: number? } } = {}
+
+-- Whether the repeat list and the daily XP and forfeit counters go in each player's saved record (the optional
+-- `recent`, `daily.xp` and `daily.abandoned`, SaveData): only with PersistRepeats on, or in Studio with
+-- Config.Debug.PersistRepeatsInStudio and the in-memory test store. Off, a record saved today is unchanged, and these
+-- live in this server's tables instead
+local function persist(): boolean
+	return Config.Progress.Coins.PersistRepeats
 		or (RunService:IsStudio() and Config.Debug.PersistRepeatsInStudio and Config.Debug.TestStore)
-	if persist and record then
-		return record.recent
+end
+
+local function repeatList(id: number, record: SaveData.Record?): { { opponents: { number }, at: number } }
+	if persist() and record then
+		local list = record.recent or {}
+		record.recent = list
+		return list
 	end
 	local list = recent[id] or {}
 	recent[id] = list
 	return list
+end
+
+-- What Ledger's daily counters read and write: the record itself when they're saved, else a stand-in holding this
+-- server's counters, so Ledger's day rollover works the same either way
+local function dailyHolder(id: number, record: SaveData.Record): SaveData.Record
+	if persist() then
+		return record
+	end
+	local holder = { daily = counters[id] or { day = 0, coins = 0 } }
+	return holder :: any
+end
+local function keepDaily(id: number, holder: SaveData.Record, record: SaveData.Record)
+	if holder ~= record then
+		counters[id] = holder.daily
+	end
 end
 -- Called for each player a game paid, after the payment (Server/Cosmetics gives free boxes from it)
 local paidListeners: { (Player, SaveData.Record, string) -> () } = {}
@@ -218,20 +243,21 @@ local function paid(finished: Match.Finished)
 		local repeats = if finished.seconds >= c.MinGameSeconds
 			then Rewards.repeats(list, opponents, now, c.RepeatWindowSeconds, c.RecentKept)
 			else 0
-		history[id] = { earnedToday = if record then Ledger.earnedToday(record, now) else 0, repeats = repeats }
+		history[id] = {
+			earnedToday = if record then Ledger.earnedToday(record, now) else 0,
+			repeats = repeats,
+			abandonedToday = if record then Ledger.abandonedToday(dailyHolder(id, record), now) else 0,
+		}
 		table.insert(seats, { id = id, side = seat.side, shots = seat.shots, sunk = seat.sunk, present = seat.present })
 		allPresent = allPresent and seat.present
 	end
-	local rewards = Rewards.forGame(
-		{
-			seconds = finished.seconds,
-			winner = finished.winner,
-			bot = finished.bot,
-			seats = seats,
-			allPresent = allPresent,
-		},
-		history
-	)
+	local rewards = Rewards.forGame({
+		seconds = finished.seconds,
+		winner = finished.winner,
+		bot = finished.bot,
+		seats = seats,
+		allPresent = allPresent,
+	}, history)
 	for _, seat in finished.seats do
 		local record = PlayerData.get(seat.player)
 		local reward = rewards[seat.player.UserId]
@@ -250,9 +276,18 @@ local function paid(finished: Match.Finished)
 				listener(seat.player, record, finished.id)
 			end
 		end
-		-- XP under the same rules, no daily cap (Progress/Levels)
-		local xp = Levels.forGame(reward.why, seat.sunk, seat.side == finished.winner)
+		-- XP under the same rules, scaled by how long the game ran (Progress/Levels)
+		local xp = Levels.forGame(
+			reward.why,
+			seat.sunk,
+			seat.side == finished.winner,
+			finished.seconds,
+			Ledger.xpToday(dailyHolder(seat.player.UserId, record), now)
+		)
 		record.xp += xp
+		local holder = dailyHolder(seat.player.UserId, record)
+		Ledger.noteGame(holder, xp, table.find(reward.why, "abandoned") ~= nil, now)
+		keepDaily(seat.player.UserId, holder, record)
 		-- Achievements: count real games only, then pay any reached, once each
 		Achievements.countGame(record, reward.why, seat.sunk, seat.side == finished.winner)
 		local raised = Mastery.countGame(record.mastery, reward.why, seat.used)
