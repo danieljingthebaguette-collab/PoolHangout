@@ -111,3 +111,97 @@ for _, rate in TURN_RATES do
 	end
 end
 V.Strength, V.Model, V.TurnRate = saved, savedModel, savedRate
+
+-- Stress (2026-12-26): a full rack and the cue ball, many shots, vortices where they're hardest on the physics. For
+-- each spot: how much longer shots run than without the vortex, the longest any ball spent moving inside a vortex,
+-- the share of shots it changed what dropped, and any shot that hit the time cap (a trap or an orbit).
+local Geometry = require("../src/Shared/Physics/Geometry")
+local EightBall = require("../src/Shared/Rules/EightBall")
+local layout = Geometry.build(Config.Table)
+local corner = layout.pockets[1]
+local SPOTS: { { name: string, at: { { x: number, y: number } } } } = {
+	{ name = "centre", at = { { x = 0, y = 0 } } },
+	{ name = "by a corner pocket", at = { { x = corner.x * 0.85, y = corner.y * 0.7 } } },
+	{ name = "on a long cushion", at = { { x = 1.5, y = Config.Table.Width / 2 - 1.2 * R } } },
+	{ name = "on the rack", at = { { x = layout.rack[1].x + 2 * R, y = 0 } } },
+	{ name = "two overlapping", at = { { x = -1, y = 0.5 }, { x = -1 + 3 * R, y = 0.5 } } },
+}
+local seed = 5
+local function rand(): number
+	seed = (seed * 1103515245 + 12345) % 2147483648
+	return seed / 2147483648
+end
+-- `lune run tools/VortexLab <rate>`: the stress at another TurnRate
+local stressRate = tonumber((require("@lune/process") :: any).args[1]) or Config.Abilities.Vortex.TurnRate
+V.TurnRate = stressRate
+print("\nstress (turn rate " .. stressRate .. ", 40 shots a spot, power 0.2-1 and breaks)")
+print("spot | longer than without (mean / most) | most seconds moving inside | drops changed | time cap hit")
+V.Model = "turn"
+for _, spot in SPOTS do
+	local extra, most, inside, changed, capped = 0, 0, 0, 0, 0
+	for n = 1, 40 do
+		local balls = EightBall.rack(layout, function(k: number): number
+			return 1 + math.floor(rand() * k)
+		end)
+		local isBreak = n % 8 == 0
+		local a = (rand() - 0.5) * 1.2
+		local s: Simulate.Shot = {
+			dirX = 1,
+			dirY = if isBreak then 0 else a,
+			power = if isBreak then 1 else 0.2 + rand() * 0.8,
+			isBreak = isBreak,
+		}
+		local l = math.sqrt(1 + s.dirY * s.dirY)
+		s.dirX, s.dirY = 1 / l, s.dirY / l
+		local plain = Simulate.run(balls, s)
+		local sim = Simulate.start(balls, s, nil, { vortices = spot.at })
+		local reach = V.Radius * R
+		local time: { [number]: number } = {}
+		while not sim.done do
+			Simulate.step(sim, 1)
+			for _, b in sim.balls do
+				if not b.pocket and (b.vx ~= 0 or b.vy ~= 0) then
+					for _, c in spot.at do
+						local dx, dy = b.x - c.x, b.y - c.y
+						if dx * dx + dy * dy < reach * reach then
+							time[b.id] = (time[b.id] or 0) + Config.Physics.TimeStep
+							break
+						end
+					end
+				end
+			end
+		end
+		local d = (sim.steps - plain.steps) * Config.Physics.TimeStep
+		extra += d
+		most = math.max(most, d)
+		for _, t in time do
+			inside = math.max(inside, t)
+		end
+		if sim.steps >= Config.Physics.TimeCap / Config.Physics.TimeStep then
+			capped += 1
+		end
+		local function key(x: Simulate.Sim): string
+			local parts = {}
+			for _, e in Simulate.dropped(x) do
+				table.insert(parts, e.id .. ":" .. e.pocket)
+			end
+			table.sort(parts)
+			return table.concat(parts, ",")
+		end
+		if key(plain) ~= key(sim) then
+			changed += 1
+		end
+	end
+	print(
+		string.format(
+			"%s | %+.2f s / %+.2f s | %.2f s | %d%% | %d",
+			spot.name,
+			extra / 40,
+			most,
+			inside,
+			math.floor(100 * changed / 40 + 0.5),
+			capped
+		)
+	)
+end
+V.Model, V.TurnRate = savedModel, savedRate

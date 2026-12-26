@@ -470,4 +470,72 @@ return function(test, check)
 		check.truthy(steps < LAST_STEP, "the shot ended on its own")
 		V.Model, V.TurnRate = saved[1], saved[2]
 	end)
+
+	test("Vortex stress: by pockets, cushions, the rack and two at once: no trap, orbit or speed-up", function()
+		local EightBall = require("../src/Shared/Rules/EightBall")
+		local V = Config.Abilities.Vortex
+		local saved = { V.Model, V.TurnRate }
+		local layout = Geometry.build(T)
+		local corner = layout.pockets[1]
+		local spots = {
+			{ { x = 0, y = 0 } },
+			{ { x = corner.x * 0.85, y = corner.y * 0.7 } },
+			{ { x = 1.5, y = T.Width / 2 - 1.2 * RADIUS } },
+			{ { x = layout.rack[1].x + 2 * RADIUS, y = 0 } },
+			{ { x = -1, y = 0.5 }, { x = -1 + 3 * RADIUS, y = 0.5 } },
+		}
+		local seed = 9
+		local function rand(): number
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			return seed / 2147483648
+		end
+		for _, rate in { 1, 3 } do
+			V.Model, V.TurnRate = "turn", rate
+			for _, spot in spots do
+				for n = 1, 12 do
+					local balls = EightBall.rack(layout, function(k: number): number
+						return 1 + math.floor(rand() * k)
+					end)
+					local isBreak = n % 6 == 0
+					local dy = if isBreak then 0 else (rand() - 0.5) * 1.2
+					local l = math.sqrt(1 + dy * dy)
+					local sim = Simulate.start(
+						balls,
+						{
+							dirX = 1 / l,
+							dirY = dy / l,
+							power = if isBreak then 1 else 0.2 + rand() * 0.8,
+							isBreak = isBreak,
+						},
+						nil,
+						{ vortices = spot }
+					)
+					local last: { [number]: number } = {}
+					local seen = 0
+					while not sim.done do
+						Simulate.step(sim, 1)
+						local hit = false
+						for i = seen + 1, #sim.events do
+							hit = hit or sim.events[i].kind == "ball"
+						end
+						seen = #sim.events
+						for _, b in sim.balls do
+							local v = speedOf(b)
+							if not hit and last[b.id] then
+								check.truthy(v <= last[b.id] + 1e-9, `rate {rate}: ball {b.id} sped up with no hit`)
+							end
+							last[b.id] = v
+							if not b.pocket then
+								local onFelt = math.abs(b.x) <= T.Length / 2 and math.abs(b.y) <= T.Width / 2
+								check.truthy(onFelt, "on the felt")
+							end
+						end
+					end
+					check.truthy(sim.steps < LAST_STEP, `rate {rate}: the shot ended on its own`)
+				end
+			end
+		end
+		V.Model, V.TurnRate = saved[1], saved[2]
+	end)
+
 end
