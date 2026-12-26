@@ -40,6 +40,8 @@ type Replay = {
 	id: number,
 	dirX: number,
 	dirY: number,
+	-- Ratio'"'"'s split halves drawn this shot (development), by their temporary ids, to remove when it ends
+	temps: { [number]: BasePart },
 }
 
 local TableView = {}
@@ -98,6 +100,42 @@ local function findView(tableModel: Model?): View?
 		end
 	end
 	return { felt = felt, parts = parts }
+end
+
+-- Ratio's split (development): the temporary half is drawn as a see-through copy of the ball it split from, parented
+-- to the table (not its Balls folder, so nothing else takes it for a real ball), and removed when the shot ends
+local HALF_NAME = "RatioHalf"
+local function splitHalf(replay: Replay, id: number): BasePart?
+	local source = replay.view.parts[id - Simulate.SPLIT_BASE]
+	local model = replay.view.felt.Parent
+	if not source or not model then
+		return nil
+	end
+	local half = source:Clone()
+	half.Name = HALF_NAME
+	half.Transparency = Theme.ItemEffects.SplitHalfTransparency
+	TableSpace.setShown(half, true)
+	half.Parent = model
+	replay.view.parts[id] = half
+	replay.temps[id] = half
+	return half
+end
+local function clearHalves(view: View)
+	for id, part in view.parts do
+		if id >= Simulate.SPLIT_BASE then
+			view.parts[id] = nil
+			spins[part] = nil
+			part:Destroy()
+		end
+	end
+	local model = view.felt.Parent
+	if model then
+		for _, child in model:GetChildren() do
+			if child.Name == HALF_NAME then
+				child:Destroy()
+			end
+		end
+	end
 end
 
 -- Plays one of Config.Sounds from a part, by its name there, like "RailHit". `share` is how hard, 0 to 1 of a
@@ -231,7 +269,10 @@ local function advance(replay: Replay, dt: number): boolean
 	playEvents(replay)
 
 	for _, ball in sim.balls do
-		local part, shown = view.parts[ball.id], replay.shown[ball.id]
+		local part: BasePart?, shown = view.parts[ball.id], replay.shown[ball.id]
+		if not part and ball.temp then
+			part = splitHalf(replay, ball.id)
+		end
 		if not part then
 			continue
 		end
@@ -275,6 +316,10 @@ local function advance(replay: Replay, dt: number): boolean
 			sinking = true
 		end
 	end
+	if done and not sinking and next(replay.temps) then
+		replay.temps = {}
+		clearHalves(view)
+	end
 	return done and not sinking
 end
 
@@ -311,6 +356,7 @@ local function play(tableModel: Model, replay: Replay)
 end
 
 local function newReplay(view: View, sim: Simulate.Sim): Replay
+	clearHalves(view)
 	for _, part in view.parts do
 		-- Start from the spin the part shows now. After a rack the server's placement has none.
 		spins[part] = (view.felt.CFrame:ToObjectSpace(part.CFrame)).Rotation
@@ -331,6 +377,7 @@ local function newReplay(view: View, sim: Simulate.Sim): Replay
 		id = replaysMade,
 		dirX = if speed > 0 then cue.vx / speed else 0,
 		dirY = if speed > 0 then cue.vy / speed else 0,
+		temps = {},
 	}
 end
 

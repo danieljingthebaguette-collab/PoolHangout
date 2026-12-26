@@ -22,6 +22,9 @@ export type Ball = {
 	-- Table space is mirrored on screen (from above, +x is right and +y is down), so a strike right of centre as the
 	-- player sees it gives negative sz. It only acts where the ball meets a cushion, a frozen ball or a lid.
 	sz: number?,
+	-- A temporary ball (development: Ratio's split half): it moves and bounces like any ball, never scores, and is gone
+	-- when the shot ends. Its id is Simulate.SPLIT_BASE plus the split ball's.
+	temp: boolean?,
 }
 
 -- A unit direction rather than an angle, because math.sin and math.cos can round differently on
@@ -109,6 +112,8 @@ export type Sim = {
 	bomb: { time: number, x: number, y: number }?,
 	-- When the cue ball first touched a Ratio-marked ball (development)
 	ratio: { time: number, id: number }?,
+	-- Ratio's split (development, Mode "split"): waiting for the end of the sub-step, then done, with when and which ball
+	split: { time: number, id: number, pending: boolean }?,
 	-- From the effects: frozen balls and blocked pockets by id, and the rails, the lids included
 	frozen: { [number]: boolean },
 	blocked: { [number]: boolean },
@@ -138,6 +143,9 @@ local Simulate = {}
 -- The cue ball's starting speed. Even the softest shot leaves at SoftestShot of full speed; the rest of the speed rises
 -- with pull ^ PowerCurve. Past full power, with Power Shot, speed rises in step with the power, so 1.25 is 1.25 times
 -- full speed.
+-- Temporary balls' ids start here (Ball.temp): above every real ball'"'"'s, so they sort last
+Simulate.SPLIT_BASE = 100
+
 function Simulate.speed(shot: Shot, params: Params?): number
 	local p: Params = params or Config
 	local fullSpeed = p.Physics.FullPowerSpeed * (if shot.isBreak then p.Physics.BreakPower else 1)
@@ -333,6 +341,7 @@ function Simulate.step(sim: Sim, count: number): boolean
 	local frozen, blocked = sim.frozen, sim.blocked
 	local spinning, slideFriction = sim.spinning, sim.params.Physics.SlideFriction
 	local railEnglish, sideDecay = sim.params.Physics.RailEnglish, sim.params.Physics.SideDecay
+	local ratioSplit = Config.Abilities.Ratio.Mode == "split"
 
 	-- Side spin where `ball` meets a cushion, frozen ball or lid whose normal (towards the ball) is (nx, ny): the
 	-- spinning surface slides along it at sz·(ny, −nx), and its friction gives the ball RailEnglish of that the other way,
@@ -533,7 +542,14 @@ function Simulate.step(sim: Sim, count: number): boolean
 			bomb(sim, a, b, time)
 		end
 		local mark = sim.effects.ratio
-		if mark and a.id == 0 and b.id == mark.id and not sim.ratio then
+		if mark and a.id == 0 and b.id == mark.id and not sim.ratio and ratioSplit then
+			-- Split mode: on the sweet spot (boost above 1) the ball splits once this sub-step is over (split, below),
+			-- so the balls list doesn't grow while it's being walked
+			sim.ratio = { time = time, id = b.id }
+			if mark.boost > 1 then
+				sim.split = { time = time, id = b.id, pending = true }
+			end
+		elseif mark and a.id == 0 and b.id == mark.id and not sim.ratio then
 			-- Ratio (development): the first time the cue ball touches the marked ball, it leaves `boost` times as fast,
 			-- never faster than the break's full speed
 			sim.ratio = { time = time, id = b.id }
@@ -609,6 +625,63 @@ function Simulate.step(sim: Sim, count: number): boolean
 		return back, nx, ny, into
 	end
 
+	-- Ratio's split (development): the ball keeps Sweet of its speed, turned away from the half by the spread, and a
+	-- temporary half leaves touching it on the side it'"'"'s free, with the rest of the speed turned the other way. Neither
+	-- is faster than the ball was. If neither side has room (the felt'"'"'s edge, another ball or a barrier), nothing splits.
+	local function splitBall(id: number): boolean
+		local ball: Ball? = nil
+		for _, candidate in balls do
+			if candidate.id == id then
+				ball = candidate
+			end
+		end
+		if not ball or ball.pocket then
+			return false
+		end
+		local speed = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
+		if speed == 0 then
+			return false
+		end
+		local ratioConfig = Config.Abilities.Ratio
+		local splitRadius = sim.params.Table.BallRadius
+		local spanX, spanY = sim.params.Table.Length / 2 - splitRadius, sim.params.Table.Width / 2 - splitRadius
+		local ux, uy = ball.vx / speed, ball.vy / speed
+		local c, s = ratioConfig.SpreadCos, ratioConfig.SpreadSin
+		for sign = 1, -1, -2 do
+			local px, py = -uy * sign, ux * sign
+			local hx, hy = ball.x + px * 2.02 * splitRadius, ball.y + py * 2.02 * splitRadius
+			local free = math.abs(hx) <= spanX and math.abs(hy) <= spanY
+			for _, other in balls do
+				if free and other ~= ball and not other.pocket then
+					local dx, dy = other.x - hx, other.y - hy
+					free = dx * dx + dy * dy >= 4 * splitRadius * splitRadius
+				end
+			end
+			for _, wall in (sim.effects.barriers or {}) :: { Barrier } do
+				if free then
+					local ex, ey = wall.bx - wall.ax, wall.by - wall.ay
+					local along = math.clamp(((hx - wall.ax) * ex + (hy - wall.ay) * ey) / (ex * ex + ey * ey), 0, 1)
+					local dx, dy = hx - (wall.ax + ex * along), hy - (wall.ay + ey * along)
+					local clear = splitRadius * (1 + Config.Abilities.Barrier.Thickness / 2)
+					free = dx * dx + dy * dy >= clear * clear
+				end
+			end
+			if free then
+				local keep, rest = ratioConfig.Sweet * speed, (1 - ratioConfig.Sweet) * speed
+				ball.vx, ball.vy = keep * (ux * c - px * s), keep * (uy * c - py * s)
+				table.insert(balls, {
+					id = Simulate.SPLIT_BASE + id,
+					x = hx,
+					y = hy,
+					vx = rest * (ux * c + px * s),
+					vy = rest * (uy * c + py * s),
+					temp = true,
+				})
+				return true
+			end
+		end
+		return false
+	end
 	for _ = 1, count do
 		if sim.done then
 			break
@@ -943,11 +1016,23 @@ function Simulate.step(sim: Sim, count: number): boolean
 		end
 
 		sim.steps += 1
+		local waiting = sim.split
+		if waiting and waiting.pending then
+			waiting.pending = false
+			if splitBall(waiting.id) then
+				moving = true
+			end
+		end
 		if not moving or sim.steps >= lastStep then
 			for _, ball in balls do
 				ball.vx, ball.vy = 0, 0
 				if spinning then
 					ball.sx, ball.sy, ball.sz = nil, nil, nil
+				end
+			end
+			for i = #balls, 1, -1 do
+				if balls[i].temp then
+					table.remove(balls, i)
 				end
 			end
 			sim.done = true
@@ -967,7 +1052,7 @@ function Simulate.dropped(sim: Sim): { { id: number, pocket: number } }
 	end
 	local dropped = {}
 	for _, event in sim.events do
-		if event.kind == "pocket" then
+		if event.kind == "pocket" and event.id < Simulate.SPLIT_BASE then
 			table.insert(dropped, { id = event.id, pocket = pockets[event.id] :: number })
 		end
 	end

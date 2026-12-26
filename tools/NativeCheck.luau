@@ -9,6 +9,8 @@
 -- numbers, so it changes whenever they're tuned; what matters is that Lune, a native Studio server and a client agree.
 -- With Vortex Radius 5 and Strength 0.8 it was 1885492930 in all three (134,452 steps); with today's 4 and 0.3 it is
 -- 692757477 (134,085 steps) in Lune.
+-- 2026-12-25, Vortex Model "turn" at TurnRate 1 (development): placements 1356624346 (126,597 steps) in Lune; the other
+-- four unchanged. "slow" gives 692757477 again.
 -- 2026-12-03, side spin's sign fixed to the screen (right english comes off to the player's right): the side spin
 -- shots at the very end give 1656673147 over 179,403 steps in both Lune and native on a Studio server (476851848
 -- before the fix); both fingerprints below are unchanged.

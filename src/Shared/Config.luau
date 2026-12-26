@@ -203,7 +203,7 @@ local Config = {
 			-- "slow" (the spec): a pull of Strength times the slowdown, which bends slow balls and barely touches fast ones
 			-- (tools/VortexLab). "turn": a bend of TurnRate per stud travelled at the centre, the same at every speed. Both
 			-- keep the cap: a ball is never made faster, the cloth still slows it, so every shot ends
-			Model = "slow",
+			Model = "turn", -- development (Shubhan, 2026-12-25); "slow" is the spec's model
 			TurnRate = 1,
 			-- Only moving balls feel it: a ball resting inside isn't moved until something hits it
 			PocketClearance = 0, -- ball radii its edge keeps from a pocket's mouth (0: it may cover one)
@@ -241,7 +241,21 @@ local Config = {
 		-- ball radii of the click (not the cue ball or the 8), and a marker sweeps from 0 to 1 and back once every
 		-- SweepSeconds; the click stops it. Within Window of Sweet, the first time the cue ball touches that ball this
 		-- shot it leaves Boost times as fast (never past the break's speed); anywhere else, nothing. One shot.
-		Ratio = { Sweet = 0.7, Window = 0.06, Boost = 1.6, SweepSeconds = 1.2, PickRadius = 2 },
+		-- Mode "split" (the storyboard's split, prototype 2026-12-25): on the sweet spot, that touch splits the ball: it keeps
+		-- Sweet of its speed, turned one way by the spread (SpreadCos, SpreadSin: a unit vector, about 16 degrees, so no
+		-- sin or cos runs), and a temporary half leaves beside it with the rest, turned the other way. The half bounces
+		-- like a ball but never scores: it's gone at the end of the shot, and dropping just removes it. Mode "boost": the
+		-- stand-in above (Boost times as fast).
+		Ratio = {
+			Sweet = 0.7,
+			Window = 0.06,
+			Boost = 1.6,
+			SweepSeconds = 1.2,
+			PickRadius = 2,
+			Mode = "split",
+			SpreadCos = 0.96,
+			SpreadSin = 0.28,
+		},
 	},
 
 	-- Placeholder sounds, the free "Pool Table SFX" set by m6oru on the Creator Store. Final ones come in Phase 4.

@@ -253,6 +253,58 @@ return function(test, check)
 	)
 
 	test(
+		"Parry against each storyboard ability: spent, nothing applied, the guard goes, the next shot works",
+		function()
+			local saved = A.Parry.Blocks
+			for _, blocks in { "any", "targeted" } do
+				A.Parry.Blocks = blocks
+				for _, item in A.Dev do
+					if item == "parry" then
+						continue
+					end
+					local state = Items.new(2)
+					Items.give(state, 1, "parry")
+					check.equal(Items.activate(state, 1, 1, roll), "parry")
+					Items.turnEnded(state, 1)
+					Items.newShot(state, 2, true)
+					Items.give(state, 2, item)
+					local got, waits, why = Items.activate(state, 2, 1, roll)
+					local targeted = Items.TARGETS[item] ~= nil or item == "bombBall"
+					local label = `{blocks}: {item}`
+					if blocks == "any" or targeted then
+						check.equal(got, nil, label)
+						check.equal(why, Items.PARRIED, label)
+						check.equal(waits, false, `{label}: nothing to place`)
+						check.equal(state.pending, nil, `{label}: no target asked for`)
+						check.equal(state.bars[2].slots[1], false, `{label}: spent`)
+						check.equal(#state.guards, 0, `{label}: the guard is spent too`)
+						local effects = Items.effects(state)
+						check.truthy(
+							not effects.bomb and not effects.holdSpin and not effects.ratio and state.boost == nil,
+							`{label}: no enhancer on`
+						)
+						check.truthy(
+							#state.pads + #state.barriers + #state.vortices + #state.spaces == 0,
+							`{label}: nothing placed`
+						)
+						-- One ability a shot: the parried one was it; the next shot can use another
+						Items.give(state, 2, "parry")
+						local _, _, again = Items.activate(state, 2, 1, roll)
+						check.equal(again, "One ability per shot", label)
+						Items.newShot(state, 2, false)
+						check.equal(Items.activate(state, 2, 1, roll), "parry", `{label}: the next shot works`)
+					else
+						-- "targeted" lets an ability that only helps the shooter's own shot through, and the guard stays
+						check.equal(got, item, label)
+						check.equal(#state.guards, 1, `{label}: guard still up`)
+					end
+				end
+			end
+			A.Parry.Blocks = saved
+		end
+	)
+
+	test(
 		"every development item is in the saved collection under the same id, and can't be owned, rolled or equipped",
 		function()
 			for _, item in A.Dev do
@@ -311,6 +363,8 @@ return function(test, check)
 	test(
 		"Ratio: the marked ball leaves its first touch by the cue ball Boost times as fast, capped, one shot",
 		function()
+			local mode = A.Ratio.Mode
+			A.Ratio.Mode = "boost"
 			local function hit(effects: Simulate.Effects?, speed: number)
 				local sim = Simulate.start(
 					{ { id = 0, x = -2, y = 0, vx = 0, vy = 0 }, { id = 3, x = 0, y = 0, vx = 0, vy = 0 } },
@@ -340,8 +394,95 @@ return function(test, check)
 			check.truthy(Items.effects(state).ratio ~= nil)
 			Items.newShot(state, 1, false)
 			check.equal(Items.effects(state).ratio, nil)
+			A.Ratio.Mode = mode
 		end
 	)
+
+	test("Ratio split: on the sweet spot the ball splits 70:30 with a temporary half that never scores", function()
+		local mode = A.Ratio.Mode
+		A.Ratio.Mode = "split"
+		local function shotAt(balls: { Simulate.Ball }, boost: number)
+			return Simulate.start(balls, { dirX = 1, dirY = 0, power = 1, speed = 8 }, nil, {
+				ratio = { id = 3, boost = boost },
+			})
+		end
+		local half = Simulate.SPLIT_BASE + 3
+		local function find(sim: Simulate.Sim, id: number): Simulate.Ball?
+			for _, ball in sim.balls do
+				if ball.id == id then
+					return ball
+				end
+			end
+			return nil
+		end
+		-- On the sweet spot: a half appears, beside the ball, both slower than the ball was and turned apart
+		local sim = shotAt(
+			{ { id = 0, x = -3, y = 0, vx = 0, vy = 0 }, { id = 3, x = 0, y = 0, vx = 0, vy = 0 } },
+			A.Ratio.Boost
+		)
+		local seen, before = nil, 0
+		while not sim.done do
+			local ball = find(sim, 3) :: Simulate.Ball
+			Simulate.step(sim, 1)
+			local h = find(sim, half)
+			if h and not seen then
+				seen = { half = speedOf(h), ball = speedOf(find(sim, 3) :: Simulate.Ball), vy = h.vy, ballVy = ball.vy }
+				before = 8 -- the hit and the split land in the same step, so the cue ball's speed is the bound
+				check.truthy(h.temp == true, "temporary")
+				local dx, dy = h.x - ball.x, h.y - ball.y
+				check.truthy(dx * dx + dy * dy >= 4 * RADIUS * RADIUS * 0.99, "touching, not overlapping")
+			end
+		end
+		check.truthy(seen ~= nil, "it split")
+		if seen then
+			check.truthy(seen.ball <= before * A.Ratio.Sweet + 1e-6, `the ball keeps Sweet ({seen.ball} of {before})`)
+			check.truthy(seen.half <= before * (1 - A.Ratio.Sweet) + 1e-6, `the half takes the rest ({seen.half})`)
+			check.truthy(seen.vy * seen.ballVy < 0, "turned apart")
+		end
+		check.equal(find(sim, half), nil, "gone when the shot ends")
+		check.truthy(sim.split ~= nil and sim.split.id == 3, "recorded")
+		-- Off the sweet spot: no split
+		local off = shotAt({ { id = 0, x = -3, y = 0, vx = 0, vy = 0 }, { id = 3, x = 0, y = 0, vx = 0, vy = 0 } }, 1)
+		Simulate.step(off, math.huge)
+		check.equal(off.split, nil, "no split off the sweet spot")
+		-- No room on either side (balls pressed against both): nothing splits, nothing overlaps
+		local boxed = shotAt({
+			{ id = 0, x = -3, y = 0, vx = 0, vy = 0 },
+			{ id = 3, x = 0, y = 0, vx = 0, vy = 0 },
+			{ id = 4, x = 0.02, y = 2.01 * RADIUS, vx = 0, vy = 0 },
+			{ id = 5, x = 0.02, y = -2.01 * RADIUS, vx = 0, vy = 0 },
+		}, A.Ratio.Boost)
+		local appeared = false
+		while not boxed.done do
+			Simulate.step(boxed, 1)
+			appeared = appeared or find(boxed, half) ~= nil
+		end
+		check.equal(appeared, false, "no room, no split")
+		-- The half dropping in a pocket scores nothing: aimed so the half heads for a corner
+		local pots = 0
+		for k = 0, 150 do
+			local y = -T.Width / 2 + 0.3 + k * (T.Width - 0.6) / 150
+			local s = Simulate.start({
+				{ id = 0, x = T.Length / 2 - 2.5, y = y, vx = 0, vy = 0 },
+				{ id = 3, x = T.Length / 2 - 1.5, y = y, vx = 0, vy = 0 },
+			}, { dirX = 1, dirY = 0, power = 1, speed = 12 }, nil, { ratio = { id = 3, boost = A.Ratio.Boost } })
+			Simulate.step(s, math.huge)
+			for _, drop in Simulate.dropped(s) do
+				check.truthy(drop.id < Simulate.SPLIT_BASE, "only real balls in the drops")
+				check.truthy(drop.pocket ~= nil, "every drop has its pocket")
+			end
+			for _, event in s.events do
+				if event.kind == "pocket" and event.id == half then
+					pots += 1
+				end
+			end
+			for _, ball in s.balls do
+				check.truthy(not ball.temp, "no temporary ball left")
+			end
+		end
+		check.truthy(pots > 0, `some halves dropped ({pots})`)
+		A.Ratio.Mode = mode
+	end)
 
 	test("enhancers are development abilities, only on the storyboard flow", function()
 		for _, item in { "shot200", "bombBall", "infiniteSpin" } do
