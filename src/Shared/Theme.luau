@@ -406,6 +406,12 @@ local Theme = {
 		PlayNoteSize = 18, -- why a request was turned down, on a band-coloured box at the top...
 		PlayTrainingOrder = 3, -- the Training band, its buttons and note (3 to 5), between Quick Play and the Tables band (6; rows from 11)
 		PlayTrainingText = "Practice with Coach any time: no Coins or XP, and nothing is kept.",
+		-- Training's buttons: the label and the course each opens (TutorialService)
+		PlayTrainingCourses = {
+			{ "Pool and spin", "replayPool" },
+			{ "Abilities", "replayAbilities" },
+			{ "Advanced", "replayAdvanced" },
+		},
 		PlayNoteSeconds = 4, -- ...shown this long
 		-- The Abilities panel: narrow, so no line runs past about 40 characters
 		AbilitiesWidth = 360,

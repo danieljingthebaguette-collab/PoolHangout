@@ -97,7 +97,7 @@ the design; this file tracks how it's built and the open questions.
 ## Training (replays, built 2026-12-25)
 
 Once the pool course is done (finished or skipped) and the ability course too, the Play panel's Training band offers
-"Pool basics" and "Abilities". Either opens a private room with Coach on that course (`TutorialService.open(player,
+"Pool and spin", "Abilities" and "Advanced" (see Pacing). Each opens a private room with Coach on that course (`TutorialService.open(player,
 course)`, `room.replay`): it records nothing (no `tutorial` fields change), pays nothing (Coach games give no Coins,
 XP or mastery anyway), the pool course ends at its last step instead of going on to the ability course, and it can
 be opened at most once per `Config.Tutorial.ReplayCooldown` (10 s). The server also refuses it at a table, without a
@@ -120,16 +120,37 @@ steps, back at the spawn with 0 Coins.
 
 ## Pacing (2026-12-25)
 
-The tips hold 128 words in the pool course and 300 in the ability course: about 1 and 2 minutes of reading at 150
-words a minute. With the shots, Coach's turns (2.5 s each) and the activation animations, a first-time player needs
-about 3-4 minutes for the pool course and 4-5 for the ability course: 7-9 minutes in all before their first real
-game, which is long. Recommendations, in order (the first two are Claude's to do under Shubhan's 2026-12-25 OK, the
-third is Daniel's):
-1. Trim the longest tips (padHit 32 words, comboShot 33, charges 29) to under 20 words each.
-2. After the pool course, offer the ability course instead of starting it: "Learn abilities now (about 4 minutes)"
-   or "Later"; Later marks it done and leaves it in Training.
-3. Split the ability course: the core (steps 1-9: select, back out, place, the pad shot, an enhancer) for everyone,
-   and Parry and the two-ability combo (10-15) as their own Training lesson.
+**Before:** the tips held 128 words in the pool course and 300 in the ability course, about 7-9 minutes before a
+first real game.
+
+**Now (built 2026-12-25, Shubhan's brief: a shorter essential course, advanced training optional):** a first join
+gets two short courses, `Config.Tutorial.FirstPoolCourse = "essential"` and `FirstAbilityCourse = "basic"` (set
+either to "full" for the old flow):
+- **Pool, essential** (`Tutorial.ESSENTIAL_STEPS`, 7 steps): join, aim and break, groups, keep shooting, ball in
+  hand, F, the 8. Spin moved to Training. 74 words of tips, none over 17.
+- **Abilities, basic** (`AbilityTutorial.BASIC_STEPS`, 3 steps): a lent 200% Shot ("charges are for one game"),
+  pick it with 1, click to use and pull past 100%. 30 words.
+- So a new player reads about 104 words instead of 428. Every long tip in the full courses was cut too (none over
+  20 words; `tests/*tutorial.spec` checks the limits).
+- **Training** has three buttons: "Pool and spin" (the full pool course, spin included), "Abilities" (the basic
+  course) and "Advanced" (all 15 ability lessons: placing, cancelling, the Spring Pad, an enhancer, Parry, two in a
+  turn). Replays still pay and record nothing.
+
+**Measured live** (Studio, one player, real mouse and keys, 2026-12-25): the essential pool course from Play to the
+8 took 175 s *with* the test tool's own delay between actions (each action waits on a round trip of several
+seconds), with a scratch on the break, so a person should take about 2 minutes; the basic ability course took
+under a minute from E to the room closing. Afterwards: 0 Coins and 0 XP from the replay, the camera back to
+Custom, the room removed and the player at the spawn.
+
+**Fixed on the way (both seen live):**
+- With an ability picked, clicking the tip card's Next button also used the ability (the click went through to the
+  felt's "Activate · Click"). `AbilityInput.click` now ignores clicks over any active button.
+- Picking (or using) the ability during a reading step left the select lesson waiting for a pick that had already
+  happened, with an empty slot. The course now remembers a pick or use since the last shot
+  (`AbilityTutorial.State.selected`), and a select lesson that starts then passes at once.
+
+**Still Daniel's:** whether the ability course should be offered ("now or later") instead of following the pool
+course at once; the basic course already brings it to under a minute.
 
 ## The economy tutorial
 

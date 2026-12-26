@@ -733,6 +733,11 @@ local Config = {
 		-- The ability course (Rules/AbilityTutorial, docs/TUTORIAL.md) after the pool course, in the same room. Its charges
 		-- are lent for the game only. Off: the pool course alone, as before.
 		AbilityCourse = true,
+		-- Which version of each course a first join gets: the pool course without spin ("essential", or "full"), and the
+		-- ability course's three lessons ("basic", or "full": all 15). Training opens the full ones, and the basic ability
+		-- course too (docs/TUTORIAL.md "Pacing")
+		FirstPoolCourse = "essential",
+		FirstAbilityCourse = "basic",
 		-- The pad lesson lines the cue ball up this many studs straight out from the pad, closer by PadShotCloser for each
 		-- lost try, down to PadShotNearest
 		PadShotDistance = 3,

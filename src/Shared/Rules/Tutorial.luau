@@ -12,8 +12,11 @@ local Tutorial = {}
 
 export type StepId = "join" | "breakShot" | "spin" | "groups" | "keepShooting" | "ballInHand" | "view" | "eight"
 export type Step = { id: StepId, waitsFor: string, tip: string }
+export type Course = "essential" | "full"
 export type State = {
-	index: number, -- the current step in STEPS; #STEPS + 1 once finished
+	-- The course's steps: ESSENTIAL_STEPS for a first join (no spin), STEPS (the full course) from Training
+	steps: { Step },
+	index: number, -- the current step in steps; #steps + 1 once finished
 	seen: { [string]: boolean }, -- every event so far
 	finished: boolean,
 	skipped: boolean,
@@ -27,43 +30,52 @@ export type Action = "snapshot" | "restore" | "finish"
 export type Result = { actions: { Action }, message: string? }
 
 Tutorial.STEPS = {
-	{ id = "join", waitsFor = "joined", tip = "Walk to Coach's table and press E to join." },
+	{ id = "join", waitsFor = "joined", tip = "Walk to Coach's table and press E." },
 	{
 		id = "breakShot",
 		waitsFor = "shotTaken",
-		tip = "You always break first. Hold the mouse, drag back to fill the power on the left, and let go.",
+		tip = "Aim with the mouse. Hold, drag back for power, let go.",
 	},
 	{
 		id = "spin",
 		waitsFor = "spinSet",
-		tip = "On your turn, click the white ball over the power. Drag the dot: high rolls on, low pulls back, sides change bounces.",
+		tip = "Click the white ball over the power. Drag the dot: high rolls on, low pulls back.",
 	},
 	{
 		id = "groups",
 		waitsFor = "groupSet",
-		tip = "The first ball you sink makes you Solids or Stripes. Sink only your own after that.",
+		tip = "Your first pot makes you Solids or Stripes. Then sink only yours.",
 	},
 	{
 		id = "keepShooting",
 		waitsFor = "keptTurn",
-		tip = "Sink one of yours and you shoot again. Miss, and it's Coach's turn.",
+		tip = "Sink one of yours to shoot again. Miss, and Coach shoots.",
 	},
 	{
 		id = "ballInHand",
 		waitsFor = "placedCue",
-		tip = "Finish your turn. Coach will foul on purpose, giving you ball in hand: move the cue ball, click, and shoot.",
+		tip = "End your turn. Coach fouls: move the cue ball, click to place it, shoot.",
 	},
 	{
 		id = "view",
 		waitsFor = "viewToggled",
-		tip = "Press F to switch between the view from above and your character.",
+		tip = "Press F to switch views.",
 	},
 	{
 		id = "eight",
 		waitsFor = "eightLegal",
-		tip = "All yours are down. Click a pocket to call it, then sink the 8 there to win.",
+		tip = "Click a pocket to call it, then sink the 8 there to win.",
 	},
 } :: { Step }
+
+-- The first-join course (Config.Tutorial.FirstPoolCourse "essential"): the full course without spin, which Training's
+-- "Pool and spin" teaches
+Tutorial.ESSENTIAL_STEPS = {} :: { Step }
+for _, step in Tutorial.STEPS do
+	if step.id ~= "spin" then
+		table.insert(Tutorial.ESSENTIAL_STEPS, step)
+	end
+end
 
 -- Every event the game may send. Others are ignored, so a client can't invent progress through an unknown name.
 Tutorial.EVENTS = {
@@ -79,22 +91,29 @@ Tutorial.EVENTS = {
 	skip = true,
 }
 
-Tutorial.EIGHT_RETRY =
-	"That 8 would lose a real game: sink all yours first, and only in the pocket you called. The table's back: try again."
+Tutorial.EIGHT_RETRY = "That 8 loses a real game: clear yours first and use the pocket you called. Try again."
 
-function Tutorial.new(): State
-	return { index = 1, seen = {}, finished = false, skipped = false, eightTries = 0, misses = 0 }
+function Tutorial.new(course: Course?): State
+	return {
+		steps = if course == "essential" then Tutorial.ESSENTIAL_STEPS else Tutorial.STEPS,
+		index = 1,
+		seen = {},
+		finished = false,
+		skipped = false,
+		eightTries = 0,
+		misses = 0,
+	}
 end
 
 function Tutorial.current(state: State): Step?
-	return Tutorial.STEPS[state.index]
+	return state.steps[state.index]
 end
 
 -- Moves past every step whose action has already happened, and asks for a snapshot when the 8's step starts.
 -- The 8's step is never skipped this way: winning it needs the shot on that step.
 local function settle(state: State, actions: { Action })
 	while true do
-		local step = Tutorial.STEPS[state.index]
+		local step = state.steps[state.index]
 		if not step then
 			state.finished = true
 			table.insert(actions, "finish")
@@ -102,7 +121,7 @@ local function settle(state: State, actions: { Action })
 		end
 		if step.id ~= "eight" and state.seen[step.waitsFor] then
 			state.index += 1
-			if Tutorial.STEPS[state.index] and Tutorial.STEPS[state.index].id == "eight" then
+			if state.steps[state.index] and state.steps[state.index].id == "eight" then
 				table.insert(actions, "snapshot")
 			end
 		else
@@ -123,7 +142,7 @@ function Tutorial.advance(state: State, event: string): (State, Result)
 		table.insert(actions, "finish")
 		return state, { actions = actions }
 	end
-	local step = Tutorial.STEPS[state.index] :: Step
+	local step = state.steps[state.index] :: Step
 	if step.id == "eight" then
 		if event == "eightIllegal" then
 			state.eightTries += 1

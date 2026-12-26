@@ -46,6 +46,9 @@ type Room = {
 	-- Which course runs: the pool course, then the ability course (Rules/AbilityTutorial) in the same room
 	course: "pool" | "abilities",
 	ability: AbilityTutorial.State,
+	-- Which version of the ability course this room runs: a first join's (Config.Tutorial.FirstAbilityCourse), or
+	-- Training's "Abilities" (basic) or "Advanced abilities" (full)
+	abilityCourse: AbilityTutorial.Course,
 	-- A shot enhancer (200% Shot, say) was activated and its shot hasn't gone yet
 	armed: boolean,
 	-- Opened again from the Play panel's Training after the course was done: it records and pays nothing, and the pool
@@ -77,7 +80,7 @@ local function sendStep(room: Room, note: string?)
 	if room.course == "abilities" then
 		-- Not at the table yet (a returning player starting here, or a replay): press E to start
 		if not room.match then
-			Remotes.Tutorial:FireClient(room.player, 1, #AbilityTutorial.STEPS, AbilityTutorial.JOIN_TIP, note, false)
+			Remotes.Tutorial:FireClient(room.player, 1, #room.ability.steps, AbilityTutorial.JOIN_TIP, note, false)
 			return
 		end
 		local step = AbilityTutorial.current(room.ability)
@@ -85,7 +88,7 @@ local function sendStep(room: Room, note: string?)
 			Remotes.Tutorial:FireClient(
 				room.player,
 				room.ability.index,
-				#AbilityTutorial.STEPS,
+				#room.ability.steps,
 				step.tip,
 				note,
 				step.ack == true
@@ -95,7 +98,7 @@ local function sendStep(room: Room, note: string?)
 	end
 	local step = Tutorial.current(room.state)
 	if step and not room.state.finished and not room.state.skipped then
-		Remotes.Tutorial:FireClient(room.player, room.state.index, #Tutorial.STEPS, step.tip, note)
+		Remotes.Tutorial:FireClient(room.player, room.state.index, #room.state.steps, step.tip, note)
 	end
 end
 
@@ -533,7 +536,7 @@ startAbilities = function(room: Room)
 		room.match = nil
 	end
 	room.course = "abilities"
-	room.ability = AbilityTutorial.new()
+	room.ability = AbilityTutorial.new(room.abilityCourse)
 	room.armed = false
 	room.player:SetAttribute("TutorialCourse", "abilities")
 	local tableModel = room.tableModel
@@ -654,7 +657,7 @@ local function begin(room: Room)
 				Remotes.Tutorial:FireClient(
 					room.player,
 					room.state.index,
-					#Tutorial.STEPS,
+					#room.state.steps,
 					(Tutorial.current(room.state) :: Tutorial.Step).tip,
 					Tutorial.EIGHT_RETRY
 				)
@@ -690,7 +693,7 @@ end
 
 -- Makes the player's room and puts them in it
 -- Opens a room for `player`: on the course their record still needs, or on `replayCourse` as a replay (Training)
-local function open(player: Player, replayCourse: ("pool" | "abilities")?)
+local function open(player: Player, replayCourse: ("pool" | "abilities" | "advanced")?)
 	local template = workspace:WaitForChild("Tables"):FindFirstChild(Config.Tutorial.Template)
 	local character = player.Character
 	if not (template and template:IsA("Model") and character) then
@@ -759,22 +762,29 @@ local function open(player: Player, replayCourse: ("pool" | "abilities")?)
 	light.Parent = lamp
 	room.Parent = folder
 
+	local abilityCourse: AbilityTutorial.Course = if replayCourse == "advanced"
+		then "full"
+		elseif replayCourse == "abilities" then "basic"
+		else Config.Tutorial.FirstAbilityCourse :: AbilityTutorial.Course
 	local made: Room = {
 		player = player,
 		slot = slot,
 		folder = room,
 		tableModel = copy,
-		state = Tutorial.new(),
+		-- A replay of the pool course is the full one, spin included
+		state = Tutorial.new(if replayCourse then "full" else Config.Tutorial.FirstPoolCourse :: Tutorial.Course),
 		match = nil,
 		coach = nil,
 		snapshot = nil,
 		ending = false,
 		connections = {},
-		course = replayCourse or (if RunService:IsStudio() and Config.Debug.TutorialCourse == "abilities"
+		course = (if replayCourse == "advanced" then "abilities" else replayCourse) or (if RunService:IsStudio()
+				and Config.Debug.TutorialCourse == "abilities"
 			then "abilities"
 			else nil) or Progression.tutorialCourse(player) or "pool",
 		replay = replayCourse ~= nil,
-		ability = AbilityTutorial.new(),
+		abilityCourse = abilityCourse,
+		ability = AbilityTutorial.new(abilityCourse),
 		armed = false,
 	}
 	rooms[player] = made
@@ -834,10 +844,13 @@ function TutorialService.start()
 			if not room and wants(player) then
 				open(player)
 			end
-		elseif event == "replayPool" or event == "replayAbilities" then
+		elseif event == "replayPool" or event == "replayAbilities" or event == "replayAdvanced" then
 			-- Training: a course again, once the first-join tutorial is done, not while at a table, at most once per
 			-- ReplayCooldown (each opens a room)
-			local course: "pool" | "abilities" = if event == "replayPool" then "pool" else "abilities"
+			local course: "pool" | "abilities" | "advanced" = if event == "replayPool"
+				then "pool"
+				elseif event == "replayAdvanced" then "advanced"
+				else "abilities"
 			if
 				not room
 				and not TableService.busy(player)

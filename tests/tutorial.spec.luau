@@ -20,6 +20,26 @@ local function run(events: { string }): (Tutorial.State, { string })
 end
 
 return function(test, check)
+	test("a first join's short courses: the pool course without spin, the ability course in three lessons", function()
+		local pool = Tutorial.new("essential")
+		local order = {}
+		for _, step in pool.steps do
+			table.insert(order, step.id)
+		end
+		check.equal(table.concat(order, ","), "join,breakShot,groups,keepShooting,ballInHand,view,eight")
+		for _, step in pool.steps do
+			Tutorial.advance(pool, step.waitsFor)
+		end
+		check.truthy(pool.finished)
+		-- Training's replay is the full course, spin included
+		check.equal(#Tutorial.new("full").steps, #Tutorial.STEPS)
+		check.equal(#Tutorial.new().steps, #Tutorial.STEPS)
+		-- Every tip stays short enough to read at a glance
+		for _, step in Tutorial.STEPS do
+			local words = select(2, step.tip:gsub("%S+", ""))
+			check.truthy(words <= 17, `{step.id}: {words} words`)
+		end
+	end)
 	test("the steps go in the storyboard's order, and the 8 finishes it", function()
 		local state = Tutorial.new()
 		local order = {}

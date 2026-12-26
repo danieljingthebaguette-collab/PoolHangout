@@ -47,12 +47,18 @@ export type Step = {
 	-- Charges the step needs in a slot: lent again if a lost turn finds them gone
 	needs: { string }?,
 }
+export type Course = "basic" | "full"
 export type State = {
+	-- The course's steps: BASIC_STEPS for a first join, STEPS (the full course) from Training
+	steps: { Step },
 	index: number,
 	finished: boolean,
 	skipped: boolean,
 	-- Passed turns on the current step, for an easier set-up
 	misses: number,
+	-- An ability was picked or used since the last shot (and not put back or cancelled), so a select lesson that
+	-- starts now passes at once
+	selected: boolean,
 }
 export type Action =
 	{ kind: "lend", items: { string } }
@@ -69,71 +75,71 @@ AbilityTutorial.STEPS = {
 		id = "owned",
 		waitsFor = "ack",
 		ack = true,
-		tip = "Abilities you unlock are yours for good. Up to 3 go in your loadout, and a game only gives you those.",
+		tip = "Abilities you unlock are yours. Up to 3 go in your loadout for games.",
 	},
 	{
 		id = "charges",
 		waitsFor = "ack",
 		ack = true,
 		lend = { "springPad" },
-		tip = "In a game the bar under your squares fills as you play. Full, it gives a charge, 2 at most, gone when the game ends. Coach lent you one.",
+		tip = "The bar under your squares fills as you play. Full, it gives a charge. Coach lent you one.",
 	},
 	{
 		id = "select",
 		needs = { "springPad" },
 		waitsFor = "abilitySelected",
-		tip = "On your turn, press 1 to pick the Spring Pad. Its square lights up, but nothing is used yet.",
+		tip = "Press 1 to pick the Spring Pad. Nothing is used yet.",
 	},
 	{ id = "deselect", waitsFor = "abilityDeselected", needs = { "springPad" }, tip = "Press 1 again to put it back." },
 	{
 		id = "activate",
 		needs = { "springPad" },
 		waitsFor = "abilityActivated",
-		tip = "Press 1, then click to use it. Your clock stops while it gets ready.",
+		tip = "Press 1, then click to use it.",
 	},
 	{
 		id = "cancel",
 		needs = { "springPad" },
 		waitsFor = "abilityCancelled",
-		tip = "Move the mouse: the pad snaps to the nearest cushion, red where it can't go. Right-click to back out: you keep the charge.",
+		tip = "The pad snaps to a cushion, red where it can't go. Right-click to back out and keep it.",
 	},
 	{
 		id = "place",
 		needs = { "springPad" },
 		waitsFor = "abilityPlaced",
-		tip = "Press 1, click, then click a cushion where the pad shows pale, not red, to put it down.",
+		tip = "Press 1, click, then click a cushion where the pad isn't red.",
 	},
 	{
 		id = "padHit",
 		waitsFor = "padHit",
 		setup = "padShot",
 		back = "place",
-		tip = "The cue ball is lined up: shoot it into the pad and it springs back twice as fast. Hitting no ball is a foul, fine here. A pad breaks after 2 hits.",
+		tip = "Shoot the cue ball into the pad: it springs back twice as fast. A foul is fine here.",
 	},
 	{
 		id = "enhancer",
 		waitsFor = "enhancedShot",
 		lend = { "shot200" },
 		back = "enhancer",
-		tip = "Some abilities change your next shot instead. Press 1 and click for 200% Shot, then pull past 100%. Spin works as always.",
+		tip = "Press 1 and click for 200% Shot, then pull past 100%.",
 	},
 	{
 		id = "counterWait",
 		waitsFor = "parryUp",
 		coachParry = true,
-		tip = "Abilities can be answered. Finish your turn and watch what Coach does.",
+		tip = "Abilities can be answered. End your turn and watch Coach.",
 	},
 	{
 		id = "counter",
 		waitsFor = "parried",
 		lend = { "bombBall" },
 		back = "counterWait",
-		tip = "Coach raised a Parry: the next ability you use does nothing. Press 1 and click to try Bomb Ball and see.",
+		tip = "Coach's Parry stops your next ability. Press 1 and click to try Bomb Ball.",
 	},
 	{
 		id = "afterParry",
 		waitsFor = "shotTaken",
-		tip = "Parried: abilities aren't sure wins, and that was this shot's one ability. Take the shot as it is.",
+		tip = "Parried: that was this shot's one ability. Shoot anyway.",
 	},
 	{
 		id = "comboPad",
@@ -147,14 +153,40 @@ AbilityTutorial.STEPS = {
 		waitsFor = "keptTurn",
 		setup = "easyPot",
 		back = "comboPad",
-		tip = "Sink the lined-up ball to keep your turn: one ability per shot, but a turn can use two.",
+		tip = "Sink the lined-up ball to keep your turn: one ability per shot, two per turn.",
 	},
 	{
 		id = "comboShot",
 		waitsFor = "comboShot",
 		setup = "padShot",
 		back = "comboPad",
-		tip = "Now use 200% Shot (its square moved up to 1 when the pad was used) and drive the cue ball into the pad: the harder you hit it, the harder it springs back.",
+		tip = "Press 1 for 200% Shot and drive the cue ball into the pad.",
+	},
+} :: { Step }
+
+-- The first-join course (Config.Tutorial.FirstAbilityCourse "basic"): what a charge is, selecting, and one shot
+-- enhancer, about a minute. The full course above (placing, cancelling, the pad, Parry, two in a turn) is Training's
+-- "Advanced abilities".
+AbilityTutorial.BASIC_STEPS = {
+	{
+		id = "charges",
+		waitsFor = "ack",
+		ack = true,
+		lend = { "shot200" },
+		tip = "Abilities give charges for one game. Coach lent you a 200% Shot.",
+	},
+	{
+		id = "select",
+		needs = { "shot200" },
+		waitsFor = "abilitySelected",
+		tip = "Press 1 to pick it. Press 1 again to put it back.",
+	},
+	{
+		id = "enhancer",
+		waitsFor = "enhancedShot",
+		needs = { "shot200" },
+		back = "enhancer",
+		tip = "Click to use it, then pull past 100% and shoot.",
 	},
 } :: { Step }
 
@@ -179,16 +211,23 @@ AbilityTutorial.EVENTS = {
 -- The ones a client may send
 AbilityTutorial.CLIENT_EVENTS = { ack = true, abilitySelected = true, abilityDeselected = true, skip = true }
 
-function AbilityTutorial.new(): State
-	return { index = 1, finished = false, skipped = false, misses = 0 }
+function AbilityTutorial.new(course: Course?): State
+	return {
+		steps = if course == "basic" then AbilityTutorial.BASIC_STEPS else AbilityTutorial.STEPS,
+		index = 1,
+		finished = false,
+		skipped = false,
+		misses = 0,
+		selected = false,
+	}
 end
 
 function AbilityTutorial.current(state: State): Step?
-	return AbilityTutorial.STEPS[state.index]
+	return state.steps[state.index]
 end
 
-local function indexOf(id: StepId): number
-	for index, step in AbilityTutorial.STEPS do
+local function indexOf(state: State, id: StepId): number
+	for index, step in state.steps do
 		if step.id == id then
 			return index
 		end
@@ -198,7 +237,7 @@ end
 
 -- What starting the current step asks for
 local function enter(state: State, actions: { Action })
-	local step = AbilityTutorial.STEPS[state.index]
+	local step = state.steps[state.index]
 	if not step then
 		state.finished = true
 		table.insert(actions, { kind = "finish" })
@@ -209,6 +248,10 @@ local function enter(state: State, actions: { Action })
 	end
 	if step.setup then
 		table.insert(actions, { kind = "setup", setup = step.setup })
+	end
+	if step.waitsFor == "abilitySelected" and state.selected then
+		state.index += 1
+		enter(state, actions)
 	end
 end
 
@@ -231,7 +274,13 @@ function AbilityTutorial.advance(state: State, event: string): (State, Result)
 		table.insert(actions, { kind = "finish" })
 		return state, { actions = actions }
 	end
-	local step = AbilityTutorial.STEPS[state.index] :: Step
+	-- Used counts as picked: its select lesson passes, as the charge has already gone
+	if event == "abilitySelected" or event == "abilityActivated" then
+		state.selected = true
+	elseif event == "abilityDeselected" or event == "abilityCancelled" or event == "shotTaken" then
+		state.selected = false
+	end
+	local step = state.steps[state.index] :: Step
 	if event ~= step.waitsFor then
 		return state, { actions = actions }
 	end
@@ -249,18 +298,18 @@ end
 -- when a step is passed.
 function AbilityTutorial.turnLost(state: State): Result
 	local actions: { Action } = {}
-	local step = AbilityTutorial.STEPS[state.index]
+	local step = state.steps[state.index]
 	if not step or state.finished or state.skipped then
 		return { actions = actions }
 	end
 	state.misses += 1
 	if step.back then
-		state.index = indexOf(step.back)
+		state.index = indexOf(state, step.back)
 		if step.id == "padHit" or step.id == "comboPot" or step.id == "comboShot" then
 			table.insert(actions, { kind = "clearPads" })
 		end
 	end
-	local target = AbilityTutorial.STEPS[state.index]
+	local target = state.steps[state.index]
 	local needed = target.lend or target.needs
 	if needed then
 		table.insert(actions, { kind = "lend", items = needed })
@@ -270,7 +319,7 @@ end
 
 -- Whether Coach raises its Parry on this turn
 function AbilityTutorial.coachParries(state: State): boolean
-	local step = AbilityTutorial.STEPS[state.index]
+	local step = state.steps[state.index]
 	return step ~= nil and step.coachParry == true
 end
 

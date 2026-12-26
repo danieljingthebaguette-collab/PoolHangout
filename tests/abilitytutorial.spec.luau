@@ -36,6 +36,52 @@ local function rack(): { any }
 end
 
 return function(test, check)
+	test("the basic course: a lent 200% Shot, selecting it, then one enhanced shot finishes", function()
+		local state = AbilityTutorial.new("basic")
+		check.equal(kinds(AbilityTutorial.start(state)), "lend:shot200")
+		AbilityTutorial.advance(state, "ack")
+		check.equal(stepId(state), "select")
+		-- Activating before selecting doesn't skip the lesson
+		AbilityTutorial.advance(state, "enhancedShot")
+		check.equal(stepId(state), "select")
+		AbilityTutorial.advance(state, "abilitySelected")
+		check.equal(stepId(state), "enhancer")
+		-- Picked before its lesson: the lesson passes as it starts
+		local early = AbilityTutorial.new("basic")
+		AbilityTutorial.advance(early, "abilitySelected")
+		AbilityTutorial.advance(early, "ack")
+		check.equal(stepId(early), "enhancer")
+		local back = AbilityTutorial.new("basic")
+		AbilityTutorial.advance(back, "abilitySelected")
+		AbilityTutorial.advance(back, "abilityDeselected")
+		AbilityTutorial.advance(back, "ack")
+		check.equal(stepId(back), "select")
+		-- Used during the reading: select passes, and the armed shot finishes the course
+		local used = AbilityTutorial.new("basic")
+		AbilityTutorial.advance(used, "abilityActivated")
+		AbilityTutorial.advance(used, "ack")
+		check.equal(stepId(used), "enhancer")
+		AbilityTutorial.advance(used, "enhancedShot")
+		check.truthy(used.finished)
+		-- A lost turn stays on the lesson and lends the charge again
+		local r = AbilityTutorial.turnLost(state)
+		check.equal(stepId(state), "enhancer")
+		check.equal(kinds(r), "lend:shot200")
+		local _, last = AbilityTutorial.advance(state, "enhancedShot")
+		check.truthy(state.finished)
+		check.equal(kinds(last), "finish")
+		-- The full course is still all 15, and no tip runs long
+		check.equal(#AbilityTutorial.new("full").steps, 15)
+		for _, list in { AbilityTutorial.STEPS, AbilityTutorial.BASIC_STEPS } do
+			for _, step in list do
+				local words = select(2, step.tip:gsub("%S+", ""))
+				check.truthy(words <= 20, `{step.id}: {words} words`)
+				for _, item in step.lend or {} do
+					check.truthy(table.find(Config.Abilities.Dev, item) ~= nil, `{item} is a storyboard ability`)
+				end
+			end
+		end
+	end)
 	test("the lessons go in order, each passed only by its own event, and the last one finishes", function()
 		local state = AbilityTutorial.new()
 		check.equal(kinds(AbilityTutorial.start(state)), "")

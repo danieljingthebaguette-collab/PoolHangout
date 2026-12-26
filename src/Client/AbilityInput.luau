@@ -10,6 +10,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -65,6 +66,21 @@ export type Input = {
 type State = "idle" | "selected" | "asked" | "animating" | "placing"
 
 local AbilityInput = {}
+
+-- Whether the mouse is over a button (the tip card's Next, a panel): a click there is that button's, never an ability's
+local function overButton(): boolean
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then
+		return false
+	end
+	local at = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	for _, object in playerGui:GetGuiObjectsAtPosition(at.X, at.Y) do
+		if object:IsA("GuiButton") and object.Active then
+			return true
+		end
+	end
+	return false
+end
 
 local function label(parent: Instance, size: number): TextLabel
 	local text = Instance.new("TextLabel")
@@ -335,6 +351,9 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			return state ~= "idle" or (animation ~= nil and animation.mine)
 		end,
 		click = function(x: number, y: number): boolean
+			if state ~= "idle" and overButton() then
+				return true
+			end
 			if state == "selected" then
 				Remotes.ActivateAbility:FireServer(slot)
 				askedAt = os.clock()

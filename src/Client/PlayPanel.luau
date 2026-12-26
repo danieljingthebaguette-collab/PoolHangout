@@ -302,11 +302,13 @@ function PlayPanel.build(playerGui: Instance)
 		training.BackgroundTransparency = 1
 		training.Parent = content
 		Panel.stack(training, menu.Gap, true).VerticalAlignment = Enum.VerticalAlignment.Center
-		for i, entry in { { "Pool basics", "replayPool" }, { "Abilities", "replayAbilities" } } do
+		local courses = menu.PlayTrainingCourses
+		for i, entry in courses do
 			local button = Ui.kitButton(entry[1], kit.Colors.PastelBlue, training)
 			button.holder.Name = entry[2]
 			button.holder.LayoutOrder = i
-			button.holder.Size = UDim2.new(0.5, -menu.Gap / 2, 0, menu.PlayQuickSecondHeight)
+			button.holder.Size =
+				UDim2.new(1 / #courses, -menu.Gap * (#courses - 1) / #courses, 0, menu.PlayQuickSecondHeight)
 			button.button.TextSize = menu.PlayQuickSecondTextSize
 			button.button.Activated:Connect(function()
 				made.close()
