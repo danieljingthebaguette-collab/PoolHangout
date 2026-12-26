@@ -24,8 +24,10 @@ Everything that has to be settled before the public launch (provisionally Jan 15
 | Item | Status | Where |
 |---|---|---|
 | The storyboard abilities (9) | Development prototypes, testers only, never in the reward pool; specs and numbers waiting on Daniel | ABILITIES.md |
-| Vortex model | Today's model bends only slow balls; "turn" with `TurnRate` 1 is built and off, recommended | ABILITIES.md |
-| Ratio | A stand-in (timed boost); real extra balls need Daniel's decision and can't be permanent scoring balls | ABILITIES.md |
+| Vortex model | "turn" with `TurnRate` 1 runs in development; stress-tested 2026-12-26 at rates 1 and 3 by pockets, cushions, the rack and two at once: no trap, orbit, speed-up or time-cap hit. Strength is a playtest feel question | ABILITIES.md |
+| Ratio | Split prototypes: fixed 70/30 (`"split"`) and a chosen share (`"variable"`, 0.2-0.8); the half never scores and goes when the shot ends. Which, and whether balls the half knocks in count, is Daniel's | ABILITIES.md |
+| Spin at cushions (`Physics.SpinHits`) | A drawn ball gains energy off a cushion (1.4× its speed at 0.6 power; a real ball about 1.02×). `"rails"` fixes it and leaves every other shot unchanged; built and off, native fingerprint 592203427 matches. Switching changes the spin and side fingerprints: Daniel's OK | PHYSICS_SPIN.md |
+| `PersistForfeits` (saves `daily.abandoned` only) | Server-hopping arranged forfeits earn 450 Coins/h with it off, 36 with it on; one optional field. Built and off, recommended | PROGRESSION.md |
 | XP by game length (`ScaleAll` on) and no daily XP cap | Recommended and on as a placeholder; caps built and off | PROGRESSION.md "XP and how often you play" |
 | Early forfeit share (`AbandonShare` 0.5, 3 a day) | On as a placeholder | PROGRESSION.md |
 | Spin calibration against recordings, and Stage G (the cue tip at the strike point) | Waiting on recordings and on Daniel's Cue.luau and ShotController.luau work | BUILD_PLAN Core spin |

@@ -4,6 +4,9 @@
 -- Simulate.luau runs native on servers and Android but as bytecode everywhere else, so results must match exactly:
 -- after changing the physics, run this in Lune (lune run tools/NativeCheck), then the same body on a Studio server
 -- with a Server execute_luau (requiring the modules from ReplicatedStorage.Shared), and compare the fingerprints.
+-- 2026-12-26, after SpinHits, the capped-spin candidates and Ratio's variable split: the five fingerprints are unchanged
+-- (829713278, 1768186774, 1656673147, 1356624346, 440575062), and a sixth covers the SpinHits "rails" candidate,
+-- 592203427 over 127,495 steps, in both Lune and native on a Studio server.
 -- 2026-12-19, the storyboard's placements (development: Barriers, Vortex, Freeze Space, Spring Pads): the three
 -- fingerprints above are unchanged, and a fourth covers 40 placement shots. It depends on Config.Abilities' provisional
 -- numbers, so it changes whenever they're tuned; what matters is that Lune, a native Studio server and a client agree.
@@ -250,3 +253,26 @@ for k = 0, 23 do
 	record(sim)
 end
 print(string.format("lune: enhancers fingerprint %d, %d steps, %.0f ms", sum, steps, simMs))
+
+-- 2026-12-26: the SpinHits "rails" candidate (docs/PHYSICS_SPIN.md), after everything above so no fingerprint above
+-- ever changes: 40 shots with top or draw and side spin into cushions and balls, on a copy of the physics numbers
+sum, steps, simMs = 0, 0, 0
+local railsPhysics = table.clone(Config.Physics) :: any
+railsPhysics.SpinHits = "rails"
+local railsParams = { Table = Config.Table, Physics = railsPhysics }
+for k = 0, 39 do
+	local balls = scattered()
+	local cue, target = balls[1], balls[2 + k % 15]
+	local dx, dyy = target.x - cue.x, target.y - cue.y
+	local len = math.sqrt(dx * dx + dyy * dyy)
+	local top, side = (rnd() * 2 - 1) * maxOffset * 0.7, (rnd() * 2 - 1) * maxOffset * 0.7
+	local t = os.clock()
+	local sim = Simulate.run(
+		balls,
+		{ dirX = dx / len, dirY = dyy / len, power = 0.2 + rnd() * 0.8, spinTop = top, spinSide = side },
+		railsParams
+	)
+	simMs += (os.clock() - t) * 1000
+	record(sim)
+end
+print(string.format("lune: SpinHits rails fingerprint %d, %d steps, %.0f ms", sum, steps, simMs))
