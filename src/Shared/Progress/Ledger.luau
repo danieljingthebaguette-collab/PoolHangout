@@ -87,6 +87,13 @@ function Ledger.noteGame(record: SaveData.Record, xp: number, abandoned: boolean
 	end
 end
 
+-- Counts an early-forfeit payout toward today in the record alone, for Coins.PersistForfeits: the XP count stays on
+-- the server while PersistRepeats is off
+function Ledger.noteForfeit(record: SaveData.Record, now: number)
+	local daily = today(record, now)
+	daily.abandoned = (daily.abandoned or 0) + 1
+end
+
 local function owns(record: SaveData.Record, id: string): boolean
 	return table.find(record.abilities, id) ~= nil
 end

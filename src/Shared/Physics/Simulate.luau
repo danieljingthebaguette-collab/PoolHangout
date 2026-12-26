@@ -70,7 +70,7 @@ export type Effects = {
 	holdSpin: boolean?,
 	-- Ratio (development: Config.Abilities.Ratio): the marked ball `id`, and how much faster it leaves the cue ball's
 	-- first touch (1 when the marker was stopped off the sweet spot)
-	ratio: { id: number, boost: number }?,
+	ratio: { id: number, boost: number, share: number? }?,
 }
 export type Pad = { rail: number, from: number, to: number, hits: number }
 export type Barrier = { ax: number, ay: number, bx: number, by: number, hits: number }
@@ -341,7 +341,17 @@ function Simulate.step(sim: Sim, count: number): boolean
 	local frozen, blocked = sim.frozen, sim.blocked
 	local spinning, slideFriction = sim.spinning, sim.params.Physics.SlideFriction
 	local railEnglish, sideDecay = sim.params.Physics.RailEnglish, sim.params.Physics.SideDecay
-	local ratioSplit = Config.Abilities.Ratio.Mode == "split"
+	local ratioMode = Config.Abilities.Ratio.Mode
+	local ratioSplit = ratioMode == "split" or ratioMode == "variable"
+	-- Mode "variable": the marker's stop is the share the marked ball keeps, if it's inside the allowed range
+	local function splitShare(mark: { id: number, boost: number, share: number? }): number?
+		local config = Config.Abilities.Ratio
+		if ratioMode == "variable" then
+			local share = mark.share
+			return if share and share >= config.VariableMin and share <= config.VariableMax then share else nil
+		end
+		return if mark.boost > 1 then config.Sweet else nil
+	end
 
 	-- Side spin where `ball` meets a cushion, frozen ball or lid whose normal (towards the ball) is (nx, ny): the
 	-- spinning surface slides along it at sz·(ny, −nx), and its friction gives the ball RailEnglish of that the other way,
@@ -576,7 +586,7 @@ function Simulate.step(sim: Sim, count: number): boolean
 			-- Split mode: on the sweet spot (boost above 1) the ball splits once this sub-step is over (split, below),
 			-- so the balls list doesn't grow while it's being walked
 			sim.ratio = { time = time, id = b.id }
-			if mark.boost > 1 then
+			if splitShare(mark) then
 				sim.split = { time = time, id = b.id, pending = true }
 			end
 		elseif mark and a.id == 0 and b.id == mark.id and not sim.ratio then
@@ -697,7 +707,8 @@ function Simulate.step(sim: Sim, count: number): boolean
 				end
 			end
 			if free then
-				local keep, rest = ratioConfig.Sweet * speed, (1 - ratioConfig.Sweet) * speed
+				local share = splitShare(sim.effects.ratio :: any) or ratioConfig.Sweet
+				local keep, rest = share * speed, (1 - share) * speed
 				ball.vx, ball.vy = keep * (ux * c - px * s), keep * (uy * c - py * s)
 				table.insert(balls, {
 					id = Simulate.SPLIT_BASE + id,

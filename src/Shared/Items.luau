@@ -822,7 +822,9 @@ function Items.effects(state: State): Simulate.Effects
 		blast = state.blast,
 		bomb = state.bomb or nil,
 		holdSpin = state.holdSpin or nil,
-		ratio = if state.mark then { id = state.mark.id, boost = state.mark.boost } else nil,
+		ratio = if state.mark
+			then { id = state.mark.id, boost = state.mark.boost, share = state.mark.ratio }
+			else nil,
 		frozen = frozen,
 		blocked = blocked,
 		oil = oil,

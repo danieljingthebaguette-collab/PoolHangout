@@ -147,6 +147,23 @@ local PROFILES: { Profile } = {
 		opponentLeaves = 1,
 	},
 	{
+		-- The same arranged forfeits, hopping to a new server after every 3 (the daily forfeit cap's weak spot)
+		name = "quick forfeits, hopping servers",
+		minutesPerDay = 60,
+		gameMinutes = 1.02,
+		betweenMinutes = 0.5,
+		winRate = 1,
+		potsWon = 1,
+		potsLost = 0,
+		opponents = 1,
+		usesPerGame = 0,
+		leaveShare = 0,
+		shotsMine = 3,
+		shotsTheirs = 3,
+		opponentLeaves = 1,
+		hopEvery = 3,
+	},
+	{
 		-- Two accounts of one person: the main always wins, as fast as a game can be called real (2.5 min, 6 shots a
 		-- side), hopping servers to dodge the repeat rule
 		name = "alt account, real-length games, hopping",
@@ -342,6 +359,10 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 			-- A new server forgets this player's recent games, unless the record keeps them
 			if profile.hopEvery and games % profile.hopEvery == 1 and not Config.Progress.Coins.PersistRepeats then
 				table.clear(recent)
+				-- ...and today's early-forfeit count, which only the record keeps with PersistRepeats or PersistForfeits
+				if not Config.Progress.Coins.PersistForfeits then
+					record.daily.abandoned = nil
+				end
 			end
 			local theyLeave = rng:NextNumber() < (profile.opponentLeaves or 0)
 			local won = rng:NextNumber() < profile.winRate
@@ -518,6 +539,10 @@ local PRESETS: { Preset } = {
 		set = { { group = C, key = "PersistRepeats", value = true } },
 	},
 	{
+		name = "PersistForfeits (the forfeit count alone, cross-server)",
+		set = { { group = C, key = "PersistForfeits", value = true } },
+	},
+	{
 		name = "XP: per game, no length scaling",
 		set = { { group = Config.Progress.Xp, key = "FullSeconds", value = 0 } },
 	},
@@ -559,6 +584,7 @@ local COMPARED = {
 	["four friends 2v2"] = true,
 	["rotating strangers, hopping servers"] = true,
 	["quick forfeits by a friend"] = true,
+	["quick forfeits, hopping servers"] = true,
 	["alt account, real-length games, hopping"] = true,
 	regular = true,
 	["regular, opponents leave early 1 in 4"] = true,
@@ -582,6 +608,10 @@ if process.args[1] == "presets" then
 		end
 		for _, profile in PROFILES do
 			if not COMPARED[profile.name] then
+				continue
+			end
+			-- `presets <word> <word>`: only the profiles whose name holds the second
+			if process.args[3] and not string.find(profile.name, process.args[3], 1, true) then
 				continue
 			end
 			local coins10, held50, level10, level50, repeats = 0, 0, 0, 0, 0

@@ -76,6 +76,11 @@ local function keepDaily(id: number, holder: SaveData.Record, record: SaveData.R
 		counters[id] = holder.daily
 	end
 end
+-- Where today's early-forfeit count is read: the record with Coins.PersistForfeits (or whenever the counters are
+-- saved), so it survives a server hop; this server's counters otherwise
+local function forfeitHolder(id: number, record: SaveData.Record): SaveData.Record
+	return if Config.Progress.Coins.PersistForfeits then record else dailyHolder(id, record)
+end
 -- Called for each player a game paid, after the payment (Server/Cosmetics gives free boxes from it)
 local paidListeners: { (Player, SaveData.Record, string) -> () } = {}
 
@@ -246,7 +251,7 @@ local function paid(finished: Match.Finished)
 		history[id] = {
 			earnedToday = if record then Ledger.earnedToday(record, now) else 0,
 			repeats = repeats,
-			abandonedToday = if record then Ledger.abandonedToday(dailyHolder(id, record), now) else 0,
+			abandonedToday = if record then Ledger.abandonedToday(forfeitHolder(id, record), now) else 0,
 		}
 		table.insert(seats, { id = id, side = seat.side, shots = seat.shots, sunk = seat.sunk, present = seat.present })
 		allPresent = allPresent and seat.present
@@ -286,8 +291,12 @@ local function paid(finished: Match.Finished)
 		)
 		record.xp += xp
 		local holder = dailyHolder(seat.player.UserId, record)
-		Ledger.noteGame(holder, xp, table.find(reward.why, "abandoned") ~= nil, now)
+		local forfeit = table.find(reward.why, "abandoned") ~= nil
+		Ledger.noteGame(holder, xp, forfeit, now)
 		keepDaily(seat.player.UserId, holder, record)
+		if forfeit and holder ~= record and Config.Progress.Coins.PersistForfeits then
+			Ledger.noteForfeit(record, now)
+		end
 		-- Achievements: count real games only, then pay any reached, once each
 		Achievements.countGame(record, reward.why, seat.sunk, seat.side == finished.winner)
 		local raised = Mastery.countGame(record.mastery, reward.why, seat.used)

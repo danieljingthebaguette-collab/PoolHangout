@@ -176,6 +176,36 @@ return function(test, check)
 		end
 	)
 
+	test("PersistForfeits: only today's forfeit count is saved, it hops servers, the next day starts at 0", function()
+		local store = TestStore.new()
+		-- Server A, PersistForfeits on and PersistRepeats off: Server/Progression notes the payout in the record alone
+		local a = load(store, "server-a", NOW) :: SaveData.Record
+		for _ = 1, 2 do
+			Ledger.noteForfeit(a, NOW + 100)
+		end
+		check.equal(a.recent, nil, "no repeat list written")
+		check.equal(a.daily.xp, nil, "no XP count written: that stays on the server")
+		save(store, "server-a", a, NOW + 101, true)
+		-- Server B (hopped to): the count came along, so the 3-a-day limit holds across servers
+		local b = load(store, "server-b", NOW + 200) :: SaveData.Record
+		check.equal(Ledger.abandonedToday(b, NOW + 200), 2)
+		Ledger.noteForfeit(b, NOW + 200)
+		check.truthy(Ledger.abandonedToday(b, NOW + 200) >= Config.Progress.Coins.AbandonDaily, "at the daily limit")
+		save(store, "server-b", b, NOW + 201, true)
+		-- A server with the flag off still reads the saved count the same way, and keeps it on save (rollback-safe)
+		local c = load(store, "server-c", NOW + 300) :: SaveData.Record
+		Ledger.pay(c, "game:y", 10, "match", NOW + 300)
+		save(store, "server-c", c, NOW + 301, true)
+		local d = load(store, "server-d", NOW + 400) :: SaveData.Record
+		check.equal(Ledger.abandonedToday(d, NOW + 400), 3, "kept by a server that doesn't write it")
+		-- The next UTC day: 0, and a new note starts a fresh day
+		local tomorrow = NOW + 86400
+		check.equal(Ledger.abandonedToday(d, tomorrow), 0)
+		Ledger.noteForfeit(d, tomorrow)
+		check.equal(Ledger.abandonedToday(d, tomorrow), 1)
+		check.equal(d.daily.coins, 0, "the day's Coins restarted with it")
+	end)
+
 	test("a player who leaves mid-load has the claim taken back", function()
 		local store = TestStore.new()
 		load(store, "server-a", NOW)
@@ -196,6 +226,72 @@ return function(test, check)
 		check.truthy(table.find(again.cosmetics, opened.id :: string) ~= nil, "kept")
 		check.equal(again.boxes.cueBox, nil, "used up")
 		check.equal(select(2, Ledger.openBox(again, "cueBox", 0.3, "open:1:r1", NOW + 2)), "Already done")
+	end)
+
+	test("rollback: a newer server's record keeps its version and unknown fields through this server", function()
+		local store = TestStore.new()
+		store.data[KEY] = {
+			version = SaveData.VERSION + 1,
+			coins = 120,
+			futureField = { deep = 7 },
+			settings = { music = 0.4, futureSetting = true },
+		}
+		local record = load(store, "server-a", NOW) :: SaveData.Record
+		check.equal(record.coins, 120)
+		record.coins += 5
+		check.truthy(save(store, "server-a", record, NOW + 1, true))
+		local saved = store.data[KEY]
+		check.equal(saved.version, SaveData.VERSION + 1, "never downgraded")
+		check.truthy(saved.futureField and saved.futureField.deep == 7, "a newer server's field kept")
+		check.equal(saved.settings.futureSetting, true, "a newer server's setting kept")
+		check.equal(saved.coins, 125)
+	end)
+
+	test("a failed final save: locked until it expires, then the next server gets the last saved copy", function()
+		local store = TestStore.new()
+		local record = load(store, "server-a", NOW) :: SaveData.Record
+		record.coins = 40
+		check.truthy(save(store, "server-a", record, NOW + 30), "an autosave")
+		record.coins = 90
+		store.failNext = 1
+		check.equal(pcall(save, store, "server-a", record, NOW + 60, true), false, "the leaving save fails")
+		check.equal(store.data[KEY].lock.job, "server-a", "still locked: the record isn't released half-saved")
+		check.equal(load(store, "server-b", NOW + 61), nil, "the next server waits")
+		local after = load(store, "server-b", NOW + 30 + Config.Data.LockSeconds) :: SaveData.Record
+		check.equal(after.coins, 40, "the last good save, never a guess")
+	end)
+
+	test("autosaves failing in a row lose nothing: the next one that works writes the latest record", function()
+		local store = TestStore.new()
+		local record = load(store, "server-a", NOW) :: SaveData.Record
+		store.failNext = 3
+		for i = 1, 3 do
+			record.coins = i * 10
+			check.equal(pcall(save, store, "server-a", record, NOW + i), false)
+		end
+		check.equal(store.data[KEY].coins, 0, "nothing written while failing")
+		record.coins = 45
+		check.truthy(save(store, "server-a", record, NOW + 4))
+		check.equal(store.data[KEY].coins, 45)
+		check.equal(store.data[KEY].lock.job, "server-a", "the lock was renewed by the save that worked")
+	end)
+
+	test("a box opening lost to a failed save: after a reload the box is still there, and opens once", function()
+		local store = TestStore.new()
+		local record = load(store, "server-a", NOW) :: SaveData.Record
+		Ledger.giveBox(record, "cueBox", "earned:g1", NOW)
+		check.truthy(save(store, "server-a", record, NOW + 1))
+		local opened = Ledger.openBox(record, "cueBox", 0.3, "open:1:r1", NOW + 2) :: Ledger.Opened
+		check.truthy(opened and opened.id ~= nil, "opened on server-a")
+		-- server-a's save fails and the server dies; the next server takes over once the lock expires
+		store.failNext = 1
+		check.equal(pcall(save, store, "server-a", record, NOW + 3, true), false)
+		local again = load(store, "server-b", NOW + 1 + Config.Data.LockSeconds) :: SaveData.Record
+		check.equal(again.boxes.cueBox, 1, "the box wasn't spent")
+		check.truthy(table.find(again.cosmetics, opened.id :: string) == nil, "nor the item given")
+		local reopened = Ledger.openBox(again, "cueBox", 0.3, "open:1:r2", NOW + 1 + Config.Data.LockSeconds)
+		check.truthy(reopened ~= nil, "it opens once")
+		check.equal(again.boxes.cueBox, nil, "and is used up")
 	end)
 
 	test("values in the store are copies: changing a loaded record doesn't change the store", function()

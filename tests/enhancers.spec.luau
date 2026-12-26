@@ -398,6 +398,51 @@ return function(test, check)
 		end
 	)
 
+	test("Ratio variable (prototype): the marker's stop sets the split; outside the range nothing splits", function()
+		local mode = A.Ratio.Mode
+		A.Ratio.Mode = "variable"
+		local half = Simulate.SPLIT_BASE + 3
+		local function firstSplit(share: number): (number?, number?)
+			local sim = Simulate.start(
+				{ { id = 0, x = -3, y = 0, vx = 0, vy = 0 }, { id = 3, x = 0, y = 0, vx = 0, vy = 0 } },
+				{ dirX = 1, dirY = 0, power = 1, speed = 8 },
+				nil,
+				{ ratio = { id = 3, boost = 1, share = share } }
+			)
+			while not sim.done do
+				Simulate.step(sim, 1)
+				local ball, temp = nil, nil
+				for _, b in sim.balls do
+					if b.id == 3 then
+						ball = b
+					elseif b.id == half then
+						temp = b
+					end
+				end
+				if temp and ball then
+					return speedOf(ball), speedOf(temp)
+				end
+			end
+			return nil, nil
+		end
+		for _, share in { A.Ratio.VariableMin, 0.5, 0.7, A.Ratio.VariableMax } do
+			local keep, rest = firstSplit(share)
+			check.truthy(keep ~= nil and rest ~= nil, `it split at {share}`)
+			if keep and rest then
+				-- The hit hands the ball nearly all of the cue ball's 8 studs/s; the split shares it out
+				check.near(keep / (keep + rest), share, 1e-9, `keeps {share}`)
+				check.truthy(keep * keep + rest * rest <= 8 * 8, "no energy added")
+			end
+		end
+		check.equal(select(1, firstSplit(A.Ratio.VariableMin - 0.01)), nil, "below the range: no split")
+		check.equal(select(1, firstSplit(A.Ratio.VariableMax + 0.01)), nil, "above the range: no split")
+		-- No share sent (an old message): no split, and the split baseline is untouched
+		A.Ratio.Mode = "split"
+		local keep = firstSplit(0.5)
+		check.truthy(keep == nil, "split mode ignores the share; boost 1 is off the sweet spot")
+		A.Ratio.Mode = mode
+	end)
+
 	test("Ratio split: on the sweet spot the ball splits 70:30 with a temporary half that never scores", function()
 		local mode = A.Ratio.Mode
 		A.Ratio.Mode = "split"

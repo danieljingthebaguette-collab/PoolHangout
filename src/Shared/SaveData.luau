@@ -9,10 +9,10 @@
 -- counters of real games only (games, wins, own pots; Progress/Achievements), and ability mastery
 -- (uses of each ability in real games; Progress/Mastery). Optional, with no version of its own until Daniel approves
 -- saving it (docs/PROGRESSION.md "Across servers"): `recent`, the player's last games' opponents and when, and
--- `daily.xp` and `daily.abandoned`, written only while Config.Progress.Coins.PersistRepeats is on (or in Studio's test
--- store), so a record a live server saves today is unchanged. migrate keeps and cleans them when present and never
--- adds them, and an older server keeps them as unknown fields. Each later version bumps VERSION
--- and adds a step in `migrate`, so older records keep working.
+-- `daily.xp` and `daily.abandoned`, written only while Config.Progress.Coins.PersistRepeats is on (`daily.abandoned`
+-- alone with Coins.PersistForfeits; or in Studio's test store), so a record a live server saves today is unchanged.
+-- migrate keeps and cleans them when present and never adds them, and an older server keeps them as unknown fields.
+-- Each later version bumps VERSION and adds a step in `migrate`, so older records keep working.
 
 local Config = require("./Config")
 local Abilities = require("./Progress/Abilities")
@@ -384,6 +384,10 @@ function SaveData.claim(stored: unknown, job: string, now: number): Record?
 		return nil
 	end
 	local record = SaveData.migrate(stored)
+	-- The load writes this back, so settings a newer server added are kept here too, as a save would (keepUnknown);
+	-- found 2026-12-26: migrating dropped them before any save could keep them
+	local storedSettings = if type(stored) == "table" then (stored :: any).settings else nil
+	record.settings = SaveData.keepUnknown(storedSettings, record.settings)
 	record.lock = { job = job, at = now }
 	return record
 end

@@ -252,7 +252,9 @@ local Config = {
 		-- Sweet of its speed, turned one way by the spread (SpreadCos, SpreadSin: a unit vector, about 16 degrees, so no
 		-- sin or cos runs), and a temporary half leaves beside it with the rest, turned the other way. The half bounces
 		-- like a ball but never scores: it's gone at the end of the shot, and dropping just removes it. Mode "boost": the
-		-- stand-in above (Boost times as fast).
+		-- stand-in above (Boost times as fast). Mode "variable" (a prototype beside "split", 2026-12-26): wherever the
+		-- marker stops between VariableMin and VariableMax, the ball splits, keeping that share of its speed, so a timing
+		-- choice sets the split instead of a hit-or-miss window; outside them, nothing.
 		Ratio = {
 			Sweet = 0.7,
 			Window = 0.06,
@@ -262,6 +264,8 @@ local Config = {
 			Mode = "split",
 			SpreadCos = 0.96,
 			SpreadSin = 0.28,
+			VariableMin = 0.2,
+			VariableMax = 0.8,
 		},
 	},
 
@@ -893,6 +897,9 @@ local Config = {
 			ForfeitMinSeconds = 150, -- a game someone left (Leave, a disconnect) sooner than this: the leaver gets nothing...
 			AbandonShare = 0.5, -- ...and a player who stayed and played gets this share of a finished game, no win bonus...
 			AbandonDaily = 3, -- ...this many times a day, then nothing, so arranged quick forfeits earn next to nothing
+			-- Save today's count of those payouts in the record (`daily.abandoned`, already optional in SaveData v4) without
+			-- PersistRepeats, so hopping servers doesn't reset AbandonDaily. Off until Daniel OKs it (docs/PROGRESSION.md)
+			PersistForfeits = false,
 			RepeatWindowSeconds = 1800, -- games against the same opponents within this...
 			RepeatLimit = 3, -- ...pay in full this many times...
 			RepeatShare = 0.25, -- ...and this share of it after that
