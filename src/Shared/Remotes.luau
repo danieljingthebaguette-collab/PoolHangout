@@ -51,8 +51,9 @@ return {
 	-- result is showing, so nobody shoots. No seats means no game is on the table: the game just ended, the player left
 	-- it, or the physics test mode is saying whether testers have ball in hand.
 	TurnStarted = remote("TurnStarted"),
-	-- server → clients: (table model, text, seconds), a message for everyone at the table, like a foul, or who won for
-	-- anyone near the table who wasn't playing
+	-- server → clients: (table model, text, seconds, tag?), a message for everyone at the table, like a foul, or who won
+	-- for anyone near the table who wasn't playing. tag, for Client/GameEvents only: the foul (EightBall's Foul, like
+	-- "scratch"), "timeout" or "parried"; nil for any other message
 	Banner = remote("Banner"),
 	-- server → each player still in a game that's just been decided: (table model, who won and why, winning side, rows,
 	-- can rematch, closes at), rows being each seat's { player, side, shots, kept, sunk, bestRun, fouls } in turn order,

@@ -1477,6 +1477,12 @@ local Theme = {
 		MaxParts = 36,
 	},
 
+	-- Client/GameEvents: the least time, in seconds, between two events of one kind on one table, so a break's
+	-- dozens of clicks reach listeners as a readable few (docs/GAME_EVENTS.md)
+	GameEvents = {
+		MinGap = { ballHit = 0.03, cushion = 0.03 } :: { [string]: number },
+	},
+
 	-- Item effects on the table (ItemEffects), on every screen. Placeholder looks until Phase 4. Sizes and heights are
 	-- in ball radii, heights above the felt; the oil patch's size comes from Config and the lid's span from the pocket
 	ItemEffects = {

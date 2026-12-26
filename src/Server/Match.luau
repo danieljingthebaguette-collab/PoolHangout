@@ -308,7 +308,7 @@ local function timeOut(match: Match)
 	local text = if removed
 		then `Time's up {inRow} times in a row: {Seat.name(shooter)} is out of the game. {next}`
 		else `Time's up. {next}`
-	Remotes.Banner:FireAllClients(match.tableModel, text, Config.Timers.FoulBannerSeconds)
+	Remotes.Banner:FireAllClients(match.tableModel, text, Config.Timers.FoulBannerSeconds, "timeout")
 	if removed then
 		log(match, `{shooter.Name} is removed after {inRow} timeouts in a row`)
 		-- No banner of its own: this one says it. Their turn is already over, so only the startTurn below runs.
@@ -865,7 +865,7 @@ function shoot(
 		return
 	elseif outcome.foul then
 		local text = `Foul: {FOUL_TEXT[outcome.foul]}. {seatName(match, match.turnSeat)} has ball in hand.`
-		Remotes.Banner:FireAllClients(tableModel, text, Config.Timers.FoulBannerSeconds)
+		Remotes.Banner:FireAllClients(tableModel, text, Config.Timers.FoulBannerSeconds, outcome.foul)
 	end
 	-- A pot of theirs off a rail or across the table: "Nice shot!" over its pocket
 	local nice = TableFlow.niceShot(
@@ -891,7 +891,8 @@ local function announceParry(match: Match, player: Seat.Seat)
 	Remotes.Banner:FireAllClients(
 		match.tableModel,
 		`Parried! {Seat.name(player)}'s ability was blocked.`,
-		Config.Timers.NoticeSeconds
+		Config.Timers.NoticeSeconds,
+		"parried"
 	)
 end
 

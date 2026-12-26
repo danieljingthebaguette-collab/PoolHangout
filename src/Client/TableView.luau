@@ -17,6 +17,7 @@ local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Effects = require(script.Parent.Effects)
 local ItemEffects = require(script.Parent.ItemEffects)
+local GameEvents = require(script.Parent.GameEvents)
 
 type View = { felt: BasePart, parts: { [number]: BasePart } }
 type Replay = {
@@ -220,7 +221,7 @@ end
 -- Plays the sounds and effects of this frame's new events: only the loudest few, so a break doesn't fire dozens at once
 local function playEvents(replay: Replay)
 	local events, physics = replay.sim.events, replay.sim.params.Physics
-	local sounds: { { part: BasePart, name: string, share: number, kind: string } } = {}
+	local sounds: { { part: BasePart, name: string, share: number, kind: string, id: number } } = {}
 	for i = replay.heard + 1, #events do
 		local event = events[i]
 		-- A Spring Pad's spring pops out at the moment the ball meets it (development, display only)
@@ -228,6 +229,13 @@ local function playEvents(replay: Replay)
 			local model = replay.view.felt.Parent
 			if model and model:IsA("Model") then
 				ItemEffects.padHit(model, event.pad, event.broke == true)
+				GameEvents.emit(
+					"abilityImpact",
+					{ table = model, item = "springPad", index = event.pad, id = event.id }
+				)
+				if event.broke then
+					GameEvents.emit("abilityDestroyed", { table = model, item = "springPad", index = event.pad })
+				end
 			end
 		end
 		-- A Barrier breaks at the moment its last hit lands (development, display only)
@@ -235,6 +243,13 @@ local function playEvents(replay: Replay)
 			local model = replay.view.felt.Parent
 			if model and model:IsA("Model") then
 				ItemEffects.wallHit(model, event.wall, event.broke == true)
+				GameEvents.emit(
+					"abilityImpact",
+					{ table = model, item = "barrier", index = event.wall, id = event.id }
+				)
+				if event.broke then
+					GameEvents.emit("abilityDestroyed", { table = model, item = "barrier", index = event.wall })
+				end
 			end
 		end
 		local part = replay.view.parts[event.id]
@@ -245,7 +260,7 @@ local function playEvents(replay: Replay)
 				elseif event.kind == "pocket" then "Pocket"
 				elseif share < Config.Sounds.LightHitShare then "BallHitLight"
 				else "BallHit"
-			table.insert(sounds, { part = part, name = name, share = share, kind = event.kind :: string })
+			table.insert(sounds, { part = part, name = name, share = share, kind = event.kind :: string, id = event.id })
 		end
 	end
 	replay.heard = #events
@@ -256,6 +271,11 @@ local function playEvents(replay: Replay)
 		local sound = sounds[i]
 		TableView.playSound(sound.part, sound.name, sound.share)
 		Effects.hit(sound.kind, sound.part, replay.view.felt, sound.share)
+		local kind = if sound.kind == "rail" then "cushion" elseif sound.kind == "pocket" then "pocket" else "ballHit"
+		GameEvents.emit(
+			kind,
+			{ table = replay.view.felt.Parent, id = sound.id, share = sound.share, part = sound.part }
+		)
 	end
 end
 
@@ -350,6 +370,14 @@ end
 local function play(tableModel: Model, replay: Replay)
 	replays[tableModel] = replay
 	busy[tableModel] = true
+	local cue = replay.sim.balls[1]
+	GameEvents.emit("cueStrike", {
+		table = tableModel,
+		speed = if cue then math.sqrt(cue.vx * cue.vx + cue.vy * cue.vy) else 0,
+		dirX = replay.dirX,
+		dirY = replay.dirY,
+		predicted = replay.predicted ~= nil,
+	})
 	if not renderConnection then
 		renderConnection = RunService.RenderStepped:Connect(render)
 	end
@@ -602,6 +630,7 @@ function TableView.start()
 			for _, ball in balls do
 				show(view, ball, Config.Table.BallRadius)
 			end
+			GameEvents.emit(if rackSpins then "rack" else "shotSettled", { table = tableModel })
 		end
 	)
 end
