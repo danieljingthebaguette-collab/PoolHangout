@@ -70,6 +70,30 @@ local function destroy(instance: Instance?)
 	end
 end
 
+-- Cut once, copied to every table (BUILD_PLAN 2b): each CSG result, kept by what went into it, measured from the
+-- felt's centre-top, so the next table with the same pieces gets a moved copy instead of its own cut. The key is the
+-- operands' class, shape, size and placement, so a slider's new pocket size cuts afresh. Cleared past CACHE_LIMIT
+-- entries, so the physics test mode's slider rebuilds can't grow it without end.
+local CACHE_LIMIT = 64
+local cutCache: { [string]: { part: BasePart, at: CFrame } } = {}
+local cutCount = 0
+
+local function signature(parts: { BasePart }, origin: CFrame, subtract: boolean): string
+	local bits = { if subtract then "-" else "+" }
+	for _, item in parts do
+		local shape = if item:IsA("Part") then item.Shape.Name else ""
+		local size = item.Size
+		table.insert(
+			bits,
+			`{item.ClassName}{shape}{math.round(size.X * 1e4)},{math.round(size.Y * 1e4)},{math.round(size.Z * 1e4)}`
+		)
+		for _, value in { origin:ToObjectSpace(item.CFrame):GetComponents() } do
+			table.insert(bits, string.format("%d", math.round(value * 1e4)))
+		end
+	end
+	return table.concat(bits, "|")
+end
+
 -- Rebuilds the table around its Felt, where the Felt sits now. Returns how many parts it built. `look` "prototype"
 -- builds step 2b's look (Theme.Table.Prototype): plank rails with seams, wooden corner blocks, a head line and foot
 -- spot, a deeper apron with a trim band, tapered legs and a shadow on the floor. Every part the physics or the HUD
@@ -152,7 +176,19 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 	end
 	-- Legacy BasePart CSG requires Workspace-parented inputs. Keep each operation protected and clean every
 	-- operand regardless of outcome; the replacement parts remain staged and the existing table is untouched.
+	local origin = CFrame.new(CENTER_X, FELT_TOP, CENTER_Z)
 	local function csg(first: BasePart, others: { BasePart }, subtract: boolean): BasePart
+		local key = signature({ first, table.unpack(others) }, origin, subtract)
+		local cached = cutCache[key]
+		if cached then
+			destroy(first)
+			for _, other in others do
+				destroy(other)
+			end
+			local copy = cached.part:Clone()
+			copy.CFrame = origin * cached.at
+			return copy
+		end
 		local result: any = nil
 		local ok, problem = pcall(function()
 			first.Parent = workspace
@@ -176,6 +212,15 @@ function TableBuilder.build(tableModel: Model, tableParams: Geometry.TableParams
 			destroy(staging)
 			error(problem, 0)
 		end
+		if cutCount >= CACHE_LIMIT then
+			for _, entry in cutCache do
+				entry.part:Destroy()
+			end
+			table.clear(cutCache)
+			cutCount = 0
+		end
+		cutCache[key] = { part = (result :: BasePart):Clone(), at = origin:ToObjectSpace((result :: BasePart).CFrame) }
+		cutCount += 1
 		return result :: BasePart
 	end
 

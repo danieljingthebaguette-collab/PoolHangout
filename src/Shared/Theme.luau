@@ -1425,8 +1425,10 @@ local Theme = {
 		-- Squat blocks, never longer than 2:1. A ball width is 2 ball radii.
 		SparkLength = 0.9,
 		SparkThickness = 0.5, -- across and tall
-		SparkBreakLength = 1.4,
-		SparkBreakThickness = 0.8,
+		-- The break's: about 10 px across and 18 px long from the top-down view at 1080p (78 px a stud), BUILD_PLAN 2b
+		-- (were 1.4 and 0.8: 24 × 14 px)
+		SparkBreakLength = 1.05,
+		SparkBreakThickness = 0.6,
 		SparkOutline = 0.12, -- the ink edge round each spark, about 2 px from the top-down view at 1080p
 		SparkHeight = 1, -- where they start: ball center height
 		SparkRise = 0.8, -- how much higher they end
