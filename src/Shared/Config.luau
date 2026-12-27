@@ -320,6 +320,10 @@ local Config = {
 		TopDownMargin = 1.3, -- studs of room the top-down view shows around the playing surface: the rails plus a little
 		-- Degrees down: as a game starts, each player's normal camera turns to face the table from behind their seat
 		SeatPitch = 25,
+		-- Studs: leaving the top-down view after your character has moved this far since it opened (stepping round the
+		-- table to shoot), the normal camera turns to face the table from where you stand, keeping its pitch. Kept as it
+		-- was, it could point away, and Roblox only shows a prompt that's on screen, so E couldn't join (2026-12-27).
+		RefaceMoved = 2,
 		EaseSeconds = 0.6, -- how long the camera takes to ease into or out of the top-down view, or between its heights
 		WatchingHeight = 1.25, -- while it isn't your turn, the top-down view sits this many times higher
 		-- The shot camera: what the top-down view shows while the balls roll. "classic" stays straight above;

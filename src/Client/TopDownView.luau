@@ -143,7 +143,8 @@ export type View = {
 
 -- The normal camera to come back to: its type, which way it looks, how far it sits from your character, and its field
 -- of view
-type Normal = { cameraType: Enum.CameraType, look: Vector3, distance: number, fieldOfView: number }
+-- `from` is where the character's head was as the view opened, to tell whether they've moved since (leave)
+type Normal = { cameraType: Enum.CameraType, look: Vector3, distance: number, fieldOfView: number, from: Vector3 }
 
 -- The "Camera glide" setting: on, every change of view eases over Config.Camera.EaseSeconds; off, it cuts
 local glide = true
@@ -797,6 +798,7 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 				look = camera.CFrame.LookVector,
 				distance = offset.Magnitude,
 				fieldOfView = camera.FieldOfView,
+				from = focus(),
 			}
 		end
 		owner = viewId
@@ -812,6 +814,15 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 			return
 		end
 		saved = nil
+		-- Moved since the view opened (a shooter steps round the table): the direction kept would look from the new
+		-- spot as it did from the old one, often away from the table, hiding its "Join table" prompt, which Roblox only
+		-- shows on screen. Face the table from here instead, at the same pitch.
+		local at = focus()
+		local flat = (felt.Position - at) * Vector3.new(1, 0, 1)
+		if (at - state.from).Magnitude > Config.Camera.RefaceMoved and flat.Magnitude > 1e-3 then
+			local y = state.look.Y
+			state.look = flat.Unit * math.sqrt(math.max(0, 1 - y * y)) + Vector3.new(0, y, 0)
+		end
 		-- Leaving ends any shot camera: the ease goes straight from wherever the camera is to your normal camera, and
 		-- nobody stays faded
 		shot = nil
