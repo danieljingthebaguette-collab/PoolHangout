@@ -104,3 +104,14 @@ finer step. The aim indicator (Physics/Preview) already showed the rail first.
 
 Not changed: later trajectories still differ between step sizes after several hits (sensitive multi-ball paths, as
 with any fixed-step simulation); only the order of contacts within one sub-step was wrong.
+
+## Recommendation for Daniel: SpinHits "rails" (2026-12-26)
+
+Turn on `Config.Physics.SpinHits = "rails"`. Measured on 45 bank shots (3 powers, full draw to full follow, left,
+none and right side): today 5 cushion contacts add energy, up to 1.54× (a drawn ball leaving a cushion faster than it
+arrived); with rails none do. What players can do with spin stays: side spin bends the rebound exactly as today
+(−19.8° / −30.0° / −55.7° for left, none and right at 60% power), draw off an object ball is unchanged, and every
+shot without spin, follow or draw at a cushion is untouched. Switching changes the spin and side fingerprints (the
+neutral, placements and enhancers ones stay), so NativeCheck's spin values get new numbers that day; the rails
+candidate already matches native (592203427). `StrikeSpin` 1.5 (follow 1.5× a real ball's) is a separate feel
+question that waits on recordings.

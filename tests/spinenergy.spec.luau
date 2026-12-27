@@ -222,4 +222,42 @@ return function(test, check)
 			end
 		end
 	end)
+
+	test("rails on bank shots: no cushion adds energy, and side spin bends the rebound exactly as today", function()
+		local maxOffset = Config.Spin.MaxOffset
+		local angle = math.rad(30)
+		for _, power in { 0.2, 0.6, 1 } do
+			for _, top in { -maxOffset, -maxOffset / 2, 0, maxOffset / 2, maxOffset } do
+				for _, side in { -maxOffset, 0, maxOffset } do
+					local s = {
+						dirX = math.cos(angle),
+						dirY = math.sin(angle),
+						power = power,
+						spinTop = if top ~= 0 then top else nil,
+						spinSide = if side ~= 0 then side else nil,
+					}
+					local sim = Simulate.start({ ball(0, -5, -2) }, s, paramsWith("rails"))
+					local cue = sim.balls[1]
+					local seen = 0
+					while not sim.done do
+						local before = energy(cue)
+						Simulate.step(sim, 1)
+						for i = seen + 1, #sim.events do
+							if sim.events[i].kind == "rail" then
+								check.truthy(energy(cue) <= before + 1e-9, `power {power} top {top} side {side}`)
+							end
+						end
+						seen = #sim.events
+					end
+					-- Without top or draw the rails rule never acts, so side spin's whole effect stays
+					if top == 0 then
+						local today = Simulate.run({ ball(0, -5, -2) }, s, paramsWith("slip"))
+						local rails = Simulate.run({ ball(0, -5, -2) }, s, paramsWith("rails"))
+						check.near(rails.balls[1].x, today.balls[1].x, 1e-9, "same side spin path")
+						check.near(rails.balls[1].y, today.balls[1].y, 1e-9, "same side spin path")
+					end
+				end
+			end
+		end
+	end)
 end
