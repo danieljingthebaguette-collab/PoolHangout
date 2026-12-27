@@ -354,8 +354,9 @@ function InventoryPanel.build(playerGui: Instance)
 			end
 			setText = ` · {setFilter} set: {ownedInSet} of {inSet}`
 		end
+		local noun = string.gsub(string.lower(names[kindIndex]), "^victory$", "victories")
 		count.Text = if CosmeticStore.get()
-			then `{ownedCount} of {#all} {string.lower(names[kindIndex])} owned{setText}`
+			then `{ownedCount} of {#all} {noun} owned{setText}`
 			else "Loading your collection…"
 		empty.Text = if #shown == 0 then "Nothing here with these filters." else ""
 		local pick = if chosen then Cosmetics.get(chosen) else nil
