@@ -508,8 +508,12 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		end
 		state.elapsed += dt
 		-- Once the balls stop, hold on the result a moment, then back up; never before the view has arrived and held a
-		-- moment, so a short shot doesn't bob
-		state.stopped = if busy then 0 else state.stopped + dt
+		-- moment, so a short shot doesn't bob. The hold counts from when the drawn balls stop (the tracker, last frame),
+		-- not from the server's result, which comes ResolveBufferSeconds plus the ping later: counting from the result
+		-- kept the next turn's aim hidden about 1.05 s after the balls stopped (measured 2026-12-26). It still never
+		-- swings up before the result, so the next turn's controls never show for a shot that isn't over.
+		local stillShown = not ShotCamera.active(state.tracker) and state.elapsed > settings.EnterSeconds
+		state.stopped = if busy and not stillShown then 0 else state.stopped + dt
 		if
 			not busy
 			and state.stopped >= settings.EndHoldSeconds

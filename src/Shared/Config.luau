@@ -334,7 +334,9 @@ local Config = {
 			FieldOfView = 42, -- degrees, top to bottom (was 40)
 			EnterSeconds = 0.7, -- easing down from the top-down view once the shot goes (was 0.45)
 			ReturnSeconds = 0.6, -- easing back up after the hold (was 0.7)
-			EndHoldSeconds = 0.5, -- once the balls stop, it stays on the result this long before easing back up
+			-- Once the balls stop on screen, it stays on the result this long before easing back up (and never before the
+			-- server's result). Was 0.5, counted from the result: the next aim showed about 1.05 s after the balls stopped
+			EndHoldSeconds = 0.35,
 			-- Slow motion while it swings down, so the eye can follow the cue ball: screens showing "cinematic" play the
 			-- shot at SlowRate of normal speed for SlowHold seconds, then ease back to full speed over SlowRamp.
 			-- Presentation only; the server waits the time it costs (ShotCamera.slowMotionDebt) before the result.
