@@ -5,8 +5,8 @@ the engineering side provides and where the two branches will meet. Keep it curr
 
 ## Where things stand
 
-- **Branch** dev-shubhan; the latest commit and cloud version are in BUILD_PLAN's Status (the last cloud save is v656;
-  commits after 621a670 are on origin but not yet deployed to Studio or cloud-saved: Studio was closed).
+- **Branch** dev-shubhan; the latest commit and cloud version are in BUILD_PLAN's Status (cloud v666 on 2026-12-27,
+  after both preflights).
 - **Astra's checkpoint, recorded 2026-12-26 (read only, nothing merged):** `astra-review` at 985437c on 7f9e540, plus
   uncommitted edits to `Client/CosmeticIcons.luau`, `Client/CosmeticLooks.luau` and `Shared/Theme.luau`, and untracked
   `docs/astra/` (AUDIO_DIRECTION, ECONOMY_REVIEW, LONGEVITY_ROADMAP, PHYSICS_REVIEW, two SVG studies) and
@@ -17,9 +17,11 @@ the engineering side provides and where the two branches will meet. Keep it curr
 - **Checks:** `echo '{}' | bash .claude/hooks/check.sh` (lint, types, tests), `lune run tests/run [word]`,
   `lune run tools/NativeCheck` (six physics fingerprints, which must not change from visual work: 829713278,
   1768186774, 1656673147, 1356624346, 440575062 and, for the `SpinHits = "rails"` candidate, 592203427).
-- **Deploy to Studio** (Script Sync is not used): `bash tools/Stamp.sh`, serve `src/` with `lune run tools/ServeSrc`,
-  run `tools/StudioDeploy.luau` in Studio, stop ServeSrc, then `bash tools/Preflight.sh` and `tools/StudioPreflight.luau`
-  must report the same fingerprint (ARCHITECTURE "Deploy preflight").
+- **Deploy to Studio:** Script Sync was connected again on 2026-12-27 and carries edits both ways, so run
+  `bash tools/Preflight.sh` first thing after Studio opens (its rollback check fails on any file Studio wrote back as
+  an older commit's copy). Without Script Sync: `bash tools/Stamp.sh`, serve `src/` with `lune run tools/ServeSrc`, run
+  `tools/StudioDeploy.luau` in Studio, stop ServeSrc. Either way `bash tools/Preflight.sh` and
+  `tools/StudioPreflight.luau` must report the same fingerprint (ARCHITECTURE "Deploy preflight").
 - **Code layout and rules:** docs/ARCHITECTURE.md; every colour, font, size and effect timing in `Theme.luau`, every
   gameplay number in `Config.luau`, UI built in code.
 
@@ -75,10 +77,21 @@ As of astra-review 985437c (13 files) against dev-shubhan:
   left and is left off the equipped tile), and the Victory count reads "victories".
 - **Camera (2ae4a23):** the cinematic result hold counts from when the balls stop on screen; `EndHoldSeconds`
   0.5 → 0.35. The aim line and meter now come back 0.60 s after the balls stop (was 1.05 s).
+- **Camera (31f4b2b, TopDownView `leave`):** leaving the top-down view after the character moved more than
+  `Config.Camera.RefaceMoved` (2 studs) faces the normal camera at the table, same pitch. A restyled exit ease should
+  keep that, or the "Join table" prompt ends up off screen and E can't join after a game.
+- **Profile (2cae8c7):** a coin and "N Coins" under the XP bar (`Theme.ProgressUi.Profile.CoinsSize`). The Profile
+  reads only Client/Progress and Client/CosmeticStore; restyle freely, keep it showing only what the record counts.
+- **Table (aaf2213, step 2b):** TableBuilder copies each CSG cut to every table with the same pieces; the break sparks
+  are smaller (`Theme.Effects.SparkBreakThickness` 0.6, `SparkBreakLength` 1.05: about 10 × 18 px at 1080p).
+- **Poses:** emotes and victories drive R6 `Motor6D` joints (Client/CharacterPose). Roblox's 2027 joint upgrade is for
+  R15 only, so this stays valid while the game is R6.
 
 ## Known limitations that affect visuals
 
 - Real multiplayer hasn't been rechecked since 2026-12-25 (RELEASE_BLOCKERS #1): anything that shows other players'
-  state needs a 2-player Server & Clients run.
+  state needs a 2-player Server & Clients run. On this PC that needs about 5 GB available before Play.
+- Test-harness trap: an MCP client call made while a camera ease is running (the opening's Play, a turn starting)
+  puts the camera back to Scriptable when it returns; it looks like a frozen camera but isn't the game's.
 - Bomb/Blast bursts, Vortex, Freeze Space and Ratio's split moment have no game event yet (GAME_EVENTS.md).
 - StyLua is blocked by Windows Smart App Control on this PC as of 2026-12-26: format by hand to its style.
