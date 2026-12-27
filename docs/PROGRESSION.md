@@ -19,6 +19,28 @@ Shubhan's brief of 2026-12-16 ("Persistent Ability Collection, Loadouts and Prog
 - **Random unlocks** use earned Coins only, so Roblox's paid-random-item rules don't apply today. The server still checks `PolicyService` for each player and hides random unlocks from restricted players (direct unlocks stay), so a later paid path is already covered.
 - **Data:** SaveData version 2 adds Coins, owned abilities, the loadout, cosmetics, boxes, the tutorial, stats, the day's Coins, the ledger and the lock. A version 1 record migrates cleanly. Keys stay `player_<UserId>`, and each write passes the user id for Roblox's right-to-be-forgotten tooling.
 
+## What a save guarantees, and what it doesn't (2026-12-26)
+
+Measured against the in-memory test store only (tests/savestore.spec: 18 cases with failures injected); a real
+DataStore has never been used for testing, and needs a separate test experience (RELEASE_BLOCKERS #7).
+
+- **Saved at once:** every purchase, box opening, unlock and a game's payment (`PlayerData.changed(player, true)`),
+  each with its request or game id in the ledger, so a retry after a failure can't pay or charge twice.
+- **Saved within `Data.AutosaveSeconds` (120 s):** settings, the tutorial, stats and seen marks.
+- **On leaving and on shutdown** (`BindToClose` waits for every save under way): everything, then the lock is let go.
+- **A save that fails** is retried (`Tries` 3, `RetrySeconds` 2 apart), and the next autosave writes the latest
+  record; three failed autosaves in a row lose nothing that the fourth doesn't write.
+- **Can be lost:** what changed since the last successful save if the server dies without `BindToClose` running
+  (a crash): at most a payment whose save failed every try, or up to 120 s of settings. A purchase or opening lost
+  this way is lost whole (Coins not spent, item not given), never half.
+- **Never overwritten:** a record another live server holds (the session lock), a record that couldn't be loaded
+  (the player plays without saving and is told so), fields a newer server added (kept unknown), and a newer version
+  (never downgraded).
+- **The optional fields** (`recent`, `daily.xp`, `daily.abandoned`) are written only with `PersistRepeats` (all
+  three) or `PersistForfeits` (`daily.abandoned` alone); with both off, a record saved today is unchanged. With both
+  on, a forfeit is counted once. Each flag works without the other: PersistForfeits alone keeps the XP count on the
+  server, PersistRepeats alone already saves the forfeit count.
+
 ## Cosmetics
 
 Looks only: no cosmetic changes the physics, a shot, the rules or any stat. Separate from abilities in every way: their own catalog, inventory, saving fields, transactions and reveal.
