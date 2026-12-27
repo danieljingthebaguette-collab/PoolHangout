@@ -103,7 +103,7 @@ local function tile(cosmetic: Cosmetics.Cosmetic, parent: Instance, order: numbe
 		veil.ZIndex = 3
 		veil.Parent = square
 	end
-	if owned and CosmeticStore.isFresh(cosmetic.id) then
+	if owned and CosmeticStore.isFresh(cosmetic.id) and not isEquipped(cosmetic) then
 		local new = Panel.text("NEW", square, menu.InventoryNewSize, colors.Ink)
 		new.Name = "New"
 		new.Position = UDim2.fromOffset(4, 4)
@@ -111,6 +111,17 @@ local function tile(cosmetic: Cosmetics.Cosmetic, parent: Instance, order: numbe
 		new.BackgroundTransparency = 0
 		new.BackgroundColor3 = colors.Mint
 		new.ZIndex = 4
+	end
+	-- Equipped reads on the grid even while this tile is the chosen one, whose cream outline replaces the mint
+	if owned and isEquipped(cosmetic) then
+		local tag = Panel.text("EQUIPPED", square, menu.InventoryNewSize, colors.Ink)
+		tag.Name = "Equipped"
+		tag.AnchorPoint = Vector2.new(1, 0)
+		tag.Position = UDim2.new(1, -4, 0, 4)
+		tag.Size = UDim2.fromOffset(menu.InventoryNewSize * 6, menu.InventoryNewSize + 4)
+		tag.BackgroundTransparency = 0
+		tag.BackgroundColor3 = colors.Mint
+		tag.ZIndex = 4
 	end
 	square.Activated:Connect(function()
 		chosen = cosmetic.id

@@ -67,8 +67,11 @@ local function cue(model: Model, look: { [string]: any })
 end
 
 local function ball(model: Model, id: number, edge: Color3, scale: number, at: Vector3)
-	-- The edge: a slightly bigger dark shell behind the ball, so it reads like the ink edge in play
-	part(model, Enum.PartType.Ball, Vector3.one * (1.12 + 0.05 * scale), edge, CFrame.new(at + Vector3.new(0, 0, -0.08)))
+	-- The edge: a slightly bigger dark shell behind the ball, so it reads like the ink edge in play. It sits far enough
+	-- back that its front stays 0.2 behind the ball's: at 0.08 back it poked out in front and the balls read as black
+	-- (2026-12-27)
+	local shell = 1.12 + 0.05 * scale
+	part(model, Enum.PartType.Ball, Vector3.one * shell, edge, CFrame.new(at + Vector3.new(0, 0, 0.5 - shell / 2 - 0.2)))
 	part(model, Enum.PartType.Ball, Vector3.one, Theme.BallColors[id], CFrame.new(at))
 	part(model, Enum.PartType.Ball, Vector3.one * 0.42, colors.Cream, CFrame.new(at + Vector3.new(0, 0, 0.36)))
 end
@@ -182,6 +185,13 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 	view.CurrentCamera = camera
 	local model = CosmeticPreview.model(id)
 	model.Parent = view
+	-- A ball set faces the camera and never turns: each ball's ink edge is a shell behind it, as the edge always faces
+	-- the camera in play, so turning round would show the shells from the side
+	local cosmetic = Cosmetics.get(id)
+	local turns = not (cosmetic and cosmetic.kind == "balls")
+	-- A shot effect sways instead of going round: its streak is a flat strip, which vanished edge-on (2026-12-27)
+	local sways = cosmetic ~= nil and cosmetic.kind == "effect"
+	local clock = 0
 	local angle = 0
 	local dragging: Vector2? = nil
 	local function place()
@@ -190,7 +200,13 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 	place()
 	local connections = {
 		RunService.RenderStepped:Connect(function(dt: number)
-			if not dragging then
+			if not turns then
+				return
+			end
+			if sways then
+				clock += dt
+				angle = math.sin(clock * 0.8) * 0.5
+			elseif not dragging then
 				angle += dt * 0.6
 			end
 			place()
@@ -201,7 +217,7 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 			end
 		end),
 		view.InputChanged:Connect(function(input: InputObject)
-			if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+			if turns and not sways and dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
 				local at = Vector2.new(input.Position.X, input.Position.Y)
 				angle -= (at.X - dragging.X) * 0.01
 				dragging = at
