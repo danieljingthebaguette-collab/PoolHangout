@@ -504,6 +504,7 @@ local Theme = {
 		ShopCountdownSeconds = 1, -- ...refreshed this often while the shop is open
 		ShopDailyColumns = 4, -- the cosmetic grids (Daily Shop, Cosmetics): this many cards to a row
 		InventoryWidth = 900, -- the Inventory panel (B)
+		ConfirmSeconds = 4, -- how long a shop button's "Unlock for …?" waits for its second click
 		InventoryPreview = 260, -- its turning 3D preview of the chosen item, this big
 		InventoryTile = 112, -- each item in its grid, a square this big...
 		InventoryColumns = 5, -- ...this many to a row

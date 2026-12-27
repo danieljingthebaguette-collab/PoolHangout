@@ -49,6 +49,29 @@ local function frame(parent: Instance, order: number, filled: boolean): Frame
 	return made
 end
 
+-- Asks before it spends, like the cosmetic shop (GAME_SPEC "The shop": every buy asks to confirm first): the first
+-- click turns `idle` into `ask`, a second within Menu.ConfirmSeconds calls `send`, and otherwise it goes back
+local function confirm(made: Ui.KitButton, idle: string, ask: string, send: () -> ())
+	local asking: {}? = nil
+	made.button.Activated:Connect(function()
+		if asking then
+			asking = nil
+			made.button.Text = "…"
+			send()
+			return
+		end
+		local token = {}
+		asking = token
+		made.button.Text = ask
+		task.delay(menu.ConfirmSeconds, function()
+			if asking == token and made.button.Parent then
+				asking = nil
+				made.button.Text = idle
+			end
+		end)
+	end)
+end
+
 -- A kit button that can't be pressed: dimmed, its words saying why
 local function button(text: string, main: boolean, enabled: boolean, parent: Instance, size: Vector2): Ui.KitButton
 	local made = if main and enabled then Panel.mainButton(text, parent) else Ui.kitButton(text, nil, parent)
@@ -64,6 +87,8 @@ end
 
 -- Builds the tab's content in `parent`, rebuilt whenever the player's state changes
 function AbilityShop.build(parent: Frame)
+	-- The server's last refusal, shown under the Coins until the next change
+	local refusal = ""
 	local function refresh(state: Progress.State?)
 		parent:ClearAllChildren()
 		Panel.stack(parent, menu.Gap)
@@ -72,6 +97,9 @@ function AbilityShop.build(parent: Frame)
 			return
 		end
 		label(`{state.coins} Coins`, parent, 1, menu.CoinsSize, colors.Ink)
+		if refusal ~= "" then
+			label(refusal, parent, 2, menu.NoticeSize, colors.Red, true)
+		end
 		label(
 			"Coins come from playing: finishing games, winning and sinking your balls. Nothing here costs Robux.",
 			parent,
@@ -115,7 +143,12 @@ function AbilityShop.build(parent: Frame)
 			)
 			made.holder.LayoutOrder = 100
 			if enough then
-				made.button.Activated:Connect(Progress.roll)
+				confirm(
+					made,
+					made.button.Text,
+					`Unlock random for {state.rollCost}?`,
+					Progress.roll
+				)
 			end
 		end
 
@@ -172,8 +205,8 @@ function AbilityShop.build(parent: Frame)
 				menu.RowButton
 			)
 			made.holder.LayoutOrder = 2
-			if not owned and enough then
-				made.button.Activated:Connect(function()
+			if not owned and enough and cost then
+				confirm(made, made.button.Text, `Unlock for {cost}?`, function()
 					Progress.unlock(ability.id)
 				end)
 			end
@@ -188,7 +221,17 @@ function AbilityShop.build(parent: Frame)
 		)
 	end
 	refresh(Progress.get())
-	Progress.onChanged(refresh)
+	Progress.onChanged(function(state: Progress.State)
+		refusal = ""
+		refresh(state)
+	end)
+	-- A refused unlock or roll: say why, and put the buttons back from the latest state
+	Progress.onResult(function(result: Progress.Result)
+		if result.kind == "refused" then
+			refusal = result.why or "Can't do that now"
+			refresh(Progress.get())
+		end
+	end)
 end
 
 return AbilityShop
