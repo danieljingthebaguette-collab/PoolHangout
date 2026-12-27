@@ -34,6 +34,9 @@ local Config = {
 		-- Ball radii the fastest ball may move in one step. A faster ball, like on the break, splits the step into
 		-- smaller ones, so hits stay exact and nothing passes through a ball or rail at any speed.
 		MaxStepTravel = 1 / 3,
+		-- A sub-step where a ball touched a rail before a ball it hit is played again in up to this many pieces, so the
+		-- rail counts first (tests/railorder.spec)
+		MaxPieces = 16,
 		TimeCap = 20,
 		-- Spin (GAME_SPEC: Spin; Approach A). Provisional until calibrated against recordings.
 		-- Cloth friction on a sliding (spinning) ball, μ·g in studs/s²: how quickly spin turns into speed and fades
@@ -281,6 +284,27 @@ local Config = {
 		MaxPerFrame = 4, -- only the loudest few sounds play in a single frame, so a break isn't a wall of clicks
 		FullVolumeDistance = 10, -- studs: closer than this, sounds play at full volume
 		SilentDistance = 60, -- studs: sounds fade to nothing this far away, so each table sounds like its own
+		-- The game's other sounds (Client/Audio, from GameEvents), each one of the clips above by name, at a volume (0-1,
+		-- times the sound setting), a pitch and the least time between two of them, or false while it waits for a sound
+		-- Daniel picks (docs/AUDIO.md). Placeholders: the same five clips, pitched, until then.
+		Cues = {
+			yourTurn = { clip = "BallHitLight", volume = 0.35, pitch = 1.6, gap = 0.5 },
+			abilityActivated = { clip = "RailHit", volume = 0.5, pitch = 1.4, gap = 0.2 },
+			abilityDestroyed = { clip = "BallHit", volume = 0.6, pitch = 0.6, gap = 0.1 },
+			parry = { clip = "RailHit", volume = 0.7, pitch = 0.8, gap = 0.3 },
+			foul = { clip = "RailHit", volume = 0.45, pitch = 0.55, gap = 0.5 },
+			victory = { clip = "Pocket", volume = 0.8, pitch = 1.25, gap = 1 },
+			defeat = { clip = "Pocket", volume = 0.6, pitch = 0.75, gap = 1 },
+			purchase = { clip = "Pocket", volume = 0.6, pitch = 1.5, gap = 0.2 },
+			equip = { clip = "BallHitLight", volume = 0.5, pitch = 1.2, gap = 0.1 },
+			refused = { clip = "RailHit", volume = 0.3, pitch = 0.5, gap = 0.3 },
+			levelUp = { clip = "Pocket", volume = 0.8, pitch = 1.6, gap = 0.5 },
+			achievement = { clip = "Pocket", volume = 0.7, pitch = 1.4, gap = 0.3 },
+			uiClick = false,
+		} :: { [string]: { clip: string, volume: number, pitch: number, gap: number } | false },
+		-- A looping sound for the rooftop, at this volume times the music setting, or false until Daniel picks one
+		Ambience = false :: string | false,
+		AmbienceVolume = 0.4,
 	},
 
 	Camera = {

@@ -85,3 +85,22 @@ stay), and the change needs the native Studio check like any Simulate change.
   full-power follow keeps accelerating for about 50 studs (3 table lengths, several cushions on a real table).
 - **Stun:** a quarter draw (−0.25 R at StrikeSpin 1.5) makes slip ≈ v, Rω ≈ 0: the cue ball slides with no spin and
   stops dead on a full hit at every power, as in real pool.
+
+## Rail before ball (2026-12-26, from Astra's review)
+
+Astra found an ordinary shot whose foul call depended on the time step: the cue ball grazes the right cushion 0.0012
+studs before it reaches the 1, both inside one 1/960 s sub-step. Every ball hit in a sub-step ran before any rail, so
+production logged "ball, rail" and passed the shot; at 1/3840 s and finer it was "rail, ball", a `noRail` foul. The
+same happened with a pocket's jaw: a cue ball that really touches the jaw first was sent into the 3, then scratched.
+
+**Fix:** a sub-step where a ball in a ball contact also touched a rail, or went into an open pocket, longer ago in that
+sub-step is played again in halves (at most `Physics.MaxPieces`, 16), so the two land in different pieces. Every other
+sub-step runs whole, exactly as before: all six NativeCheck fingerprints are unchanged.
+
+**How often:** in 13,863 random grazing shots from legal spots by cushions and corner pockets, none changed verdict
+(before or after), against 8 and 32 times finer references. It's a real defect with a definite answer, but rare.
+`tests/railorder.spec.luau` pins both cases, their mirror images, a ball-first control and agreement with a 16 times
+finer step. The aim indicator (Physics/Preview) already showed the rail first.
+
+Not changed: later trajectories still differ between step sizes after several hits (sensitive multi-ball paths, as
+with any fixed-step simulation); only the order of contacts within one sub-step was wrong.
