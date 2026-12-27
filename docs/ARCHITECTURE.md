@@ -280,6 +280,16 @@ It has happened since on 2026-12-12, 12-13 and 12-21, the last time live: a coll
   BuildInfo they carry, nothing disabled, duplicated, misplaced or stray, 12 tables with Felt, Seats and Mode, the
   rooftop and a spawn). Both must PASS with the same fingerprint. A FAIL prints a loud banner: don't playtest for a
   commit or save. They detect; they don't prevent.
+- **Rollback check** (in Preflight.sh, 2026-12-27): any changed file under `src/` whose contents are byte for byte an
+  older commit's version of it FAILs, naming the commit. That is the signature of every stale-copy overwrite so far
+  (Studio's old scripts written back over disk by two-way Script Sync); real edits never match an old commit. Run
+  the preflight first thing in a session, right after Studio opens and Script Sync connects, before editing.
+- **What we know about the stale copies** (2026-12-27): each was a whole older set (72 scripts, the Dec 12/13 files)
+  in the place Studio opened, never a mix; on 2026-12-21 and -22 it came minutes after a collaborator joined Team
+  Create (TheWinningDJ's computer on -22). This morning Studio opened the right build (v663's scripts), but cloud
+  versions 664 and 665 were saved between v663 and our next save (v666) by something other than this session:
+  Team Create autosave or a collaborator's Studio. Studio shows no author for a version through the MCP, so the
+  source isn't proven; check File → Version History (it names who saved each version) after the next bad open.
 - **Deploying without Script Sync:** `lune run tools/ServeSrc <absolute path to src> 80` serves `src/` read-only on
   localhost (it rescans on every manifest request), and `tools/StudioDeploy.luau` in an Edit execute_luau creates
   missing folders and scripts, rewrites changed ones and checks each after writing. Dry run first; it never deletes

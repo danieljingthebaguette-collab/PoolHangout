@@ -26,6 +26,26 @@ deleted=$(git status --porcelain -- src | grep -c '^ D' || true)
 [ "$deleted" != "0" ] && fail "$deleted file(s) deleted under src/: a stale overwrite? (git status)"
 [ -n "$other" ] && warn "uncommitted besides Daniel's files: $(echo $other | tr '\n' ' ')" || ok "no unexpected uncommitted files"
 
+# A rollback: a changed file whose contents are exactly an older commit's version of it. Every stale-copy overwrite
+# so far (2026-12-12, -13, -21, -22, -25, -26) looked like this: Studio's old scripts written back over disk by Script
+# Sync. New work never matches an old commit byte for byte, so this doesn't fire on real edits. BuildInfo is skipped
+# (Stamp.sh rewrites it); Daniel's files only warn, since he may revert his own work on purpose.
+rolled=0
+while IFS= read -r f; do
+	[ -f "$f" ] && [ "$f" != "src/Shared/BuildInfo.luau" ] || continue
+	cur=$(git hash-object --path="$f" "$f" 2>/dev/null)
+	[ "$cur" = "$(git rev-parse -q --verify "HEAD:$f" 2>/dev/null)" ] && continue
+	from=$(git log --format='%h' --raw --no-abbrev -- "$f" | awk -v b="$cur" '/^[0-9a-f]+$/ {c = substr($1, 1, 7)} $4 == b {print c; exit}')
+	[ -z "$from" ] && continue
+	if echo "$f" | grep -Eq "^($known)$"; then
+		warn "$f is exactly its version from commit $from (an older copy written back?)"
+	else
+		fail "$f is exactly its version from commit $from: a stale copy overwrote it (git diff $f; restore with git checkout HEAD -- $f)"
+		rolled=$((rolled + 1))
+	fi
+done < <(git diff --name-only HEAD -- src 2>/dev/null)
+[ $rolled -eq 0 ] && ok "no file rolled back to an older commit's version"
+
 for d in Server Client Shared; do
 	[ -d "src/$d/$d" ] && fail "nested src/$d/$d (Sync with Directory picked the wrong folder)"
 done
