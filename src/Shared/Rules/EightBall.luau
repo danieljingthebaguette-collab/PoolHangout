@@ -305,16 +305,34 @@ function EightBall.resolveShot(groups: Groups, side: Side, facts: ShotFacts): Ou
 end
 
 -- One player's stats for the end screen: their shots and how many kept the turn or won, balls sunk on shots that weren't
--- fouls, the most of those in one turn and the run this turn so far, and fouls, timeouts included
-export type Stats = { shots: number, kept: number, sunk: number, bestRun: number, run: number, fouls: number }
+-- fouls, the most of those in one turn and the run this turn so far, and fouls, timeouts included. `own` is the
+-- narrower count rewards pay for (Coins, XP, the pots achievement): the shooter's own balls, as the item bar counts
+-- them (Items.scoringPots: their group, or any but the 8 on an open table, never on the break or a foul)
+export type Stats = {
+	shots: number,
+	kept: number,
+	sunk: number,
+	own: number,
+	bestRun: number,
+	run: number,
+	fouls: number,
+}
 
 function EightBall.newStats(): Stats
-	return { shots = 0, kept = 0, sunk = 0, bestRun = 0, run = 0, fouls = 0 }
+	return { shots = 0, kept = 0, sunk = 0, own = 0, bestRun = 0, run = 0, fouls = 0 }
 end
 
--- Counts a shot into its shooter's stats, from its outcome and the balls that dropped
-function EightBall.countShot(stats: Stats, side: Side, outcome: Outcome, dropped: { { id: number, pocket: number } })
+-- Counts a shot into its shooter's stats, from its outcome and the balls that dropped; `own` is how many of them
+-- were the shooter's own (Items.scoringPots)
+function EightBall.countShot(
+	stats: Stats,
+	side: Side,
+	outcome: Outcome,
+	dropped: { { id: number, pocket: number } },
+	own: number?
+)
 	stats.shots += 1
+	stats.own += own or 0
 	if outcome.keepsTurn or outcome.winner == side then
 		stats.kept += 1
 	end

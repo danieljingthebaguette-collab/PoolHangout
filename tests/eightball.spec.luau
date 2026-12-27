@@ -2,6 +2,7 @@
 local Config = require("../src/Shared/Config")
 local EightBall = require("../src/Shared/Rules/EightBall")
 local Geometry = require("../src/Shared/Physics/Geometry")
+local Items = require("../src/Shared/Items")
 
 -- Stand-ins for the server's random picks: always the first choice, always the last, and a fixed jumble
 local function first(_: number): number
@@ -563,5 +564,28 @@ return function(test, check)
 		check.equal(loser.kept, 0)
 		check.equal(loser.sunk, 0)
 		check.equal(loser.fouls, 1)
+	end)
+
+	test("stats: rewards count only your own balls (Stats.own), the end screen every fair drop (Stats.sunk)", function()
+		-- Solids, a legal solid-first shot that drops only a stripe (Astra's economy review): 1 sunk, 0 own
+		local stats = EightBall.newStats()
+		local dropped = drops(10)
+		EightBall.countShot(stats, "A", result(false), dropped, Items.scoringPots("solids", false, false, dropped))
+		check.equal(stats.sunk, 1, "the end screen still counts it")
+		check.equal(stats.own, 0, "no reward for the other side's ball")
+		-- The break and the 8 never count as own; an open table's legal pot does
+		local breakDrops = drops(3, 12)
+		EightBall.countShot(stats, "A", result(true), breakDrops, Items.scoringPots(nil, true, false, breakDrops))
+		check.equal(stats.own, 0, "break pots")
+		local open = drops(12)
+		EightBall.countShot(stats, "A", result(true), open, Items.scoringPots(nil, false, false, open))
+		check.equal(stats.own, 1, "an open table's legal pot")
+		local mine = drops(2, 9)
+		EightBall.countShot(stats, "A", result(true), mine, Items.scoringPots("solids", false, false, mine))
+		check.equal(stats.own, 2, "only the solid of the two")
+		local eight = drops(8)
+		EightBall.countShot(stats, "A", result(false, nil, "A"), eight, Items.scoringPots("solids", false, false, eight))
+		check.equal(stats.own, 2, "the 8 isn't an own ball")
+		check.equal(stats.sunk, 7, "the end screen counts break drops and the 8 too")
 	end)
 end

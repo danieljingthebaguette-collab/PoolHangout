@@ -130,8 +130,9 @@ export type Hooks = {
 	abilityEvent: ((player: Seat.Seat, name: string, item: string?, waits: boolean?) -> ())?,
 }
 
--- A decided game, for Server/Progression: each seat's player as it ended, with their side, shots, balls sunk on
--- shots that weren't fouls, and whether they were still in the game
+-- A decided game, for Server/Progression: each seat's player as it ended, with their side, shots, their own balls
+-- sunk (`sunk`: EightBall's Stats.own, what rewards pay for; the end screen's wider count is in its rows), and whether
+-- they were still in the game
 export type Finished = {
 	id: string,
 	seconds: number,
@@ -679,7 +680,7 @@ local function finish(match: Match, winner: EightBall.Side, why: string)
 				player = player,
 				side = TableFlow.sideOf(seat),
 				shots = if stats then stats.shots else 0,
-				sunk = if stats then stats.sunk else 0,
+				sunk = if stats then stats.own else 0,
 				present = match.states[seat] == "in" and player.Parent ~= nil,
 				used = table.clone(match.used[player] or {}),
 			})
@@ -800,7 +801,7 @@ function shoot(
 		end
 	end
 	match.groups = outcome.groups
-	EightBall.countShot(match.stats[player], side, outcome, Simulate.dropped(sim))
+	EightBall.countShot(match.stats[player], side, outcome, Simulate.dropped(sim), pots)
 	if outcome.foul then
 		log(match, `{player.Name} fouls: {FOUL_TEXT[outcome.foul]}`)
 	end

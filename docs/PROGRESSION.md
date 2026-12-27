@@ -4,7 +4,7 @@ Shubhan's brief of 2026-12-16 ("Persistent Ability Collection, Loadouts and Prog
 
 ## How it works
 
-1. **Coins** come from playing: finishing a game you really played in, win or lose (`Coins.Complete`), plus a few for each of your own balls you sank (`PerPot`, at most `PotCap` a game), plus a bonus for the winning side (`Win`). Coins can't be bought. A future purchasable currency stays separate.
+1. **Coins** come from playing: finishing a game you really played in, win or lose (`Coins.Complete`), plus a few for each of your own balls you sank (`PerPot`, at most `PotCap` a game) (your own as the item bar counts them: your group, or any but the 8 on an open table, never on the break or a foul; fixed 2026-12-26, when every fair drop counted, the other side's balls and the 8 included, from Astra's economy review), plus a bonus for the winning side (`Win`). Coins can't be bought. A future purchasable currency stays separate.
 2. **The collection** (Abilities, Z): every ability, owned or not, with its rarity (Common, Uncommon, Rare, Epic), kind (Placement or Enhancer), line and status. An ability once owned is owned for good; using it in a game never removes it.
 3. **The loadout:** up to `Loadout.Slots` (3) owned abilities, equipped in the collection, saved between sessions, and locked while you're joined to a table or playing.
 4. **Unlocking** (Shop, C, Abilities tab): a random unlock (`Unlock.RollCost`) with the exact chance of each result shown (they add up to 100%), or a direct unlock of one ability (`Unlock.DirectCost` by rarity).
