@@ -67,6 +67,14 @@ As of astra-review 985437c (13 files) against dev-shubhan:
 - **Ratio:** `Config.Abilities.Ratio.HalfCountsForRail` (true, unchanged). Ratio's split still has no game event.
 - **Light clients:** `Config.Debug.LightClients` (Studio only) skips the opening, city and season decoration for
   multi-client tests.
+- **Cosmetic previews (44ca9a1, 2026-12-27; CosmeticPreview.luau, not CosmeticLooks or CosmeticIcons):** a ball set's
+  ink-edge shell now sits 0.2 behind each ball's front (at 0.08 it covered the balls, which read as black), and ball
+  sets no longer orbit; shot effects sway ±0.5 rad instead of orbiting, so the flat streak stays in view. Any new
+  preview drawn as a thin strip or a shell needs the same care.
+- **Inventory tiles (44ca9a1, 4de7a2c):** an "EQUIPPED" tag in mint at a tile's top right (the "NEW" tag stays top
+  left and is left off the equipped tile), and the Victory count reads "victories".
+- **Camera (2ae4a23):** the cinematic result hold counts from when the balls stop on screen; `EndHoldSeconds`
+  0.5 → 0.35. The aim line and meter now come back 0.60 s after the balls stop (was 1.05 s).
 
 ## Known limitations that affect visuals
 
