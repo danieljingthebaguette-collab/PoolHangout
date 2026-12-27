@@ -34,6 +34,21 @@ Everything that has to be settled before the public launch (provisionally Jan 15
 | Custom winter-sunset skybox upload | Generated, not uploaded (asset uploads need approval) | BUILD_PLAN Status 2026-12-14 |
 | The level card's dead zone was Roblox's player list | Fixed by moving the card clear of it (2026-12-25); check on a real client at 1366 × 768 and 1920 × 1080 | LevelCard.luau |
 
+## Where each system stands (2026-12-26)
+
+"Validated" means tested against the real code in Lune or a Studio server. "Partly" means automated or solo against
+Coach, without the real multiplayer check the system needs.
+
+| State | Systems |
+|---|---|
+| Built and validated | Physics with the rail-order fix (515 Lune tests, six fingerprints, native match before the fix; the native check after it is pending a Studio session), 8-ball rules, spin (Approach A), the five items, saves on the test store (session lock, rollback, failed saves, ledger), Coins with anti-farming and own-ball pots, the shop's server side |
+| Built, partly validated | Leaving and takeovers, early-forfeit payouts, Parry, rematch, Find a match, Quick Play (2-player runs on 2026-12-25 before later changes); the tutorial and Training (solo); the audio cues and the new Inventory and ability-shop states (not yet seen live) |
+| Development only (testers) | The nine storyboard abilities, Vortex "turn", Ratio split and variable, Coach outside the tutorial, the test panel, Give buttons, light clients |
+| Built, waiting on approval | `SpinHits "rails"`, `PersistRepeats`, `PersistForfeits`, `Ratio.HalfCountsForRail` false, every economy amount, every look in #12, the Rojo switch, the tutorial for everyone |
+| Waiting on assets | Music, final sounds and ambience (#4), the winter skybox upload |
+| Deferred by decision | Mobile (#9), streaks, challenges, purchases, passes, gifting, BUILD_PLAN 2c and 3b |
+| Release blocking | #1-#12 above |
+
 ## Not blockers (decided)
 
 Streaks, challenges, purchases, paid rolls, passes and gifting stay off until decided (GAME_SPEC "Raised but not decided"). Mobile is deferred to its phase, not dropped.
