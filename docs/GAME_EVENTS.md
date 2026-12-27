@@ -36,7 +36,11 @@ end)
 | `scratch` | Banner tag | `table`, `foul` = `"scratch"`, `text` |
 | `parry` | Banner tag | `table`, `text`: someone's ability was blocked by a Parry |
 | `abilityActivated` | ItemUsed, AbilityActivated | `table`, `seat`, `item`, and `target` (ItemUsed) or `waits` (needs a place next) |
-| `matchResult` | GameOver (players of that game only) | `table`, `headline`, `winner` (`"A"` or `"B"`) |
+| `matchResult` | GameOver (players of that game only) | `table`, `headline`, `winner` (`"A"` or `"B"`), `won` (this player's side won; nil if not in it) |
+| `purchase` | CosmeticResult, ProgressResult | `what` (`"buy"`, `"box"`, `"unlock"`), `id` |
+| `equip` | CosmeticResult, ProgressResult | `id` (a cosmetic; nil for a loadout) |
+| `reveal` | CosmeticResult `open`, ProgressResult `roll` | `what`, `id`, `duplicate` |
+| `refused` | CosmeticResult, ProgressResult | `why` |
 | `rewards` | CoinsEarned | `coins`, `why` (Rewards.forGame's reasons), `xp` |
 | `levelUp` | CoinsEarned summary | `from`, `to` |
 | `achievement` | CoinsEarned summary | `name`, `coins` |
@@ -44,6 +48,8 @@ end)
 
 Reward events carry exactly what the server's summary says it gave (read back from the saved record), never an
 estimate.
+
+Sounds for these events: Client/Audio and docs/AUDIO.md.
 
 ## Not covered yet
 

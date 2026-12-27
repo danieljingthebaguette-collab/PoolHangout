@@ -9,6 +9,7 @@
 --
 -- Repetitive events (ball and cushion hits) are already cut to the loudest Config.Sounds.MaxPerFrame a frame by the
 -- replay, and each kind is further spaced by Theme.GameEvents.MinGap (seconds, per table), so a break can't flood.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -88,9 +89,34 @@ function GameEvents.start()
 			GameEvents.emit(kind, { table = model, foul = foul, text = text })
 		end
 	end)
-	Remotes.GameOver.OnClientEvent:Connect(function(model: Model?, headline: string, winner: string?)
-		GameEvents.emit("matchResult", { table = model, headline = headline, winner = winner })
+	Remotes.GameOver.OnClientEvent:Connect(function(model: Model?, headline: string, winner: string?, rows: any)
+		-- `won` for this player: true or false when they were in the game (their row's side), nil for anyone else
+		local won: boolean? = nil
+		for _, row in (if type(rows) == "table" then rows else {}) do
+			if type(row) == "table" and row.player == Players.LocalPlayer then
+				won = row.side == winner
+			end
+		end
+		GameEvents.emit("matchResult", { table = model, headline = headline, winner = winner, won = won })
 	end)
+	-- The server's answers to this player's shop and collection requests: it already decided and saved each one
+	local function relayResult(result: any)
+		if type(result) ~= "table" then
+			return
+		end
+		local kind = result.kind
+		if kind == "buy" or kind == "box" or kind == "unlock" then
+			GameEvents.emit("purchase", { what = kind, id = result.id or result.box })
+		elseif kind == "equip" then
+			GameEvents.emit("equip", { id = result.id })
+		elseif kind == "open" or kind == "roll" then
+			GameEvents.emit("reveal", { what = kind, id = result.id, duplicate = result.duplicate == true })
+		elseif kind == "refused" then
+			GameEvents.emit("refused", { why = result.why })
+		end
+	end
+	Remotes.CosmeticResult.OnClientEvent:Connect(relayResult)
+	Remotes.ProgressResult.OnClientEvent:Connect(relayResult)
 	Remotes.ItemUsed.OnClientEvent:Connect(function(model: Model?, seat: number, item: string, target: any)
 		if model then
 			GameEvents.emit("abilityActivated", { table = model, seat = seat, item = item, target = target })
