@@ -2,7 +2,8 @@
 -- The Inventory panel (docs/PROGRESSION.md: Cosmetics), opened by the lobby's Inventory button (B). Separate from the
 -- ability collection (Z). A tab for each kind (Cues, Ball sets, Shot effects, Victories, Emotes), a rarity filter, and
 -- every cosmetic of that kind in a grid: owned ones bright, locked ones dimmed with where they come from, the equipped
--- one outlined in mint, and "NEW" on any owned one the player hasn't looked at yet. Choosing one shows it big in a
+-- one outlined in mint, and "NEW" on any owned one the player hasn't looked at yet. Two more filters: owned or locked,
+-- and one collection (the set button cycles through them), with how many of that set are owned. Choosing one shows it big in a
 -- turning 3D preview (drag to turn it) with its name, rarity and line, and Equip (or "Equipped"; the default of each
 -- kind is always owned, and equipping it is how you take the others off).
 --
@@ -33,6 +34,8 @@ local SOURCES = {
 local page: Panel.Panel? = nil
 local kindIndex = 1
 local rarityFilter = "All"
+local ownFilter = "All" -- or "Owned", "Locked"
+local setFilter: string? = nil -- one of Cosmetics.COLLECTIONS, or every set
 local chosen: string? = nil
 local refresh: () -> () = function() end
 
@@ -221,28 +224,80 @@ function InventoryPanel.build(playerGui: Instance)
 			refresh()
 		end)
 	end
+	-- Owned or locked, and the collection
+	local second = Instance.new("Frame")
+	second.Name = "Show"
+	second.LayoutOrder = 3
+	second.Size = UDim2.new(1, 0, 0, menu.FilterHeight)
+	second.BackgroundTransparency = 1
+	second.Parent = made.content
+	Panel.stack(second, menu.TabStripPadding, true)
+	local function filterTab(name: string, order: number, width: number): TextButton
+		local tab = Instance.new("TextButton")
+		tab.Name = name
+		tab.LayoutOrder = order
+		tab.Size = UDim2.fromOffset(width, menu.FilterHeight)
+		tab.BorderSizePixel = 0
+		tab.AutoButtonColor = false
+		tab.FontFace = Theme.Font
+		tab.TextSize = menu.FilterTextSize
+		tab.Text = name
+		tab.Parent = second
+		return tab
+	end
+	local ownTabs: { [string]: TextButton } = {}
+	for i, name in { "All", "Owned", "Locked" } do
+		local tab = filterTab(name, i, menu.FilterWidth)
+		ownTabs[name] = tab
+		tab.Activated:Connect(function()
+			ownFilter = name
+			refresh()
+		end)
+	end
+	local setTab = filterTab("Set", 4, menu.FilterWidth * 2)
+	setTab.Activated:Connect(function()
+		local at = if setFilter then table.find(Cosmetics.COLLECTIONS, setFilter) else 0
+		setFilter = Cosmetics.COLLECTIONS[(at or 0) + 1]
+		refresh()
+	end)
 	local chosenBox = Instance.new("Frame")
 	chosenBox.Name = "Chosen"
-	chosenBox.LayoutOrder = 3
+	chosenBox.LayoutOrder = 4
 	chosenBox.Size = UDim2.new(1, 0, 0, menu.InventoryPreview)
 	chosenBox.BackgroundTransparency = 1
 	chosenBox.Parent = made.content
-	local count = label("", made.content, 4, menu.NoticeSize, colors.Grey, true)
+	local count = label("", made.content, 5, menu.NoticeSize, colors.Grey, true)
 	local gridFrame = Instance.new("Frame")
 	gridFrame.Name = "Grid"
-	gridFrame.LayoutOrder = 5
+	gridFrame.LayoutOrder = 6
 	gridFrame.Size = UDim2.fromScale(1, 0)
 	gridFrame.AutomaticSize = Enum.AutomaticSize.Y
 	gridFrame.BackgroundTransparency = 1
 	gridFrame.Parent = made.content
-	local empty = label("", made.content, 6, menu.NoticeSize, colors.Grey, true)
+	local empty = label("", made.content, 7, menu.NoticeSize, colors.Grey, true)
+	-- The server's answer when it refuses an equip, until the next refresh
+	local notice = label("", made.content, 8, menu.NoticeSize, colors.Red, true)
+	CosmeticStore.onResult(function(result: CosmeticStore.Result)
+		if result.kind == "refused" and made.isOpen() then
+			notice.Text = result.why or "Can't do that now"
+		end
+	end)
 
 	refresh = function()
+		notice.Text = ""
 		for name, tab in filterTabs do
 			local on = rarityFilter == name
 			tab.BackgroundColor3 = if on then colors.Cream else menu.TabIdle
 			tab.TextColor3 = if on then colors.Ink else menu.TabText
 		end
+		for name, tab in ownTabs do
+			local on = ownFilter == name
+			tab.BackgroundColor3 = if on then colors.Cream else menu.TabIdle
+			tab.TextColor3 = if on then colors.Ink else menu.TabText
+		end
+		setTab.Text = if setFilter then `Set: {setFilter}` else "Set: all"
+		setTab.BackgroundColor3 = if setFilter then colors.Cream else menu.TabIdle
+		setTab.TextColor3 = if setFilter then colors.Ink else menu.TabText
 		gridFrame:ClearAllChildren()
 		local grid = Instance.new("UIGridLayout")
 		grid.CellSize = UDim2.fromOffset(menu.InventoryTile, menu.InventoryTile)
@@ -256,7 +311,12 @@ function InventoryPanel.build(playerGui: Instance)
 			if owns(cosmetic) then
 				ownedCount += 1
 			end
-			if rarityFilter == "All" or cosmetic.rarity == rarityFilter then
+			local ownedOne = owns(cosmetic)
+			if
+				(rarityFilter == "All" or cosmetic.rarity == rarityFilter)
+				and (ownFilter == "All" or (ownFilter == "Owned") == ownedOne)
+				and (not setFilter or cosmetic.collection == setFilter)
+			then
 				table.insert(shown, cosmetic)
 			end
 		end
@@ -271,8 +331,22 @@ function InventoryPanel.build(playerGui: Instance)
 		for i, cosmetic in shown do
 			tile(cosmetic, gridFrame, i)
 		end
-		count.Text = `{ownedCount} of {#all} owned`
-		empty.Text = if #shown == 0 then `No {string.lower(rarityFilter)} {string.lower(names[kindIndex])} yet.` else ""
+		-- A set's progress counts every kind, so it reads as the whole collection
+		local setText = ""
+		if setFilter then
+			local inSet, ownedInSet = 0, 0
+			for _, cosmetic in Cosmetics.LIST do
+				if cosmetic.collection == setFilter then
+					inSet += 1
+					ownedInSet += if owns(cosmetic) then 1 else 0
+				end
+			end
+			setText = ` · {setFilter} set: {ownedInSet} of {inSet}`
+		end
+		count.Text = if CosmeticStore.get()
+			then `{ownedCount} of {#all} {string.lower(names[kindIndex])} owned{setText}`
+			else "Loading your collection…"
+		empty.Text = if #shown == 0 then "Nothing here with these filters." else ""
 		local pick = if chosen then Cosmetics.get(chosen) else nil
 		if not pick or pick.kind ~= kind() then
 			local state = CosmeticStore.get()
