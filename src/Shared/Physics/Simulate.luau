@@ -1168,10 +1168,12 @@ end
 -- ball sorts first, so every hit it's in is logged under its id.
 function Simulate.railAfterFirstHit(sim: Sim): boolean
 	local hit = false
+	-- Ratio's temporary half (development) counts only while Config.Abilities.Ratio.HalfCountsForRail is on
+	local halves = Config.Abilities.Ratio.HalfCountsForRail
 	for _, event in sim.events do
 		if event.kind == "ball" and event.id == 0 then
 			hit = true
-		elseif hit and event.kind == "rail" then
+		elseif hit and event.kind == "rail" and (halves or event.id < Simulate.SPLIT_BASE) then
 			return true
 		end
 	end

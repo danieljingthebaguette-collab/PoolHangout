@@ -269,6 +269,10 @@ local Config = {
 			SpreadSin = 0.28,
 			VariableMin = 0.2,
 			VariableMax = 0.8,
+			-- Whether the temporary half touching a cushion counts as "a ball touched a rail after the first hit" for the
+			-- foul rule. Undecided (Daniel): with a 20% split it made 89 of 400 test shots legal that would have fouled
+			-- (docs/ABILITIES.md "Ratio"); false is recommended.
+			HalfCountsForRail = true,
 		},
 	},
 
