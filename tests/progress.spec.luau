@@ -204,6 +204,9 @@ return function(test, check)
 			{}
 		)
 		check.equal(thrown[1].coins, c.Complete + c.PotCap * c.PerPot, "no win bonus when the loser didn't play")
+		check.truthy(table.find(thrown[1].why, "noWinBonus") ~= nil, "the end screen can say why")
+		check.equal(table.find(paid[1].why, "noWinBonus"), nil, "a real win gets its bonus, no note")
+		check.equal(table.find(thrown[2].why, "noWinBonus"), nil, "only the winners get the note")
 	end)
 
 	test("rewards: repeat opponents pay less, and match Coins stop at the daily cap", function()

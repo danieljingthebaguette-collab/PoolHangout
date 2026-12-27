@@ -72,13 +72,22 @@ function EconomyTip.build(playerGui: Instance)
 	card.Parent = holder
 	Card.style(card, false, true)
 	card.BackgroundColor3 = colors.Cream
+	-- The card's brackets and dots are its own children, so the words and the button sit in a child frame with the
+	-- layout (Card.style). With the layout on the card itself, its decorations joined the row and pushed the words
+	-- and Got it past the card's edge, where the card cut them off: a blank card (seen live 2026-12-27)
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.Size = UDim2.fromScale(1, 0)
+	content.AutomaticSize = Enum.AutomaticSize.Y
+	content.BackgroundTransparency = 1
+	content.Parent = card
 	local inset = Instance.new("UIPadding")
 	inset.PaddingLeft = UDim.new(0, tip.Padding)
 	inset.PaddingRight = inset.PaddingLeft
 	inset.PaddingTop = inset.PaddingLeft
 	inset.PaddingBottom = inset.PaddingLeft
-	inset.Parent = card
-	local row = Panel.stack(card, tip.Gap, true)
+	inset.Parent = content
+	local row = Panel.stack(content, tip.Gap, true)
 	row.VerticalAlignment = Enum.VerticalAlignment.Center
 
 	local words = Instance.new("Frame")
@@ -88,7 +97,7 @@ function EconomyTip.build(playerGui: Instance)
 	words.AutomaticSize = Enum.AutomaticSize.Y
 	words.BackgroundTransparency = 1
 	words.ZIndex = 3
-	words.Parent = card
+	words.Parent = content
 	Panel.stack(words, tip.Padding / 2)
 	local tag = Panel.text(tip.TagText, words, tip.TagSize, colors.Ink)
 	tag.Name = "Tag"
@@ -112,7 +121,7 @@ function EconomyTip.build(playerGui: Instance)
 	line.TextXAlignment = Enum.TextXAlignment.Left
 	line.ZIndex = 3
 
-	local button = Ui.kitButton("Got it", nil, card)
+	local button = Ui.kitButton("Got it", nil, content)
 	button.holder.Name = "GotIt"
 	button.holder.LayoutOrder = 2
 	button.holder.Size = UDim2.fromOffset(tip.Button.X, tip.Button.Y)

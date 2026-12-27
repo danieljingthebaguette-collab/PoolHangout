@@ -99,6 +99,9 @@ function Rewards.forGame(game: Game, history: { [number]: History }): { [number]
 			if game.winner == seat.side and sideShots[loser] >= c.MinShots then
 				coins += c.Win
 				table.insert(why, "win")
+			elseif game.winner == seat.side then
+				-- Won, but the other side barely played: the end screen says why there's no bonus
+				table.insert(why, "noWinBonus")
 			end
 			local past = history[seat.id] or { earnedToday = 0, repeats = 0 }
 			if past.repeats >= c.RepeatLimit then

@@ -2062,6 +2062,7 @@ local Theme = {
 		EndRepeatNote = " (less: same players, short games)",
 		EndRepeatRealNote = " (a bit less: same players again)",
 		EndAbandonedNote = " (part: the other side left early)",
+		EndNoWinBonusNote = " (no win bonus: the other side barely played)", -- Progress/Rewards "noWinBonus"
 		-- Under the end screen's Coins line, what else the game gave (Client/EndScreen showRewards): "LEVEL UP!" on a mint tag,
 		-- the level with its XP bar, then a line for each achievement, mastery tier and box
 		EndRewards = {

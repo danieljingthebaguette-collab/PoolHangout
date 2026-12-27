@@ -191,6 +191,9 @@ local function showCoins(coins: number, why: { string }, xp: number)
 		elseif table.find(why, "repeatReal") and Config.Progress.Coins.RepeatQualityShare < 1 then
 			text ..= Theme.ProgressUi.EndRepeatRealNote
 		end
+		if table.find(why, "noWinBonus") then
+			text ..= Theme.ProgressUi.EndNoWinBonusNote
+		end
 		if table.find(why, "cap") then
 			text ..= " (today's limit reached)"
 		end
