@@ -288,8 +288,11 @@ It has happened since on 2026-12-12, 12-13 and 12-21, the last time live: a coll
   in the place Studio opened, never a mix; on 2026-12-21 and -22 it came minutes after a collaborator joined Team
   Create (TheWinningDJ's computer on -22). This morning Studio opened the right build (v663's scripts), but cloud
   versions 664 and 665 were saved between v663 and our next save (v666) by something other than this session:
-  Team Create autosave or a collaborator's Studio. Studio shows no author for a version through the MCP, so the
-  source isn't proven; check File → Version History (it names who saved each version) after the next bad open.
+  Team Create autosave or a collaborator's Studio. 667 and 668 came the same way between our v666 and v669 while
+  this session was working alone, so they're most likely Team Create's own autosaves, which hold whatever scripts
+  the session has: harmless while the session is right, and a way a stale copy gets saved over a good one if a
+  session opened stale. Studio shows no author for a version through the MCP, so the source of the stale copies
+  isn't proven; check File → Version History (it names who saved each version) after the next bad open.
 - **Deploying without Script Sync:** `lune run tools/ServeSrc <absolute path to src> 80` serves `src/` read-only on
   localhost (it rescans on every manifest request), and `tools/StudioDeploy.luau` in an Edit execute_luau creates
   missing folders and scripts, rewrites changed ones and checks each after writing. Dry run first; it never deletes
