@@ -4,7 +4,9 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ActiveTable = require(script.Parent.ActiveTable)
@@ -22,6 +24,13 @@ local ShotPose = require(script.Parent.ShotPose)
 local TableView = require(script.Parent.TableView)
 local GameEvents = require(script.Parent.GameEvents)
 local Audio = require(script.Parent.Audio)
+
+-- Light clients for multi-client tests (Config.Debug.LightClients), in Studio only: no opening and no city
+local light = RunService:IsStudio()
+	and (Config.Debug.LightClients or workspace:GetAttribute("LightTest") == true)
+if light then
+	Config.Intro.Enabled = false
+end
 
 -- The opening first, so its loading screen covers everything from the first frame (Client/Intro)
 Intro.start()
@@ -87,7 +96,7 @@ Remotes.ClientReady:FireServer()
 -- The tower under the rooftop, the city round it and the season they wear (Client/Season), drawn on this screen
 -- only, after everything above is running
 task.spawn(function()
-	if workspace:WaitForChild("Rooftop", 30) then
+	if not light and workspace:WaitForChild("Rooftop", 30) then
 		Season.start()
 	end
 end)

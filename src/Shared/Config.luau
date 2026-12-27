@@ -993,6 +993,10 @@ local Config = {
 
 	Debug = {
 		SoloTables = true,
+		-- In Studio only: light clients for multi-client tests on a PC short of memory. No city, tower decoration, snow
+		-- or opening, so each client is a few hundred MB lighter; tables, rules, physics, abilities, rewards and every screen
+		-- a game needs stay. Also on with a LightTest = true attribute on Workspace. Never read outside Studio.
+		LightClients = false,
 		-- In Studio only: the tutorial room opens on this course ("abilities"), to test the ability course without playing
 		-- the pool course first. Nil in normal use; never read outside Studio.
 		TutorialCourse = nil :: string?,
