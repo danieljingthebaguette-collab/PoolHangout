@@ -307,6 +307,20 @@ function ProfilePanel.build(playerGui: Instance)
 	xpRow.Parent = who
 	local xpLayout = Panel.stack(xpRow, menu.Gap, true)
 	xpLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	-- The Coins the server last sent, with the coin
+	local coinsRow = Instance.new("Frame")
+	coinsRow.Name = "Coins"
+	coinsRow.LayoutOrder = 5
+	coinsRow.Size = UDim2.new(1, 0, 0, look.CoinsSize + 4)
+	coinsRow.BackgroundTransparency = 1
+	coinsRow.Parent = who
+	local coinsLayout = Panel.stack(coinsRow, menu.Gap / 2, true)
+	coinsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	Ui.coin(coinsRow, look.CoinsSize).LayoutOrder = 1
+	local coinsText = Panel.text("", coinsRow, look.CoinsSize, colors.Ink)
+	coinsText.LayoutOrder = 2
+	coinsText.AutomaticSize = Enum.AutomaticSize.X
+	coinsText.Size = UDim2.fromScale(0, 1)
 
 	Panel.band("Games", made.content, 2)
 	local games = box(made.content, 3)
@@ -336,8 +350,10 @@ function ProfilePanel.build(playerGui: Instance)
 		end
 		if not state then
 			levelText.Text = look.LoadingText
+			coinsText.Text = ""
 			return
 		end
+		coinsText.Text = `{state.coins} Coins`
 		local level, into, needed = Levels.of(state.xp or 0)
 		levelText.Text = `Level {level}`
 		bar(xpRow, 1, look.XpBarWidth, if needed > 0 then into / needed else 1)

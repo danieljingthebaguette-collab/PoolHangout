@@ -2167,6 +2167,7 @@ local Theme = {
 			LevelSize = 22, -- ..."Level 3"...
 			XpBarWidth = 300, -- ...and the XP bar with "120 / 200 XP"
 			XpTextSize = 16,
+			CoinsSize = 18, -- ...then the coin and "350 Coins" in ink
 			Bar = 8, -- every bar's height
 			TileHeight = 76, -- a stat tile: the number big, its name under it
 			TilePadding = 8,
