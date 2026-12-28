@@ -643,6 +643,13 @@ local Config = {
 		TrackSpread = 1.6, -- ...each this far either side of the lane's centre
 		SurfaceReach = 350, -- slush and tracks show only this close, so the deck never sees their edges
 	},
+	-- How the rooftop and the tables look on each screen (Client/PremiumLook, Theme.Premium; 2026-12-27, waiting on
+	-- Daniel's OK): "Premium", the textured materials, turned legs and a shadowed light over each table, or "Standard", the
+	-- place as stored. Workspace's "Environment" attribute overrides it on every screen at once. Looks only: nothing the
+	-- game measures changes either way
+	Environment = {
+		Look = "Premium",
+	},
 	Season = {
 		Theme = "Christmas",
 		-- Snow on the city's tops (Client/WinterKit): a top narrower than SnowMinWidth gets none; the rest a slab inset

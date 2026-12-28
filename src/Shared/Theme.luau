@@ -1151,6 +1151,230 @@ local Theme = {
 		StringLightRange = 10,
 	},
 
+	-- The premium environment (Client/PremiumLook, Config.Environment.Look; 2026-12-27, Shubhan's brief, waiting on
+	-- Daniel's OK, since it bends STYLE's "SmoothPlastic only, painted wood, never photoreal"): Roblox's own textured
+	-- materials (no uploads) on the deck, the court, the tables and the furniture, warmer, more natural colours, turned
+	-- table legs, aprons and brass corner castings, a slim steel canopy over the court with a linear light over each
+	-- table, and a little reflection. Drawn on each screen only, over the place as it's stored; "Standard" puts back
+	-- exactly what's in the place. Nothing here touches the felt's size, the cushions' faces or the pockets' openings.
+	-- Sizes in studs; table pieces in the felt's own space (X along it, Y up from its centre, Z across)
+	Premium = {
+		Table = {
+			-- Flat, not Fabric: the cloth weave read as knitwear up close and darkened the felt from above (art director,
+			-- 2026-12-27); the playing surface's readability must not depend on a texture
+			Felt = { Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(50, 122, 76) },
+			Cushion = { Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(40, 104, 64) },
+			-- Walnut, light enough that the black pockets read against the rails and corners from above
+			Rail = { Material = Enum.Material.Wood, Color = Color3.fromRGB(110, 62, 36) },
+			-- The prototype's rail planks (TableBuilder's "prototype" look) keep their own three tones, in walnut
+			Planks = { Color3.fromRGB(102, 57, 33), Color3.fromRGB(110, 62, 36), Color3.fromRGB(118, 68, 40) },
+			Body = { Material = Enum.Material.Wood, Color = Color3.fromRGB(76, 45, 28) },
+			Corner = { Material = Enum.Material.Wood, Color = Color3.fromRGB(96, 60, 38) }, -- mid wood: only the hole is black
+			Diamond = Color3.fromRGB(226, 216, 196), -- mother of pearl, a touch under the UI's cream
+			DiamondSize = 0.08,
+			DiamondThickness = 0.012, -- inlays nearly flush with the rail, not chips on it
+			SidePocket = Color3.fromRGB(26, 18, 13), -- the side pockets' cups, dark leather
+			Brass = { Material = Enum.Material.Metal, Color = Color3.fromRGB(140, 108, 62) }, -- antique: castings, collars, rings
+			-- Brass strips on the corner blocks: off since the art director saw a loose L that stood past the rail (2026-12-27)
+			Casting = { Enabled = false, Width = 0.22, Thickness = 0.03, Raise = 0.012 },
+			-- The apron round the body under the rails: its boards' depth below the rails' foot, how far in from the
+			-- rails' outer edge, and the bead moulding along its foot
+			-- 0.62 and 0.4 left the legs stubby (2026-12-27): the rails already reach 0.6 under the felt
+			Apron = { Depth = 0.25, Inset = 0.14, Thickness = 0.12, Bead = 0.08, BeadOut = 0.03 },
+			ApronColor = Color3.fromRGB(58, 34, 21),
+			BeadColor = Color3.fromRGB(104, 64, 40),
+			-- A turned leg, top to bottom, in place of each block leg (which stays, unseen, for its collision): a square
+			-- block, a brass collar, the upper column, a bulb (BulbShare of the way down from the collar to the foot), a
+			-- long tapering lower column, and a foot with a brass ring. Diameters, then heights
+			Leg = {
+				Block = 0.7,
+				BlockHeight = 0.22,
+				Collar = 0.6,
+				CollarHeight = 0.05,
+				Column = 0.42,
+				Bulb = 0.58,
+				BulbShare = 0.42,
+				Neck = 0.32,
+				Foot = 0.5,
+				FootHeight = 0.14,
+				RingHeight = 0.04,
+			},
+			-- Soft contact shadow on the floor: layers by their inset from the table's outline (negative: past it)
+			Shadow = {
+				{ Inset = -0.3, Transparency = 0.92 },
+				{ Inset = 0.4, Transparency = 0.8 },
+				{ Inset = 1.4, Transparency = 0.7 },
+			},
+			ShadowColor = Color3.fromRGB(20, 14, 10),
+			ShadowRaise = 0.014, -- over the floor, so they never share its plane
+		},
+		-- The deck and its furniture, by the model under Workspace.Rooftop and the part's name: a material and,
+		-- optionally, a colour (a list of colours is picked from per part, so planks vary)
+		Parts = {
+			Deck = {
+				-- Oak boards: WoodPlanks draws boards about a stud wide inside each 3-stud strip, so the strips' seams
+				-- read as the occasional wider joint
+				Plank = {
+					Material = Enum.Material.WoodPlanks,
+					Colors = {
+						Color3.fromRGB(156, 118, 82),
+						Color3.fromRGB(168, 128, 90),
+						Color3.fromRGB(146, 108, 74),
+					},
+				},
+				Decking = { Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(70, 50, 36) },
+				-- Honed slate under the tables: calm enough that the tables read first (Limestone and Marble were too busy)
+				Paver = { Material = Enum.Material.Slate, Color = Color3.fromRGB(94, 88, 82) }, -- about half the felt's brightness
+				CourtBed = { Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(64, 58, 52) },
+				Inlay = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
+			},
+			Edge = {
+				Post = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				Handrail = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
+				FasciaN = { Material = Enum.Material.Metal, Color = Color3.fromRGB(44, 42, 40) },
+				FasciaS = { Material = Enum.Material.Metal, Color = Color3.fromRGB(44, 42, 40) },
+				FasciaE = { Material = Enum.Material.Metal, Color = Color3.fromRGB(44, 42, 40) },
+				FasciaW = { Material = Enum.Material.Metal, Color = Color3.fromRGB(44, 42, 40) },
+			},
+			Lobby = {
+				Core = { Material = Enum.Material.Slate, Color = Color3.fromRGB(58, 56, 54) }, -- honed dark stone (Basalt read as rock)
+				Plinth = { Material = Enum.Material.Limestone, Color = Color3.fromRGB(206, 196, 182) },
+				Cap = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
+				DoorFrame = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
+				Seam = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
+				Canopy = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				CanopyPost = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+			},
+			Lounge = {
+				Seat = { Material = Enum.Material.Fabric, Color = Color3.fromRGB(214, 202, 182) },
+				Back = { Material = Enum.Material.Fabric, Color = Color3.fromRGB(214, 202, 182) },
+				Backrest = { Material = Enum.Material.Fabric, Color = Color3.fromRGB(214, 202, 182) },
+				Mattress = { Material = Enum.Material.Fabric, Color = Color3.fromRGB(214, 202, 182) },
+				Cushion = { Material = Enum.Material.Fabric, Color = Color3.fromRGB(62, 86, 82) },
+				Pillow = { Material = Enum.Material.Fabric, Color = Color3.fromRGB(62, 86, 82) },
+				Base = { Material = Enum.Material.Wood, Color = Color3.fromRGB(70, 44, 28) },
+				ArmL = { Material = Enum.Material.Wood, Color = Color3.fromRGB(70, 44, 28) },
+				ArmR = { Material = Enum.Material.Wood, Color = Color3.fromRGB(70, 44, 28) },
+				Slat = { Material = Enum.Material.Wood, Color = Color3.fromRGB(96, 62, 40) },
+				Frame = { Material = Enum.Material.Wood, Color = Color3.fromRGB(80, 50, 32) },
+				Top = { Material = Enum.Material.Marble, Color = Color3.fromRGB(222, 216, 206) },
+				HighTable = { Material = Enum.Material.Marble, Color = Color3.fromRGB(222, 216, 206) },
+				Rim = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
+				SideTable = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
+				Head = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
+				PergolaPost = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				PergolaBeam = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				Post = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				Lens = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				-- The fire tables' flame: a low, see-through ember glow with a small fire over it, not a solid yellow block
+				Flame = {
+					Material = Enum.Material.Neon,
+					Color = Color3.fromRGB(255, 120, 48),
+					Transparency = 0.45,
+					Fire = {
+						Size = 2.2,
+						Heat = 4,
+						Color = Color3.fromRGB(255, 150, 60),
+						SecondaryColor = Color3.fromRGB(255, 90, 30),
+					},
+				},
+			},
+			Bar = {
+				Counter = { Material = Enum.Material.Wood, Color = Color3.fromRGB(70, 42, 26) },
+				BackBar = { Material = Enum.Material.Wood, Color = Color3.fromRGB(70, 42, 26) },
+				CounterTop = { Material = Enum.Material.Marble, Color = Color3.fromRGB(226, 220, 210) },
+				BackTop = { Material = Enum.Material.Marble, Color = Color3.fromRGB(226, 220, 210) },
+				Shelf = { Material = Enum.Material.Wood, Color = Color3.fromRGB(80, 50, 32) },
+				Canopy = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				CanopyPost = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				StoolPost = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				StoolSeat = { Material = Enum.Material.Leather, Color = Color3.fromRGB(92, 56, 36) },
+				Footrail = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
+				EspressoBody = { Material = Enum.Material.Metal, Color = Color3.fromRGB(44, 42, 40) },
+				EspressoTop = { Material = Enum.Material.Metal },
+				EspressoTray = { Material = Enum.Material.Metal },
+				EspressoHead = { Material = Enum.Material.Metal },
+				Cord = { Material = Enum.Material.Metal },
+			},
+			Green = {
+				Box = { Material = Enum.Material.Concrete, Color = Color3.fromRGB(196, 188, 176) }, -- cast-stone planters
+				Soil = { Material = Enum.Material.Ground, Color = Color3.fromRGB(58, 42, 30) },
+				Trunk = { Material = Enum.Material.Wood, Color = Color3.fromRGB(84, 60, 42) },
+			},
+		},
+		-- The canopy over the court: slim dark steel columns at the aisles' crossings, girders along Z on them and a
+		-- purlin along X over each row of tables, which carries that row's lights. Hidden on this screen in the
+		-- top-down view and the shot camera, like the lodge's roof (Client/TopDownView). Heights over the floor
+		Canopy = {
+			Enabled = false, -- tried 2026-12-27: from the opening's last frame its grid caged all 12 tables
+			Height = 17, -- the purlins' underside: over the table signs (Theme.TableSigns, about 11 up) and the jumps
+			ColumnSize = 0.55,
+			Girder = Vector2.new(0.4, 0.9), -- wide, deep
+			Purlin = Vector2.new(0.3, 0.55),
+			Color = Color3.fromRGB(36, 34, 32),
+			Material = Enum.Material.Metal,
+			ColumnsX = { -45, -15, 15, 45 }, -- the aisles between the columns of tables and the court's ends
+			ColumnsZ = { -52, -26, 0, 26, 52 }, -- between the rows of tables and the court's edges
+		},
+		-- A linear light over each table, hung from its row's purlin on two rods: a dark bronze housing with a warm
+		-- diffuser along its foot and a SurfaceLight shining down from it, in place of the deck's bare table light
+		Fixture = {
+			Length = 9,
+			Width = 0.75,
+			Height = 0.3,
+			Above = 10.8, -- its foot over the felt's top: over the table sign and the Turn card
+			Rod = 0.06,
+			RodInset = 1.2, -- the rods this far in from the housing's ends
+			Color = Color3.fromRGB(46, 38, 30),
+			Diffuser = Color3.fromRGB(255, 226, 180),
+			DiffuserTransparency = 0.2,
+			Light = {
+				Brightness = 3, -- the felt stays the brightest thing round the table without washing out
+				Range = 18,
+				Angle = 90, -- 70 left the felt's corners visibly darker
+				Color = Color3.fromRGB(255, 228, 192),
+				Shadows = true,
+			},
+		},
+		-- The light, over each season's (Client/Season applies them on top of its own and puts them back with it).
+		-- A low golden sun, a little more of the sky's bounce and a little reflection on the wood and stone; the felt
+		-- is cloth, so it never shines
+		Light = {
+			Christmas = {
+				Lighting = {
+					ClockTime = 17.6,
+					Brightness = 2.8,
+					EnvironmentDiffuseScale = 0.8,
+					EnvironmentSpecularScale = 0.35,
+					ShadowSoftness = 0.18,
+					ExposureCompensation = 0,
+				},
+				Bloom = { Intensity = 0.22, Size = 20, Threshold = 1.8 },
+				Grade = {
+					Brightness = 0,
+					Contrast = 0.1,
+					Saturation = 0.02,
+					TintColor = Color3.fromRGB(255, 238, 222),
+				},
+			},
+			Standard = {
+				Lighting = {
+					ClockTime = 17.55,
+					Brightness = 2.6,
+					EnvironmentDiffuseScale = 0.8,
+					EnvironmentSpecularScale = 0.35,
+					ShadowSoftness = 0.18,
+				},
+				Grade = {
+					Brightness = 0,
+					Contrast = 0.1,
+					Saturation = 0.02,
+					TintColor = Color3.fromRGB(255, 232, 210),
+				},
+			},
+		},
+	},
+
 	-- The city's colors (Client/City), by style and tone. Glass towers in cool teals and blue-greys that catch the sky, offices
 	-- in warm greys and sandstone, homes in brick and cream, the far city a hazy blue-grey that melts into the atmosphere.
 	-- Round 2 (2026-12-12): the city stands backlit against the sunset, so every tone is about 30% darker than the sky

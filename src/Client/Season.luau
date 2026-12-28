@@ -16,6 +16,7 @@ local ChristmasCity = require(script.Parent.ChristmasCity)
 local ChristmasDeck = require(script.Parent.ChristmasDeck)
 local City = require(script.Parent.City)
 local CityLife = require(script.Parent.CityLife)
+local PremiumLook = require(script.Parent.PremiumLook)
 local Snowfall = require(script.Parent.Snowfall)
 
 local Season = {}
@@ -81,6 +82,30 @@ local function winterLight()
 	end
 end
 
+-- The premium environment's light over the season's (Client/PremiumLook), remembered like the season's own
+local function premiumLight(name: string)
+	local over = PremiumLook.light(name)
+	if not over then
+		return
+	end
+	local targets: { [string]: Instance? } = {
+		Lighting = Lighting,
+		Atmosphere = Lighting:FindFirstChildOfClass("Atmosphere"),
+		Bloom = Lighting:FindFirstChildOfClass("BloomEffect"),
+		Grade = Lighting:FindFirstChildOfClass("ColorCorrectionEffect"),
+	}
+	for key, values in over do
+		remember(targets[key], values)
+	end
+end
+
+local function light(name: string)
+	if name == "Christmas" then
+		winterLight()
+	end
+	premiumLight(name)
+end
+
 local function restoreLight()
 	for n = #saved, 1, -1 do
 		local entry = saved[n]
@@ -109,8 +134,8 @@ end
 
 local function apply(name: string)
 	current = name
+	light(name)
 	if name == "Christmas" then
-		winterLight()
 		Snowfall.start()
 		ChristmasDeck.start()
 		City.start({
@@ -155,6 +180,14 @@ function Season.start()
 	if sky then
 		sky.MoonAngularSize = Theme.Sunset.MoonAngularSize
 	end
+	-- The premium environment first, so the season's dressing (snow on the furniture's tops) sits on its parts; its
+	-- switch lays the light over this season's again
+	PremiumLook.start(function()
+		if current then
+			restoreLight()
+			light(current)
+		end
+	end)
 	apply(Season.wanted())
 	workspace:GetAttributeChangedSignal("Season"):Connect(function()
 		Season.switch(Season.wanted())

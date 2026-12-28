@@ -29,6 +29,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local AimIndicator = require(script.Parent.AimIndicator)
 local Hints = require(script.Parent.Hints)
 local PowerMeter = require(script.Parent.PowerMeter)
+local PremiumLook = require(script.Parent.PremiumLook)
 local ItemSlots = require(script.Parent.ItemSlots)
 local ShotPose = require(script.Parent.ShotPose)
 local TableView = require(script.Parent.TableView)
@@ -181,6 +182,14 @@ local function setOverheadHidden(view: number, hidden: boolean)
 	local hasRoof = workspace:FindFirstChild("Lodge") ~= nil
 		and (workspace :: any).Lodge:FindFirstChild("Overhead") ~= nil
 	setRoofShade(hasRoof and next(overheadViews) ~= nil)
+	-- The premium environment's canopy and table lights (Client/PremiumLook) hang over the tables the same way; they
+	-- shade nothing, so the light stays as it is
+	local premium = PremiumLook.overhead()
+	if premium then
+		for _, item in premium:GetDescendants() do
+			hideOverheadPart(item)
+		end
+	end
 	local lodge = workspace:FindFirstChild("Lodge")
 	local overhead = lodge and lodge:FindFirstChild("Overhead")
 	if not overhead then
