@@ -142,6 +142,31 @@ seconds), with a scratch on the break, so a person should take about 2 minutes; 
 under a minute from E to the room closing. Afterwards: 0 Coins and 0 XP from the replay, the camera back to
 Custom, the room removed and the player at the spawn.
 
+**Measured again 2026-12-27** (Studio, a fresh player, the essential pool course then the basic ability course,
+the timestamps from the client's own Tutorial, TurnStarted, ShotStarted and Banner messages):
+
+| Moment | Game time | What the game makes you wait |
+|---|---|---|
+| Play shown (load, city build, 10 s flight) | 23 s after the server starts | Skip cuts the flight |
+| Enter → the room and step 1 | at once (0.3 s) | nothing: the player spawns 9.3 studs from the prompt, inside its range, so no walk is needed |
+| E → step 2, the break | at once | no countdown and no coin flip in the tutorial |
+| First shot (the break) → next step | 3.7 s | the balls rolling |
+| First pot → groups and keep shooting | 2.3 s | both steps pass on the same shot |
+| A miss → Coach's foul → ball in hand | 2.8 s + 2.5 s | `CoachSeconds` |
+| The 8 → the ability course | 0.5 s + 4.0 s | `EndSeconds` |
+| 200% Shot step 1 → step 3 | Next, then step 2 passes at once (the ability was already picked) | nothing |
+| The ability shot → the room closes | about 6 s | the balls rolling, then `EndSeconds` |
+
+The pool course took 157 s from Enter to the 8 and the ability course 42 s, but nearly all of that is the test
+tool's round trips (several seconds per action). The waits the game itself imposes add up to about 19 s in the
+pool course and about 6 s in the ability course, so a player who reads the 104 words and aims each shot in a few
+seconds should finish both in about 1½-2 minutes (an estimate, not a measurement with a person). The 50 Coins
+were paid once, with no XP; the player was back 3.1 studs from the spawn with the camera on Custom, and the room
+and Coach were gone. A disconnect mid-course (a server Kick after E) removed the room and Coach and marked nothing,
+so the tutorial comes back next time (`close(room, nil)` never calls `tutorialDone`); a rejoin can't be shown in
+Studio, where a kicked player can't come back to the same server. The economy pointer waits for the first paid
+real game, so it never follows the tutorial's 50.
+
 **Fixed on the way (both seen live):**
 - With an ability picked, clicking the tip card's Next button also used the ability (the click went through to the
   felt's "Activate · Click"). `AbilityInput.click` now ignores clicks over any active button.
