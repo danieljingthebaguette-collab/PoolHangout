@@ -20,6 +20,7 @@ local GeometryService = game:GetService("GeometryService")
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local PremiumLook = require(script.Parent.PremiumLook)
 local WinterKit = require(script.Parent.WinterKit)
 
 local ChristmasDeck = {}
@@ -41,6 +42,7 @@ local SNOWY: { [string]: boolean } = {
 	BushTop = true,
 }
 local DECK_MIN_WIDTH = 0.3
+local LEAVES: { [string]: boolean } = { Bush = true, BushTop = true, Canopy = true }
 -- The court with the tables, and a margin round it: nothing seasonal goes over it
 local COURT_X, COURT_Z = 42, 25
 
@@ -71,7 +73,9 @@ local function dress(p: Instance, into: Instance)
 		cushions[p] = p.Color
 		p.Color = Theme.Christmas.Cushion
 	end
-	if SNOWY[p.Name] and not snowed[p] and not overCourt(p) and p.Transparency < 0.5 then
+	-- The premium look builds its own foliage (and its snow) in place of the planters' leaf blocks
+	local premiumLeaf = PremiumLook.isOn() and LEAVES[p.Name] and p.Parent ~= nil and p.Parent.Name == "Planter"
+	if SNOWY[p.Name] and not premiumLeaf and not snowed[p] and not overCourt(p) and p.Transparency < 0.5 then
 		snowed[p] = true
 		local wide = math.min(p.Size.X, p.Size.Z) >= 3
 		WinterKit.snowOn(p, into, seedOf(p), { detail = wide, minWidth = DECK_MIN_WIDTH })
@@ -118,6 +122,31 @@ local function drifts(into: Instance)
 				local tall = 0.14 + 0.3 * WinterKit.roll(salt, 4)
 				local centre = run.from + along * (at + long / 2) + run.inward * (wide / 2 - 0.3)
 				local size = along:Abs() * long + run.inward:Abs() * wide + Vector3.yAxis * (tall + 0.05)
+				if PremiumLook.isOn() then
+					-- A drift of two or three low mounds, each a flattened ellipsoid (a Part with a Sphere SpecialMesh, which
+					-- scales unevenly, where a Ball part stays round) half sunk into the deck, cream in the light
+					local mounds = 2 + math.floor(WinterKit.roll(salt, 6) * 2)
+					for m = 1, mounds do
+						local share = (m - 0.5) / mounds
+						local mLong = long / mounds * (1.3 + 0.4 * WinterKit.roll(salt, 10 + m))
+						local mTall = tall * (0.7 + 0.6 * WinterKit.roll(salt, 20 + m))
+						local mWide = wide * (0.75 + 0.4 * WinterKit.roll(salt, 30 + m))
+						local spot = run.from + along * (at + long * share) + run.inward * (mWide / 2 - 0.3)
+						local mound = WinterKit.part(
+							into,
+							CFrame.lookAt(Vector3.new(spot.X, FLOOR, spot.Z), Vector3.new(spot.X, FLOOR, spot.Z) + along),
+							Vector3.new(mWide, mTall * 2, mLong),
+							Theme.Winter.Snow,
+							Enum.Material.Snow
+						)
+						mound.Name = "Snow"
+						local mesh = Instance.new("SpecialMesh")
+						mesh.MeshType = Enum.MeshType.Sphere
+						mesh.Parent = mound
+					end
+					at += long + 1.5 + 4 * WinterKit.roll(salt, 5)
+					continue
+				end
 				local bank = WinterKit.part(
 					into,
 					CFrame.new(centre.X, FLOOR + tall / 2 - 0.025, centre.Z),
@@ -229,7 +258,9 @@ local function tree(into: Instance, lights: { Instance })
 end
 
 local function bulb(parent: Instance, at: Vector3, color: Color3)
-	WinterKit.part(parent, CFrame.new(at), Vector3.one * 0.26, color, Enum.Material.Neon, Enum.PartType.Ball).Name =
+	-- The premium look's bulbs are smaller, so the bloom round them stays a point of light, not a white ball
+	local size = if PremiumLook.isOn() then Theme.Premium.Props.Bulb else 0.26
+	WinterKit.part(parent, CFrame.new(at), Vector3.one * size, color, Enum.Material.Neon, Enum.PartType.Ball).Name =
 		"Bulb"
 end
 

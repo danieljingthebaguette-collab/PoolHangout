@@ -1,21 +1,21 @@
 --!strict
 -- The premium environment on this screen (Config.Environment.Look, Theme.Premium; 2026-12-27, waiting on Daniel's OK):
--- textured materials and warmer colours on the deck, the court, the furniture and the tables, turned legs, aprons,
--- brass castings and contact shadows on every table, and a slim steel canopy over the court with a linear light over
--- each table. Like the Christmas dressing (Client/Season), the place itself never changes: every part restyled here
--- remembers what it was, everything added lives in Workspace.PremiumLook on this screen only, and a switch to
--- "Standard" puts the place back exactly as stored.
+-- textured materials and warmer colours on the deck, the court, the furniture and the tables, turned legs, aprons and
+-- contact shadows on every table, a shadowed light over each table, the planters' trees and bushes rebuilt as leaf
+-- clusters (Client/PremiumProps), slimmer railing posts and a frosted canopy light at the lobby. Like the Christmas
+-- dressing (Client/Season), the place itself never changes: every part restyled here remembers what it was, everything
+-- added lives in Workspace.PremiumLook on this screen only, and "Standard" puts the place back exactly as stored.
 --
 -- Looks only. Nothing here changes the felt's size or place, the cushions' faces, the pockets' openings, a ball or a
 -- seat: the physics never reads a model (docs/MODELS.md), and every part added is anchored with no collision, query
--- or touch, except the canopy's columns, which collide like the deck's other posts. The canopy and the table lights'
--- housings hide in the top-down view and the shot camera (Client/TopDownView), so nothing hangs between the camera and
--- the felt.
+-- or touch. The table lights' housings hide in the top-down view and the shot camera (Client/TopDownView), so nothing
+-- hangs between the camera and the felt.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local PremiumProps = require(script.Parent.PremiumProps)
 
 local PremiumLook = {}
 
@@ -32,6 +32,12 @@ local connections: { RBXScriptConnection } = {}
 -- Effects added inside the place's own parts (a fire table's fire), to take away again
 local effects: { Instance } = {}
 local folder: Folder? = nil
+-- The folder being filled while the look is on (set before the first part is dressed)
+local building: Folder? = nil
+-- The place's parts that have their premium stand-ins already, and the foliage built, for the season's snow
+local dressed: { [string]: boolean } = {}
+local foliage: { { Part } } = {}
+local seasonSnow: Folder? = nil
 
 -- The look this screen should wear
 function PremiumLook.wanted(): boolean
@@ -100,6 +106,24 @@ local function paint(part: BasePart, rule: { [string]: any })
 		remember(part, { "Transparency" })
 		part.Transparency = rule.Transparency
 	end
+	if rule.Width then
+		-- Slimmer, about the same middle: the deck's posts (their guard stays where it was)
+		remember(part, { "Size" })
+		part.Size = Vector3.new(rule.Width, part.Size.Y, rule.Width)
+	end
+	if rule.Reflectance then
+		remember(part, { "Reflectance" })
+		part.Reflectance = rule.Reflectance
+	end
+	if rule.Light and not part:FindFirstChild("PremiumLight") then
+		local light = Instance.new("SurfaceLight")
+		light.Name = "PremiumLight"
+		for key, value in rule.Light do
+			(light :: any)[key] = value
+		end
+		light.Parent = part
+		table.insert(effects, light)
+	end
 	if rule.Fire and not part:FindFirstChild("PremiumFire") then
 		local fire = Instance.new("Fire")
 		fire.Name = "PremiumFire"
@@ -149,6 +173,73 @@ local function restyleTablePart(part: Instance)
 	end
 end
 
+-- The planters' greenery: each faceted leaf block gives way to rounded foliage, the trunk gets a root flare and
+-- branches out to its canopy, and the box a coping. Built into the folder this look is filling
+local FOLIAGE: { [string]: boolean } = { Bush = true, BushTop = true, Canopy = true }
+local function dressGreen(part: BasePart)
+	local into = building
+	if not into then
+		return
+	end
+	-- A part that streams out and back in comes back as stored: hide it again, but build its stand-in only once (by
+	-- name and place, since streaming can hand back a new instance)
+	if FOLIAGE[part.Name] then
+		hide(part)
+	end
+	local key = part.Name .. tostring(part.Position)
+	if dressed[key] then
+		return
+	end
+	dressed[key] = true
+	local planter = part.Parent :: Instance
+	local group: Instance = into:FindFirstChild("Green") or Instance.new("Folder")
+	group.Name = "Green"
+	group.Parent = into
+	if FOLIAGE[part.Name] then
+		-- The builder's lighter clumps: bush tops, and a canopy's upper clumps
+		local light = part.Name == "BushTop" or (part.Name == "Canopy" and part.Position.Y > look.Props.Leaf.UpperCanopy)
+		local balls = PremiumProps.foliage(group, part.Position, part.Size, PremiumProps.seedAt(part.Position), light)
+		table.insert(foliage, balls)
+	elseif part.Name == "Trunk" then
+		local bark = look.Props.Bark
+		local length = part.Size.X
+		local bottom = part.Position - Vector3.new(0, length / 2, 0)
+		local top = part.Position + Vector3.new(0, length / 2, 0)
+		local flare = PremiumProps.rod(group, "Trunk", bottom, bottom + Vector3.new(0, 0.5, 0),
+			part.Size.Y * bark.Flare, bark.Color, bark.Material)
+		flare.CastShadow = true
+		local clumps: { Vector3 } = {}
+		for _, other in planter:GetChildren() do
+			if other.Name == "Canopy" and other:IsA("BasePart") then
+				table.insert(clumps, other.Position)
+			end
+		end
+		PremiumProps.branches(group, top, clumps, PremiumProps.seedAt(top))
+	elseif part.Name == "Box" then
+		local planterLook = look.Props.Planter
+		local over = planterLook.CopingOver * 2
+		-- A frame round the box's top, open over the soil: four strips
+		local soil = planter:FindFirstChild("Soil")
+		local innerX = if soil and soil:IsA("BasePart") then soil.Size.X else part.Size.X - 0.6
+		local innerZ = if soil and soil:IsA("BasePart") then soil.Size.Z else part.Size.Z - 0.6
+		local outerX, outerZ = part.Size.X + over, part.Size.Z + over
+		local y = part.Size.Y / 2 + planterLook.CopingHeight / 2
+		local stripX, stripZ = (outerX - innerX) / 2, (outerZ - innerZ) / 2
+		for _, side in { -1, 1 } do
+			local alongX = PremiumProps.part(group, "Coping",
+				part.CFrame * CFrame.new(0, y, side * (innerZ / 2 + stripZ / 2)),
+				Vector3.new(outerX, planterLook.CopingHeight, stripZ), planterLook.Coping.Color,
+				planterLook.Coping.Material)
+			local alongZ = PremiumProps.part(group, "Coping",
+				part.CFrame * CFrame.new(side * (innerX / 2 + stripX / 2), y, 0),
+				Vector3.new(stripX, planterLook.CopingHeight, innerZ), planterLook.Coping.Color,
+				planterLook.Coping.Material)
+			alongX.CastShadow = true
+			alongZ.CastShadow = true
+		end
+	end
+end
+
 local function restyleRooftopPart(part: Instance)
 	if not part:IsA("BasePart") then
 		return
@@ -165,6 +256,9 @@ local function restyleRooftopPart(part: Instance)
 	local rule = rules and rules[part.Name]
 	if rule then
 		paint(part, rule)
+	end
+	if at.Name == "Green" then
+		dressGreen(part)
 	end
 end
 
@@ -512,6 +606,7 @@ local function apply()
 	local rooftop = workspace:FindFirstChild("Rooftop")
 	local into = Instance.new("Folder")
 	into.Name = "PremiumLook"
+	building = into
 	local models: { Model } = {}
 	if tables then
 		for _, model in tables:GetChildren() do
@@ -575,10 +670,32 @@ local function clear()
 		effect:Destroy()
 	end
 	table.clear(effects)
+	table.clear(dressed)
+	table.clear(foliage)
+	seasonSnow = nil
+	building = nil
 	if folder then
 		folder:Destroy()
 		folder = nil
 	end
+end
+
+-- The season this screen wears now (Client/Season, nil while it changes): Christmas rests snow on the foliage
+function PremiumLook.setSeason(season: string?)
+	if seasonSnow then
+		seasonSnow:Destroy()
+		seasonSnow = nil
+	end
+	if season ~= "Christmas" or not folder then
+		return
+	end
+	local snow = Instance.new("Folder")
+	snow.Name = "SeasonSnow"
+	for _, balls in foliage do
+		PremiumProps.snowOn(snow, balls, Theme.Winter.Snow)
+	end
+	snow.Parent = folder
+	seasonSnow = snow
 end
 
 -- Wears the look Workspace or Config asks for, and follows the server's switch. `relight` lets Client/Season lay the

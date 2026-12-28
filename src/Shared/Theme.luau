@@ -1229,7 +1229,11 @@ local Theme = {
 				Inlay = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
 			},
 			Edge = {
-				Post = { Material = Enum.Material.Metal, Color = Color3.fromRGB(40, 38, 36) },
+				-- Slim bronze posts (0.35 read as black bars) and a faint reflection on the glass
+				Post = { Material = Enum.Material.Metal, Color = Color3.fromRGB(62, 56, 50), Width = 0.2 },
+				Glass = { Reflectance = 0.03, Transparency = 0.9 }, -- more reflectance turned the panes milky
+				-- The tower's edge: a dim warm line, not a bright neon one
+				Strip = { Color = Color3.fromRGB(150, 104, 62) },
 				Handrail = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
 				FasciaN = { Material = Enum.Material.Metal, Color = Color3.fromRGB(44, 42, 40) },
 				FasciaS = { Material = Enum.Material.Metal, Color = Color3.fromRGB(44, 42, 40) },
@@ -1237,6 +1241,20 @@ local Theme = {
 				FasciaW = { Material = Enum.Material.Metal, Color = Color3.fromRGB(44, 42, 40) },
 			},
 			Lobby = {
+				-- The canopy's neon strip becomes a frosted diffuser washing the doors and the deck below
+				CanopyGlow = {
+					Material = Enum.Material.Glass,
+					Color = Color3.fromRGB(246, 226, 196),
+					Transparency = 0.3,
+					Light = {
+						Face = Enum.NormalId.Bottom,
+						Brightness = 1.4,
+						Range = 12,
+						Angle = 150,
+						Color = Color3.fromRGB(255, 214, 168),
+						Shadows = false,
+					},
+				},
 				Core = { Material = Enum.Material.Slate, Color = Color3.fromRGB(58, 56, 54) }, -- honed dark stone (Basalt read as rock)
 				Plinth = { Material = Enum.Material.Limestone, Color = Color3.fromRGB(206, 196, 182) },
 				Cap = { Material = Enum.Material.Metal, Color = Color3.fromRGB(150, 128, 96) },
@@ -1302,6 +1320,79 @@ local Theme = {
 				Trunk = { Material = Enum.Material.Wood, Color = Color3.fromRGB(84, 60, 42) },
 			},
 		},
+		-- The props (Client/PremiumProps): rounded foliage, bark, planters' copings, a needle garland, snow on leaves
+		Props = {
+			Leaf = {
+				Material = Enum.Material.Grass,
+				-- Tones low in a clump, then high in it (the sun's side)
+				Dark = { Color3.fromRGB(46, 70, 36), Color3.fromRGB(54, 80, 40), Color3.fromRGB(62, 90, 44) },
+				Light = { Color3.fromRGB(62, 92, 44), Color3.fromRGB(74, 104, 50), Color3.fromRGB(86, 114, 56) },
+				PerStud = 5, -- shell balls per stud of the clump's width
+				MinBalls = 7,
+				MaxBalls = 24,
+				Core = 0.72, -- the dark core's diameter, a share of the clump's smaller side
+				Shell = 0.82, -- the shell's balls sit this share of the way out to the clump's edge
+				Bottom = -0.55, -- how far under the middle the shell reaches (1 is the top)
+				Jitter = 0.3,
+				Sunlit = 0.25, -- shell balls above this height take the lighter tones
+				Small = 0.24, -- the shell's balls, smallest and largest, shares of the width
+				Large = 0.4,
+				UpperCanopy = 10.8, -- a tree's canopy clumps above this height are its lighter, sunlit ones
+			},
+			Bark = {
+				Material = Enum.Material.Wood,
+				Color = Color3.fromRGB(78, 60, 46),
+				Branch = 0.22,
+				BranchDrop = 1.6, -- branches leave the trunk this far under its top
+				BranchReach = 0.75, -- and reach this share of the way to their clump
+				Flare = 1.5, -- the root flare's width, a share of the trunk's
+			},
+			Planter = {
+				Coping = { Material = Enum.Material.Concrete, Color = Color3.fromRGB(206, 200, 190) },
+				CopingOver = 0.14, -- past the box on every side
+				CopingHeight = 0.16,
+			},
+			Bulb = 0.12, -- the railing's Christmas bulbs (Client/ChristmasDeck), 0.26 in the standard look
+			-- The deck's fir (Client/WinterKit.fir), over Theme.Winter.Fir: finer branches in more tiers, a needle texture,
+			-- darker natural greens, glass ornaments
+			Fir = {
+				-- Round 2 (art director, 2026-12-28): LeafyGrass over wide tier sheets read as a camouflage tarp; now many narrow
+				-- separate branches in Grass, two greens round a darker core, glossy ornaments at the tips
+				Material = Enum.Material.Grass,
+				Greens = { Color3.fromRGB(47, 107, 58), Color3.fromRGB(63, 138, 76), Color3.fromRGB(40, 94, 51) },
+				Core = Color3.fromRGB(31, 74, 42),
+				Tiers = 12,
+				BranchesLow = 22,
+				BranchesHigh = 10,
+				WidthShare = 0.34, -- each branch's share of its slot round the tier, so the dark core shows between them
+				MinWidth = 0.35,
+				SnowShare = 0, -- none: on a textured branch a snow strip reads as a white plank
+				Ornaments = 34,
+				OrnamentSize = { 0.35, 0.5 },
+				Bulbs = 96,
+				BulbSize = 0.2,
+			},
+			Garland = {
+				Material = Enum.Material.Grass,
+				Colors = { Color3.fromRGB(44, 78, 48), Color3.fromRGB(58, 94, 58), Color3.fromRGB(38, 68, 42) },
+				Rope = 0.12,
+				RopeStep = 1.6,
+				Step = 0.28, -- a pair of tufts every this many studs
+				Tuft = 0.3,
+				TuftThickness = 0.12, -- each tuft is a little disc of needles, turned every which way
+				Jitter = 0.1,
+				Ornament = 0.2,
+				OrnamentColor = Color3.fromRGB(142, 27, 34), -- deep red glass; amber ones read as oranges (art director)
+				OrnamentMaterial = Enum.Material.Glass,
+			},
+			Snow = {
+				Material = Enum.Material.Snow,
+				Caps = 3, -- the uppermost balls of a clump that hold snow
+				Lift = 0.62, -- the cap's centre over the ball's, a share of its radius
+				Height = 0.32, -- the cap's thickness, a share of the radius
+				Width = 0.7, -- its diameter, a share of the ball's
+			},
+		},
 		-- The canopy over the court: slim dark steel columns at the aisles' crossings, girders along Z on them and a
 		-- purlin along X over each row of tables, which carries that row's lights. Hidden on this screen in the
 		-- top-down view and the shot camera, like the lodge's roof (Client/TopDownView). Heights over the floor
@@ -1339,40 +1430,55 @@ local Theme = {
 		-- The light, over each season's (Client/Season applies them on top of its own and puts them back with it).
 		-- A low golden sun, a little more of the sky's bounce and a little reflection on the wood and stone; the felt
 		-- is cloth, so it never shines
-		Light = {
-			Christmas = {
+		-- The city over its season's palette (Client/City): glass that catches the sunset sky, and lit windows the size of
+		-- one room's, warmer and more of them, in place of 4-stud bands
+		City = {
+			Reflectance = { Glass = 0.3, Metal = 0.12 } :: { [string]: number },
+			LitWindow = Color3.fromRGB(240, 178, 112),
+			LitWindowWidth = 1.8,
+			LitWindowTall = 0.5,
+			LitWindowMore = 2.2,
+			LitWindowCap = 30,
+		},
+		-- The light, the same in both seasons: sunset at 18.0, picked on 2026-12-28 from five setups shot from the opening's
+		-- last frame and the aisle (PoolHangout-Validation/env2-20261228/lighting): 16.8 washed the felt out under a flat
+		-- blue sky, 17.6 kept the blue overhead, 17.85's haze hid the skyline and 18.4 (blue hour) lost the sun. At 18.0 the
+		-- sun sits on the skyline, the haze turns the sky overhead a warm mauve, the city's windows glow, and the tables'
+		-- own lights make the felt the brightest thing on the deck
+		Light = (function()
+			local sunset = {
 				Lighting = {
-					ClockTime = 17.6,
-					Brightness = 2.8,
+					ClockTime = 18.0,
+					Brightness = 2,
 					EnvironmentDiffuseScale = 0.8,
 					EnvironmentSpecularScale = 0.35,
 					ShadowSoftness = 0.18,
-					ExposureCompensation = 0,
+					ExposureCompensation = 0.35,
+					ColorShift_Top = Color3.fromRGB(255, 168, 104),
+					OutdoorAmbient = Color3.fromRGB(128, 100, 112),
 				},
+				-- Round 2 (art director, 2026-12-28): a peach haze with a rose decay and less of it, so the skyline separates and
+				-- the horizon holds a warm band (the first values read as mauve smog)
+				Atmosphere = {
+					Density = 0.28,
+					Offset = 0.3,
+					Haze = 1.3,
+					Glare = 0.7,
+					Color = Color3.fromRGB(255, 190, 140),
+					Decay = Color3.fromRGB(170, 96, 112),
+				},
+				Sky = { SunAngularSize = 3.5 }, -- a smaller sun, so the disc stops being the focal point
+				Clouds = { Color = Color3.fromRGB(226, 168, 158) },
 				Bloom = { Intensity = 0.22, Size = 20, Threshold = 1.8 },
 				Grade = {
 					Brightness = 0,
-					Contrast = 0.1,
-					Saturation = 0.02,
-					TintColor = Color3.fromRGB(255, 238, 222),
+					Contrast = 0.12,
+					Saturation = 0.08,
+					TintColor = Color3.fromRGB(255, 230, 210),
 				},
-			},
-			Standard = {
-				Lighting = {
-					ClockTime = 17.55,
-					Brightness = 2.6,
-					EnvironmentDiffuseScale = 0.8,
-					EnvironmentSpecularScale = 0.35,
-					ShadowSoftness = 0.18,
-				},
-				Grade = {
-					Brightness = 0,
-					Contrast = 0.1,
-					Saturation = 0.02,
-					TintColor = Color3.fromRGB(255, 232, 210),
-				},
-			},
-		},
+			}
+			return { Christmas = sunset, Standard = sunset }
+		end)(),
 	},
 
 	-- The city's colors (Client/City), by style and tone. Glass towers in cool teals and blue-greys that catch the sky, offices

@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local PremiumLook = require(script.Parent.PremiumLook)
+local PremiumProps = require(script.Parent.PremiumProps)
 
 local WinterKit = {}
 
@@ -119,6 +121,8 @@ function WinterKit.snowOn(p: BasePart, parent: Instance, seed: number, style: Sn
 	local inset = math.clamp(narrow * 0.06, 0.04, 0.6)
 	local color = options.color or winter.Snow
 	local made = 0
+	-- The premium look's snow has the Snow material's soft grain, not a flat white
+	local snowMaterial = if PremiumLook.isOn() then Enum.Material.Snow else MATTE
 	-- A slab on the top face, `grow` studs in from the edges, `thick` deep, with its foot `lift` above the face
 	local function slab(grow: number, thick: number, lift: number, tint: Color3, offset: Vector3?, scale: Vector3?)
 		local sizeAcross = across - (Vector3.one - axis) * grow * 2
@@ -127,7 +131,7 @@ function WinterKit.snowOn(p: BasePart, parent: Instance, seed: number, style: Sn
 		end
 		local slabSize = sizeAcross + axis * thick
 		local centre = axis * sign * (along / 2 + lift + thick / 2) + (offset or Vector3.zero)
-		local snow = WinterKit.part(parent, p.CFrame * CFrame.new(centre), slabSize, tint, MATTE, shape)
+		local snow = WinterKit.part(parent, p.CFrame * CFrame.new(centre), slabSize, tint, snowMaterial, shape)
 		snow.Name = "Snow"
 		made += 1
 	end
@@ -153,7 +157,7 @@ function WinterKit.snowOn(p: BasePart, parent: Instance, seed: number, style: Sn
 			local offset = tangentA * towardA * (a / 2 - inset * 2 - wide / 2) + tangentB * spot
 			local driftSize = tangentA * wide + tangentB * deep + axis * heap
 			local centre = axis * sign * (along / 2 + heap / 2) + offset
-			local drift = WinterKit.part(parent, p.CFrame * CFrame.new(centre), driftSize, color, MATTE)
+			local drift = WinterKit.part(parent, p.CFrame * CFrame.new(centre), driftSize, color, snowMaterial)
 			drift.Name = "Snow"
 			made += 1
 		end
@@ -347,7 +351,8 @@ local function branch(
 	length: number,
 	angle: number,
 	width: number,
-	color: Color3
+	color: Color3,
+	material: Enum.Material
 ): (BasePart, CFrame, Vector3)
 	local thick = length * math.tan(math.rad(angle))
 	local centre = root + outward * (length / 2) - Vector3.yAxis * (thick / 2)
@@ -357,7 +362,7 @@ local function branch(
 	wedge.CanQuery = false
 	wedge.CanTouch = false
 	wedge.CastShadow = false
-	wedge.Material = MATTE
+	wedge.Material = material
 	wedge.Color = color
 	wedge.Size = Vector3.new(width, thick, length)
 	-- A wedge's tall end is its +Z face: looking outward puts it at the trunk
@@ -412,7 +417,17 @@ end
 -- the branches' tops, a dark core so no gap shows the sky, ornaments hung near the tips, a spiral of warm lights and a
 -- star. Theme.Winter.Fir sets its colors. Branches, snow and ornaments go in `parent`; lights and the star in `lights`
 function WinterKit.fir(parent: Instance, spec: FirSpec, lights: Instance): number
-	local look = Theme.Winter.Fir
+	local look: any = Theme.Winter.Fir
+	-- The premium look's fir: finer, more numerous branches with a needle texture (Theme.Premium.Props.Fir over these)
+	local premium = PremiumLook.isOn()
+	if premium then
+		local merged = table.clone(look)
+		for key, value in Theme.Premium.Props.Fir do
+			merged[key] = value
+		end
+		look = merged
+	end
+	local branchMaterial = if premium then look.Material else MATTE
 	local christmas = Theme.Christmas
 	local start = WinterKit.count
 	local height, radius = spec.height, spec.radius
@@ -442,7 +457,8 @@ function WinterKit.fir(parent: Instance, spec: FirSpec, lights: Instance): numbe
 		local reach = radius * (1 - f) ^ 0.9 + 0.8
 		local angle = look.DroopLow + (look.DroopHigh - look.DroopLow) * f
 		local count = math.max(5, math.floor(look.BranchesLow - (look.BranchesLow - look.BranchesHigh) * f + 0.5))
-		local width = math.clamp(2 * math.pi * reach / count * 0.72, 0.7, 3.2)
+		-- Premium: narrow separate branches (WidthShare, MinWidth), not sheets that close the tier
+		local width = math.clamp(2 * math.pi * reach / count * (look.WidthShare or 0.72), look.MinWidth or 0.7, 3.2)
 		local spin = t * 137.5 + WinterKit.roll(spec.seed, t) * 20
 		table.insert(reaches, { y = y, reach = reach })
 		for k = 1, count do
@@ -453,7 +469,7 @@ function WinterKit.fir(parent: Instance, spec: FirSpec, lights: Instance): numbe
 			local greens = look.Greens
 			local color = greens[1 + math.floor(WinterKit.roll(spec.seed, 300 + salt) * #greens)]
 			local root = axis + Vector3.new(0, y + length * math.tan(math.rad(angle)) * 0.5, 0)
-			local _, frame, normal = branch(parent, root, outward, length, angle, width, color)
+			local _, frame, normal = branch(parent, root, outward, length, angle, width, color, branchMaterial)
 			-- Snow on the branch's top, from its middle out toward the tip, on most branches
 			local slope = math.sqrt(length * length + (length * math.tan(math.rad(angle))) ^ 2)
 			if WinterKit.roll(spec.seed, 400 + salt) < look.SnowShare then
@@ -468,7 +484,8 @@ function WinterKit.fir(parent: Instance, spec: FirSpec, lights: Instance): numbe
 						normal
 					),
 					Vector3.new(width * look.SnowWidth, snowThick, slope * look.SnowLength),
-					Theme.Winter.Snow
+					Theme.Winter.Snow,
+					if premium then Enum.Material.Snow else MATTE
 				)
 				snow.Name = "Snow"
 			end
@@ -494,7 +511,7 @@ function WinterKit.fir(parent: Instance, spec: FirSpec, lights: Instance): numbe
 				CFrame.new(tip.at + tip.outward * 0.15 - Vector3.yAxis * (size * 0.55)),
 				Vector3.one * size,
 				colors[1 + (n + spec.seed) % #colors],
-				Enum.Material.SmoothPlastic,
+				if premium then Enum.Material.Glass else Enum.Material.SmoothPlastic,
 				Enum.PartType.Ball
 			)
 			ball.Name = "Ornament"
@@ -620,6 +637,10 @@ function WinterKit.garland(
 	seed: number
 ): { Vector3 }
 	local christmas = Theme.Christmas
+	if PremiumLook.isOn() then
+		-- The premium look's garland: a rope dressed with small needle tufts (Client/PremiumProps)
+		return PremiumProps.garland(parent, from, to, sag, every, seed, christmas.Ornaments)
+	end
 	local length = (to - from).Magnitude
 	local count = math.max(2, math.floor(length / 0.9))
 	local points: { Vector3 } = {}

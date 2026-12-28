@@ -15,6 +15,7 @@ local CityDetail = require(ReplicatedStorage.Shared.CityDetail)
 local CityLayout = require(ReplicatedStorage.Shared.CityLayout)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local PremiumLook = require(script.Parent.PremiumLook)
 local CityLOD = require(script.Parent.CityLOD)
 local Facade = require(script.Parent.Facade)
 local Street = require(script.Parent.Street)
@@ -148,8 +149,12 @@ local function litWindows(
 	w: number,
 	d: number
 )
-	local count = math.floor(height / Config.Rooftop.FloorHeight * (w + d) / 10 * litWindowChance)
-	count = math.min(count, 14)
+	-- The premium look sets smaller windows, more of them (Theme.Premium.City); the season's palette has none of these
+	local premium = palette :: any
+	local count = math.floor(
+		height / Config.Rooftop.FloorHeight * (w + d) / 10 * litWindowChance * (premium.LitWindowMore or 1)
+	)
+	count = math.min(count, premium.LitWindowCap or 14)
 	local floor = Config.Rooftop.FloorHeight
 	for n = 1, count do
 		local face = 1 + math.floor(CityLayout.roll(b.seed, 40 + n) * 3) -- 1 east, 2 north, 3 south
@@ -157,7 +162,7 @@ local function litWindows(
 		local level = bottom
 			+ floor * (1 + math.floor(CityLayout.roll(b.seed, 80 + n) * (height / floor - 2)))
 			+ floor / 2
-		local size = Vector3.new(0.3, floor * 0.45, 4)
+		local size = Vector3.new(0.3, floor * (premium.LitWindowTall or 0.45), premium.LitWindowWidth or 4)
 		local cf
 		if face == 1 then
 			cf = CFrame.new(b.x + w / 2 + 0.2, level, b.z + along * d)
@@ -729,6 +734,12 @@ function City.start(options: Options?)
 	local overrides: { [string]: any } = chosen.palette or {}
 	for key, value in overrides do
 		colors[key] = value
+	end
+	-- The premium look's glass and windows (Theme.Premium.City) over the season's
+	if PremiumLook.isOn() then
+		for key, value in Theme.Premium.City do
+			colors[key] = value
+		end
 	end
 	palette = colors
 	litWindowChance = chosen.litWindowChance or Config.City.LitWindowChance

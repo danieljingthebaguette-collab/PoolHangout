@@ -93,6 +93,8 @@ local function premiumLight(name: string)
 		Atmosphere = Lighting:FindFirstChildOfClass("Atmosphere"),
 		Bloom = Lighting:FindFirstChildOfClass("BloomEffect"),
 		Grade = Lighting:FindFirstChildOfClass("ColorCorrectionEffect"),
+		Clouds = workspace.Terrain:FindFirstChildOfClass("Clouds"),
+		Sky = Lighting:FindFirstChildOfClass("Sky"),
 	}
 	for key, values in over do
 		remember(targets[key], values)
@@ -135,6 +137,7 @@ end
 local function apply(name: string)
 	current = name
 	light(name)
+	PremiumLook.setSeason(name)
 	if name == "Christmas" then
 		Snowfall.start()
 		ChristmasDeck.start()
@@ -152,6 +155,7 @@ local function apply(name: string)
 end
 
 local function clear()
+	PremiumLook.setSeason(nil)
 	Snowfall.stop()
 	ChristmasDeck.stop()
 	CityLife.stop()
@@ -183,9 +187,11 @@ function Season.start()
 	-- The premium environment first, so the season's dressing (snow on the furniture's tops) sits on its parts; its
 	-- switch lays the light over this season's again
 	PremiumLook.start(function()
-		if current then
-			restoreLight()
-			light(current)
+		local name = current
+		if name then
+			-- Built again whole, so the season's pieces (the garlands, the snow) take the look on or off too
+			clear()
+			apply(name)
 		end
 	end)
 	apply(Season.wanted())

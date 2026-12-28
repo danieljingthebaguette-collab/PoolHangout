@@ -109,3 +109,13 @@ Development prototypes, functional looks only, all in `Theme.AbilityLooks` and d
 26 more placeholders (47 in all), each a Theme entry drawn by the existing code, so none needed a new asset: 9 cues (Walnut, Pastel, Steel, Marble, Candy Cane with a two-color shift, Frost, Carbon, Gilded Ebony, Celestial), 4 ball sets (Retro, Silver Rim, Frosted, Celestial: outline colors and a cue-ball glow only, so every ball reads the same), 6 shot effects (Ink Line, Soft Light, Frost Trail, Stardust, Electric, Confetti Trail), 4 victories (Spotlight, Snow Burst, Starfall, Trophy) and 3 emotes (Bow, Cheer, Thumbs Up, with two new R6 poses, `bow` and `thumbs`).
 
 Every cosmetic now belongs to one of 6 collections (`Cosmetics.COLLECTIONS`: Classic, Winter, Modern, Celestial, Retro, Luxury), shown on the Inventory's detail line ("RARE · Cues · Winter") and as one "Sets" line of owned out of each set in the Profile. For the art pass: give each collection one shared accent so a set reads as a set, and replace the code-drawn icons per item. Names, rarities, prices and which are box-only are placeholders for Daniel. Cosmetics never touch a shot: cue colors only, never shape, length or tip.
+
+## Environment assets waiting on Daniel (2026-12-28)
+
+None of these are uploaded. Each needs Daniel's OK first (CLAUDE.md: ask before uploading assets). The premium look works without them; these are its biggest remaining gaps.
+
+1. **A winter-sunset skybox:** six 1024 × 1024 faces (Bk, Dn, Ft, Lf, Rt, Up) of a warm sunset: rose and amber at the horizon, mauve going to dusk blue overhead, thin high cloud, with the sun's glow at the bearing of `Lighting.ClockTime` 18.0 (GeographicLatitude 41). It fills `Theme.Winter.Skybox`. A local version was made and checked on 2026-12-14 (PoolHangout-Validation). Today the haze hides the default sky's blue, but at the cost of a hazier skyline.
+2. **Oak deck MaterialVariant:** a 1024 px color, normal and roughness set of long oak boards, matte oil finish, pale-to-honey tones, studs per tile matching the planks (`Theme.Premium.Parts.Deck`). Roblox's WoodPlanks repeats visibly from the opening's camera.
+3. **Walnut rail MaterialVariant:** a fine straight grain in a dark walnut, low gloss, for the table rails and body; Roblox's Wood is coarse at the top-down view's scale.
+4. **City facade atlases:** two or three 512 px window-grid textures (office glass, brick with sashes, stone) with a few lit rooms baked in, for the mid and far city's boxes, which are SmoothPlastic or Glass with neon bars today.
+5. **Foliage cards (optional):** a leaf-cluster texture with alpha for planter trees, if the part clusters ever cost too much on phones.
