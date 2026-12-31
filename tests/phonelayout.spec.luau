@@ -154,6 +154,24 @@ return function(test, check)
 		end)
 	end)
 
+	test("phone: the tutorial's card, two lines of tip, stays off the playing surface and the jump button", function()
+		local tip = section("Tutorial")
+		check.truthy(tip.TipTextSize * phone.TipScale >= 12, "readable")
+		each(function(layout, screen, name)
+			local s = phone.TipScale * layout.uiScale
+			local lines = 2 * 1.2 * tip.TipTextSize -- the font's lines are under 1.2 of its size
+			local card = (2 * tip.Padding + tip.StepTextSize + tip.LineGap + lines) * s + phone.EdgePad
+			-- From the safe area's bottom up to the playing surface's near edge
+			local perStud = ballSize(layout, screen, layout.sideColumn, layout.sideColumn)
+				/ (2 * Config.Table.BallRadius)
+			local free = screen.height + screen.insetBottom - layout.topBand - layout.bottomBand
+			local felt = layout.bottomBand - screen.insetBottom + (free - Config.Table.Width * perStud) / 2
+			check.truthy(card <= felt, `{name}: card {card} px, the felt starts {felt} up`)
+			-- The jump button reaches 95 points in from the right on a small phone
+			check.truthy(phone.TipSide >= 95 and screen.width - 2 * phone.TipSide >= 400, `{name}: card's width`)
+		end)
+	end)
+
 	test("phone: the spin card opens short enough to stay on the screen", function()
 		each(function(layout, screen, name)
 			local meterTop = (0.5 - sizes.meterHeight / 2) * (screen.height - screen.topInset)
