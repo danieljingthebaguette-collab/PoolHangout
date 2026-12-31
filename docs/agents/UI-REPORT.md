@@ -203,3 +203,9 @@
 ## U15 follow-up, the lead's field names: 35ace47
 - **Changed:** `Theme.Phone.TouchButton` is now Fill, Text, Border, BorderThickness, plus HeldFill and HeldText. Looks the same.
 - **Checks:** 764 tests pass, selene 0, luau-lsp 0.
+
+## U15 change of plan, the kit's own button: a83eedf
+- **Changed:** Emote is `Ui.kitButton`, like Mobile's View, Lock and Turn; `Theme.Phone.TouchButton` and `Ui.touchButton` are gone.
+- **Glow:** `Ui.kitButton` ignores Hover while the device is touch, so a tap can't leave its glow on; it still shows while held.
+- **Checks:** 764 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** tap Emote and View on a phone: the glow goes as the finger lifts. PC: buttons still glow under the mouse.

@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
+local Device = require(script.Parent.Device)
 
 local Ui = {}
 
@@ -39,32 +40,6 @@ function Ui.accentButton(text: string, color: Color3, parent: Instance): TextBut
 	button.Text = text
 	button.Parent = parent
 	Ui.roundCorners(button)
-	return button
-end
-
--- A touch button (View, Lock, Turn, Emote): dark with a cream border, turning cream while it's held (Theme.Phone
--- .TouchButton). Size and place it like any button.
-function Ui.touchButton(text: string, parent: Instance): TextButton
-	local look = Theme.Phone.TouchButton
-	local button = Instance.new("TextButton")
-	button.AutoButtonColor = false
-	button.BorderSizePixel = 0
-	button.FontFace = Theme.Font
-	button.TextSize = Theme.TextSize
-	button.Text = text
-	local border = Instance.new("UIStroke")
-	border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	border.Color = look.Border
-	border.Thickness = look.BorderThickness
-	border.Parent = button
-	local function show()
-		local held = button.GuiState == Enum.GuiState.Press
-		button.BackgroundColor3 = if held then look.HeldFill else look.Fill
-		button.TextColor3 = if held then look.HeldText else look.Text
-	end
-	show()
-	button:GetPropertyChangedSignal("GuiState"):Connect(show)
-	button.Parent = parent
 	return button
 end
 
@@ -149,7 +124,8 @@ function Ui.kitButton(text: string, pastel: ColorSequence?, parent: Instance): K
 	local function show()
 		local state = button.GuiState
 		local pressed = flashing or state == Enum.GuiState.Press
-		local hovered = pressed or state == Enum.GuiState.Hover
+		-- A finger doesn't hover: Roblox can leave a tapped button in Hover, which would keep the glow on
+		local hovered = pressed or (state == Enum.GuiState.Hover and not Device.isTouch())
 		for _, ring in rings do
 			ring.Visible = hovered
 		end
