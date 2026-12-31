@@ -72,18 +72,38 @@ Every action that has a key, and how it's done by touch. Read from the code, not
 | Wheel or R, turn a Barrier | Client/AbilityInput.luau:296 | The Turn button |
 | P, Z, B, X, C, V, the lobby | Client/LobbyButtons.luau:89 | The buttons themselves |
 | E, join a table | Server/TableService.luau:324, Server/TutorialService.luau:805 | Tap the prompt: no hold, no line of sight needed, and Roblox's own prompt style, which takes taps |
-| Esc, close a panel | Client/Panel.luau:323 | Every panel has a close button (Client/Panel.luau:318), but it's about 27 px on a phone |
+| Esc, close a panel | Client/Panel.luau:323 | Every panel has a close button (Client/Panel.luau:318), at least 44 px on a phone |
 | Enter, Play after the opening | Client/Intro.luau:547 | The Play button, and Skip |
 | Leave, the end screen, reveals, Skip and Next | LeaveButton, EndScreen, RewardReveal, Tutorial | All buttons |
-| **G, emote** | Client/CosmeticLooks.luau:344 | **Nothing: no way to emote by touch** |
-| Turning a cosmetic preview | Client/CosmeticPreview.luau:214 | Mouse only. It turns by itself, so nothing is hidden |
+| G, emote | Client/CosmeticLooks.luau | The Emote button, in the normal view with an emote equipped |
+| Turning a cosmetic preview | Client/CosmeticPreview.luau:214 | Drag it with a finger |
 | R and K, testers' rack and camera | Client/PhysicsTestPanel.luau:218 | Keys only; testers' tools, left alone |
 
-Words that still name keys on a phone: "Watch from above, F" (Client/Hints.luau:196) and "Press 1 or 2 to use it" (Client/AbilitiesPanel.luau:27).
+Words that still name a key on a phone: the banner "Anyone can take their seat: press E at the table" (Server/Match.luau).
+
+## Phase 5's list against the code (audit, 2026-12-30)
+
+"Spec" is the test that proves the rule in Lune. Specs can't see Roblox's own input, so everything still needs its Studio check.
+
+| Task or rule | State | Spec |
+|---|---|---|
+| Aim by drag, pull from the ball or cue, Lock, cancel | Done | `touch.spec` |
+| View button | Done | `touchlayout.spec` (its place); what it does is read through only |
+| **Ball in hand by touch** | Done: drag to move, tap to put down, tap to pick up | `touch.spec`, "ball in hand". The legal spot is the mouse's own `EightBall.nearestCueSpot` |
+| Call the 8's pocket | Done: tap the pocket, aim unchanged | `touch.spec`, "on the 8" |
+| Item targets by tap, the nearest within a finger's reach | Done for balls and pockets; a spot just off the felt picked nothing, fixed in this pass | `touch.spec`, "choosing a target", "a tap picks", "a spot on the felt" |
+| Tap a square to use it | Done (`Activated`) | None: read through only |
+| The spin dot by finger | Done, one finger, the card clear of the pull | `phonelayout.spec` (the card fits); the drag has none, read through only |
+| Tutorial tips name the touch controls | Done | `touchtips.spec`, new: no touch tip names a key or the mouse, and none is missing |
+| Phone HUD layout, targets of 44 px | Done | `phonelayout.spec`, `touchlayout.spec`, `menutouch.spec` |
+| Power Shot's 150% pull, PC rechecked | Done, fits | `touchpull.spec` |
+| Table layout built once and reused | **Partly.** The aim line reuses it. Two per-frame draws still rebuild it: the called pocket's ring (Client/AimIndicator.luau, `showPocketRing`) and Pocket Block's preview (Client/ShotController.luau, `showPickPreview`) | None |
+| 30 fps on a mid-range phone, readable text | **Not measured.** Needs a real phone | None |
+| My real phone | **Not done.** Daniel's | None |
 
 ## Tested in Lune
 
-`tests/touchdevice.spec` (the device rules), `tests/touchlayout.spec` (the buttons clear of a notch, the meter, the jump button and each other), `tests/touch.spec` (every phone rule above, and the power matching the mouse's) and `tests/touchpull.spec` (the table above).
+`tests/touchdevice.spec` (the device rules), `tests/touchlayout.spec` (the buttons clear of a notch, the meter, the jump button and each other), `tests/touch.spec` (every phone rule above, and the power matching the mouse's), `tests/touchtips.spec` (the tutorial's touch wording) and `tests/touchpull.spec` (the table above).
 
 ## To check in Studio
 

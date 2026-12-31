@@ -245,6 +245,22 @@ function TouchGesture.keep(gesture: Gesture, now: Context): { Action }
 	return if gesture.finger == nil or fits(gesture, now) then {} else TouchGesture.cancel(gesture)
 end
 
+-- The point of the felt (`halfLength` by `halfWidth` either side of its middle) nearest (x, y) and within `reach` of
+-- it, or nil: a fingertip just over the edge means the felt beside it
+function TouchGesture.onFelt(
+	x: number,
+	y: number,
+	halfLength: number,
+	halfWidth: number,
+	reach: number
+): (number?, number?)
+	local nearX, nearY = math.clamp(x, -halfLength, halfLength), math.clamp(y, -halfWidth, halfWidth)
+	if not within(x - nearX, y - nearY, reach) then
+		return nil, nil
+	end
+	return nearX, nearY
+end
+
 -- The one of `points` nearest (x, y) and within `reach` of it, or nil: what a tap there picks
 function TouchGesture.nearest(
 	points: { { id: number, x: number, y: number } },
