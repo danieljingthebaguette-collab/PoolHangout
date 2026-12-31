@@ -25,4 +25,11 @@ function KitMaths.tip(
 	return x, y, pointer, under
 end
 
+-- A panel's close button and header, by touch: in the panel's own units, which are drawn at `scale`, both big enough
+-- that the button is at least `target` pixels, and the header a little taller than it.
+function KitMaths.touchHeader(close: number, header: number, target: number, scale: number): (number, number)
+	local size = math.max(close, target / scale)
+	return size, math.max(header, size + (header - close) / 4)
+end
+
 return KitMaths

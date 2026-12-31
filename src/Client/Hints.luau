@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Device = require(script.Parent.Device)
 local PhoneHud = require(script.Parent.PhoneHud)
 local SpinSelector = require(script.Parent.SpinSelector)
 local UiScale = require(script.Parent.UiScale)
@@ -199,6 +200,12 @@ function Hints.buildWatch(playerGui: Instance)
 	gui.Parent = playerGui
 	watchGui = gui
 	watchRow = row
+	-- By touch it names the View button, since there's no F key
+	local function nameKey()
+		row.keyText.Text = if Device.isTouch() then "View" else "F"
+	end
+	nameKey()
+	Device.changed:Connect(nameKey)
 	-- On a phone the bottom right is the jump button's, so the reminder goes near the top instead, no wider
 	-- than its short words need
 	local place = list.Position

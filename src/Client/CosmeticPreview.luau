@@ -194,6 +194,8 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 	local clock = 0
 	local angle = 0
 	local dragging: Vector2? = nil
+	-- The finger turning it, if it's a finger: any other is ignored
+	local finger: InputObject? = nil
 	local function place()
 		camera.CFrame = CFrame.Angles(0, angle, 0) * CFrame.new(0, 0.6, 9) * CFrame.Angles(math.rad(-4), 0, 0)
 	end
@@ -212,20 +214,23 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 			place()
 		end),
 		view.InputBegan:Connect(function(input: InputObject)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			local touch = input.UserInputType == Enum.UserInputType.Touch
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or (touch and not dragging) then
+				finger = if touch then input else nil
 				dragging = Vector2.new(input.Position.X, input.Position.Y)
 			end
 		end),
 		view.InputChanged:Connect(function(input: InputObject)
-			if turns and not sways and dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+			local moves = if finger then input == finger else input.UserInputType == Enum.UserInputType.MouseMovement
+			if turns and not sways and dragging and moves then
 				local at = Vector2.new(input.Position.X, input.Position.Y)
 				angle -= (at.X - dragging.X) * 0.01
 				dragging = at
 			end
 		end),
 		view.InputEnded:Connect(function(input: InputObject)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				dragging = nil
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input == finger then
+				dragging, finger = nil, nil
 			end
 		end),
 	}
