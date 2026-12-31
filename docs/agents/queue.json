@@ -1,779 +1,993 @@
 {
- "updated": "2026-12-30 late",
- "statuses": [
-  "pending",
-  "running",
-  "review",
-  "failed",
-  "completed",
-  "blocked"
- ],
- "rules": "The lead alone changes status to completed, after reading the diff and re-running the checks. Max 3 retries per task, then blocked with a reason.",
- "tasks": [
-  {
-   "id": "M1",
-   "agent": "mobile",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "src/Client/Device.luau",
-    "tests/device*.spec.luau"
-   ],
-   "task": "Client/Device: isTouch, isPhone, safeArea, changed, from UserInputService.PreferredInput and the viewport",
-   "accept": [
-    "Device.luau exists with exactly the interface in PARALLEL_DEVELOPMENT 'Shared interfaces'",
-    "PC (PreferredInput KeyboardAndMouse) gives isTouch false, isPhone false",
-    "pure decision logic in a function covered by a Lune spec",
-    "tests, selene, luau-lsp pass"
-   ],
-   "commit": "0891903",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "M2",
-   "agent": "mobile",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "src/Shared/TouchGesture.luau",
-    "tests/touch.spec.luau"
-   ],
-   "task": "Shared/TouchGesture: the touch shot as a pure state machine (aim drag, pull near cue ball or cue while unlocked / anywhere while locked, Pull maths and cancel zone, release, cancel, pinch ignored)",
-   "accept": [
-    "no Roblox services or globals in the module",
-    "a spec per GAME_SPEC 'Taking a shot' phone rule (at least 10 cases)",
-    "power from a touch pull equals Shared/Pull's for the same distance",
-    "NativeCheck six fingerprints unchanged",
-    "tests, selene, luau-lsp pass"
-   ],
-   "commit": "a6bb7e6",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "M3",
-   "agent": "mobile",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [
-    "M1",
-    "M2"
-   ],
-   "files": [
-    "src/Client/TouchControls.luau",
-    "src/Client/ShotController.luau (touch branches only)"
-   ],
-   "task": "Client/TouchControls wired into ShotController per PARALLEL_DEVELOPMENT rule 5: drag to aim, pull, Lock button, F button, touch hints, ball in hand by touch, calling the 8's pocket by tap",
-   "accept": [
-    "every touch path gated on Device.isTouch(); the mouse path's code is unchanged in the diff",
-    "ShotController diff only inside touch branches, no Cue.show/cue.part lines",
-    "no new remote",
-    "Studio Device Simulator steps written in the report"
-   ],
-   "commit": "cc7a79c",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "M4",
-   "agent": "mobile",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [
-    "M1"
-   ],
-   "files": [
-    "src/Client/SpinSelector.luau"
-   ],
-   "task": "Touch for spin: tap opens the selector, a finger drags the dot, clear of the pull and Lock",
-   "accept": [
-    "mouse behaviour unchanged",
-    "dot stays within Config.Spin.MaxOffset",
-    "Studio steps in the report"
-   ],
-   "commit": "2a768fd",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "M5",
-   "agent": "mobile",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [
-    "M1"
-   ],
-   "files": [
-    "src/Client/AbilityInput.luau",
-    "src/Client/Touch*.luau"
-   ],
-   "task": "Touch for items: tap a slot, tap a ball/spot/pocket target, nearest within a finger's reach",
-   "accept": [
-    "the nearest-target choice is a pure function with a spec",
-    "mouse behaviour unchanged",
-    "no new remote"
-   ],
-   "commit": "5d16ffc",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "M6",
-   "agent": "mobile",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [
-    "M2"
-   ],
-   "files": [
-    "tests/touch*.spec.luau",
-    "docs/MOBILE.md"
-   ],
-   "task": "Power Shot 150% pull on a phone and at 1920x1080 against a long rail: measure, report numbers, propose only",
-   "accept": [
-    "numbers for both screens in docs/MOBILE.md",
-    "no Config Aim change"
-   ],
-   "commit": "eda4f4b",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "P1",
-   "agent": "production",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "tests/release.spec.luau",
-    "docs/RELEASE.md"
-   ],
-   "task": "Release profile check: lists everything that would reach a public server and shouldn't (PhysicsTestLive, Coach outside tutorial, test store, light clients, dev abilities, tester tools)",
-   "accept": [
-    "`lune run tests/run release` passes in development mode",
-    "RELEASE mode reports each current development flag by name (fails today, as expected, without failing the normal run)",
-    "no Config value changed",
-    "docs/RELEASE.md says how to flip"
-   ],
-   "commit": "8015857",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "P2",
-   "agent": "production",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "src/Server/PlayerData.luau",
-    "src/Server/Progression.luau",
-    "src/Server/Cosmetics.luau",
-    "tests/*"
-   ],
-   "task": "Security pass over every server remote and the economy since bf3063f: rate limits, typeof and finite checks, request ids, turn checks, tester gate",
-   "accept": [
-    "a table in the report: every remote, its checks, verdict",
-    "each fix in P's files has a failing-without-fix spec",
-    "requests for lead files listed with exact changes"
-   ],
-   "commit": "218aef4",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "P3",
-   "agent": "production",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "tests/savedata*",
-    "tests/savestore*",
-    "tests/progress*",
-    "docs/PROGRESSION.md"
-   ],
-   "task": "Save and economy correctness: ledger, session lock, rollback, failed saves, forfeit share and cap, repeat rule, boxes never owned items, daily shop at midnight UTC; EconomySim presets recorded",
-   "accept": [
-    "new specs for any uncovered case named in the task",
-    "EconomySim output pasted into PROGRESSION.md",
-    "no amount or saved-field change"
-   ],
-   "commit": "1a1a836",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "P4",
-   "agent": "production",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "src/Server/*Analytics*.luau (new)",
-    "Config.Data or a new Config section"
-   ],
-   "task": "Analytics funnel (join, tutorial steps, first game started/finished, second game) behind an off flag",
-   "accept": [
-    "flag off by default",
-    "events named in a spec-checked list",
-    "client hooks requested from lead, not edited"
-   ],
-   "commit": "8c5e17f",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "P5",
-   "agent": "production",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [
-    "P1"
-   ],
-   "files": [
-    "docs/RELEASE.md"
-   ],
-   "task": "docs/RELEASE.md: launch-day steps, acceptance run, rollback",
-   "accept": [
-    "covers CLAUDE.md 'Before launch' and BUILD_PLAN Phase 6 items one by one"
-   ],
-   "commit": "b4742eb",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "U1",
-   "agent": "ui",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "Theme.Phone (new)",
-    "UI-owned HUD files",
-    "src/Client/DeviceStub.luau (temporary)"
-   ],
-   "task": "Phone HUD layout behind Device.isPhone(): meter and Lock, ability squares and bar, cards, hints, top bar; 44 px targets; sizes in Theme.Phone",
-   "accept": [
-    "with isPhone false every PC layout number is unchanged (diff shows only gated branches)",
-    "layout maths in a pure function with a Lune spec (fits 1334x750 and 2400x1080 landscape, 44 px minimum)",
-    "tests, selene, luau-lsp pass"
-   ],
-   "commit": "9fba09d",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "U2",
-   "agent": "ui",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "Banner, ItemName, Theme"
-   ],
-   "task": "4b big-moment cards: FOUL!, results, callouts, the ability name card (<= 420x72 at 1080p, avatar)",
-   "accept": [
-    "timings and sizes from Theme",
-    "GAME_SPEC wording change proposed to the lead, not edited"
-   ],
-   "commit": "6f852bd",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "U3",
-   "agent": "ui",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "ItemEffects, Effects, Theme"
-   ],
-   "task": "Item effects' final look and screen shake behind the Screen shake setting",
-   "accept": [
-    "no ball or physics number touched",
-    "NativeCheck unchanged",
-    "shake off when the setting is off"
-   ],
-   "commit": "launch-ui",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "U4",
-   "agent": "ui",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "Ui, Panel, panels, Theme"
-   ],
-   "task": "3b kit panel pieces; Abilities, Settings and Shop on them",
-   "accept": [
-    "Slider input untouched",
-    "Shop still says nothing is for sale"
-   ],
-   "commit": "launch-ui",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "U5",
-   "agent": "ui",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [
-    "L1"
-   ],
-   "files": [
-    "EndScreen, Theme"
-   ],
-   "task": "6d end screen: counting rematch score and award ribbons from GameOver rows' `awards` ids (lead's Rules/Awards, on dev-shubhan de645e4)",
-   "accept": [
-    "award words in Theme keyed by Awards.ids",
-    "nothing shown that the row doesn't carry"
-   ],
-   "commit": "b28e70c",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "U6",
-   "agent": "ui",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "new client modules, TableSigns"
-   ],
-   "task": "7c floor chevrons to the nearest open table after 30 s; 7d a cue in seated players' hands (never Cue.luau)",
-   "accept": [
-    "nearest-table choice is a pure function with a spec",
-    "hidden at a table and in the top-down view"
-   ],
-   "commit": "1fe89b6",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "U7",
-   "agent": "ui",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "TopBar, Card, Tray, Theme"
-   ],
-   "task": "Coach's avatar placeholder, two long 2v2 names, tray fits 15 balls at 1100x580",
-   "accept": [
-    "tray maths in a spec at 1100x580"
-   ],
-   "commit": "7665b00",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [
-    "Studio look or Device Simulator check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "L1",
-   "agent": "lead",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "src/Shared/Rules/Awards.luau",
-    "src/Server/Match.luau"
-   ],
-   "task": "6d award rules",
-   "accept": [
-    "tests/awards.spec passes"
-   ],
-   "commit": "de645e4",
-   "evidence": "524 Lune tests pass",
-   "blockers": [
-    "Studio check"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "L2",
-   "agent": "lead",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "src/Shared/Physics/Geometry.luau"
-   ],
-   "task": "Geometry.cached for the aim indicator",
-   "accept": [
-    "fingerprints unchanged",
-    "geometrycache spec"
-   ],
-   "commit": "bf405fb",
-   "evidence": "six fingerprints equal; 2.92->0.58 us",
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "L3",
-   "agent": "lead",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [
-    "src/Client/ShotPose.luau or Server"
-   ],
-   "task": "E prompt out of reach after a game: proposal and a pure check of step-off distances",
-   "accept": [
-    "spec proving every step-off spot is within PromptDistance, or a proposal for Daniel"
-   ],
-   "commit": "52f0df8",
-   "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "L4",
-   "agent": "lead",
-   "priority": "P0",
-   "status": "running",
-   "deps": [],
-   "files": [
-    "docs/agents/*"
-   ],
-   "task": "Orchestration: assign, review diffs, integrate Production -> Mobile -> UI",
-   "accept": [
-    "dashboard current",
-    "every merge re-runs all checks"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "L5",
-   "agent": "lead",
-   "priority": "P0",
-   "status": "blocked",
-   "deps": [],
-   "files": [],
-   "task": "Shared Studio sync, cold cloud open, both builds equal, Rojo switch",
-   "accept": [
-    "COLLABORATION.md 'Check your build' evidence"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [
-    "Daniel's evidence and approval"
-   ],
-   "retries": 0
-  },
-  {
-   "id": "L6",
-   "agent": "lead",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [],
-   "task": "Isolated local test place for the lead only (no shared session)",
-   "accept": [
-    "a local .rbxl opens with the current build, BuildCheck all present, no Team Create"
-   ],
-   "commit": "f7b4c69",
-   "evidence": "local place: 0 errors, a break against Coach",
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "U8",
-   "agent": "ui",
-   "priority": "P0",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "Phone sizes: shrink top bar and bottom band, ball >= 12 px on 667x375, ability squares and spin card buttons >= 44 px",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "U9",
-   "agent": "ui",
-   "priority": "P0",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "Touch wording and targets from the Mobile audit",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "U10",
-   "agent": "ui",
-   "priority": "P1",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "Tutorial card on phones (layout only)",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "U11",
-   "agent": "ui",
-   "priority": "P1",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "BUILD_PLAN known-issue lines for Coach square, long names, 15th ball",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "M7",
-   "agent": "mobile",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [],
-   "files": [],
-   "task": "Touch audit outside the shot",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": "6fa6fc6",
-   "evidence": "merged; touch not yet seen",
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "M8",
-   "agent": "mobile",
-   "priority": "P0",
-   "status": "completed",
-   "deps": [],
-   "files": [],
-   "task": "Tutorial by touch",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": "6fa6fc6",
-   "evidence": "merged; touch not yet seen",
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "M9",
-   "agent": "mobile",
-   "priority": "P1",
-   "status": "completed",
-   "deps": [],
-   "files": [],
-   "task": "Touch layout against safe-area insets",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": "6fa6fc6",
-   "evidence": "merged; touch not yet seen",
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "M10",
-   "agent": "mobile",
-   "priority": "P0",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "Redo touchpull with the phone layout on",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "M11",
-   "agent": "mobile",
-   "priority": "P0",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "AbilityInput effect sized by PhoneHud",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "M12",
-   "agent": "mobile",
-   "priority": "P1",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "Cancel zone floor by touch, behind a flag",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "M13",
-   "agent": "mobile",
-   "priority": "P1",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "Review of the touch path, fixes with specs",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "P6",
-   "agent": "production",
-   "priority": "P0",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "Apply RELEASE_BLOCKERS proposals",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "P7",
-   "agent": "production",
-   "priority": "P0",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "Server leak and cleanup audit",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "P8",
-   "agent": "production",
-   "priority": "P1",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "Review merged client code for per-frame allocation and leaks",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  },
-  {
-   "id": "P9",
-   "agent": "production",
-   "priority": "P1",
-   "status": "running",
-   "deps": [],
-   "files": [],
-   "task": "One ordered Studio acceptance run for this release candidate",
-   "accept": [
-    "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
-   ],
-   "commit": null,
-   "evidence": null,
-   "blockers": [],
-   "retries": 0
-  }
- ]
+  "updated": "2026-12-30",
+  "statuses": [
+    "pending",
+    "running",
+    "review",
+    "failed",
+    "completed",
+    "blocked"
+  ],
+  "rules": "The lead alone changes status to completed, after reading the diff and re-running the checks. Max 3 retries per task, then blocked with a reason.",
+  "tasks": [
+    {
+      "id": "M1",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "src/Client/Device.luau",
+        "tests/device*.spec.luau"
+      ],
+      "task": "Client/Device: isTouch, isPhone, safeArea, changed, from UserInputService.PreferredInput and the viewport",
+      "accept": [
+        "Device.luau exists with exactly the interface in PARALLEL_DEVELOPMENT 'Shared interfaces'",
+        "PC (PreferredInput KeyboardAndMouse) gives isTouch false, isPhone false",
+        "pure decision logic in a function covered by a Lune spec",
+        "tests, selene, luau-lsp pass"
+      ],
+      "commit": "0891903",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "M2",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "src/Shared/TouchGesture.luau",
+        "tests/touch.spec.luau"
+      ],
+      "task": "Shared/TouchGesture: the touch shot as a pure state machine (aim drag, pull near cue ball or cue while unlocked / anywhere while locked, Pull maths and cancel zone, release, cancel, pinch ignored)",
+      "accept": [
+        "no Roblox services or globals in the module",
+        "a spec per GAME_SPEC 'Taking a shot' phone rule (at least 10 cases)",
+        "power from a touch pull equals Shared/Pull's for the same distance",
+        "NativeCheck six fingerprints unchanged",
+        "tests, selene, luau-lsp pass"
+      ],
+      "commit": "a6bb7e6",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "M3",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [
+        "M1",
+        "M2"
+      ],
+      "files": [
+        "src/Client/TouchControls.luau",
+        "src/Client/ShotController.luau (touch branches only)"
+      ],
+      "task": "Client/TouchControls wired into ShotController per PARALLEL_DEVELOPMENT rule 5: drag to aim, pull, Lock button, F button, touch hints, ball in hand by touch, calling the 8's pocket by tap",
+      "accept": [
+        "every touch path gated on Device.isTouch(); the mouse path's code is unchanged in the diff",
+        "ShotController diff only inside touch branches, no Cue.show/cue.part lines",
+        "no new remote",
+        "Studio Device Simulator steps written in the report"
+      ],
+      "commit": "cc7a79c",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "M4",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [
+        "M1"
+      ],
+      "files": [
+        "src/Client/SpinSelector.luau"
+      ],
+      "task": "Touch for spin: tap opens the selector, a finger drags the dot, clear of the pull and Lock",
+      "accept": [
+        "mouse behaviour unchanged",
+        "dot stays within Config.Spin.MaxOffset",
+        "Studio steps in the report"
+      ],
+      "commit": "2a768fd",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "M5",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [
+        "M1"
+      ],
+      "files": [
+        "src/Client/AbilityInput.luau",
+        "src/Client/Touch*.luau"
+      ],
+      "task": "Touch for items: tap a slot, tap a ball/spot/pocket target, nearest within a finger's reach",
+      "accept": [
+        "the nearest-target choice is a pure function with a spec",
+        "mouse behaviour unchanged",
+        "no new remote"
+      ],
+      "commit": "5d16ffc",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "M6",
+      "agent": "mobile",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [
+        "M2"
+      ],
+      "files": [
+        "tests/touch*.spec.luau",
+        "docs/MOBILE.md"
+      ],
+      "task": "Power Shot 150% pull on a phone and at 1920x1080 against a long rail: measure, report numbers, propose only",
+      "accept": [
+        "numbers for both screens in docs/MOBILE.md",
+        "no Config Aim change"
+      ],
+      "commit": "eda4f4b",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "P1",
+      "agent": "production",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "tests/release.spec.luau",
+        "docs/RELEASE.md"
+      ],
+      "task": "Release profile check: lists everything that would reach a public server and shouldn't (PhysicsTestLive, Coach outside tutorial, test store, light clients, dev abilities, tester tools)",
+      "accept": [
+        "`lune run tests/run release` passes in development mode",
+        "RELEASE mode reports each current development flag by name (fails today, as expected, without failing the normal run)",
+        "no Config value changed",
+        "docs/RELEASE.md says how to flip"
+      ],
+      "commit": "8015857",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "P2",
+      "agent": "production",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "src/Server/PlayerData.luau",
+        "src/Server/Progression.luau",
+        "src/Server/Cosmetics.luau",
+        "tests/*"
+      ],
+      "task": "Security pass over every server remote and the economy since bf3063f: rate limits, typeof and finite checks, request ids, turn checks, tester gate",
+      "accept": [
+        "a table in the report: every remote, its checks, verdict",
+        "each fix in P's files has a failing-without-fix spec",
+        "requests for lead files listed with exact changes"
+      ],
+      "commit": "218aef4",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "P3",
+      "agent": "production",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "tests/savedata*",
+        "tests/savestore*",
+        "tests/progress*",
+        "docs/PROGRESSION.md"
+      ],
+      "task": "Save and economy correctness: ledger, session lock, rollback, failed saves, forfeit share and cap, repeat rule, boxes never owned items, daily shop at midnight UTC; EconomySim presets recorded",
+      "accept": [
+        "new specs for any uncovered case named in the task",
+        "EconomySim output pasted into PROGRESSION.md",
+        "no amount or saved-field change"
+      ],
+      "commit": "1a1a836",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "P4",
+      "agent": "production",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "src/Server/*Analytics*.luau (new)",
+        "Config.Data or a new Config section"
+      ],
+      "task": "Analytics funnel (join, tutorial steps, first game started/finished, second game) behind an off flag",
+      "accept": [
+        "flag off by default",
+        "events named in a spec-checked list",
+        "client hooks requested from lead, not edited"
+      ],
+      "commit": "8c5e17f",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "P5",
+      "agent": "production",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [
+        "P1"
+      ],
+      "files": [
+        "docs/RELEASE.md"
+      ],
+      "task": "docs/RELEASE.md: launch-day steps, acceptance run, rollback",
+      "accept": [
+        "covers CLAUDE.md 'Before launch' and BUILD_PLAN Phase 6 items one by one"
+      ],
+      "commit": "b4742eb",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "U1",
+      "agent": "ui",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "Theme.Phone (new)",
+        "UI-owned HUD files",
+        "src/Client/DeviceStub.luau (temporary)"
+      ],
+      "task": "Phone HUD layout behind Device.isPhone(): meter and Lock, ability squares and bar, cards, hints, top bar; 44 px targets; sizes in Theme.Phone",
+      "accept": [
+        "with isPhone false every PC layout number is unchanged (diff shows only gated branches)",
+        "layout maths in a pure function with a Lune spec (fits 1334x750 and 2400x1080 landscape, 44 px minimum)",
+        "tests, selene, luau-lsp pass"
+      ],
+      "commit": "9fba09d",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "U2",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "Banner, ItemName, Theme"
+      ],
+      "task": "4b big-moment cards: FOUL!, results, callouts, the ability name card (<= 420x72 at 1080p, avatar)",
+      "accept": [
+        "timings and sizes from Theme",
+        "GAME_SPEC wording change proposed to the lead, not edited"
+      ],
+      "commit": "6f852bd",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "U3",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "ItemEffects, Effects, Theme"
+      ],
+      "task": "Item effects' final look and screen shake behind the Screen shake setting",
+      "accept": [
+        "no ball or physics number touched",
+        "NativeCheck unchanged",
+        "shake off when the setting is off"
+      ],
+      "commit": "launch-ui",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "U4",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "Ui, Panel, panels, Theme"
+      ],
+      "task": "3b kit panel pieces; Abilities, Settings and Shop on them",
+      "accept": [
+        "Slider input untouched",
+        "Shop still says nothing is for sale"
+      ],
+      "commit": "launch-ui",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "U5",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [
+        "L1"
+      ],
+      "files": [
+        "EndScreen, Theme"
+      ],
+      "task": "6d end screen: counting rematch score and award ribbons from GameOver rows' `awards` ids (lead's Rules/Awards, on dev-shubhan de645e4)",
+      "accept": [
+        "award words in Theme keyed by Awards.ids",
+        "nothing shown that the row doesn't carry"
+      ],
+      "commit": "b28e70c",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "U6",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "new client modules, TableSigns"
+      ],
+      "task": "7c floor chevrons to the nearest open table after 30 s; 7d a cue in seated players' hands (never Cue.luau)",
+      "accept": [
+        "nearest-table choice is a pure function with a spec",
+        "hidden at a table and in the top-down view"
+      ],
+      "commit": "1fe89b6",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "U7",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "TopBar, Card, Tray, Theme"
+      ],
+      "task": "Coach's avatar placeholder, two long 2v2 names, tray fits 15 balls at 1100x580",
+      "accept": [
+        "tray maths in a spec at 1100x580"
+      ],
+      "commit": "7665b00",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [
+        "Studio look or Device Simulator check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "L1",
+      "agent": "lead",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "src/Shared/Rules/Awards.luau",
+        "src/Server/Match.luau"
+      ],
+      "task": "6d award rules",
+      "accept": [
+        "tests/awards.spec passes"
+      ],
+      "commit": "de645e4",
+      "evidence": "524 Lune tests pass",
+      "blockers": [
+        "Studio check"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "L2",
+      "agent": "lead",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "src/Shared/Physics/Geometry.luau"
+      ],
+      "task": "Geometry.cached for the aim indicator",
+      "accept": [
+        "fingerprints unchanged",
+        "geometrycache spec"
+      ],
+      "commit": "bf405fb",
+      "evidence": "six fingerprints equal; 2.92->0.58 us",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "L3",
+      "agent": "lead",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [
+        "src/Client/ShotPose.luau or Server"
+      ],
+      "task": "E prompt out of reach after a game: proposal and a pure check of step-off distances",
+      "accept": [
+        "spec proving every step-off spot is within PromptDistance, or a proposal for Daniel"
+      ],
+      "commit": "52f0df8",
+      "evidence": "diff reviewed by the lead; 680 Lune tests, selene, luau-lsp, NativeCheck unchanged on dev-shubhan 2d88efc",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "L4",
+      "agent": "lead",
+      "priority": "P0",
+      "status": "running",
+      "deps": [],
+      "files": [
+        "docs/agents/*"
+      ],
+      "task": "Orchestration: assign, review diffs, integrate Production -> Mobile -> UI",
+      "accept": [
+        "dashboard current",
+        "every merge re-runs all checks"
+      ],
+      "commit": null,
+      "evidence": null,
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "L5",
+      "agent": "lead",
+      "priority": "P0",
+      "status": "blocked",
+      "deps": [],
+      "files": [],
+      "task": "Shared Studio sync, cold cloud open, both builds equal, Rojo switch",
+      "accept": [
+        "COLLABORATION.md 'Check your build' evidence"
+      ],
+      "commit": null,
+      "evidence": null,
+      "blockers": [
+        "Daniel's evidence and approval"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "L6",
+      "agent": "lead",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Isolated local test place for the lead only (no shared session)",
+      "accept": [
+        "a local .rbxl opens with the current build, BuildCheck all present, no Team Create"
+      ],
+      "commit": "f7b4c69",
+      "evidence": "local place: 0 errors, a break against Coach",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "U8",
+      "agent": "ui",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Phone sizes: shrink top bar and bottom band, ball >= 12 px on 667x375, ability squares and spin card buttons >= 44 px",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "254cb6c",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "U9",
+      "agent": "ui",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Touch wording and targets from the Mobile audit",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "ca76ebb",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "U10",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Tutorial card on phones (layout only)",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "d6a0a65",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "U11",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "blocked",
+      "deps": [],
+      "files": [],
+      "task": "BUILD_PLAN known-issue lines for Coach avatar, 2v2 names, tray",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": null,
+      "evidence": null,
+      "blockers": [
+        "the lead's Studio look; the art director says Coach's avatar still reads as a stock icon (U15)"
+      ],
+      "retries": 0
+    },
+    {
+      "id": "M7",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Touch audit outside the shot",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "6fa6fc6",
+      "evidence": "merged; touch not yet seen",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "M8",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Tutorial by touch",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "6fa6fc6",
+      "evidence": "merged; touch not yet seen",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "M9",
+      "agent": "mobile",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Touch layout against safe-area insets",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "6fa6fc6",
+      "evidence": "merged; touch not yet seen",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "M10",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Redo touchpull with the phone layout on",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "95bd719",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "M11",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "AbilityInput effect sized by PhoneHud",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": null,
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "M12",
+      "agent": "mobile",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Cancel zone floor by touch, behind a flag",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": null,
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "M13",
+      "agent": "mobile",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Review of the touch path, fixes with specs",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": null,
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "P6",
+      "agent": "production",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Apply RELEASE_BLOCKERS proposals",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "5d3b076",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "P7",
+      "agent": "production",
+      "priority": "P0",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Server leak and cleanup audit",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "15de417",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "P8",
+      "agent": "production",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "Review merged client code for per-frame allocation and leaks",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "15de417",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "P9",
+      "agent": "production",
+      "priority": "P1",
+      "status": "completed",
+      "deps": [],
+      "files": [],
+      "task": "One ordered Studio acceptance run for this release candidate",
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass; PC unchanged where touch-only"
+      ],
+      "commit": "15de417",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "blockers": [],
+      "retries": 0
+    },
+    {
+      "id": "U12",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "1350780",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "status": "completed",
+      "agent": "ui",
+      "priority": "P0",
+      "task": "Every panel button and tile at least 44 pt on phones"
+    },
+    {
+      "id": "U13",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "da56a40",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "status": "completed",
+      "agent": "ui",
+      "priority": "P1",
+      "task": "Production's P8 client findings in UI files"
+    },
+    {
+      "id": "U14",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "12d9345",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "status": "completed",
+      "agent": "ui",
+      "priority": "P1",
+      "task": "One tray per table switch; phone HUD clear of the touch column"
+    },
+    {
+      "id": "M14",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "f832111",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "status": "completed",
+      "agent": "mobile",
+      "priority": "P0",
+      "task": "Phase 5 audit against code; Oil Slick tap just off the felt"
+    },
+    {
+      "id": "P10",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "014c452",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "status": "completed",
+      "agent": "production",
+      "priority": "P0",
+      "task": "Read-only review of the lead's server changes"
+    },
+    {
+      "id": "P11",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "014c452",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "status": "completed",
+      "agent": "production",
+      "priority": "P1",
+      "task": "RELEASE.md release-candidate flag list"
+    },
+    {
+      "id": "P12",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "156a6cf",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "status": "completed",
+      "agent": "production",
+      "priority": "P0",
+      "task": "Server specs proving the P10 fixes"
+    },
+    {
+      "id": "U15",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": null,
+      "evidence": null,
+      "agent": "ui",
+      "priority": "P1",
+      "status": "running",
+      "task": "Art-director fixes: Emote not gold, red coin-flip header, Coach avatar, level card text size"
+    },
+    {
+      "id": "M15",
+      "deps": [
+        "U15"
+      ],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": null,
+      "evidence": null,
+      "agent": "mobile",
+      "priority": "P1",
+      "status": "running",
+      "task": "Touch buttons View, Lock, Turn as dark kit buttons, not gold"
+    },
+    {
+      "id": "P13",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": null,
+      "evidence": null,
+      "agent": "production",
+      "priority": "P0",
+      "status": "running",
+      "task": "Read-only review of today's client merges; refresh RELEASE_BLOCKERS"
+    },
+    {
+      "id": "L7",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "75ba549",
+      "evidence": "merged and pushed; tests 764, selene 0, luau-lsp 0, six fingerprints unchanged",
+      "agent": "lead",
+      "priority": "P0",
+      "status": "completed",
+      "task": "Production's P7/P10 findings in lead files; TopDownView phone reserves; Geometry.cached pocket lookups"
+    },
+    {
+      "id": "L8",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [
+        "MCP mouse/keyboard input switches PreferredInput to KeyboardAndMouse; needs Shubhan's touch in the simulator"
+      ],
+      "retries": 0,
+      "commit": null,
+      "evidence": null,
+      "agent": "lead",
+      "priority": "P0",
+      "status": "blocked",
+      "task": "In-game phone layout seen by touch in the Device Simulator"
+    },
+    {
+      "id": "L9",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": null,
+      "evidence": "build 90f7622+3: opening, lobby, floor arrows, coin flip, a shot with the cinematic camera; 0 errors/warnings; art director's top 3 sent as U15/M15",
+      "agent": "lead",
+      "priority": "P1",
+      "status": "completed",
+      "task": "PC smoke test and art-director review of merged visuals in the local test place"
+    }
+  ]
 }
