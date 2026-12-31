@@ -3,6 +3,57 @@
 How the game goes from development to a public server. Publishing, permissions and every flag below are Daniel's;
 this page only says what to do once he says go. What still blocks launch: docs/RELEASE_BLOCKERS.md.
 
+## The launch checklist (one list, P16, 2026-12-31)
+
+Every launch requirement from RELEASE_BLOCKERS, ACCEPTANCE, BUILD_PLAN, GAME_SPEC and the release flags, one row each.
+Each row has one of the six statuses: Implemented and verified (on the current build) / Implemented, awaiting Studio
+validation / Implemented, awaiting real-device validation / Awaiting Daniel's approval / Externally blocked / Deferred
+until after launch. Detail lives in the doc named.
+
+| # | Requirement | Status | Where |
+|---|---|---|---|
+| 1 | Physics, spin (Approach A), rail-order fix: Lune tests and the six NativeCheck fingerprints | Implemented and verified | PHYSICS_SPIN.md |
+| 2 | 8-ball rules, fouls, groups, the 8, 2v2 turn order (Lune) | Implemented and verified | GAME_SPEC |
+| 3 | The five items and their lock-outs (Lune) | Implemented and verified | GAME_SPEC "Items" |
+| 4 | Server checks on every remote: types, NaN/inf, huge payloads, rate limits, out of turn, test tools gated (P16 audit, serverremotes.spec) | Implemented and verified | PROGRESSION.md "Security and persistence, P16" |
+| 5 | Saves on the test store: session lock, failed and final saves, rollback, ledger ids, one save at a time per player | Implemented and verified | PROGRESSION.md "What a save guarantees" |
+| 6 | Coins, XP, achievements and mastery paid once per game, anti-farming, free boxes from real games only (P15) | Implemented and verified | PROGRESSION.md "Economy pass P15" |
+| 7 | Release profile: nothing development-only reachable outside Studio once `PhysicsTestLive` is off (release.spec) | Implemented and verified | "The release profile" below |
+| 8 | The opening, lobby, shop, Inventory, Profile, end-screen rewards on the current build | Implemented, awaiting Studio validation | ACCEPTANCE "Consolidated session" 2-3 |
+| 9 | The first tutorial, the ability course and Training | Implemented, awaiting Studio validation | ACCEPTANCE session 3 |
+| 10 | Join, coin flip, 1v1 to the end, rematch, Back to lobby, Find a match, Quick Play | Implemented, awaiting Studio validation | ACCEPTANCE session 4, 7 |
+| 11 | Leaving, disconnects, seat takeovers, 15-second wait (2 players on the current build) | Implemented, awaiting Studio validation | ACCEPTANCE session 7, RELEASE_BLOCKERS #1 |
+| 12 | 2v2 with 4 real players, two tables paying at once | Externally blocked (needs about 10 GB free: another PC) | RELEASE_BLOCKERS #1 |
+| 13 | Work merged 2026-12-30/31: big-moment cards, item effects, screen shake, ribbons, floor arrows, hand cues, tooltips | Implemented, awaiting Studio validation | ACCEPTANCE session 4-5 |
+| 14 | Cosmetics: previews, animated looks, trails, victories, emotes, boxes per tier | Implemented, awaiting Studio validation | ACCEPTANCE session 6, VISUAL_HANDOFF.md |
+| 15 | Touch controls and the phone layout in the Device Simulator | Implemented, awaiting Studio validation | ACCEPTANCE session 8, MOBILE.md |
+| 16 | Touch on a real phone: 30 shots and a full game with items at 30+ fps | Implemented, awaiting real-device validation | MOBILE.md "Real-device acceptance" |
+| 17 | Client frame time with the city on a real PC and a mid-range phone | Implemented, awaiting real-device validation | RELEASE_BLOCKERS #11 |
+| 18 | Saves against a real DataStore (session lock), in a separate test experience | Externally blocked (Daniel creates it) | RELEASE_BLOCKERS #7 |
+| 19 | Loadout, Coins and settings kept across a rejoin on a private published build | Externally blocked (needs a publish) | ACCEPTANCE G1 |
+| 20 | The shared place safe to deploy to (the stale 72-script copy) | Externally blocked (Daniel's computer check) | RELEASE_BLOCKERS #8, COLLABORATION.md |
+| 21 | Age check, Maturity & Compliance Questionnaire, store page name and description | Externally blocked (Daniel's account) | RELEASE_BLOCKERS #3 |
+| 22 | Friends playtest (Phase 3) and 4-friend playtest (Phase 4) | Externally blocked (Daniel) | RELEASE_BLOCKERS #2 |
+| 23 | Music and final sounds | Awaiting Daniel's approval (picks), then Claude wires them | RELEASE_BLOCKERS #4 |
+| 24 | Every economy amount, price, rarity and box chance; the P15 proposals | Awaiting Daniel's approval | PROGRESSION.md |
+| 25 | `PersistForfeits` / `PersistRepeats` (new saved fields) | Awaiting Daniel's approval, after #18 | "Release candidate" 1 |
+| 26 | Every look waiting on OK (rooftop, Christmas, opening, premium, HUD, cosmetics, phone layout, effects) | Awaiting Daniel's approval | RELEASE_BLOCKERS #12 |
+| 27 | `Tutorial.TestersOnly` off, so every new player gets the tutorial | Awaiting Daniel's approval (the flow) | RELEASE_BLOCKERS #13 |
+| 28 | `Season.Theme` for a mid-January launch | Awaiting Daniel's approval | RELEASE_BLOCKERS #14 |
+| 29 | `Environment.Look`, `Data.Analytics`, `Physics.SpinHits`, `Stance.StepOffInReach` | Awaiting Daniel's approval | "Release candidate" 1 |
+| 30 | The storyboard abilities: keep `Abilities.DevOnly` on unless approved | Awaiting Daniel's approval | ABILITIES.md |
+| 31 | Daniel's uncommitted Cue, Intro and ShotController edits in or out | Awaiting Daniel's approval | COLLABORATION.md |
+| 32 | Games against Coach counting in `stats.games`/`wins` (needs a saved-data change) | Awaiting Daniel's approval | RELEASE_BLOCKERS "Should settle" |
+| 33 | `Debug.PhysicsTestLive` off, so Coach only plays in the tutorial | Awaiting Daniel's approval (go for launch prep), then Claude flips it | "The flip" below |
+| 34 | Acceptance run on the frozen commit, then on the private published build | Implemented, awaiting Studio validation; then Externally blocked (publish) | "The acceptance run" below |
+| 35 | Rollback rehearsed once on the private build | Externally blocked (needs a publish) | "If something goes wrong" |
+| 36 | Store icon, 3-5 thumbnails, 6 short videos | Externally blocked (Daniel, after the look freezes) | BUILD_PLAN Phase 6 |
+| 37 | Publish and set Public for 16+ | Externally blocked (Daniel only) | "Launch day" |
+| 38 | Spin calibration against recordings, Stage G cue tip | Externally blocked (recordings, Daniel's Cue work) | BUILD_PLAN Core spin |
+| 39 | Winter skybox upload | Awaiting Daniel's approval (asset upload) | VISUAL_HANDOFF.md |
+| 40 | Parties, streaks, challenges, purchases, passes, gifts, paid rolls, ranked, quick phrases, more items, "Watch from above" | Deferred until after launch | BUILD_PLAN "After launch" |
+| 41 | BUILD_PLAN 2c (cue look) and 3b (kit panel pieces), XP daily cap | Deferred until after launch | BUILD_PLAN |
+
 ## Release candidate: every flag, in order
 
 Written 2026-12-30 from `Config.luau` on dev-shubhan. This is the launch checklist: do the steps in order, and don't
