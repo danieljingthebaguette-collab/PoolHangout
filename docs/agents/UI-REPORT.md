@@ -134,3 +134,15 @@
 - **Known gap, not in this task:** other panel buttons and tiles are drawn at about half size on a phone, so some are likely
   under 44 px too. Suggest a measured pass next.
 - **Requests, decisions:** none.
+
+## U10 The tutorial's card on phones, and U11 BUILD_PLAN lines: d6a0a65
+- **Changed (phone only):** `Client/Tutorial.luau`'s `place()` and one `PhoneHud.follow(place)`; Theme.Phone `TipScale` and
+  `TipSide`; STYLE.md; `tests/phonelayout.spec.luau`. No step logic or remote handler touched; the PC branch keeps its sums.
+- **Card:** along the bottom in the middle, 13-point words (about 7.5 before), over the hint line and the near rail. Two lines of
+  tip stay off the playing surface on every phone tested. Next is 110 x 44; Skip stands where Leave does, 64 x 44.
+- **A step with Next** makes the card taller, so it covers some felt until it's tapped.
+- **Checks:** 686 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Device Simulator at 667 x 375 and 800 x 360: both tutorial courses; no tip over two lines; the card
+  clear of the jump button and the thumbstick usable in the normal view; Next and Skip. PC: the card where it was.
+- **U11:** three replacement lines for BUILD_PLAN's known issues sent to the lead, to use after the Studio look.
+- **Decisions:** none.
