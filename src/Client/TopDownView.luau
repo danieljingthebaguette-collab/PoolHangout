@@ -29,6 +29,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local AimIndicator = require(script.Parent.AimIndicator)
 local Device = require(script.Parent.Device)
 local Hints = require(script.Parent.Hints)
+local PhoneHud = require(script.Parent.PhoneHud)
 local PowerMeter = require(script.Parent.PowerMeter)
 local PremiumLook = require(script.Parent.PremiumLook)
 local ItemSlots = require(script.Parent.ItemSlots)
@@ -273,6 +274,15 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		local safe = Device.safeArea()
 		local insetLeft = math.max(safe.Min.X, 0)
 		local insetRight = if safe.Max.X > 0 then math.max(viewport.X - safe.Max.X, 0) else 0
+		local phone = PhoneHud.get()
+		if phone then
+			-- A phone keeps one column each side, the meter and spin on the left, the squares and touch buttons on the
+			-- right; sideColumn already has the UI scale in it
+			return phone.sideColumn + insetLeft,
+				phone.sideColumn + insetRight,
+				(TopBar.height() + Theme.Ui.Padding) * s,
+				math.max(Hints.bottomBand() * s, ItemSlots.reserve(viewport.Y))
+		end
 		local left = Theme.Ui.MeterReserve + (if Device.isTouch() then Theme.Ui.LockButtonWidth + Theme.Ui.Padding else 0)
 		return left * s + insetLeft,
 			Theme.Ui.TrayReserve * s + insetRight,
