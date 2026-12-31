@@ -61,6 +61,36 @@ function Geometry.build(tableParams: TableParams): Layout
 	return { rails = rails, pockets = pockets, rack = rack, headLineX = -tableParams.Length / 4 }
 end
 
+-- The same layout as Geometry.build, made once per set of table numbers and reused, for display code that asks every
+-- frame (the aim indicator). Frozen all the way down, so nobody can change the shared copy; a new set of numbers (a
+-- physics test slider) builds a new one. The physics keeps calling Geometry.build.
+local cache: { [string]: Layout } = {}
+local function freeze(value: any)
+	for _, inner in value do
+		if type(inner) == "table" then
+			freeze(inner)
+		end
+	end
+	table.freeze(value)
+end
+function Geometry.cached(tableParams: TableParams): Layout
+	local key = table.concat({
+		tableParams.Length,
+		tableParams.Width,
+		tableParams.BallRadius,
+		tableParams.CornerPocketMouth,
+		tableParams.SidePocketMouth,
+		tableParams.RackGap,
+	}, " ")
+	local layout = cache[key]
+	if not layout then
+		layout = Geometry.build(tableParams)
+		freeze(layout)
+		cache[key] = layout
+	end
+	return layout
+end
+
 -- A Barrier from (ax, ay) to (bx, by), `half` thick on each side: the four rails round its outline, in the same
 -- order and with the same arithmetic as Simulate.start, so the aim indicator stops exactly where a shot bounces
 function Geometry.barrierRails(ax: number, ay: number, bx: number, by: number, half: number): { Rail }

@@ -238,7 +238,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	): number?
 		-- The hit uses the table and physics the shot will use, sliders and all
 		local params = PhysicsTestAccess.params()
-		local layout = Geometry.build(params.Table)
+		local layout = Geometry.cached(params.Table)
 		local contact =
 			Preview.firstContact(balls, math.cos(aim), math.sin(aim), params.Table, layout, params.Physics, effects)
 		-- On your turn, a first ball that isn't legal turns the line, circle and dot red, easing so it doesn't flicker

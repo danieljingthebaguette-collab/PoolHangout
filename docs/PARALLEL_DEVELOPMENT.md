@@ -148,7 +148,7 @@ Production, **D** Daniel, **S** Shubhan (people's jobs; Claude prepares what it 
 | 5 | Device detection and safe area | M | Device.luau, built first |
 | 6 | Phone HUD layout: meter and Lock, slots, cards, hints, top bar, 44 px targets | U | reads Device and Theme.Phone |
 | 7 | Power Shot 150% pull on a phone and at 1920 × 1080 | M | Measured in Lune geometry, proposal only if it doesn't fit |
-| 8 | Phone pass: build the table Geometry once per params, reuse it in the aim indicator | L | Physics/Geometry is the lead's |
+| 8 | Phone pass: build the table Geometry once per params, reuse it in the aim indicator | L | Done (Geometry.cached); the lead also changed the one call in AimIndicator (UI's file): UI merges it, never reverts it |
 | 9 | 4b big-moment cards (FOUL!, results, callouts, the ability's name card) | U | |
 | 10 | 3b the kit's panel pieces; 6b/6c on the kit | U | |
 | 11a | 6d award rules: `Shared/Rules/Awards`, pure and tested, sent in the end-screen message | L | |
