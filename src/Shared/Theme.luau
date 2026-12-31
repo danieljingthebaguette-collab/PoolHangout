@@ -2714,6 +2714,46 @@ local Theme = {
 		trickShot = { Title = "TRICK SHOT", Reason = "most nice shots" },
 		workhorse = { Title = "WORKHORSE", Reason = "{shots} shots taken" },
 	},
+
+	-- The chevrons on the floor to the nearest open table (UI, step 7c; FloorArrows). Studs.
+	FloorArrows = {
+		AfterSeconds = 30, -- away from every table this long
+		Colors = {
+			["1v1"] = Color3.fromRGB(56, 255, 165), -- like the tables' signs (TableSigns.Modes)
+			["2v2"] = Color3.fromRGB(40, 160, 255),
+		},
+		Transparency = 0.2,
+		Count = 6,
+		Gap = 3, -- from one to the next
+		Start = 3.5, -- the first this far in front of the player
+		Stop = 12, -- none this near the table's middle, where its prompt shows (Config.Join.PromptDistance)
+		Length = 1.3, -- each arm...
+		Width = 0.4,
+		Thickness = 0.04,
+		Lift = 0.06, -- above the floor, over the signs' floor plates (0.04)
+		MarchSeconds = 1.2, -- to move up one gap
+		PickSeconds = 0.5, -- how often the table is chosen again...
+		KeepMargin = 5, -- ...and how much nearer another must be to change it
+		RootHeight = 3, -- an R6 character's middle over the floor it stands on...
+		LevelSlack = 1.2, -- ...and how far off that level (a jump, a low step) an arrow can still lie
+		Reach = 8, -- how far down to look for the floor
+	},
+
+	-- The cue in each player's hand between their turns (UI, step 7d; HandCues). Studs; the pieces go from the butt up and
+	-- are named like the table cue's, so equipped cues' colours paint them (CosmeticLooks).
+	HandCue = {
+		BelowHand = 1.8, -- the butt just clears the floor under an R6 hand (2 studs up)
+		Lean = 6, -- degrees forward
+		CheckSeconds = 0.5,
+		Pieces = {
+			{ Name = "EndColour", Length = 0.15, Thickness = 0.2, Color = Color3.fromRGB(40, 32, 28) },
+			{ Name = "GripColour", Length = 1.5, Thickness = 0.18, Color = Color3.fromRGB(92, 52, 34) },
+			{ Name = "WoodColour", Length = 1.6, Thickness = 0.15, Color = Color3.fromRGB(214, 168, 112) },
+			{ Name = "WoodColour", Length = 1.5, Thickness = 0.12, Color = Color3.fromRGB(214, 168, 112) },
+			{ Name = "Ferrule", Length = 0.1, Thickness = 0.12, Color = Color3.fromRGB(254, 250, 234) },
+			{ Name = "ChalkColour", Length = 0.05, Thickness = 0.1, Color = Color3.fromRGB(60, 110, 170) },
+		},
+	},
 }
 
 return Theme
