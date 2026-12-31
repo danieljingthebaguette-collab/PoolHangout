@@ -741,6 +741,10 @@ local Config = {
 		-- Studs a shooter standing beside the table keeps from its edge, aiming or stepping off after their turn, so no
 		-- body hangs over the rails. The seat markers are this far out too (docs/MODELS.md)
 		Clear = 2,
+		-- Step off within the Join prompt's range of the table's centre (ShotStance.inReach), so E works after a game without
+		-- a step in: corners slide along the long side. Off until Daniel OKs the feel (BUILD_PLAN known issue, 2026-12-27)
+		StepOffInReach = false,
+		ReachMargin = 0.5, -- studs kept inside that range
 	},
 
 	-- Coach, the bot opponent: for testing alone (see Debug.Coach), and later the tutorial's bot. Never in normal

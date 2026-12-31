@@ -38,6 +38,26 @@ function ShotStance.offTable(x: number, y: number, halfX: number, halfY: number,
 	return { x = x, y = (if y < 0 then -1 else 1) * (halfY + clear) }
 end
 
+-- A step-off spot moved, if it must, to within `reach` studs of the table's centre (where the Join prompt floats), sliding
+-- along the side it stands beside towards that side's middle; a spot beyond a corner slides along the long side, by the
+-- seats, `clear` studs off it. A spot already in reach stays put. For BUILD_PLAN's known issue: after a game, a shooter stepped off at a corner
+-- could stand past the prompt's range, so E did nothing until they took a step in.
+function ShotStance.inReach(x: number, y: number, halfX: number, halfY: number, clear: number, reach: number): Point
+	if x * x + y * y <= reach * reach then
+		return { x = x, y = y }
+	end
+	-- Farther out than the reach itself (a shooter who stood well past an end rail): in to the reach first
+	if math.abs(y) > halfY then
+		-- Beside the long side once it slides: Clear from it, as offTable leaves it
+		y = math.sign(y) * math.clamp(math.abs(y), halfY + clear, reach)
+		local along = math.sqrt(math.max(reach * reach - y * y, 0))
+		return { x = math.clamp(x, -along, along), y = y }
+	end
+	x = math.sign(x) * math.clamp(math.abs(x), halfX + clear, reach)
+	local along = math.sqrt(math.max(reach * reach - x * x, 0))
+	return { x = x, y = math.clamp(y, -along, along) }
+end
+
 -- Where a shooter headed for (x, y) stands: over the table, right there, on top of it; off it, at least `clear` studs
 -- from its edge, so no body hangs over the rails
 function ShotStance.clear(x: number, y: number, halfX: number, halfY: number, clear: number): Point

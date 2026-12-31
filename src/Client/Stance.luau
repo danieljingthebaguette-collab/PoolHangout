@@ -110,6 +110,12 @@ function Stance.stop()
 	local x, y = TableSpace.toTable(target.felt, root.Position)
 	local halfX, halfY = tableHalf()
 	local off = ShotStance.offTable(x, y, halfX, halfY, Config.Stance.Clear)
+	if Config.Stance.StepOffInReach then
+		-- The prompt floats PromptHeight over the felt, about level with the root: its range across the floor is a little less
+		local join = Config.Join
+		local reach = math.sqrt(join.PromptDistance ^ 2 - join.PromptHeight ^ 2) - Config.Stance.ReachMargin
+		off = ShotStance.inReach(off.x, off.y, halfX, halfY, Config.Stance.Clear, reach)
+	end
 	goal = { felt = target.felt, x = off.x, y = off.y, faceX = nil, faceY = nil }
 end
 
