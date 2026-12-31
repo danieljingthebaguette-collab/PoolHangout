@@ -64,13 +64,15 @@ local hudGui: ScreenGui? = nil
 local removeTray: (() -> ())? = nil
 -- Who was shooting at that table, so your balls pulse only as your turn starts, not on every shot you keep
 local lastShooter: Instance? = nil
+-- Who sits where at that table, from the last turn message, for the picture on an ability's card
+local lastSeats: { Seat.Seat | false }? = nil
 -- This player's seat at that table from the last turn message, for their own item bar at the bottom
 local mySeat: number? = nil
 -- What the last turn message said, for the callouts that mark a change: this player's group, on the 8
 local lastGroup: string? = nil
 local lastOnEight = false
 
-local GROUP_NAMES: { [string]: string } = { solids = "Solids", stripes = "Stripes" }
+local words = Theme.BigMoment.Words
 
 -- The screens the UI scale setting reaches (UiScale.apply)
 local SCALED = {
@@ -104,11 +106,12 @@ local function callouts(
 	local gameOn = seats ~= nil and (shooter ~= nil or waiting)
 	local group = if seat then (groups or {})[if seat % 2 == 1 then "A" else "B"] else nil
 	if group and not lastGroup and gameOn then
-		Banner.show(`You're {GROUP_NAMES[group] or group}`, Theme.Ui.CalloutSeconds)
+		local own = if group == "solids" then words.Solids else words.Stripes
+		Banner.callout(own.Title, own.Reason, Theme.Ui.CalloutSeconds)
 	end
 	local myEight = onEight and shooter == Players.LocalPlayer
 	if myEight and not lastOnEight then
-		Banner.show("Call your pocket for the 8", Theme.Ui.CalloutSeconds)
+		Banner.callout(words.CallPocket.Title, words.CallPocket.Reason, Theme.Ui.CalloutSeconds)
 	end
 	lastGroup, lastOnEight = group, myEight
 end
@@ -189,6 +192,9 @@ end
 -- Shows the pull on the power meter, 0 to 1, or hides the meter with nil while you can't shoot
 function Hud.setPower(share: number?)
 	PowerMeter.set(share)
+	if share and share > 0 then
+		ItemName.clear()
+	end
 end
 
 -- Marks your ability squares: `picking` is the slot waiting for a target, `usable` false dims them, and `refusal` says
@@ -247,6 +253,7 @@ end
 function Hud.setTable(tableModel: Model)
 	current = tableModel
 	lastShooter = nil
+	lastSeats = nil
 	mySeat = nil
 	lastGroup, lastOnEight = nil, false
 	OwnBalls.clear()
@@ -346,10 +353,14 @@ function Hud.start(tableModel: Model)
 			UiScale.apply(screen)
 		end
 	end
-	-- An item used at your table: its name big in the middle of the screen, for its players and anyone watching
+	-- An item used at your table: its name on a card under the top bar, for its players and anyone watching
 	Remotes.ItemUsed.OnClientEvent:Connect(function(model: Model?, seat: number, item: string)
 		if model and (model == current or Banner.atTable(model)) then
-			ItemName.show(item)
+			local user: Seat.Seat? = nil
+			if model == current and lastSeats and lastSeats[seat] then
+				user = lastSeats[seat] :: Seat.Seat
+			end
+			ItemName.show(item, user)
 		end
 		-- Power Shot lasts the shooter's turn: a small flame on their card shows it's still on
 		if model and model == current and item == "powerShot" then
@@ -437,6 +448,7 @@ function Hud.start(tableModel: Model)
 				return
 			end
 			TopBar.show(shooter, seats, groups, down)
+			lastSeats = seats :: any
 			local seat = seats and table.find(seats, player)
 			-- Whose turn it is, under the clock. While a seat waits for someone to take it, the clock counts down that wait.
 			local shooterSeat = if seats and shooter then table.find(seats, shooter) else nil

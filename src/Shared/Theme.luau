@@ -215,11 +215,7 @@ local Theme = {
 		ItemPopTextSize = 16, -- the "+4" that rises from a bar when it fills...
 		ItemPopRise = 16, -- ...this many pixels...
 		ItemPopSeconds = 0.8, -- ...as it fades out
-		-- An item's name shown big at the top center as it's used, under the banner (ItemName)
-		ItemNameTextSize = 40, -- in the display font...
-		ItemNameLineTextSize = 18, -- ...with its one-line description under it...
-		ItemNameHeight = 84, -- ...on a dark box...
-		ItemNameIconSize = 60, -- ...with the item's icon beside them
+		-- An item's name as it's used (ItemName; its card's sizes are AbilityCard)
 		ItemNameSeconds = 3, -- on screen in all, long enough to read the line...
 		ItemNamePopSeconds = 0.15, -- ...popping in...
 		ItemNamePopScale = 0.6, -- ...from this size, with a little overshoot...
@@ -2584,6 +2580,52 @@ local Theme = {
 		LobbyScale = 0.76, -- ...at this share of their PC size...
 		LobbyWidth = 140, -- ...and this wide before it
 		LevelScale = 0.7, -- the level and Coins card
+		MomentScale = 0.8, -- the banner, the big moments' card and the ability's name card
+	},
+
+	-- Big moments (UI, step 4b): the card under the top bar for a foul, a result or a callout (BigMoment), timed by
+	-- Kit.Times (docs/audits/ILLEGAL_SOCCER.md, section 4). A step smaller than the kit's 96 x 378 with a 60 name, since
+	-- ours carries its reason inside and sits near the table. Pixels at 1080p.
+	BigMoment = {
+		Width = 480,
+		Height = 88,
+		Padding = 18, -- each side of the words
+		TitleTop = 8,
+		TitleSize = 48, -- "FOUL!" in ink, shrinking for long names...
+		ReasonSize = 20, -- ...over the reason in warm grey
+		ReasonBottom = 8,
+		Line = 5, -- the moment's color along the card's top edge
+		TagHeight = 24, -- the short tag over that edge ("GAME OVER")
+		TagTextSize = 16,
+		TagPadding = 10,
+		FadeSeconds = 0.2,
+		Accents = {
+			foul = Color3.fromRGB(237, 16, 93), -- the kit's red: a warning
+			result = Color3.fromRGB(56, 255, 165), -- the kit's mint
+			callout = Color3.fromRGB(56, 255, 165),
+		},
+		Words = {
+			Solids = { Title = "YOU'RE SOLIDS", Reason = "Sink balls 1 to 7, then the 8" },
+			Stripes = { Title = "YOU'RE STRIPES", Reason = "Sink balls 9 to 15, then the 8" },
+			CallPocket = { Title = "CALL YOUR POCKET", Reason = "Pick where the 8 goes in" },
+		},
+	},
+
+	-- An ability's name as it's used (UI, step 4b; ItemName): a compact dark card with the user's picture and the
+	-- ability's icon beside its name and up to two lines of what it does. Pixels at 1080p; 420 x 72 at most, so it stays
+	-- over the far rail, clear of the felt.
+	AbilityCard = {
+		Width = 420,
+		Height = 72,
+		Padding = 14,
+		Gap = 8, -- between the picture, the icon and the words
+		Picture = 44, -- the user's headshot, and the icon, square
+		NameTop = 7,
+		NameSize = 25,
+		LineGap = 1,
+		LineSize = 15,
+		LineBottom = 7,
+		PullFadeSeconds = 0.1, -- gone this fast once you start a pull
 	},
 }
 
