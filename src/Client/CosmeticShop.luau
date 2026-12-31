@@ -23,7 +23,6 @@ local CosmeticShop = {}
 local menu = Theme.Menu
 local colors = Theme.Kit.Colors
 -- How long a "Buy for …?" button waits for its second click
-local CONFIRM_SECONDS = 4
 
 local function label(text: string, parent: Instance, order: number, size: number, color: Color3, regular: boolean?)
 	local made = Panel.text(text, parent, size, color, regular)
@@ -63,32 +62,8 @@ local function buyButton(parent: Instance, price: number, owned: boolean, send: 
 	local made = Panel.mainButton(`{price} Coins`, holder)
 	made.holder.Size = UDim2.fromScale(1, 1)
 	made.button.TextSize = menu.ShopSoonSize
-	local asking: {}? = nil
-	made.button.Activated:Connect(function()
-		if coins() < price then
-			made.button.Text = `Need {price - coins()} more`
-			task.delay(CONFIRM_SECONDS, function()
-				if made.button.Parent then
-					made.button.Text = `{price} Coins`
-				end
-			end)
-			return
-		end
-		if asking then
-			asking = nil
-			made.button.Text = "…"
-			send()
-			return
-		end
-		local token = {}
-		asking = token
-		made.button.Text = `Buy for {price}?`
-		task.delay(CONFIRM_SECONDS, function()
-			if asking == token and made.button.Parent then
-				asking = nil
-				made.button.Text = `{price} Coins`
-			end
-		end)
+	Panel.confirm(made, `{price} Coins`, `Buy for {price}?`, send, function(): string?
+		return if coins() < price then `Need {price - coins()} more` else nil
 	end)
 	return holder
 end
@@ -174,9 +149,9 @@ end
 -- Builds the three tabs into their bodies; returns a function the shop calls every second while it's open
 function CosmeticShop.build(daily: Frame, boxes: Frame, direct: Frame): () -> ()
 	local notice: { TextLabel } = {}
-	local function say(text: string)
+	local function say(text: string, refused: boolean?)
 		for _, line in notice do
-			line.Text = text
+			Panel.note(line, text, refused)
 		end
 	end
 	local function head(body: Frame, title: string, line: string): TextLabel
@@ -192,8 +167,16 @@ function CosmeticShop.build(daily: Frame, boxes: Frame, direct: Frame): () -> ()
 		return balance
 	end
 	local balances = {
-		head(daily, "Today's items", "Four cosmetics a day for Coins, the same in every server. They change at midnight UTC."),
-		head(boxes, "Boxes", "Each box gives one cosmetic you don't own yet, with the chances shown. Earn one free every few games you finish."),
+		head(
+			daily,
+			"Today's items",
+			"Four cosmetics a day for Coins, the same in every server. They change at midnight UTC."
+		),
+		head(
+			boxes,
+			"Boxes",
+			"Each box gives one cosmetic you don't own yet, with the chances shown. Earn one free every few games you finish."
+		),
 		head(direct, "Cosmetics", "Buy any shop cosmetic directly. Box-only items come from boxes."),
 	}
 	local clock = label("", daily, 4, menu.ShopCountdownSize, colors.Grey, true)
@@ -264,7 +247,14 @@ function CosmeticShop.build(daily: Frame, boxes: Frame, direct: Frame): () -> ()
 		label(box.line, words, 2, menu.ShopKindSize, colors.Grey, true)
 		-- Every chance, adding up to 100%, or why it's empty
 		if #state.odds == 0 then
-			label(`You own everything in it: opening one gives {state.refund} Coins back.`, words, 3, menu.ShopOddsSize, colors.Ink, true)
+			label(
+				`You own everything in it: opening one gives {state.refund} Coins back.`,
+				words,
+				3,
+				menu.ShopOddsSize,
+				colors.Ink,
+				true
+			)
 		else
 			local parts = {}
 			for _, chance in state.odds do
@@ -366,7 +356,7 @@ function CosmeticShop.build(daily: Frame, boxes: Frame, direct: Frame): () -> ()
 	end)
 	CosmeticStore.onResult(function(result: CosmeticStore.Result)
 		if result.kind == "refused" then
-			say(result.why or "")
+			say(result.why or menu.RefusedText, true)
 			refresh()
 		elseif result.kind == "buy" then
 			local cosmetic = if result.id then Cosmetics.get(result.id) else nil

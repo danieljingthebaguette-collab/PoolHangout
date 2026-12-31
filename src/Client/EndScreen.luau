@@ -22,6 +22,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local EndLines = require(script.Parent.EndLines)
 local Motion = require(script.Parent.Motion)
 local MotionMaths = require(script.Parent.MotionMaths)
+local NextUp = require(script.Parent.NextUp)
 local Panel = require(script.Parent.Panel)
 local PhoneHud = require(script.Parent.PhoneHud)
 local Progress = require(script.Parent.Progress)
@@ -64,6 +65,8 @@ local shown: {
 	find: Frame,
 	rematch: Frame,
 	rewards: Frame,
+	goals: Frame,
+	welcome: TextLabel,
 	countdown: TextLabel,
 	lobbyText: TextButton,
 	-- Whether it lists rewards beyond the Coins line, and whether it stayed up past the table's reset to show them
@@ -284,6 +287,31 @@ local NO_COINS = {
 	cap = "You've earned today's most Coins. More tomorrow!",
 }
 
+-- "Next up" under the rewards, once the game has paid: the same goals as the lobby's, from the record after this game
+-- (Progress.onGoals redraws them as the record arrives). `ease` slides the bars in.
+local function showGoals(ease: boolean)
+	local screen = shown
+	if not screen or not screen.band.Visible then
+		return
+	end
+	for _, child in screen.goals:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local goals = NextUp.current()
+	local look = Theme.ProgressUi.NextUp
+	if #goals > 0 then
+		local title = Panel.text(look.Title, screen.goals, look.TitleSize, colors.Grey)
+		title.LayoutOrder = 0
+		title.Size = UDim2.fromOffset(look.EndBarWidth, look.TitleSize + 2)
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		NextUp.rows(screen.goals, goals, look.EndBarWidth, 0, ease)
+	end
+	screen.goals.Visible = #goals > 0
+	screen.fit()
+end
+
 -- The Coins line: what the game paid, or why it paid nothing
 local function showCoins(coins: number, why: { string }, xp: number)
 	local screen = shown
@@ -328,6 +356,10 @@ local function showCoins(coins: number, why: { string }, xp: number)
 	screen.coinIcon.Visible = coins > 0
 	screen.coinsRow.Visible = true
 	screen.band.Visible = true
+	-- The new-player bonus (Progress/Rewards "welcome", off by default) explained on a line of its own
+	screen.welcome.Visible = coins > 0 and table.find(why, "welcome") ~= nil
+	screen.welcome.Text = string.format(Theme.ProgressUi.EndWelcomeNote, Config.Progress.Coins.NewPlayerBonus)
+	showGoals(true)
 	screen.fit()
 end
 
@@ -558,11 +590,28 @@ local function show(
 	rewards.Size = UDim2.fromScale(1, 0)
 	rewards.AutomaticSize = Enum.AutomaticSize.Y
 	rewards.BackgroundTransparency = 1
-	rewards.LayoutOrder = 9
+	rewards.LayoutOrder = 10
 	rewards.Visible = false
 	rewards.Parent = content
 	Panel.stack(rewards, menu.Gap / 2)
-	local status = line(content, 10)
+	-- The welcome bonus's line, under the Coins line (showCoins)
+	local welcome = Panel.text("", content, look.TextSize, colors.Grey, true)
+	welcome.Name = "Welcome"
+	welcome.LayoutOrder = 9
+	welcome.Size = UDim2.new(1, 0, 0, look.TextSize + menu.EndStatusLeading)
+	welcome.Visible = false
+	-- "Next up" (showGoals), under the rewards
+	local goals = Instance.new("Frame")
+	goals.Name = "Goals"
+	goals.Size = UDim2.fromScale(1, 0)
+	goals.AutomaticSize = Enum.AutomaticSize.Y
+	goals.BackgroundTransparency = 1
+	goals.LayoutOrder = 11
+	goals.Visible = false
+	goals.Parent = content
+	local goalsLayout = Panel.stack(goals, Theme.ProgressUi.NextUp.RowGap)
+	goalsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	local status = line(content, 12)
 
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
@@ -570,7 +619,7 @@ local function show(
 	buttons.BackgroundTransparency = 1
 	-- First on a phone, where the card is taller than the screen: Rematch lasts 10 seconds, and shouldn't need finding
 	local phone = PhoneHud.get() ~= nil
-	buttons.LayoutOrder = if phone then 0 else 11
+	buttons.LayoutOrder = if phone then 0 else 13
 	local buttonWidth = if phone then Theme.Phone.EndButtonWidth else menu.EndButtonWidth
 	buttons.Parent = content
 	local buttonList = Panel.stack(buttons, menu.Gap * 2, true)
@@ -604,7 +653,7 @@ local function show(
 	find.holder.Visible = canRematch
 	local mode = if #rows > 2 then "2v2" else "1v1"
 
-	local countdown = line(content, 12)
+	local countdown = line(content, 14)
 
 	rematch.button.Activated:Connect(function()
 		-- Pressed once: it dims, and the line above says who's still to answer
@@ -663,6 +712,8 @@ local function show(
 		find = find.holder,
 		rematch = rematch.holder,
 		rewards = rewards,
+		goals = goals,
+		welcome = welcome,
 		countdown = countdown,
 		lobbyText = lobby.button,
 		rewarded = false,
@@ -747,6 +798,10 @@ function EndScreen.start(playerGui: Instance)
 		end
 	end)
 	Remotes.Rematch.OnClientEvent:Connect(showAnswers)
+	-- The goals move as this game's payment reaches the record
+	Progress.onGoals(function()
+		showGoals(false)
+	end)
 	Progress.onCoins(function(coins: number, why: { string }, xp: number, summary: Progress.Summary?)
 		paid = { coins = coins, why = why, xp = xp, summary = summary, at = workspace:GetServerTimeNow() }
 		showCoins(coins, why, xp)

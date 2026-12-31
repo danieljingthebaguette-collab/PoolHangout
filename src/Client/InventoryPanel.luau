@@ -272,7 +272,7 @@ function InventoryPanel.build(playerGui: Instance)
 	local notice = label("", made.content, 8, menu.NoticeSize, colors.Red, true)
 	CosmeticStore.onResult(function(result: CosmeticStore.Result)
 		if result.kind == "refused" and made.isOpen() then
-			notice.Text = result.why or "Can't do that now"
+			Panel.note(notice, result.why or menu.RefusedText, true)
 		end
 	end)
 
@@ -332,10 +332,8 @@ function InventoryPanel.build(playerGui: Instance)
 			setText = ` · {setFilter} set: {ownedInSet} of {inSet}`
 		end
 		local noun = string.gsub(string.lower(names[kindIndex]), "^victory$", "victories")
-		count.Text = if CosmeticStore.get()
-			then `{ownedCount} of {#all} {noun} owned{setText}`
-			else "Loading your collection…"
-		empty.Text = if #shown == 0 then "Nothing here with these filters." else ""
+		count.Text = if CosmeticStore.get() then `{ownedCount} of {#all} {noun} owned{setText}` else menu.LoadingText
+		Panel.note(empty, if #shown == 0 and CosmeticStore.get() then menu.NoMatchText else "")
 		local pick = if chosen then Cosmetics.get(chosen) else nil
 		if not pick or pick.kind ~= kind() then
 			local state = CosmeticStore.get()

@@ -362,7 +362,7 @@ function AbilitiesPanel.build(playerGui: Instance)
 	refresh = function()
 		local state = Progress.get()
 		if not state then
-			coins.Text = "Loading…"
+			coins.Text = menu.LoadingText
 			return
 		end
 		coins.Text = `{state.coins} Coins` .. if state.saving then "" else "  ·  not saved this session"

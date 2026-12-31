@@ -49,27 +49,9 @@ local function frame(parent: Instance, order: number, filled: boolean): Frame
 	return made
 end
 
--- Asks before it spends, like the cosmetic shop (GAME_SPEC "The shop": every buy asks to confirm first): the first
--- click turns `idle` into `ask`, a second within Menu.ConfirmSeconds calls `send`, and otherwise it goes back
+-- Asks before it spends, like the cosmetic shop (GAME_SPEC "The shop": every buy asks to confirm first): Panel.confirm
 local function confirm(made: Ui.KitButton, idle: string, ask: string, send: () -> ())
-	local asking: {}? = nil
-	made.button.Activated:Connect(function()
-		if asking then
-			asking = nil
-			made.button.Text = "…"
-			send()
-			return
-		end
-		local token = {}
-		asking = token
-		made.button.Text = ask
-		task.delay(menu.ConfirmSeconds, function()
-			if asking == token and made.button.Parent then
-				asking = nil
-				made.button.Text = idle
-			end
-		end)
-	end)
+	Panel.confirm(made, idle, ask, send)
 end
 
 -- A kit button that can't be pressed: dimmed, its words saying why
@@ -93,12 +75,12 @@ function AbilityShop.build(parent: Frame)
 		parent:ClearAllChildren()
 		Panel.stack(parent, menu.Gap)
 		if not state then
-			label("Loading…", parent, 1, menu.CoinsSize, colors.Grey, true)
+			label(menu.LoadingText, parent, 1, menu.CoinsSize, colors.Grey, true)
 			return
 		end
 		label(`{state.coins} Coins`, parent, 1, menu.CoinsSize, colors.Ink)
 		if refusal ~= "" then
-			label(refusal, parent, 2, menu.NoticeSize, colors.Red, true)
+			Panel.note(label("", parent, 2, menu.NoticeSize, colors.Red, true), refusal, true)
 		end
 		label(
 			"You earn Coins by finishing games, winning and sinking your balls.",
@@ -114,11 +96,32 @@ function AbilityShop.build(parent: Frame)
 		local roll = frame(parent, 4, true)
 		Panel.stack(roll, menu.Gap / 2)
 		if not state.rollAllowed then
-			label("Random unlocks aren't available for you. Unlock abilities directly below.", roll, 1, menu.NoticeSize, colors.Grey, true)
+			label(
+				"Random unlocks aren't available for you. Unlock abilities directly below.",
+				roll,
+				1,
+				menu.NoticeSize,
+				colors.Grey,
+				true
+			)
 		elseif #state.odds == 0 then
-			label("You own every ability you can unlock now. More are coming.", roll, 1, menu.NoticeSize, colors.Grey, true)
+			label(
+				"You own every ability you can unlock now. More are coming.",
+				roll,
+				1,
+				menu.NoticeSize,
+				colors.Grey,
+				true
+			)
 		else
-			label("Gives one ability you don't own yet, at these chances:", roll, 1, menu.ShopOddsSize, colors.Ink, true)
+			label(
+				"Gives one ability you don't own yet, at these chances:",
+				roll,
+				1,
+				menu.ShopOddsSize,
+				colors.Ink,
+				true
+			)
 			for i, entry in state.odds do
 				local ability = Abilities.get(entry.id)
 				if ability then
@@ -143,12 +146,7 @@ function AbilityShop.build(parent: Frame)
 			)
 			made.holder.LayoutOrder = 100
 			if enough then
-				confirm(
-					made,
-					made.button.Text,
-					`Unlock random for {state.rollCost}?`,
-					Progress.roll
-				)
+				confirm(made, made.button.Text, `Unlock random for {state.rollCost}?`, Progress.roll)
 			end
 		end
 
@@ -228,7 +226,7 @@ function AbilityShop.build(parent: Frame)
 	-- A refused unlock or roll: say why, and put the buttons back from the latest state
 	Progress.onResult(function(result: Progress.Result)
 		if result.kind == "refused" then
-			refusal = result.why or "Can't do that now"
+			refusal = result.why or menu.RefusedText
 			refresh(Progress.get())
 		end
 	end)

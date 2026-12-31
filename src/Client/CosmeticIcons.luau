@@ -39,8 +39,9 @@ local function cue(frame: Frame, look: { [string]: any })
 	holder.Size = UDim2.fromScale(1.15, 0.13)
 	holder.Rotation = -40
 	holder.BackgroundTransparency = 1
+	holder.Name = "Cue"
 	holder.Parent = frame
-	box(holder, UDim2.fromScale(0.45, 0.5), UDim2.fromScale(0.6, 0.7), shaft, true)
+	box(holder, UDim2.fromScale(0.45, 0.5), UDim2.fromScale(0.6, 0.7), shaft, true).Name = "Shaft"
 	box(holder, UDim2.fromScale(0.82, 0.5), UDim2.fromScale(0.3, 1), grip, true)
 	box(holder, UDim2.fromScale(0.13, 0.5), UDim2.fromScale(0.05, 0.6), look.End or colors.Cream)
 	box(holder, UDim2.fromScale(0.1, 0.5), UDim2.fromScale(0.03, 0.6), colors.Ink)
@@ -57,7 +58,8 @@ local function balls(frame: Frame, look: { [string]: any })
 	local thickness = 2 * (look.EdgeScale or 1)
 	local spots = { { 0.3, 0.62, 1 }, { 0.7, 0.62, 9 }, { 0.5, 0.3, 8 } }
 	for _, spot in spots do
-		local ball = box(frame, UDim2.fromScale(spot[1], spot[2]), UDim2.fromScale(0.4, 0.4), Theme.BallColors[spot[3]], true)
+		local ball =
+			box(frame, UDim2.fromScale(spot[1], spot[2]), UDim2.fromScale(0.4, 0.4), Theme.BallColors[spot[3]], true)
 		local stroke = Instance.new("UIStroke")
 		stroke.Color = edge
 		stroke.Thickness = thickness
@@ -133,6 +135,75 @@ local function figure(frame: Frame, look: { [string]: any })
 	end
 end
 
+-- The colours an animated cosmetic moves through (Theme.CosmeticMotion, by id), or nil for a still one
+local function motionColors(id: string, kind: string): { Color3 }?
+	local motion = Theme.CosmeticMotion
+	local entry: any = nil
+	if kind == "cue" then
+		entry = (motion.Cues :: any)[id]
+	elseif kind == "effect" then
+		entry = (motion.Trails :: any)[id]
+	elseif kind == "victory" then
+		entry = (motion.Victories :: any)[id]
+	end
+	if type(entry) ~= "table" then
+		return nil
+	end
+	if type(entry.Colors) == "table" and #entry.Colors >= 2 then
+		return entry.Colors
+	elseif entry.Base and entry.Hot then
+		return { entry.Base, entry.Hot }
+	elseif entry.Particles and type(entry.Particles.Colors) == "table" and #entry.Particles.Colors >= 2 then
+		return entry.Particles.Colors
+	elseif entry.Flow then
+		return { Theme.BallColors[3], Theme.BallColors[6], Theme.BallColors[2] }
+	end
+	-- A victory with no colours of its own: its halo or light against gold
+	return { entry.Halo or entry.Light or colors.Gold, colors.Cream }
+end
+
+local function sequence(list: { Color3 }): ColorSequence
+	local keys = {}
+	for i, color in list do
+		table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#list - 1), color))
+	end
+	return ColorSequence.new(keys)
+end
+
+-- An animated cosmetic's icon hints at it, still (the grid never moves): a soft diagonal wash of its colours behind
+-- the icon, and on a cue its shaft painted in them
+local function hintMotion(frame: Frame, kind: string, list: { Color3 })
+	local wash = Instance.new("Frame")
+	wash.Name = "Moving"
+	wash.AnchorPoint = Vector2.new(0.5, 0.5)
+	wash.Position = UDim2.fromScale(0.5, 0.5)
+	wash.Size = UDim2.fromScale(0.96, 0.96)
+	wash.BackgroundColor3 = Color3.new(1, 1, 1)
+	wash.BackgroundTransparency = 0
+	wash.BorderSizePixel = 0
+	wash.ZIndex = 0
+	wash.Parent = frame
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.18, 0)
+	corner.Parent = wash
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = sequence(list)
+	gradient.Rotation = 45
+	gradient.Transparency = NumberSequence.new(0.55, 0.8)
+	gradient.Parent = wash
+	if kind == "cue" then
+		local holder = frame:FindFirstChild("Cue")
+		local shaft = holder and holder:FindFirstChild("Shaft")
+		if shaft and shaft:IsA("Frame") then
+			-- White under the gradient, so its colours show as they are
+			shaft.BackgroundColor3 = Color3.new(1, 1, 1)
+			local paint = Instance.new("UIGradient")
+			paint.Color = sequence(list)
+			paint.Parent = shaft
+		end
+	end
+end
+
 -- Draws cosmetic `id`'s icon inside `frame` (square). Unknown ids draw nothing.
 function CosmeticIcons.draw(id: string, frame: Frame)
 	local cosmetic = Cosmetics.get(id)
@@ -150,6 +221,10 @@ function CosmeticIcons.draw(id: string, frame: Frame)
 		star(frame, (looks.Victory :: any)[cosmetic.look] or {})
 	elseif kind == "emote" then
 		figure(frame, (looks.Emotes :: any)[cosmetic.look] or {})
+	end
+	local moving = motionColors(id, kind)
+	if moving then
+		hintMotion(frame, kind, moving)
 	end
 end
 
