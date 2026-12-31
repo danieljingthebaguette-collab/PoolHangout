@@ -535,6 +535,19 @@ local Theme = {
 		EndCrown = 18, -- the winner's crown, drawn in ink before the name
 		EndSideSquare = 10, -- the red or blue square for each player's side
 		EndWinnerRow = KIT_BAND, -- the winners' lines on the kit's band colour
+		-- The score across rematches, RED 2 - 1 BLUE: the winner's number counts up this long after the card opens
+		EndScore = {
+			Height = 44,
+			NumberSize = 38,
+			NumberWidth = 44,
+			SideSize = 19,
+			SideWidth = 52,
+			DashWidth = 20,
+			CountDelay = 0.5,
+			Pop = 1.4,
+			PopSeconds = 0.25,
+		},
+		EndRibbons = { Width = 278, Height = 52, Gap = 10 }, -- the awards, two to a row
 		EndStatusSize = 17,
 		EndStatusLeading = 6, -- a status line's box this much taller than its words
 		EndCoinsFresh = 5, -- seconds: a game's Coins arriving this soon before its end screen still show on it
@@ -2689,6 +2702,17 @@ local Theme = {
 		LineSize = 15,
 		LineBottom = 7,
 		PullFadeSeconds = 0.1, -- gone this fast once you start a pull
+	},
+
+	-- The end screen's award ribbons (UI, step 6d), by Rules/Awards' ids. A reason follows the player's name ("Ann: 4 in
+	-- a row"); {sunk}, {bestRun}, {shots} and {accuracy} are that player's own numbers (Client/EndLines).
+	Awards = {
+		sharpshooter = { Title = "SHARPSHOOTER", Reason = "{accuracy} accuracy" },
+		onARoll = { Title = "ON A ROLL", Reason = "{bestRun} balls in one turn" },
+		topPotter = { Title = "TOP POTTER", Reason = "{sunk} balls sunk" },
+		cleanCue = { Title = "CLEAN CUE", Reason = "no fouls all game" },
+		trickShot = { Title = "TRICK SHOT", Reason = "most nice shots" },
+		workhorse = { Title = "WORKHORSE", Reason = "{shots} shots taken" },
 	},
 }
 

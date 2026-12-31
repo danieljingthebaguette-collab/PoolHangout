@@ -3,26 +3,39 @@
 -- lobby, until the server's close time. When every player presses Rematch the server starts the same players again;
 -- Back to lobby closes this screen. A new turn starting, or the table resetting, closes it too. Nobody is moved.
 -- On the kit (docs/STYLE.md: Panel): the result in big cream words on the dark header bar, the stats under it with
--- small column names, a crown and the band colour on the winners' lines, and Rematch as the one mint button.
+-- small column names, a crown and the band colour on the winners' lines, a ribbon for each award the server gave
+-- (Rules/Awards), the score between the same players once they've played a rematch, and Rematch as the one mint button.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Abilities = require(ReplicatedStorage.Shared.Progress.Abilities)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
+local Awards = require(ReplicatedStorage.Shared.Rules.Awards)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local EndLines = require(script.Parent.EndLines)
 local Panel = require(script.Parent.Panel)
 local Progress = require(script.Parent.Progress)
+local Settings = require(script.Parent.Settings)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
 -- A seat's line on the end screen, as GameOver sends it
-type Row =
-	{ player: Seat.Seat, side: string, shots: number, kept: number, sunk: number, bestRun: number, fouls: number }
+type Row = {
+	player: Seat.Seat,
+	side: string,
+	shots: number,
+	kept: number,
+	sunk: number,
+	bestRun: number,
+	fouls: number,
+	awards: { string }?,
+}
 type Answer = { player: Seat.Seat, rematch: boolean }
 
 local EndScreen = {}
@@ -158,6 +171,98 @@ local function line(parent: Instance, order: number): TextLabel
 	label.Size = UDim2.new(1, 0, 0, menu.EndStatusSize + menu.EndStatusLeading)
 	label.LayoutOrder = order
 	return label
+end
+
+-- The score between the players of the last game this player finished, at which table, who was in it, and whether they
+-- all asked for a rematch since
+local score: EndLines.Score? = nil
+local scoreTable: Model? = nil
+local scoreSeats: { Seat.Seat } = {}
+local again = false
+
+-- Counts a finished game into the score
+local function countGame(model: Model, winner: string, rows: { Row })
+	local players = {}
+	scoreSeats = {}
+	for _, row in rows do
+		table.insert(players, `{row.side}{Seat.userId(row.player) or Seat.name(row.player)}`)
+		table.insert(scoreSeats, row.player)
+	end
+	table.sort(players)
+	score = EndLines.score(score, again and scoreTable == model, table.concat(players, " "), winner)
+	scoreTable, again = model, false
+end
+
+-- The score across rematches: RED 2 - 1 BLUE, the winner's number counting up from what it was with a small pop
+local function scoreRow(parent: Instance, order: number, now: EndLines.Score, winner: string)
+	local look = menu.EndScore
+	local row = Instance.new("Frame")
+	row.Name = "Score"
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, 0, 0, look.Height)
+	row.BackgroundTransparency = 1
+	row.Parent = parent
+	local layout = Panel.stack(row, menu.Gap, true)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	local function word(text: string, place: number, size: number, color: Color3, width: number): TextLabel
+		local label = Panel.text(text, row, size, color)
+		label.LayoutOrder = place
+		label.Size = UDim2.new(0, width, 1, 0)
+		return label
+	end
+	-- The same words and side colors as the coin flip's cards
+	word("RED", 1, look.SideSize, colors.Red, look.SideWidth)
+	word("–", 3, look.NumberSize, colors.Grey, look.DashWidth)
+	word("BLUE", 5, look.SideSize, colors.Blue, look.SideWidth)
+	for _, side in { "A", "B" } do
+		local value = if side == "A" then now.A else now.B
+		local number =
+			word(tostring(value), if side == "A" then 2 else 4, look.NumberSize, colors.Ink, look.NumberWidth)
+		if side ~= winner or Settings.get().shotCamera == "reduced" then
+			continue
+		end
+		number.Text = tostring(value - 1)
+		local pop = Instance.new("UIScale")
+		pop.Parent = number
+		task.delay(look.CountDelay, function()
+			if number.Parent then
+				number.Text = tostring(value)
+				pop.Scale = look.Pop
+				TweenService:Create(pop, TweenInfo.new(look.PopSeconds, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			end
+		end)
+	end
+end
+
+-- The awards the server gave, as ribbons two to a row; nothing at all when a game earned none
+local function awardRibbons(parent: Instance, order: number, rows: { Row })
+	local names = {}
+	for i, row in rows do
+		names[i] = Seat.name(row.player)
+	end
+	local ribbons = EndLines.ribbons(rows :: { any }, names, Awards.ids, Theme.Awards)
+	if #ribbons == 0 then
+		return
+	end
+	local look = menu.EndRibbons
+	local holder = Instance.new("Frame")
+	holder.Name = "Awards"
+	holder.LayoutOrder = order
+	holder.Size = UDim2.fromScale(1, 0)
+	holder.AutomaticSize = Enum.AutomaticSize.Y
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(look.Width, look.Height)
+	grid.CellPadding = UDim2.fromOffset(look.Gap, look.Gap)
+	grid.FillDirectionMaxCells = 2
+	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center -- so an odd last one sits in the middle
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = holder
+	for i, ribbon in ribbons do
+		Panel.ribbon(holder, ribbon.title, ribbon.reason, look.Width, look.Height).LayoutOrder = i
+	end
 end
 
 -- "Find a match" pressed while still on the table: the mode to ask Quick Play for once the table lets them go
@@ -355,6 +460,7 @@ local function show(
 	closesAt: number
 )
 	close()
+	countGame(model, winner, rows)
 	local screen = gui
 	if not screen then
 		return
@@ -385,6 +491,11 @@ local function show(
 			{ Seat.name(row.player), accuracy, tostring(row.sunk), tostring(row.bestRun), tostring(row.fouls) }
 		statsRow(stats, cells, i, row.side, row.side == winner)
 	end
+	-- One game's score is only the result again, so it shows from the first rematch on
+	if score and score.games > 1 then
+		scoreRow(content, 2, score, winner)
+	end
+	awardRibbons(content, 3, rows)
 
 	-- What this game paid, once the server says (Server/Progression; it may arrive just before GameOver)
 	-- Under a "Rewards" band: the coin and the Coins line, ink bold like the level card's (hidden until it's paid)
@@ -538,6 +649,16 @@ end
 
 -- Who has answered so far, from the server: someone going back to the lobby means no rematch
 local function showAnswers(model: Model, answers: { Answer })
+	-- The server starts a rematch exactly when everyone in the game has said yes (Match.vote), so the score goes on
+	if model == scoreTable then
+		local yes = 0
+		for _, answer in answers do
+			if answer.rematch and table.find(scoreSeats, answer.player) then
+				yes += 1
+			end
+		end
+		again = yes == #scoreSeats
+	end
 	if not (shown and shown.model == model) then
 		return
 	end
