@@ -170,11 +170,12 @@ local FOUL_TEXT: { [EightBall.Foul]: string } = {
 	wrongBall = "wrong ball first",
 	noRail = "no rail after contact",
 }
+-- After "<winner> wins: ", naming who sank it (Fable pass 4b): "Player2 sank the 8 in the wrong pocket"
 local REASON_TEXT: { [EightBall.Reason]: string } = {
-	eightPotted = "8 in the called pocket",
-	eightEarly = "8 in too early",
-	eightWrongPocket = "8 in the wrong pocket",
-	eightOnFoul = "8 in on a foul",
+	eightPotted = "sank the 8 in the called pocket",
+	eightEarly = "sank the 8 too early",
+	eightWrongPocket = "sank the 8 in the wrong pocket",
+	eightOnFoul = "sank the 8 on a foul",
 }
 
 local function log(match: Match, message: string)
@@ -871,7 +872,7 @@ function shoot(
 	if match.ended then
 		return
 	elseif outcome.winner and outcome.reason then
-		finish(match, outcome.winner, REASON_TEXT[outcome.reason])
+		finish(match, outcome.winner, `{seatName(match, shotSeat)} {REASON_TEXT[outcome.reason]}`)
 		return
 	elseif outcome.foul then
 		local text = `Foul: {FOUL_TEXT[outcome.foul]}. {seatName(match, match.turnSeat)} has ball in hand.`

@@ -167,7 +167,7 @@ Items never change these rules: what counts as a legal shot, a foul or a win is 
 - **Winning:** once your group is cleared, call a pocket and legally sink the 8 there.
 - **Losing on the 8:** sinking it before your group is cleared (except on the break), including on the same shot as your last ball; in a pocket you didn't call; or on a shot that fouls (like the cue ball going in too).
 - A foul while shooting at the 8 that doesn't sink it is just a foul.
-- **When the 8 decides the game,** nobody's turn is on, and its players see the end screen at once, headed with who won and why, like "Player1 wins: 8 in the wrong pocket" (see End of a game). Anyone else near the table sees the same words as a banner for 5 seconds.
+- **When the 8 decides the game,** nobody's turn is on, and its players see the end screen at once, headed with who won and why, like "Player1 wins: Player2 sank the 8 in the wrong pocket" (see End of a game). Anyone else near the table sees the same words as a banner for 5 seconds.
 
 ## 2v2
 
@@ -201,7 +201,7 @@ Each player has one item bar. At 12 points it gives an item, and leftover points
 - On your own turn, before a shot, press 1 or 2, or click its square (phones: tap it). One item per shot. Like shooting, it works only in the top-down view.
 - Power Shot and Blast Ball take effect at once. Freeze, Oil Slick and Pocket Block then ask for a target: click or tap a ball, a spot on the felt or a pocket, and their square lights up while they wait. While one waits, the cue and the aim line hide, and what a click would pick shows under the mouse: an icy ring round the ball for Freeze, the patch's outline for Oil Slick, and a gold ring over the pocket for Pocket Block. Pressing the same key or clicking the square again backs out without using it. If the target isn't allowed, a note above the squares says why, like "Can't freeze the 8", and you can pick another. Items can't be used mid-pull.
 - An item is spent the moment you use it, even if you then foul or the clock runs out. The shot clock keeps running while you pick a target.
-- Everyone at the table, players and watchers, sees the item's name big at the top center, under the clock and the banner, in Luckiest Guy, with its one-line description under it, for about 3 seconds, long enough to read. Its effect stays visible on the table while it lasts. Every player's held items show on their card, for everyone to see.
+- Everyone at the table, players and watchers, sees the item's name on a compact card under the top bar and the banner, clear of the felt (at most about 420 × 72 px at 1080p), in Roboto Condensed Bold with the user's avatar and its one-line description, for about 3 seconds, long enough to read; it fades as a pull starts (Fable pass 4b, 2026-12-30; the look waits on my OK). Its effect stays visible on the table while it lasts. Every player's held items show on their card, for everyone to see.
 - **What players read,** one short line per item, written for 10-year-olds, in the Abilities panel and under its big name:
   - Power Shot: "Hit harder: up to 150% power for the rest of your turn"
   - Blast Ball: "The first ball you hit blasts the balls around it away"

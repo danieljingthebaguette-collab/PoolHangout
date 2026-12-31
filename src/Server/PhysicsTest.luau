@@ -5,6 +5,7 @@
 -- pocket sizes, which rebuild the table and so wait for those same times. It plays like a game without turns: an
 -- 8-ball rack, the break, and ball in hand after a scratch.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -56,7 +57,20 @@ function PhysicsTest.start()
 			Remotes.TurnStarted:FireAllClients(tableModel, nil, ballInHand())
 		end
 	end
-	Remotes.ClientReady.OnServerEvent:Connect(announce)
+	-- One answer per Config.Join.ReadyCooldown per player, like TableService's, since each is a message (security
+	-- pass 2026-12-30)
+	local lastReady: { [Player]: number } = {}
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastReady[player] = nil
+	end)
+	Remotes.ClientReady.OnServerEvent:Connect(function(player: Player)
+		local now = os.clock()
+		if now - (lastReady[player] or -math.huge) < Config.Join.ReadyCooldown then
+			return
+		end
+		lastReady[player] = now
+		announce(player)
+	end)
 
 	local random = Random.new()
 	local function rack()

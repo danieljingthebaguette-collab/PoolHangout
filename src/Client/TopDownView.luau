@@ -27,6 +27,7 @@ local TableLayout = require(ReplicatedStorage.Shared.TableLayout)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local AimIndicator = require(script.Parent.AimIndicator)
+local Device = require(script.Parent.Device)
 local Hints = require(script.Parent.Hints)
 local PowerMeter = require(script.Parent.PowerMeter)
 local PremiumLook = require(script.Parent.PremiumLook)
@@ -265,23 +266,28 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 	-- Screen space, in pixels, the view keeps clear around the table for the HUD: the meter (and on phones the Lock
 	-- button) on the left, the sunk-ball tray on the right, the top bar's cards and their item strips above, and the
 	-- gear and the control hints below
-	local reserve = {
-		left = Theme.Ui.MeterReserve
-			+ (if UserInputService.TouchEnabled then Theme.Ui.LockButtonWidth + Theme.Ui.Padding else 0),
-		right = Theme.Ui.TrayReserve,
-		top = TopBar.height() + Theme.Ui.Padding,
-		bottom = Hints.bottomBand(),
-	}
+	-- Read fresh each time, in screen pixels: the phone layout changes the top bar and the hints, Device.isTouch() can
+	-- change with the input in use, and a notch's safe-area insets come on top at the sides
+	local function reserves(viewport: Vector2): (number, number, number, number)
+		local s = UiScale.get()
+		local safe = Device.safeArea()
+		local insetLeft = math.max(safe.Min.X, 0)
+		local insetRight = if safe.Max.X > 0 then math.max(viewport.X - safe.Max.X, 0) else 0
+		local left = Theme.Ui.MeterReserve + (if Device.isTouch() then Theme.Ui.LockButtonWidth + Theme.Ui.Padding else 0)
+		return left * s + insetLeft,
+			Theme.Ui.TrayReserve * s + insetRight,
+			(TopBar.height() + Theme.Ui.Padding) * s,
+			math.max(Hints.bottomBand() * s, ItemSlots.reserve(viewport.Y))
+	end
 
 	-- The top-down camera, close in or farther out
 	local function framing(): (CFrame, number)
 		local camera = workspace.CurrentCamera
 		local viewport = camera.ViewportSize
-		local s = UiScale.get()
-		local freeWidth = 1 - (reserve.left + reserve.right) * s / viewport.X
 		-- The bottom keeps clear for the control hints and your ability squares and bar, which scale with the screen
-		local bottom = math.max(reserve.bottom * s, ItemSlots.reserve(viewport.Y))
-		local freeHeight = 1 - (reserve.top * s + bottom) / viewport.Y
+		local padLeft, padRight, padTop, padBottom = reserves(viewport)
+		local freeWidth = 1 - (padLeft + padRight) / viewport.X
+		local freeHeight = 1 - (padTop + padBottom) / viewport.Y
 		local tanHalfHeight = math.tan(math.rad(Config.Camera.TopDownFieldOfView / 2))
 		local tanHalfWidth = tanHalfHeight * viewport.X / viewport.Y
 		-- High enough that the whole table fits between the reserves, with its length across the screen
@@ -292,8 +298,8 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		) * (if far then Config.Camera.WatchingHeight else 1)
 		-- Slide the view so the table sits in the middle of the space the reserves leave. The screen's up is the
 		-- felt's LookVector.
-		local shiftX = (reserve.left - reserve.right) * s / viewport.X * height * tanHalfWidth
-		local shiftY = (reserve.top * s - bottom) / viewport.Y * height * tanHalfHeight
+		local shiftX = (padLeft - padRight) / viewport.X * height * tanHalfWidth
+		local shiftY = (padTop - padBottom) / viewport.Y * height * tanHalfHeight
 		-- The screen's right and up: along the felt's length, and its far long side
 		local right, up = felt.CFrame.RightVector, felt.CFrame.LookVector
 		if flipped then
@@ -366,14 +372,11 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 	-- the free area's middle sits from the screen's, as a share of the screen across and up
 	local function hudSpace(): (number, number, number, number)
 		local viewport = workspace.CurrentCamera.ViewportSize
-		local s = UiScale.get()
-		local bottom = math.max(reserve.bottom * s, ItemSlots.reserve(viewport.Y))
-		local freeWidth = 1 - (reserve.left + reserve.right) * s / viewport.X
-		local freeHeight = 1 - (reserve.top * s + bottom) / viewport.Y
-		return freeWidth,
-			freeHeight,
-			(reserve.left - reserve.right) * s / viewport.X,
-			(reserve.top * s - bottom) / viewport.Y
+		local padLeft, padRight, padTop, padBottom = reserves(viewport)
+		return 1 - (padLeft + padRight) / viewport.X,
+			1 - (padTop + padBottom) / viewport.Y,
+			(padLeft - padRight) / viewport.X,
+			(padTop - padBottom) / viewport.Y
 	end
 
 	local function shotFraming(): (CFrame, number)
