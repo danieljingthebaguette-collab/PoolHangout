@@ -1,8 +1,8 @@
 --!strict
 -- Effects on the table, in docs/STYLE.md's look, built in code and only on this screen. For now the hit effects:
 -- small chunky ink-edged sparks where a ball hits another ball or a rail hard, bigger on the break, and a ring that
--- pops out of a pocket a ball drops into. Then the gold ring round each of your balls as your turn starts. Item
--- effects and screen shake come in the Items and polish phases. Every look and timing is Theme.Effects.
+-- pops out of a pocket a ball drops into. Then the gold ring round each of your balls as your turn starts, and the
+-- bursts and flames ItemEffects asks for. Screen shake is Shake's. Every look and timing is Theme.Effects.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -118,9 +118,9 @@ local function sparks(
 		local start = TableSpace.toWorld(felt, x, y, look.SparkHeight * r) * turn
 		local finish = TableSpace.toWorld(felt, x + dx * far, y + dy * far, (look.SparkHeight + look.SparkRise) * r)
 			* turn
-		nextColor = nextColor % #look.SparkColors + 1
+		nextColor = nextColor + 1
 		local outline = newPart(felt, look.SparkSeconds, look.SparkOutlineColor, outlineSize, start * under)
-		local spark = newPart(felt, look.SparkSeconds, look.SparkColors[nextColor], size, start)
+		local spark = newPart(felt, look.SparkSeconds, look.SparkColors[nextColor % #look.SparkColors + 1], size, start)
 		TweenService:Create(outline, info, { CFrame = finish * under }):Play()
 		TweenService:Create(outline, shrink, { Size = TINY }):Play()
 		TweenService:Create(spark, info, { CFrame = finish }):Play()
@@ -220,6 +220,50 @@ local function show(kind: string, part: BasePart, felt: BasePart, share: number)
 		local edge = r / math.sqrt(nearest)
 		sparks(felt, r, x + dx * edge, y + dy * edge, dx, dy, count, big, look.BallSprayMin, look.BallSprayMax)
 	end
+end
+
+-- Blast Ball going off at (x, y) in table space: a ring that grows from the ball out to `reach` ball radii, as far as
+-- the blast pushes, thinning as it fades, and a ring of the break's big sparks
+function Effects.burst(felt: BasePart, r: number, x: number, y: number, reach: number)
+	if live < look.MaxParts then
+		local start, finish = 2 * r, 2 * reach * r
+		local part = newPart(
+			felt,
+			look.BurstSeconds,
+			look.BurstColor,
+			Vector3.new(start, 0.001, start),
+			TableSpace.toWorld(felt, x, y, look.BurstHeight * r)
+		)
+		local stroke = ringOn(part, PULSE_PIXELS / r, look.BurstLine * PULSE_PIXELS, 0)
+		local out = TweenInfo.new(look.BurstSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		TweenService:Create(part, out, { Size = Vector3.new(finish, 0.001, finish) }):Play()
+		TweenService:Create(stroke, TweenInfo.new(look.BurstSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Thickness = look.BurstLineEnd * PULSE_PIXELS,
+			Transparency = 1,
+		}):Play()
+	end
+	sparks(felt, r, x, y, 1, 0, look.BurstSparks, true, 0, 180)
+end
+
+-- One flame of Power Shot's trail at a ball `r` in radius: a chunky block that shrinks as it rises, colors in turn
+function Effects.flame(felt: BasePart, r: number, x: number, y: number)
+	if live >= look.MaxParts then
+		return
+	end
+	nextColor = nextColor + 1
+	local size = Vector3.one * look.FlameSize * r
+	local turn = CFrame.Angles(0, math.random() * math.pi, 0)
+	local part = newPart(
+		felt,
+		look.FlameSeconds,
+		look.FlameColors[nextColor % #look.FlameColors + 1],
+		size,
+		TableSpace.toWorld(felt, x, y, look.FlameHeight * r) * turn
+	)
+	TweenService:Create(part, TweenInfo.new(look.FlameSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Size = TINY,
+		CFrame = TableSpace.toWorld(felt, x, y, (look.FlameHeight + look.FlameRise) * r) * turn,
+	}):Play()
 end
 
 -- The rings showing now, so a new pulse replaces them instead of stacking

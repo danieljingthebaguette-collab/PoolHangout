@@ -42,6 +42,7 @@ local PowerMeter = require(script.Parent.PowerMeter)
 local Settings = require(script.Parent.Settings)
 local SettingsPanel = require(script.Parent.SettingsPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
+local Shake = require(script.Parent.Shake)
 local ShotClock = require(script.Parent.ShotClock)
 local TopBar = require(script.Parent.TopBar)
 local TurnArrow = require(script.Parent.TurnArrow)
@@ -343,6 +344,7 @@ function Hud.start(tableModel: Model)
 	Banner.start(playerGui, function(model: Model): boolean
 		return inView and model == current
 	end)
+	Shake.start()
 	ItemName.build(playerGui)
 	-- The first-join tutorial's tip card and Skip, after the banner its notes go on
 	Tutorial.start(playerGui)
