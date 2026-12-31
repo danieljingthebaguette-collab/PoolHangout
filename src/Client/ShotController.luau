@@ -80,6 +80,7 @@ local HINTS = {
 		locked = { { "Unlock", "Tap Lock" }, { "Shoot", "Drag back" } },
 		calling = { { "Call pocket", "Tap a pocket" }, { "Shoot", "Drag back from ball" } },
 		placing = { { "Move ball", "Drag" }, { "Place ball", "Tap" } },
+		picking = {} :: { [string]: { { string } } },
 	},
 	cancel = { { "Cancel", "Let go" } },
 	-- Choosing an item's target, by what it needs and the slot's key, which backs out. Filled in below.
@@ -88,6 +89,7 @@ local HINTS = {
 local PICK_TEXT: { [string]: string } = { ball = "Pick a ball", spot = "Pick a spot", pocket = "Pick a pocket" }
 for kind, text in PICK_TEXT do
 	HINTS.picking[kind] = { { { text, "Click" }, { "Back", "1" } }, { { text, "Click" }, { "Back", "2" } } }
+	HINTS.touch.picking[kind] = { { text, "Tap" }, { "Back", "Tap Cancel" } }
 end
 
 local ShotController = {}
@@ -436,11 +438,43 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	-- By touch: what a finger going down meets, and what the touch came to (Shared/TouchGesture), done with the same
 	-- state the mouse sets
 	local touch: TouchControls.Controls
+	-- What a finger at (x, y) picks for an item: like pickTarget, but the nearest within a fingertip's reach
+	local function touchTarget(kind: string, x: number, y: number): Items.Target?
+		if kind == "ball" then
+			return TouchGesture.nearest(shownBalls() :: any, x, y, touch.reach(Config.Items.PickRadius * radius))
+		elseif kind == "pocket" then
+			local pockets = {}
+			for index, pocket in Geometry.cached(PhysicsTestAccess.params().Table).pockets do
+				table.insert(pockets, { id = index, x = pocket.x, y = pocket.y })
+			end
+			return TouchGesture.nearest(pockets, x, y, touch.reach(Config.Aim.PocketPickRadius * radius))
+		end
+		return pickTarget(kind, x, y)
+	end
+	-- Where a finger at (x, y) puts an ability: there, or on the ball it's nearest when it goes on a ball
+	local function touchPlace(x: number, y: number): (number, number)
+		if abilities.wantsBall() then
+			local balls = shownBalls()
+			local id = TouchGesture.nearest(balls :: any, x, y, touch.reach(Config.Items.PickRadius * radius))
+			for _, ball in balls do
+				if ball.id == id then
+					return ball.x, ball.y
+				end
+			end
+		end
+		return x, y
+	end
 	touch = TouchControls.new({
 		felt = felt,
 		gui = controlsGui,
 		cueBack = tipBack + cueLength,
 		lock = toggleLock,
+		back = function()
+			if not abilities.cancel() then
+				picking, refusal = nil, nil
+			end
+		end,
+		turn = abilities.turnStep,
 		point = function(input: InputObject): (number, number)
 			return pointerOnTable(inputRay(input))
 		end,
@@ -496,8 +530,8 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 				holding = false
 			elseif action.kind == "pickUp" then
 				holding = canPlace()
-			elseif action.kind == "pick" and not abilities.click(action.x, action.y) and picking then
-				local target = pickTarget(picking.kind, action.x, action.y)
+			elseif action.kind == "pick" and not abilities.click(touchPlace(action.x, action.y)) and picking then
+				local target = touchTarget(picking.kind, action.x, action.y)
 				if target then
 					Remotes.UseItem:FireServer(picking.slot, target)
 					refusal = nil
@@ -557,12 +591,16 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	-- While an item waits for its target, what a click under the mouse would pick: an icy ring round the ball for
 	-- Freeze, the patch's outline for Oil Slick, and an outline over the pocket's lid for Pocket Block
 	local function showPickPreview(kind: string)
-		if not UserInputService.MouseEnabled then
-			return
+		local target: Items.Target? = nil
+		if Device.isTouch() then
+			-- By touch, what lifting the finger would pick
+			local x, y = touch.target()
+			target = if x and y then touchTarget(kind, x, y) else nil
+		elseif UserInputService.MouseEnabled then
+			local mouse = UserInputService:GetMouseLocation()
+			local x, y = pointerOnTable(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y))
+			target = pickTarget(kind, x, y)
 		end
-		local mouse = UserInputService:GetMouseLocation()
-		local x, y = pointerOnTable(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y))
-		local target = pickTarget(kind, x, y)
 		if kind == "spot" and type(target) == "table" then
 			indicator.showPickRing(target.x, target.y, Config.Items.OilRadius, Theme.ItemEffects.OilEdge)
 		elseif kind == "pocket" and type(target) == "number" then
@@ -643,6 +681,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			if hidden
 				then nil
 				elseif abilities.busy() then abilities.hints()
+				elseif picking and Device.isTouch() then HINTS.touch.picking[picking.kind]
 				elseif picking then HINTS.picking[picking.kind][picking.slot]
 				elseif placing then hints.placing
 				elseif cancelling then HINTS.cancel
@@ -651,6 +690,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 				else hints.aiming
 		)
 		touch.setLocked(held)
+		touch.setTargeting(abilities.busy() or picking ~= nil, abilities.turns())
 		-- Your slots show while you play here, dimmed when you can't use an item
 		Hud.setSlots(if picking then picking.slot else abilities.selected(), canUseItem(), refusal)
 		indicator.hide()
@@ -664,6 +704,11 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			cue.part.Transparency = 1
 			local mouse = UserInputService:GetMouseLocation()
 			local px, py = pointerOnTable(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y))
+			if Device.isTouch() then
+				-- By touch, under the finger; at the table's middle until there's been one
+				local x, y = touch.target()
+				px, py = touchPlace(x or 0, y or 0)
+			end
 			abilities.render(px, py, tableEffects.pads or {})
 			return
 		end

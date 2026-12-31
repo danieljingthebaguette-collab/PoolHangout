@@ -1,7 +1,8 @@
 --!strict
 -- The touch side of a shot (docs/MOBILE.md): it follows the fingers on the table, works out what they do with
 -- Shared/TouchGesture and hands that to ShotController, which aims, pulls, shoots and places exactly as it does for
--- the mouse. It has the Lock button too. The View button is ShotController's F action, which Roblox gives a button on
+-- the mouse. It has the Lock button too, which gives way to Cancel (and Turn, for a Barrier) while an ability waits for
+-- its target: the finger shows what it would pick, and lifting it picks. The View button is ShotController's F action, which Roblox gives a button on
 -- touch screens. Nothing here asks the server for anything, and nothing here runs unless Client/Device says touch.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +30,9 @@ export type Host = {
 	holds: (input: InputObject) -> boolean,
 	act: (input: InputObject, action: TouchGesture.Action) -> (),
 	lock: () -> (),
+	-- Backs out of choosing an ability's target, and turns a Barrier a step
+	back: () -> (),
+	turn: () -> (),
 }
 
 export type Controls = {
@@ -39,6 +43,10 @@ export type Controls = {
 	cancel: () -> (),
 	-- The Lock button says what a tap on it does next
 	setLocked: (locked: boolean) -> (),
+	-- Each frame: whether an ability is waiting for its target, and whether it can be turned
+	setTargeting: (targeting: boolean, turns: boolean) -> (),
+	-- Where the finger choosing a target is, or was when it lifted; nil before the first
+	target: () -> (number?, number?),
 	-- `studs`, or how far a fingertip reaches on the table if that's more
 	reach: (studs: number) -> number,
 	destroy: () -> (),
@@ -58,20 +66,36 @@ function TouchControls.new(host: Host): Controls
 		full = Config.Shot.FullPullDistance,
 	})
 
-	-- Beside the meter, where a thumb resting near it reaches
-	local lockButton = Ui.accentButton("Lock", Theme.Colors.Button, host.gui)
-	lockButton.Name = "Lock"
-	lockButton.AnchorPoint = Vector2.new(0, 0.5)
-	lockButton.Position = UDim2.new(0, Theme.Ui.MeterReserve, 0.5, 0)
-	lockButton.Size = UDim2.fromOffset(Theme.Ui.LockButtonWidth, Theme.Ui.ButtonHeight)
-	lockButton.Visible = Device.isTouch()
-	lockButton.Activated:Connect(host.lock)
-	local deviceChanged = Device.changed:Connect(function()
-		lockButton.Visible = Device.isTouch()
-	end)
+	-- Beside the meter, where a thumb resting near it reaches, `row` buttons down from the middle
+	local function button(text: string, row: number, action: () -> ()): TextButton
+		local item = Ui.accentButton(text, Theme.Colors.Button, host.gui)
+		item.Name = text
+		item.AnchorPoint = Vector2.new(0, 0.5)
+		item.Position = UDim2.new(0, Theme.Ui.MeterReserve, 0.5, row * (Theme.Ui.ButtonHeight + Theme.Ui.Padding))
+		item.Size = UDim2.fromOffset(Theme.Ui.LockButtonWidth, Theme.Ui.ButtonHeight)
+		item.Activated:Connect(action)
+		return item
+	end
+	local lockButton = button("Lock", 0, host.lock)
+	local cancelButton = button("Cancel", 0, host.back)
+	local turnButton = button("Turn", 1, host.turn)
+	local targeting, turns = false, false
+	local function showButtons()
+		local touch = Device.isTouch()
+		lockButton.Visible = touch and not targeting
+		cancelButton.Visible = touch and targeting
+		turnButton.Visible = touch and targeting and turns
+	end
+	showButtons()
+	local deviceChanged = Device.changed:Connect(showButtons)
+
+	local targetX: number?, targetY: number? = nil, nil
 
 	local function act(input: InputObject, actions: { TouchGesture.Action })
 		for _, action in actions do
+			if action.kind == "hover" then
+				targetX, targetY = action.x, action.y
+			end
 			host.act(input, action)
 		end
 	end
@@ -130,6 +154,18 @@ function TouchControls.new(host: Host): Controls
 		setLocked = function(locked: boolean)
 			lockButton.Text = if locked then "Unlock" else "Lock"
 		end,
+		setTargeting = function(newTargeting: boolean, newTurns: boolean)
+			if newTargeting ~= targeting or newTurns ~= turns then
+				targeting, turns = newTargeting, newTurns
+				showButtons()
+			end
+			if not targeting then
+				targetX, targetY = nil, nil
+			end
+		end,
+		target = function(): (number?, number?)
+			return targetX, targetY
+		end,
 		reach = function(studs: number): number
 			-- How many pixels a stud along the table takes up at its middle
 			local camera = workspace.CurrentCamera
@@ -140,7 +176,9 @@ function TouchControls.new(host: Host): Controls
 		end,
 		destroy = function()
 			deviceChanged:Disconnect()
-			lockButton:Destroy()
+			for _, item in { lockButton, cancelButton, turnButton } do
+				item:Destroy()
+			end
 		end,
 	}
 	return controls

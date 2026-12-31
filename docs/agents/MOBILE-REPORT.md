@@ -28,3 +28,14 @@ TASK M4 | FILES src/Client/SpinSelector.luau (and two stray blank lines out of S
   3. With the card open, drag on the felt: nothing aims or pulls, and a tap off the card closes it. Then shoot: the spin applies and resets.
   4. PC: the card opens where it always did and the mouse drags the dot as before.
 - Request, UI: the card's close button (22 px) and Reset (26 px) are under 44 px; tapping off the card also closes it, but both should grow in the phone layout.
+
+TASK M5 | FILES src/Client/AbilityInput.luau, src/Client/TouchControls.luau, src/Client/ShotController.luau (touch branches) | CHECKS tests 555 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS below | DECISIONS none
+- Tapping a square already works (ItemSlots' `Activated`). Then a finger on the table shows what it would pick, and lifting it picks: the nearest ball or pocket within `Config.Touch.FingerReach` (24 px) or the mouse's own radius, whichever is more (`TouchGesture.nearest`, in tests/touch.spec). Lifting off the felt picks no spot.
+- While an ability waits for its target, Cancel takes the Lock button's place, and a Turn button shows under it for a Barrier.
+- Studio checks (Device Simulator, phone landscape, items from the Give buttons), not seen yet:
+  1. Freeze: tap its square, hold a finger near a ball: the icy ring is on the nearest. Slide to another, lift: that one freezes. On the 8: the refusal shows and you can pick again.
+  2. Pocket Block and Oil Slick the same way. Cancel, and tapping the square again, both back out without using it.
+  3. Barrier (development): drag shows it, Turn turns it (a second finger works), lifting places it. Ratio: lifting near a ball marks that ball.
+  4. While choosing, no touch aims or shoots. Afterwards Lock is back.
+  5. PC: 1 and 2, the previews under the mouse, right-click, wheel and R all as before, with no Cancel or Turn button.
+- Request, UI: the ability squares are about 35 px on a 375 px high phone (100 at 1080), under the 44 px target.
