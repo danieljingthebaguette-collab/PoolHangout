@@ -33,3 +33,18 @@
   "8-ball rules" example would read "Player1 wins: Player2 sank the 8 in the wrong pocket", and "Using items" would say the
   name shows on a compact card under the top bar in Roboto Condensed Bold, not "big ... in Luckiest Guy".
 - **Decisions, Daniel:** the cards' look; the new callout lines ("Sink balls 1 to 7, then the 8", "Pick where the 8 goes in").
+
+## U3 Item effects' final look and screen shake: 9ca8298
+- **Changed:** ItemEffects (round gold lid with an ink bar, cool glossy oil, ice shards, Blast Ball's burst, Power Shot's
+  flames), Effects, AimIndicator (ticks out round a cue ball being placed, in on an ability's target), new `Client/Shake` and
+  `Client/EffectMaths` (pure), Hud, `Theme.Shake`, `Theme.ItemEffects`, `Theme.Effects`; STYLE.md; `tests/effectmaths.spec.luau`.
+- **Checks:** 539 tests pass, selene 0, luau-lsp 0, NativeCheck's six fingerprints unchanged (Lune). Not seen on a screen yet.
+- **Needs a Studio check (Coach, Give buttons):** Pocket Block on a corner and a side pocket: the lid covers the hole, doesn't
+  flicker against the plate or rail, and a ball resting against it stays visible. Oil: reads as wet, balls and shadows show
+  on it. Freeze: ring and shards sit still round the ball and go when it thaws. Blast Ball: one burst, at the first hit
+  only. Power Shot: flames on every shot of the turn, none on Coach's next. A break shakes for about 0.2 s, soft shots
+  don't; none with Screen shake off or Reduced motion; the camera ends exactly where it was, in both views. Then an
+  art-director review.
+- **Requests:** none. (Shake can't be required by ItemEffects, TableView or Settings: that's a require cycle.)
+- **Decisions, Daniel:** the looks. The art director suggests a cream lid, since gold also means the called pocket; kept gold
+  (GAME_SPEC), and it's one line to change (`Theme.ItemEffects.Lid`).
