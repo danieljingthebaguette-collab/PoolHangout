@@ -205,8 +205,10 @@ function TouchControls.new(host: Host): Controls
 		return math.max(least, studs(Config.Touch.FingerReach))
 	end
 
-	-- The cards on screen now: a panel's, the end screen's and a reward's (Active CanvasGroups straight under a screen),
-	-- in a touch's own coordinates, which start under Roblox's top bar. Read once per touch, never per frame.
+	-- The cards springing open (or fading shut) now: Active CanvasGroups straight under a screen, which in play are only
+	-- Panel.shell's (a panel or the end screen; tests/touchcards.spec keeps that list), and only while they fade, so a
+	-- card at rest, and every HUD piece, never blocks the table. In a touch's own coordinates, under Roblox's top bar.
+	-- Read once per touch, never per frame.
 	local function cardsOnScreen(): { TouchLayout.Box }
 		local found: { TouchLayout.Box } = {}
 		local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -218,7 +220,12 @@ function TouchControls.new(host: Host): Controls
 			if screen:IsA("ScreenGui") and screen.Enabled then
 				local shift = if screen.IgnoreGuiInset then inset else 0
 				for _, child in screen:GetChildren() do
-					if child:IsA("CanvasGroup") and child.Active and child.Visible then
+					if
+						child:IsA("CanvasGroup")
+						and child.Active
+						and child.Visible
+						and TouchLayout.springing(child.GroupTransparency)
+					then
 						local at, size = child.AbsolutePosition, child.AbsoluteSize
 						table.insert(found, { x = at.X, y = at.Y - shift, width = size.X, height = size.Y })
 					end
