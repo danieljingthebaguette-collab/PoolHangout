@@ -11,6 +11,7 @@ On 2026-11-30 Daniel delegated routine technical work to Shubhan, his collaborat
 | Rules, items, game flow | docs/GAME_SPEC.md (always loaded, below) |
 | What to build next | docs/BUILD_PLAN.md (always loaded, below) |
 | Code structure | docs/ARCHITECTURE.md |
+| Working with Daniel, Studio sync, cloud saves, checking builds match | docs/COLLABORATION.md |
 | Anything visual | docs/STYLE.md and the images in references/ |
 | Building models | docs/MODELS.md |
 | Who the game is for and why | docs/VISION.md |

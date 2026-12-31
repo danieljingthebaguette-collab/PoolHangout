@@ -47,6 +47,18 @@ hidden button, so this checklist is **mandatory before every cloud save and ever
   and client with no errors, and cloud version 615 was saved.
 - What stops it for good is in docs/SYNC_MIGRATION.md: scripts only ever flow from git into Studio.
 
+## A sixth time, 2026-12-30 (Daniel couldn't see our changes)
+
+- At 20:35 this PC's Studio joined the Team Create session. TheWinningDJ was already in it, and it held the same
+  72 scripts, byte for byte the set in snapshots 20261216b, 20261221-214032 and 20261222-214052. The session still
+  reported version 692, which Claude had saved with 128 scripts, and someone else had saved v693, so the swap
+  happened inside the live session. src/ was untouched: Script Sync wasn't connected on this PC.
+- Recovered with ServeSrc and StudioDeploy (58 created, 43 updated, 29 unchanged, problems 0). StudioPreflight
+  passed (128 scripts, 753958263), and so did a Play check (`[Build]` all 128 present on the server and the
+  client, the premium look on). Cloud v694 was saved. A reopen kept it, but Team Create rejoined the same live
+  session (still "version 692") because TheWinningDJ never left, so a cold open of v694 isn't verified yet.
+- The workflow that stops this, and the evidence still needed from Daniel's computer, are in docs/COLLABORATION.md.
+
 ## Before opening the place on another computer (Mac or PC)
 
 1. In that computer's repo: `git fetch`, `git status`, then `git pull` on the branch you work on, **before** opening
