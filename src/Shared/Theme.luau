@@ -144,7 +144,8 @@ local Theme = {
 		-- Both cards shrink by the same amount so the right one ends at least this far left of Leave (pixels at 1080p,
 		-- scaled with the UI scale), and Leave never covers a card
 		LeaveClear = 12,
-		CardNameMinTextSize = 14, -- the names shrink to fit the card, down to this
+		CardNameTwoHeight = 18, -- 2v2's two names, one over the other: each line this tall...
+		CardNameMinTextSize = 11, -- ...and names shrink to fit the card, down to this, before they're cut with "…"
 		CardBallMinSize = 8, -- the group's ball icons shrink to fit too, down to this
 		CardAvatar = 40, -- each avatar's square on a card...
 		CardAvatarTop = 7, -- ...its top, with its item strip under it; with none showing it's centred
