@@ -95,23 +95,26 @@ function TouchControls.new(host: Host): Controls
 	viewGui.ResetOnSpawn = false
 	viewGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-	local function button(text: string, parent: ScreenGui, action: () -> ()): TextButton
-		local item = Ui.accentButton(text, Theme.Colors.Button, parent)
-		item.Name = text
-		item.Activated:Connect(action)
+	-- The kit's quiet dark button, since gold is only for whose turn it is and the called pocket
+	local function button(text: string, parent: ScreenGui, action: () -> ()): Ui.KitButton
+		local item = Ui.kitButton(text, nil, parent)
+		item.holder.Name = text
+		item.button.Activated:Connect(action)
 		return item
 	end
 	local viewButton = button("View", viewGui, host.view)
 	local lockButton = button("Lock", host.gui, host.lock)
 	local cancelButton = button("Cancel", host.gui, host.back)
 	local turnButton = button("Turn", host.gui, host.turn)
+	local lockBorder = lockButton.button:FindFirstChildOfClass("UIStroke") :: UIStroke
+	local shownLocked = false
 	local targeting, turns, viewOn = false, false, false
 	local function showButtons()
 		local touch = Device.isTouch()
-		viewButton.Visible = touch
-		lockButton.Visible = touch and not targeting
-		cancelButton.Visible = touch and targeting
-		turnButton.Visible = touch and targeting and turns
+		viewButton.holder.Visible = touch
+		lockButton.holder.Visible = touch and not targeting
+		cancelButton.holder.Visible = touch and targeting
+		turnButton.holder.Visible = touch and targeting and turns
 	end
 	local function place()
 		-- Both screens cover the same part of the real one; GetInsetArea counts from below Roblox's top bar
@@ -142,9 +145,9 @@ function TouchControls.new(host: Host): Controls
 				[turnButton] = layout.turn,
 			}
 		do
-			item.Position = UDim2.fromOffset(spot.x, spot.y)
-			item.Size = UDim2.fromOffset(layout.width, layout.height)
-			item.TextSize = Theme.TextSize * scale
+			item.holder.Position = UDim2.fromOffset(spot.x, spot.y)
+			item.holder.Size = UDim2.fromOffset(layout.width, layout.height)
+			item.button.TextSize = Theme.TextSize * scale
 		end
 	end
 	placers[place] = true
@@ -249,7 +252,13 @@ function TouchControls.new(host: Host): Controls
 			end
 		end,
 		setLocked = function(locked: boolean)
-			lockButton.Text = if locked then "Unlock" else "Lock"
+			if locked == shownLocked then
+				return
+			end
+			shownLocked = locked
+			lockButton.button.Text = if locked then "Unlock" else "Lock"
+			-- Mint while the aim is held, so it shows at a glance
+			lockBorder.Color = if locked then Theme.Kit.Colors.Mint else Theme.Kit.Colors.Cream
 		end,
 		setView = function(on: boolean)
 			viewOn = on
@@ -277,7 +286,7 @@ function TouchControls.new(host: Host): Controls
 			end
 			viewGui:Destroy()
 			for _, item in { lockButton, cancelButton, turnButton } do
-				item:Destroy()
+				item.holder:Destroy()
 			end
 		end,
 	}
