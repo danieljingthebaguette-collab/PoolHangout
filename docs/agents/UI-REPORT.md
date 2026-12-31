@@ -209,3 +209,13 @@
 - **Glow:** `Ui.kitButton` ignores Hover while the device is touch, so a tap can't leave its glow on; it still shows while held.
 - **Checks:** 764 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
 - **Needs a Studio check:** tap Emote and View on a phone: the glow goes as the finger lifts. PC: buttons still glow under the mouse.
+
+## U16 No lit buttons left after a tap, and a dark "No": f65ea16
+- **Merged** dev-shubhan 0100b00 first; no conflicts.
+- **Panels:** tabs, filters, the close button and the toggle's edge (same fault, on tablets) light up only while held or under a mouse,
+  through one shared `Ui.isLit`, which `Ui.kitButton` uses too. The slider's edge is Mobile's and unchanged.
+- **Leave question:** "No" is a dark kit button, same size and place; "Yes" keeps side red.
+- **Checks:** 764 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** phone or tablet: tap Shop tabs, Inventory filters and a panel's close button; none stays lit. PC: they still
+  light up under the mouse. Leave during a game: "No" is dark and closes the question, "Yes" is red.
+- **Decisions:** none.
