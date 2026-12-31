@@ -26,10 +26,14 @@ DataStore has never been used for testing, and needs a separate test experience 
 
 - **Saved at once:** every purchase, box opening, unlock and a game's payment (`PlayerData.changed(player, true)`),
   each with its request or game id in the ledger, so a retry after a failure can't pay or charge twice.
-- **Saved within `Data.AutosaveSeconds` (120 s):** settings, the tutorial, stats and seen marks.
+- **Saved within `Data.AutosaveSeconds` (120 s):** settings, the equipped loadout and cosmetics, stats and seen marks.
+  (The loadout moved here on 2026-12-30: saving each change at once let one player's repeated equips use up the
+  server's DataStore requests. The tutorial is saved at once.)
 - **On leaving and on shutdown** (`BindToClose` waits for every save under way): everything, then the lock is let go.
 - **A save that fails** is retried (`Tries` 3, `RetrySeconds` 2 apart), and the next autosave writes the latest
   record; three failed autosaves in a row lose nothing that the fourth doesn't write.
+- **Rejoining the same server** waits for the leaving save, so it can't load the copy from before it. **A server that
+  closes while a player is loading** lets their record go (both fixed 2026-12-30, tests/serverremotes.spec).
 - **Can be lost:** what changed since the last successful save if the server dies without `BindToClose` running
   (a crash): at most a payment whose save failed every try, or up to 120 s of settings. A purchase or opening lost
   this way is lost whole (Coins not spent, item not given), never half.

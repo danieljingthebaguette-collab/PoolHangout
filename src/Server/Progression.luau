@@ -174,7 +174,9 @@ local function equip(player: Player, raw: unknown)
 		send(player)
 		return
 	end
-	PlayerData.changed(player, true)
+	-- Saved with the next autosave or when they leave, like a cosmetic: a save each time let one player changing their
+	-- loadout over and over use up the server's DataStore requests (security pass 2026-12-30)
+	PlayerData.changed(player)
 	Remotes.ProgressResult:FireClient(player, { kind = "equip" })
 	send(player)
 end
@@ -322,10 +324,11 @@ end
 -- Whether this player should get the first-join tutorial: their record is loaded and it isn't done (finished or
 -- skipped). Without a record (it couldn't load) they go straight to the rooftop.
 -- Which course a loaded record still needs: the pool course, then (while Config.Tutorial.AbilityCourse is on) the
--- ability course; nil when it needs neither, or has no record
+-- ability course; nil when it needs neither, or has no record. A record that isn't being saved is a stand-in for one
+-- that couldn't load, so it says nothing about whether this player has done the tutorial
 function Progression.tutorialCourse(player: Player): ("pool" | "abilities")?
-	local record = PlayerData.get(player)
-	if not record then
+	local record, saving = PlayerData.get(player)
+	if not record or not saving then
 		return nil
 	elseif not record.tutorial.done then
 		return "pool"
