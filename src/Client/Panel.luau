@@ -4,8 +4,8 @@
 -- own screen over the rest of the HUD: a cream kit card with tan brackets and dots, a dark header bar with the title
 -- in cream and a square cream-white close button, and a body under it that the caller fills, scrolling when it's taller
 -- than the screen allows. Opening one panel closes any other; its close button, Esc (Roblox's menu opening) and the
--- caller's own key close it. Opening fades it in and closing fades it out, where it sits, both skipped with the
--- Reduced motion shot camera. Sizes are Theme.Menu's, for a 1080-pixel-high screen, scaled to the real one and the UI
+-- caller's own key close it. Opening springs it in about its middle as it fades, and closing fades it out as it shrinks
+-- a little (Client/Motion), both instant with the Reduced motion shot camera. Sizes are Theme.Menu's, for a 1080-pixel-high screen, scaled to the real one and the UI
 -- scale setting.
 
 local GuiService = game:GetService("GuiService")
@@ -17,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 local KitMaths = require(script.Parent.KitMaths)
+local Motion = require(script.Parent.Motion)
 local PhoneHud = require(script.Parent.PhoneHud)
 local Device = require(script.Parent.Device)
 local Settings = require(script.Parent.Settings)
@@ -59,6 +60,7 @@ export type Shell = {
 local function reduced(): boolean
 	return Settings.get().shotCamera == "reduced"
 end
+Motion.setReducedCheck(reduced)
 
 -- A button's height, or a row of them: `size`, or on a phone, where a panel is drawn at about 0.7 of its size, at least
 -- enough for a thumb. Read as each piece is built.
@@ -120,6 +122,12 @@ function Panel.stack(parent: Instance, gap: number, horizontal: boolean?): UILis
 	return layout
 end
 
+-- Each shell's card and what sets its opening spring's factor on top of its fitted scale (Panel.appear, Motion.open)
+local springs: { [CanvasGroup]: (factor: number) -> () } = {}
+local function springOf(card: CanvasGroup): (factor: number) -> ()
+	return springs[card] or function() end
+end
+
 export type ShellOptions = { headerHeight: number?, titleSize: number?, wrap: boolean?, noClose: boolean? }
 
 -- The card itself, for a panel or the end screen: `width` wide at 1080p, with a header bar of `headerHeight` holding
@@ -133,10 +141,21 @@ function Panel.shell(parent: Instance, title: string, width: number, options: Sh
 	card.Position = UDim2.fromScale(0.5, 0.5)
 	card.Active = true
 	Card.style(card, false, true)
-	-- Its own UIScale before it's on a screen, so a screen that scales its children (UiScale.apply) skips it
+	-- Its own UIScale before it's on a screen, so a screen that scales its children (UiScale.apply) skips it. It holds
+	-- the fitted scale times the opening spring's factor (1 at rest).
 	local scale = Instance.new("UIScale")
 	scale.Parent = card
 	card.Parent = parent
+	-- While it springs, its size holds (contents measured mid-spring would jitter it) and it refits as it settles
+	local fitted, spring = 1, 1
+	local fit: () -> ()
+	springs[card] = function(factor: number)
+		spring = factor
+		scale.Scale = fitted * spring
+		if factor == 1 then
+			fit()
+		end
+	end
 
 	local header = Instance.new("Frame")
 	header.Name = "Header"
@@ -224,9 +243,9 @@ function Panel.shell(parent: Instance, title: string, width: number, options: Sh
 
 	-- Its size: as tall as the header and the body's contents, shrunk only by scrolling. Its scale: the UI scale
 	-- setting times the screen's height over 1080 (at least MinScale), and never wider than the screen allows.
-	local function fit()
+	function fit()
 		local screen = card.Parent
-		if not (screen and screen:IsA("LayerCollector")) then
+		if spring ~= 1 or not (screen and screen:IsA("LayerCollector")) then
 			return
 		end
 		local room = screen.AbsoluteSize
@@ -235,17 +254,19 @@ function Panel.shell(parent: Instance, title: string, width: number, options: Sh
 		end
 		local s = KitMaths.menuScale(room.X, room.Y, UiScale.get(), width, menu)
 		-- The contents' size is measured after the card's own scale, so take it back out
-		local contentHeight = layout.AbsoluteContentSize.Y / scale.Scale + menu.Padding * 2 - menu.Gap / 2
+		local contentHeight = layout.AbsoluteContentSize.Y / fitted + menu.Padding * 2 - menu.Gap / 2
 		local tallest = room.Y * menu.ScreenShare / s
 		local top = sizeHeader(s)
 		local height = math.min(top + contentHeight, tallest)
 		card.Size = UDim2.fromOffset(width, height)
+		fitted = s
 		scale.Scale = s
 		body.ScrollingEnabled = top + contentHeight > tallest
 	end
 	local touched = Device.changed:Connect(fit)
 	card.Destroying:Connect(function()
 		touched:Disconnect()
+		springs[card] = nil
 	end)
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 	card:GetPropertyChangedSignal("Parent"):Connect(fit)
@@ -260,19 +281,15 @@ function Panel.shell(parent: Instance, title: string, width: number, options: Sh
 	}
 end
 
--- Shows a shell's card with the kit's short fade where it sits (no slide), or at once with Reduced motion. Returns
--- the fade, to cancel if it closes first.
-function Panel.appear(card: CanvasGroup): Tween?
-	card.Visible = true
-	if reduced() then
-		card.GroupTransparency = 0
-		return nil
-	end
-	local info = TweenInfo.new(kit.Times.PanelIn, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	card.GroupTransparency = 1
-	local fade = TweenService:Create(card, info, { GroupTransparency = 0 })
-	fade:Play()
-	return fade
+-- Shows a shell's card where it sits, springing in about its middle as it fades (Motion.open), or at once with
+-- Reduced motion. Closing it, or opening it again, finishes this first.
+function Panel.appear(card: CanvasGroup)
+	Motion.open(card, springOf(card))
+end
+
+-- Hides a shell's card with a quick fade as it shrinks a little (Motion.close), or at once with Reduced motion
+function Panel.disappear(card: CanvasGroup)
+	Motion.close(card, springOf(card))
 end
 
 -- Every panel made, so opening one closes the others
@@ -287,14 +304,6 @@ function Panel.new(playerGui: Instance, name: string, title: string, width: numb
 	local card = made.card
 	card.Visible = false
 	local shown = false
-	local fade: Tween? = nil
-	local function settle(tween: Tween)
-		if fade then
-			fade:Cancel()
-		end
-		fade = tween
-		tween:Play()
-	end
 
 	local self: Panel
 	local function close()
@@ -305,20 +314,7 @@ function Panel.new(playerGui: Instance, name: string, title: string, width: numb
 		if self.onClose then
 			self.onClose()
 		end
-		if reduced() then
-			if fade then
-				fade:Cancel()
-			end
-			card.Visible = false
-			return
-		end
-		local tween = TweenService:Create(card, TweenInfo.new(kit.Times.PanelOut), { GroupTransparency = 1 })
-		tween.Completed:Connect(function(state: Enum.PlaybackState)
-			if state == Enum.PlaybackState.Completed and not shown then
-				card.Visible = false
-			end
-		end)
-		settle(tween)
+		Panel.disappear(card)
 	end
 	local function open()
 		if shown then
@@ -332,10 +328,7 @@ function Panel.new(playerGui: Instance, name: string, title: string, width: numb
 		shown = true
 		made.body.CanvasPosition = Vector2.zero
 		made.fit()
-		if fade then
-			fade:Cancel()
-		end
-		fade = Panel.appear(card)
+		Panel.appear(card)
 		if self.onOpen then
 			self.onOpen()
 		end

@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 local Device = require(script.Parent.Device)
+local Motion = require(script.Parent.Motion)
 
 local Ui = {}
 
@@ -69,7 +70,8 @@ end
 
 -- A button on the UI kit (docs/STYLE.md: Button): square corners and a cream border. With `pastel`, a second-rank
 -- button: that soft top-to-bottom gradient with ink text and the faint dot texture; without, a quiet dark one with
--- cream-white text. Hover adds a soft cream glow round it at once; a press darkens its fill.
+-- cream-white text. Hover fades in a soft cream glow round it; a press darkens its fill and shrinks it a little, and
+-- the release springs it back (Theme.Motion; no size change with Reduced motion).
 function Ui.kitButton(text: string, pastel: ColorSequence?, parent: Instance): KitButton
 	local kit = Theme.Kit
 	local states = kit.ButtonStates
@@ -97,6 +99,10 @@ function Ui.kitButton(text: string, pastel: ColorSequence?, parent: Instance): K
 		ring.ZIndex = 1 + #rings - i
 	end
 	local button = Instance.new("TextButton")
+	-- Centred in its holder, so the press bounce (Motion.press) shrinks and springs it about its middle; at rest it
+	-- fills the holder exactly as before
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.Position = UDim2.fromScale(0.5, 0.5)
 	button.Size = UDim2.fromScale(1, 1)
 	button.BorderSizePixel = 0
 	button.AutoButtonColor = false
@@ -105,6 +111,9 @@ function Ui.kitButton(text: string, pastel: ColorSequence?, parent: Instance): K
 	button.Text = text
 	button.ZIndex = #rings + 1
 	button.Parent = holder
+	local bounce = Instance.new("UIScale")
+	bounce.Name = "Press"
+	bounce.Parent = button
 	local border = Instance.new("UIStroke")
 	border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	border.Color = kit.Colors.Cream
@@ -128,12 +137,32 @@ function Ui.kitButton(text: string, pastel: ColorSequence?, parent: Instance): K
 	end
 
 	local flashing = false
+	local wasPressed, wasHovered = false, false
 	local function show()
 		local state = button.GuiState
 		local pressed = flashing or state == Enum.GuiState.Press
 		local hovered = pressed or Ui.isLit(button)
-		for _, ring in rings do
-			ring.Visible = hovered
+		-- The glow fades in over Theme.Motion.HoverSeconds and goes at once; the press shrinks the button and the
+		-- release springs it back
+		if hovered ~= wasHovered then
+			wasHovered = hovered
+			if hovered then
+				Motion.run(holder, Theme.Motion.HoverSeconds, function(t: number)
+					for i, ring in rings do
+						ring.Visible = true
+						ring.BackgroundTransparency = 1 - (1 - states.GlowRings[i]) * t
+					end
+				end)
+			else
+				Motion.finish(holder)
+				for _, ring in rings do
+					ring.Visible = false
+				end
+			end
+		end
+		if pressed ~= wasPressed then
+			wasPressed = pressed
+			Motion.press(bounce, pressed)
 		end
 		if fill and pastel and pressedFill then
 			fill.Color = if pressed then pressedFill else pastel
@@ -305,9 +334,26 @@ function Ui.abilityBar(parent: GuiObject, width: number, height: number, padding
 	end
 	box.Destroying:Connect(stopShimmer)
 	local perSegment = Config.Items.BarPoints / count
+	-- Points rising fill each segment eased (Theme.Motion.BarFillSeconds), one after the other like one bar; points
+	-- falling (an item arrived, a new game) show at once
+	local shownPoints = 0
 	local function set(points: number, shimmer: boolean)
+		local start = shownPoints
+		shownPoints = points
 		for k, fill in fills do
-			fill.Size = UDim2.fromScale(math.clamp((points - (k - 1) * perSegment) / perSegment, 0, 1), 1)
+			local share = math.clamp((points - (k - 1) * perSegment) / perSegment, 0, 1)
+			local was = math.clamp((start - (k - 1) * perSegment) / perSegment, 0, 1)
+			if points > start and share > was then
+				-- This segment's part of the rise starts once the segments before it have filled
+				local wait = math.max(0, (k - 1) * perSegment - start) / (points - start)
+				local seconds = Theme.Motion.BarFillSeconds
+				local part = (math.min(points, k * perSegment) - math.max(start, (k - 1) * perSegment))
+					/ (points - start)
+				Motion.fill(fill, was, share, seconds * part, seconds * wait)
+			else
+				Motion.finish(fill)
+				fill.Size = UDim2.fromScale(share, 1)
+			end
 		end
 		if shimmer == (#tweens > 0) then
 			return
