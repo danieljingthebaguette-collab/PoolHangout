@@ -222,6 +222,46 @@ Each is a `Config.Progress` value, off by default, reversible by setting it back
 
 Not proposed: anything with streaks, timers, daily logins or reminders, and no change to prices, rarities or odds.
 
+## Security and persistence, P16 (2026-12-31)
+
+A read of every handler a client can reach (Remotes.luau's client-to-server remotes), with the malformed cases run
+through the real handlers in tests/serverremotes.spec (NaN, ±inf, a 100,000-character string, a 5,000-entry list, a
+keyed table, booleans, negatives, empty tables, on every Production remote: nothing changes, nothing errors).
+
+| Remote | Handler | Checks |
+|---|---|---|
+| EquipLoadout, UnlockAbility, RollAbility | Server/Progression | `RequestCooldown`; loadout a plain list of owned, live, distinct ids within `Slots`; not while at a table; prices and rolls on the server; PolicyService for rolls; loadout saved with the autosave |
+| EquipCosmetic, BuyCosmetic, BuyBox, OpenBox | Server/Cosmetics | `RequestCooldown`; string ids looked up in the catalogue; request id 8-64 plain characters, per player, kept in the ledger; daily offers checked against today; the open decided and saved before the reveal |
+| SeenCosmetics | Server/Cosmetics | only the first 64 entries read; nothing saved at once |
+| PlayEmote | Server/Cosmetics | `EmoteCooldown`; only the emote the server put on the player |
+| SaveSettings | Server/PlayerData | `Data.SaveCooldown`; every field cleaned (NaN and inf fall back to defaults) |
+| TestCoins, DevCosmetics | Progression, Cosmetics | a tester only, on a record that can't reach real saves; DevCosmetics Studio only |
+| RequestShot, AimUpdate, UseItem, ActivateAbility, PlaceAbility, CancelAbility, GiveItem | Server/Match (lead) | the shooter only, their clock running, per-action cooldowns, finite numbers in range, Give and development abilities testers only; no new finding |
+| ClientReady, Rematch, PlayRequest, LeaveTable, Tutorial, TestRack, TestTune, TestPrint, TestShoot | TableService, TutorialService, PhysicsTest (lead) | ready and play cooldowns, one rematch answer a game, string lengths, tutorial event cooldown and once-only pay, test tools behind `canTest`; no new finding |
+
+**Fixed:** every purchase started its own save, each retrying `Data.Tries` times, so ten buys during a DataStore
+outage made 30 calls for one key (spec: "purchases while the store is failing..."), spending the server's budget that
+everyone's saves share. Now one immediate save runs at a time per player; a purchase made while one is under way is
+written right after it (spec: "a purchase during a save in flight..."), and after a failed one by the next autosave or
+the release save. A purchase still saves at once when nothing else is saving.
+
+**Persistence, re-checked:**
+- **A failed save** leaves the record marked changed; the next autosave or the release writes it (savestore.spec: three
+  failed autosaves, a failed final save). Coins and items are never written half: each change is one ledger step.
+- **The session lock** is claimed on load, renewed by every save (autosave writes every record), released on leave;
+  a fresh lock held elsewhere is waited for, then the player plays unsaved; an expired one is taken over. Proven on the
+  test store only: the real-DataStore test is RELEASE_BLOCKERS #7.
+- **A reconnect mid-box:** the box is used up and the item owned in one step, saved before the reveal plays. Leaving
+  mid-reveal releases with the item. A crash before that save loses both the box's use and the item together
+  (savestore.spec), never one without the other.
+- **Shutdown:** BindToClose releases every record at once and waits for every save under way (3 tries 2 s apart fit
+  Roblox's 30 s). A record still loading is let go instead of kept.
+- **Duplicate request ids:** caught for as long as the ledger keeps them (the last `Progress.Ledger`, 40). An older id
+  repeated is a new request: it can only buy what the player pays for again, or open a box they hold.
+- **P15's settled-once table** is per server, and that's enough: a game id is a fresh GUID made by the server running
+  the game, so only that server can report it, and a restart ends its games. Coins are also kept once by the ledger in
+  the saved record, across servers.
+
 ## Playing with friends, and the repeat rule across servers (2026-12-25)
 
 **The problem.** The repeat rule (3 games with any opponent in common within 30 min, then 25%) treated friends playing each other as farming. Simulated: one friend 270 Coins an hour and four friends rotating in 2v2 218, against 492 for players meeting strangers. Meanwhile a friend leaving each game early, just past `MinGameSeconds`, still paid the winner in full.

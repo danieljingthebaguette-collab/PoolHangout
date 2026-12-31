@@ -70,6 +70,31 @@ hidden button, so this checklist is **mandatory before every cloud save and ever
    - No label, or a red "scripts MISSING", means the place holds a stale copy: stop, don't save, and follow
      "Recovery" below.
 
+## The consolidated acceptance session (P16, 2026-12-31)
+
+One session for when Shubhan is back at the PC (VALORANT closed, about 5.4 GB free), in this order, about 4 h 30 min
+in all. It runs the release-candidate run below and every worker's Studio checks once each; it doesn't copy them. Write
+OK or what you saw beside each line in the part it points to. Keep Output open throughout: any new error fails that
+step. Rows of RELEASE.md "The launch checklist" that pass move to "Implemented and verified".
+
+| Step | What | Time | How, and where the detailed lines are |
+|---|---|---|---|
+| 1 | **A fresh local test build** | 10 min | COLLABORATION.md "A local test place": the Baseplate template, `game.PlaceId == 0` checked first, `lune run tools/ServeSrc` and tools/StudioDeploy, BuildTable and BuildRooftop by loadstring. Both `[Build]` lines say "all N scripts present". Never the shared place (RELEASE_BLOCKERS #8). Part A below |
+| 2 | **Release config, as it stands** | 5 min | `lune run tests/run release RELEASE` (expected to fail only on the four names RELEASE.md lists) and `lune run tests/run release`; Config.Debug.TestStore on, Coach on |
+| 3 | **Desktop: opening, lobby, panels, both tutorials** | 35 min | Part B (B1-B8), then the first tutorial, the ability course and Training → Advanced to the end; Skip in each once |
+| 4 | **Desktop: 1v1 against Coach** | 30 min | Part C game 1 (C1-C14): the coin flip, fouls, ball in hand, the 8, rematch and Back to lobby. UI screenshots (**shot** lines) at 1920 x 1080 and UI scale 80/100/125% |
+| 5 | **All nine storyboard abilities, then the five items** | 35 min | Part C game 2 (C15-C22), with the Test panel's Give buttons: Barriers, Spring Pad, 200% Shot, Vortex, Freeze Space, Parry (needs step 7's second player), Ratio, Bomb Ball, Infinite Spin; then Power Shot, Blast Ball, Freeze, Oil Slick, Pocket Block. ABILITIES.md "Development status" for what each should do. VFX: each effect's **shot** line |
+| 6 | **Cosmetics, boxes, progression, economy** | 30 min | VISUAL_HANDOFF.md (cues, ball sets, shot effects, victories, emotes, the box and the opening): every tile previews, the animated looks move, trails follow the cue ball in a game, the victory plays on a win. Boxes: give boxes with the Dev tools and open them until each rarity's colour has shown (a box picks by its listed odds, so an Epic can take many; "reset" starts again); Skip and Reduced motion jump to the card. End-screen Coins and XP match the Profile; a level-up and an achievement show once. Production's lines in docs/agents/PRODUCTION-REPORT.md (P15, P16 below) |
+| 7 | **Two players: 1v1, rematch, disconnect, takeover** | 45 min | Server & Clients, 2 players, `Config.Debug.LightClients` on: Part E (E1-E7), plus Parry against a real ability, a disconnect mid-shot (the shot counts, 15 s for a taker, then the win), a seat taken over by a third client if memory allows (Part F), and an early forfeit paying the stayer their share with no box counted |
+| 8 | **Mobile in the Device Simulator, by touch** | 40 min | Part D (D1-D17), then MOBILE.md "Real-device acceptance" 1-10 in the simulator and docs/agents/MOBILE-REPORT.md's Studio checks (M1-M19) not already covered |
+| 9 | **Environment screenshots and performance** | 20 min | The 12 views of `PoolHangout-Validation/env-20261227` (Premium and Standard), the opening's last frame, the Christmas look; then Settings → show stats and the MicroProfiler on a break with all 12 tables idle and one playing: note fps, render ms and memory. A real phone and PC measurement stays RELEASE_BLOCKERS #11 |
+| 10 | **Persistence in Studio** | 10 min | With the test store: the Dev tools' "failSaves" 3 and "storeDown", then buy and open a box; leave and rejoin the same session: nothing lost or doubled. The published-build half is Part G |
+| 11 | **Daniel's sync recovery** | 15 min, with Daniel | COLLABORATION.md "Check your build" on Daniel's computer, then "Recovery" below if his place holds the stale copy. Only after this is the shared place deployed to (RELEASE_BLOCKERS #8) |
+| 12 | **Write it up** | 15 min | Each RELEASE.md checklist row's new status; the art director gets the **shot** screenshots (at most about 18 a review) |
+
+Left for later on purpose: the 4-player 2v2 (RELEASE_BLOCKERS #1, needs about 10 GB free), a real phone (Part G2),
+saves against a real DataStore (RELEASE_BLOCKERS #7) and everything on a published build (Part G).
+
 ## Checklist (run in Studio, real mouse and keyboard; record what you saw)
 
 - [ ] `bash tools/Stamp.sh --verify` passes (or run `bash tools/Stamp.sh` first); Output shows

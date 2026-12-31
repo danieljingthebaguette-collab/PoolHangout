@@ -97,11 +97,31 @@ return function(test, check)
 		local h = Harness.new()
 		local player, record = joined(h, 10_000)
 		local bad = {
-			0 / 0, math.huge, -1, "", "x", string.rep("a", 5000), true, {}, { 1, 2 }, { x = {} }, { [1] = "freeze", a = 1 },
+			0 / 0,
+			math.huge,
+			-1,
+			"",
+			"x",
+			string.rep("a", 5000),
+			true,
+			{},
+			{ 1, 2 },
+			{ x = {} },
+			{ [1] = "freeze", a = 1 },
 		}
 		local remotes = {
-			"EquipLoadout", "UnlockAbility", "RollAbility", "EquipCosmetic", "BuyCosmetic", "BuyBox", "OpenBox",
-			"SeenCosmetics", "SaveSettings", "PlayEmote", "TestCoins", "DevCosmetics",
+			"EquipLoadout",
+			"UnlockAbility",
+			"RollAbility",
+			"EquipCosmetic",
+			"BuyCosmetic",
+			"BuyBox",
+			"OpenBox",
+			"SeenCosmetics",
+			"SaveSettings",
+			"PlayEmote",
+			"TestCoins",
+			"DevCosmetics",
 		}
 		for _, name in remotes do
 			if name ~= "RollAbility" then
@@ -175,6 +195,82 @@ return function(test, check)
 		check.equal(record.coins, 0)
 		check.equal(#record.cosmetics, 0)
 		check.equal(next(record.boxes), nil)
+		clean(h)
+	end)
+
+	-- P16 (2026-12-31)
+
+	test("purchases while the store is failing don't each start their own retrying save", function()
+		-- Before: every purchase spawned a save of its own, each retrying Data.Tries times, so 10 buys during an outage
+		-- made 30 DataStore calls for one key and spent the server's budget for everyone else's saves
+		local h = Harness.new()
+		local player, record = joined(h, 10_000)
+		h.store.down = true
+		local before = h.store.calls
+		for i = 1, 10 do
+			h.fire("BuyBox", player, if i % 2 == 0 then "cueBox" else "ballBox", `outage-{i}-aaaa`)
+			h.advance(COOLDOWN + 0.01)
+		end
+		h.advance(Config.Data.RetrySeconds * Config.Data.Tries + 1)
+		local calls = h.store.calls - before
+		check.truthy(calls <= Config.Data.Tries * 2, `{calls} DataStore calls for 10 buys`)
+		-- When the store is back the latest record is written, and nothing was lost meanwhile
+		h.store.down = false
+		h.fire("BuyBox", player, "cueBox", "after-outage-aaaa")
+		h.advance(1)
+		check.equal(h.store.data.player_1.boxes.cueBox, record.boxes.cueBox)
+		check.equal(h.store.data.player_1.boxes.ballBox, record.boxes.ballBox)
+		check.equal(record.boxes.cueBox + record.boxes.ballBox, 11)
+		clean(h)
+	end)
+
+	test("a purchase during a save in flight is written right after it, not lost", function()
+		local h = Harness.new()
+		local player, record = joined(h, 10_000)
+		h.store.failNext = 1 -- the first save waits RetrySeconds for its second try
+		h.fire("BuyBox", player, "cueBox", "first-buy-aaaa")
+		h.advance(COOLDOWN + 0.01)
+		h.fire("BuyBox", player, "cueBox", "second-buy-aaaa")
+		h.advance(Config.Data.RetrySeconds * 2 + 1)
+		check.equal(h.store.data.player_1.boxes.cueBox, 2)
+		check.equal(record.boxes.cueBox, 2)
+		clean(h)
+	end)
+
+	test("malformed payloads on every progression and cosmetic remote change nothing and never error", function()
+		local h = Harness.new()
+		local player, record = joined(h, 10_000)
+		local huge = {}
+		for i = 1, 5000 do
+			huge[i] = "powerShot"
+		end
+		local keyed = { a = 1, b = 2 }
+		local long = string.rep("x", 100_000)
+		local bad = { 0 / 0, math.huge, -math.huge, long, huge, keyed, true, -1, 1e308, {} }
+		local coins, cosmetics, loadout = record.coins, #record.cosmetics, table.concat(record.loadout, " ")
+		for _, value in bad do
+			for _, remote in { "EquipLoadout", "UnlockAbility", "SeenCosmetics", "PlayEmote" } do
+				h.fire(remote, player, value)
+				h.advance(COOLDOWN + 0.01)
+			end
+			h.fire("EquipCosmetic", player, value, value)
+			h.advance(COOLDOWN + 0.01)
+			h.fire("BuyCosmetic", player, value, value, value)
+			h.advance(COOLDOWN + 0.01)
+			h.fire("BuyCosmetic", player, value, "direct", "valid-request-id")
+			h.advance(COOLDOWN + 0.01)
+			h.fire("BuyBox", player, value, value)
+			h.advance(COOLDOWN + 0.01)
+			h.fire("OpenBox", player, "cueBox", value)
+			h.advance(COOLDOWN + 0.01)
+			h.fire("SaveSettings", player, value)
+			h.advance(Config.Data.SaveCooldown + 0.01)
+		end
+		check.equal(record.coins, coins)
+		check.equal(#record.cosmetics, cosmetics)
+		check.equal(table.concat(record.loadout, " "), loadout)
+		check.equal(next(record.boxes), nil)
+		check.equal(record.settings.uiScale, 1, "settings fell back to valid values")
 		clean(h)
 	end)
 

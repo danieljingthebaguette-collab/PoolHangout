@@ -33,6 +33,8 @@ type Entry = {
 	lastTake: number,
 	released: boolean,
 	saving: number,
+	-- An immediate save was asked for while one was under way: written once that one finishes (P16)
+	again: boolean,
 }
 
 local entries: { [Player]: Entry } = {}
@@ -137,6 +139,7 @@ local function load(player: Player)
 		lastTake = 0,
 		released = false,
 		saving = 0,
+		again = false,
 	}
 	entries[player] = entry
 	Remotes.PlayerDataLoaded:FireClient(player, entry.record.settings, entry.canSave)
@@ -190,6 +193,14 @@ local function save(player: Player, entry: Entry, release: boolean?, force: bool
 	elseif not entry.canSave then
 		warn(`[PlayerData] {player.Name}'s record was taken over by another server; this one stopped saving it`)
 	end
+	-- A purchase made while this save was under way: one more write now, with everything since. Not after a failure
+	-- (the store is struggling: the next autosave or the release writes it) and never after the release
+	if entry.again and entry.saving == 0 and not entry.released then
+		entry.again = false
+		if ok then
+			task.spawn(save, player, entry)
+		end
+	end
 end
 
 -- The player's settings page changed: kept twice a second at most, cleaned of anything out of range
@@ -216,7 +227,13 @@ function PlayerData.changed(player: Player, now: boolean?)
 	if entry then
 		entry.dirty = true
 		if now then
-			task.spawn(save, player, entry)
+			-- One immediate save at a time per player (P16): before, each purchase started its own, each retrying
+			-- Data.Tries times, so a burst of buys during an outage spent the server's DataStore budget for everyone
+			if entry.saving > 0 then
+				entry.again = true
+			else
+				task.spawn(save, player, entry)
+			end
 		end
 	end
 end
