@@ -199,3 +199,7 @@
 - **Needs a Studio check:** Emote on a phone, idle and held; Coach on the top bar (PC and phone, where it's about 20 px) and in
   the coin flip, both sides winning; the level card's words inside the card.
 - **Decisions:** Coach's look (Daniel).
+
+## U15 follow-up, the lead's field names: 35ace47
+- **Changed:** `Theme.Phone.TouchButton` is now Fill, Text, Border, BorderThickness, plus HeldFill and HeldText. Looks the same.
+- **Checks:** 764 tests pass, selene 0, luau-lsp 0.
