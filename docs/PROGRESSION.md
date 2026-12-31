@@ -88,16 +88,20 @@ The owner's test panel has buttons that fire `DevCosmetics`: give a box, own eve
 
 | | casual | regular | skilled | one friend |
 |---|---|---|---|---|
-| Coins an hour (first 10 h) | 362 | 463 | 484 | 492 (was 270) |
+| Coins an hour (first 10 h) | 362 | 463 | 484 | 492 (270 under the old rule) |
 | level at 10 h / 50 h / 100 h | 19 / 46 / 66 | 23 / 54 / 78 | 26 / 61 / 87 | 24 / 56 / 80 |
 | first cosmetic bought | 0.3 h | 0.3 h | 0.2 h | 0.3 h |
 | first free box | 0.5 h | 0.5 h | 0.4 h | 0.5 h |
-| first ability unlocked | 3.1 h | 2.3 h | 2.1 h | 3.9 h |
-| both live abilities | 4.1 h | 3.0 h | 3.1 h | 4.5 h |
+| first ability unlocked | 4.8 h | 4.6 h | 3.5 h | 4.0 h |
+| both live abilities | 7.4 h | 5.1 h | 6.7 h | 4.6 h |
 | all 47 cosmetics (21 before 2026-12-25) | 19.9 h | 15.4 h | 15.7 h | 14.2 h |
 | a Master (tier 4) ability | 27 h | 16 h | 12 h | 15 h |
-| Coins for the 9 storyboard abilities (3,750) | 10.5 h | 7.8 h | 7.2 h | 15.5 h |
+| Coins for the 9 storyboard abilities (3,750) | 10.6 h | 7.9 h | 7.2 h | 7.3 h |
 | Coins unspent at 50 h | 16,100 | 22,800 | 23,200 | 24,800 |
+
+(Rerun 2026-12-30 on the current rules, 200 players a profile. The ability rows moved: this table still had their
+numbers from before the 26 extra cosmetics, whose cheap ones a greedy player buys first, and the one-friend storyboard
+row was from the old repeat rule. No amount changed.)
 
 What it shows:
 - **Too fast, then meaningless** (eased 2026-12-25 by 26 more cosmetics: everything now takes 14-20 h). Before, everything buyable was owned in 7-10 hours of play; after that Coins only pile up (about 20,000-27,000 unspent at 50 h). The fix is content and long goals, not prices: the 9 storyboard abilities going live (another 8-16 hours), more cosmetics per kind, and mastery and achievements that take weeks. Raising prices would only slow the first hours, which already feel right (a first cosmetic in 20 minutes, a box in 30).
@@ -110,6 +114,41 @@ What it shows:
 None of these is applied: every number stays a placeholder in `Config.Progress` until Daniel picks.
 
 - **Anti-farming, proposed additions** (not built; the daily cap already counts per account, in the saved record): **built 2026-12-25:** the repeat-opponent rule counts any opponent in common (`Rewards.repeats`), so a rotated 4th player no longer resets it; built behind `PersistRepeats` (off): keeping it across servers (above, "Across servers"); flag accounts whose games all end close to `MinGameSeconds` for review, rather than block them automatically.
+
+### Every profile, rerun 2026-12-30
+
+Today's `Config.Progress`, 200 simulated players each. Medians for the times.
+
+| Profile | Coins/h, first 10 h | level at 10 / 50 h | every cosmetic | games stopped by the daily cap by 50 h |
+|---|---|---|---|---|
+| casual | 362 | 19 / 46 | 19.9 h | 0 of 462 |
+| regular | 463 | 23 / 54 | 15.4 h | 16 of 546 |
+| skilled | 484 | 26 / 61 | 15.7 h | 120 of 600 |
+| skilled, quick legal wins | 495 | 27 / 64 | 15.2 h | 373 of 858 |
+| one friend, or 3 friends in turn | 492 | 24 / 56 | 14.2 h | 0 of 546 |
+| four friends, 2v2 | 369 | 19 / 47 | 18.4 h | 0 of 462 |
+| strangers, hopping servers | 492 | 24 / 56 | 14.2 h | 0 of 546 |
+| regular, opponents leave early 1 in 4 | 404 | 20 / 48 | 17.1 h | 2 of 546 |
+| quick forfeits by a friend | 36 | 3 / 9 | 70.2 h | 0 of 1,974 |
+| **quick forfeits, hopping servers** | **450** | 16 / 39 | **5.4 h** | 0 of 1,974 |
+| alt account, full-length games, hopping | 385 | 29 / 68 | 22.4 h | 675 of 984 |
+
+The one row that's out of line is arranged forfeits while hopping servers: every cosmetic in 5.4 hours, about three
+times faster than anyone playing properly. `PersistForfeits` or `PersistRepeats` brings it to the same 36 Coins an hour
+as in one server and changes no honest profile. That is the case for turning one of them on before launch (Daniel).
+
+What a preset changes, against today (the rows it leaves the same are left out):
+
+| Preset | What moves |
+|---|---|
+| `PersistForfeits` alone, or `PersistRepeats` | forfeits while hopping servers 450 → 36 Coins/h; nothing else |
+| the old repeat rule | one friend 492 → 270, four friends 368 → 218, forfeits by a friend 36 → 523 |
+| real repeats at 75% | one friend 492 → 415, four friends 368 → 317 |
+| early forfeits pay nobody | both forfeit profiles to 0; a regular whose opponents leave early 405 → 371 |
+| XP not scaled by length | the alt reaches level 37 at 10 h, not 29; quick legal wins 32, not 27 |
+| XP hard cap 1,500 a day | the alt 29 → 22, quick legal wins 27 → 26 |
+| each level +50 XP, not +25 | casual 19 → 14, regular 23 → 17, alt 29 → 21 |
+| a free box every 8 paid games, not 5 | every cosmetic: casual 19.9 → 29.0 h, regular 15.3 → 21.9 h, one friend 14.2 → 20.5 h |
 
 ## Playing with friends, and the repeat rule across servers (2026-12-25)
 
