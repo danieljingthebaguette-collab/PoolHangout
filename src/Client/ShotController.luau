@@ -47,9 +47,11 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TableFlow = require(ReplicatedStorage.Shared.Rules.TableFlow)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local TouchGesture = require(ReplicatedStorage.Shared.TouchGesture)
 local AimIndicator = require(script.Parent.AimIndicator)
 local Banner = require(script.Parent.Banner)
 local Cue = require(script.Parent.Cue)
+local Device = require(script.Parent.Device)
 local Hud = require(script.Parent.Hud)
 local AbilityInput = require(script.Parent.AbilityInput)
 local Spin = require(script.Parent.Spin)
@@ -57,7 +59,7 @@ local SpinSelector = require(script.Parent.SpinSelector)
 local Stance = require(script.Parent.Stance)
 local TableView = require(script.Parent.TableView)
 local TopDownView = require(script.Parent.TopDownView)
-local Ui = require(script.Parent.Ui)
+local TouchControls = require(script.Parent.TouchControls)
 
 local VIEW_ACTION = "TopDownView"
 local LOCK_ACTION = "LockAim"
@@ -76,10 +78,8 @@ local HINTS = {
 	touch = {
 		aiming = { { "Lock aim to pull from anywhere", "Tap Lock" }, { "Shoot", "Drag back from ball" } },
 		locked = { { "Unlock", "Tap Lock" }, { "Shoot", "Drag back" } },
-		-- ponytail: the same as aiming until the Mobile phase brings calling a pocket to phones
-		calling = { { "Lock aim to pull from anywhere", "Tap Lock" }, { "Shoot", "Drag back from ball" } },
-		-- ponytail: the same as aiming until the Mobile phase brings ball in hand to phones
-		placing = { { "Lock aim to pull from anywhere", "Tap Lock" }, { "Shoot", "Drag back from ball" } },
+		calling = { { "Call pocket", "Tap a pocket" }, { "Shoot", "Drag back from ball" } },
+		placing = { { "Move ball", "Drag" }, { "Place ball", "Tap" } },
 	},
 	cancel = { { "Cancel", "Let go" } },
 	-- Choosing an item's target, by what it needs and the slot's key, which backs out. Filled in below.
@@ -115,14 +115,6 @@ local function stillHeld(started: InputObject): boolean
 		or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 end
 
-local function styleText(textItem: TextLabel | TextButton, text: string)
-	-- Both have these text properties, but the type checker can't write to a mix of two classes
-	local label: TextLabel = textItem :: any
-	label.FontFace = Theme.Font
-	label.TextSize = Theme.TextSize
-	label.TextColor3 = Theme.Colors.Text
-	label.Text = text
-end
 
 -- The shot controls for one table, until `destroy`. `testMode` lets this player shoot while no game is on the table.
 -- `onView` hears when the top-down view turns on and off, for the HUD and anything else that only shows there.
@@ -145,7 +137,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	local characterInput = playerModule:WaitForChild("InputContexts"):WaitForChild("CharacterContext") :: InputContext
 	local controls = require(playerModule:WaitForChild("ControlModule") :: ModuleScript) :: any
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-	local hints = if UserInputService.TouchEnabled then HINTS.touch else HINTS.keyboard
+	local hints = if Device.isTouch() then HINTS.touch else HINTS.keyboard
 
 	local radius = Config.Table.BallRadius
 	local cancelRadius = Config.Shot.CancelRadius * radius
@@ -154,22 +146,12 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	local cue = Cue.new(tableModel)
 	local tipBack, cueLength, cueBack = cue.tipBack, cue.length, cue.restBack
 
-	-- The phones' Lock button, a bright accent button beside the power meter. Hud draws the meter and the hints.
+	-- For the phones' Lock button (Client/TouchControls). Hud draws the meter and the hints.
 	local controlsGui = Instance.new("ScreenGui")
 	controlsGui.Name = "ShotControls"
 	controlsGui.ResetOnSpawn = false
 	controlsGui.Enabled = false
-	-- Beside the meter, where a thumb resting near it reaches
-	local lockButton = Instance.new("TextButton")
-	lockButton.AnchorPoint = Vector2.new(0, 0.5)
-	lockButton.Position = UDim2.new(0, Theme.Ui.MeterReserve, 0.5, 0)
-	lockButton.Size = UDim2.fromOffset(Theme.Ui.LockButtonWidth, Theme.Ui.ButtonHeight)
-	lockButton.BackgroundColor3 = Theme.Colors.Button
-	lockButton.AutoButtonColor = true
-	lockButton.Visible = UserInputService.TouchEnabled
-	lockButton.Parent = controlsGui
-	styleText(lockButton, "Lock")
-	Ui.roundCorners(lockButton, UDim.new(0, Theme.Ui.Corner))
+
 	controlsGui.Parent = playerGui
 
 	-- The aim indicator, the faint ring with ball in hand and the called pocket's ring
@@ -179,8 +161,8 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	local aim = 0
 	-- Locked with Space or the Lock button. A pull also holds the aim still, locked or not.
 	local locked = false
-	-- The finger dragging the aim around the cue ball, and its last angle there
-	local drag: { input: InputObject, angle: number? }? = nil
+	-- The finger dragging the aim around the cue ball
+	local drag: InputObject? = nil
 	-- The mouse button or finger pulling for power, and where it pressed and how far back it has gone
 	local pulling: { input: InputObject, state: Pull.Pull }? = nil
 	-- How far the cue is pulled back, 0 to 1: the shot's power
@@ -344,15 +326,6 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		return math.atan2(dy, dx)
 	end
 
-	-- Whether a point is on or near the cue ball or the cue at rest
-	local function nearCue(x: number, y: number): boolean
-		local cueX, cueY = TableSpace.toTable(felt, cueBall.Position)
-		local dirX, dirY = math.cos(aim), math.sin(aim)
-		-- The closest point on the line from the cue ball's center back to the cue's butt
-		local back = math.clamp(-((x - cueX) * dirX + (y - cueY) * dirY), 0, tipBack + cueLength)
-		local dx, dy = x - (cueX - dirX * back), y - (cueY - dirY * back)
-		return dx * dx + dy * dy <= (Config.Aim.GrabRadius * radius) ^ 2
-	end
 
 	-- The pocket within PocketPickRadius of a point, if any
 	local function pocketAt(x: number, y: number): number?
@@ -462,6 +435,79 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		pulling = nil
 	end
 
+	-- By touch: what a finger going down meets, and what the touch came to (Shared/TouchGesture), done with the same
+	-- state the mouse sets
+	local touch: TouchControls.Controls
+	touch = TouchControls.new({
+		felt = felt,
+		gui = controlsGui,
+		cueBack = tipBack + cueLength,
+		lock = toggleLock,
+		point = function(input: InputObject): (number, number)
+			return pointerOnTable(inputRay(input))
+		end,
+		holds = function(input: InputObject): boolean
+			return drag == input or (pulling ~= nil and pulling.input == input)
+		end,
+		context = function(): TouchGesture.Context
+			local cueX, cueY = TableSpace.toTable(felt, cueBall.Position)
+			return {
+				aim = aim,
+				locked = locked,
+				cueX = cueX,
+				cueY = cueY,
+				canShoot = canShoot() and strike == nil,
+				canPlace = canPlace(),
+				holding = holding,
+				targeting = abilities.busy() or picking ~= nil,
+				maxPower = math.max(abilities.powerCap(), if powerOn then Config.Items.PowerShotMax else 1),
+				pocketAt = if calling
+					then function(x: number, y: number): number?
+						local pockets = {}
+						for index, pocket in Geometry.cached(PhysicsTestAccess.params().Table).pockets do
+							if not isBlocked(index) then
+								table.insert(pockets, { id = index, x = pocket.x, y = pocket.y })
+							end
+						end
+						return TouchGesture.nearest(pockets, x, y, touch.reach(Config.Aim.PocketPickRadius * radius))
+					end
+					else nil,
+			}
+		end,
+		act = function(input: InputObject, action: TouchGesture.Action)
+			if action.kind == "turn" then
+				drag, aim = input, action.aim
+			elseif action.kind == "pull" then
+				pulling, pull = { input = input, state = action.pull }, action.power
+			elseif action.kind == "shoot" then
+				-- Each new shot starts unlocked
+				pulling, strike, locked = nil, { power = action.power, t = 0 }, false
+			elseif action.kind == "release" then
+				pulling, drag = nil, nil
+			elseif action.kind == "call" then
+				if calling then
+					calling.pocket, calling.clicked = action.pocket, true
+				end
+			elseif action.kind == "place" then
+				if holding and canPlace() then
+					-- Straight down onto the spot, since placeAt takes the mouse's ray
+					local up = felt.CFrame.UpVector
+					placeAt(Ray.new(TableSpace.toWorld(felt, action.x, action.y, radius).Position, -up))
+				end
+			elseif action.kind == "putDown" then
+				holding = false
+			elseif action.kind == "pickUp" then
+				holding = canPlace()
+			elseif action.kind == "pick" and not abilities.click(action.x, action.y) and picking then
+				local target = pickTarget(picking.kind, action.x, action.y)
+				if target then
+					Remotes.UseItem:FireServer(picking.slot, target)
+					refusal = nil
+				end
+			end
+		end,
+	})
+
 	-- The shooter's live aim, for everyone else at the table: at most Config.Aim.RelayRate times a second, and only
 	-- when something changed
 	local function sendAim(held: boolean, placing: boolean)
@@ -545,7 +591,8 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		local placing = holding and canPlace()
 		-- The open spin selector owns the mouse: the cue keeps its aim and a held cue ball stays put until it closes
 		local selecting = SpinSelector.isOpen()
-		if placing and UserInputService.MouseEnabled and not selecting then
+		local byMouse = UserInputService.MouseEnabled and not Device.isTouch()
+		if placing and byMouse and not selecting then
 			local mouse = UserInputService:GetMouseLocation()
 			placeAt(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y))
 		elseif not placing then
@@ -555,7 +602,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		-- On PC the cue points at the mouse, worked out every frame rather than only when the mouse moves, so it stays
 		-- on the cursor when the cue ball moves under a still mouse: after a shot or a rack, or on entering the view.
 		-- GetMouseLocation counts from the screen's very top, so it pairs with ViewportPointToRay.
-		if UserInputService.MouseEnabled and not (locked or pulling or strike or drag or placing or selecting) then
+		if byMouse and not (locked or pulling or strike or drag or placing or selecting) then
 			local mouse = UserInputService:GetMouseLocation()
 			aim = pointerAngle(workspace.CurrentCamera:ViewportPointToRay(mouse.X, mouse.Y)) or aim
 		end
@@ -605,7 +652,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 				elseif calling then hints.calling
 				else hints.aiming
 		)
-		lockButton.Text = if held then "Unlock" else "Lock"
+		touch.setLocked(held)
 		-- Your slots show while you play here, dimmed when you can't use an item
 		Hud.setSlots(if picking then picking.slot else abilities.selected(), canUseItem(), refusal)
 		indicator.hide()
@@ -657,13 +704,11 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			cancelPull()
 			return
 		end
-		local isTouch = input.UserInputType == Enum.UserInputType.Touch
-		if
-			gameProcessed
-			or pulling
-			or strike
-			or not (isTouch or input.UserInputType == Enum.UserInputType.MouseButton1)
-		then
+		if input.UserInputType == Enum.UserInputType.Touch then
+			touch.began(input, gameProcessed)
+			return
+		end
+		if gameProcessed or pulling or strike or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 			return
 		end
 		local x, y = pointerOnTable(inputRay(input))
@@ -688,21 +733,18 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 				return
 			end
 		end
-		-- Unlocked, a touch away from the cue ball turns the aim instead
-		if locked or not isTouch or nearCue(x, y) then
-			if canShoot() then
-				-- The full pull comes from the test panel's slider when there is one, read fresh for each pull
-				local fullPull = PhysicsTestAccess.shot().FullPullDistance
-				pulling = { input = input, state = Pull.new(x, y, cancelRadius, fullPull) }
-				pull = 0
-			end
-		elseif not drag then
-			drag = { input = input, angle = pointerAngle(inputRay(input)) }
+		if canShoot() then
+			-- The full pull comes from the test panel's slider when there is one, read fresh for each pull
+			local fullPull = PhysicsTestAccess.shot().FullPullDistance
+			pulling = { input = input, state = Pull.new(x, y, cancelRadius, fullPull) }
+			pull = 0
 		end
 	end
 
 	local function pointerMoved(input: InputObject)
-		if pulling then
+		if input.UserInputType == Enum.UserInputType.Touch then
+			touch.moved(input)
+		elseif pulling then
 			if movesPointer(input, pulling.input) then
 				-- Only how far it has moved straight back from where it pressed counts
 				local x, y = pointerOnTable(inputRay(input))
@@ -713,18 +755,13 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 					math.max(abilities.powerCap(), if powerOn then Config.Items.PowerShotMax else 1)
 				)
 			end
-		elseif drag and input == drag.input then
-			local angle = pointerAngle(inputRay(input))
-			if angle and drag.angle then
-				-- The aim turns as far as the finger swept around the cue ball, the short way round
-				aim += (angle - drag.angle + math.pi) % (2 * math.pi) - math.pi
-			end
-			drag.angle = angle
 		end
 	end
 
 	local function pointerEnded(input: InputObject)
-		if pulling and input == pulling.input then
+		if input.UserInputType == Enum.UserInputType.Touch then
+			touch.ended(input)
+		elseif pulling and input == pulling.input then
 			-- Letting go inside the cancel ring fires nothing, and the lock stays as it was
 			if pull > 0 then
 				strike = { power = pull, t = 0 }
@@ -738,12 +775,12 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 				end
 			end
 			pulling = nil
-		elseif drag and input == drag.input then
-			drag = nil
 		end
 	end
 
-	table.insert(lasting, lockButton.Activated:Connect(toggleLock))
+	lasting[#lasting + 1] = Device.changed:Connect(function()
+		hints = if Device.isTouch() then HINTS.touch else HINTS.keyboard
+	end)
 	-- Clicking an ability's row at the bottom does what its key does
 	Hud.onSlotPress(useSlot)
 
@@ -768,6 +805,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			fire()
 		end
 		followThrough = nil
+		touch.cancel()
 		-- Leaving mid-pull cancels the shot, and the view starts over unlocked
 		drag, pulling, pull, locked = nil, nil, 0, false
 		cue.part.Transparency = 1
@@ -988,6 +1026,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			end
 			Hud.onSlotPress(nil)
 			Hud.setWatchHint(false)
+			touch.destroy()
 			controlsGui:Destroy()
 			indicator.destroy()
 			abilities.destroy()

@@ -4,3 +4,18 @@ TASK M1 | COMMIT 0891903 | FILES src/Client/Device.luau, src/Client/TouchDevice.
 - `safeArea()` counts from the screen's real top left (a ScreenGui with IgnoreGuiInset) and doesn't leave out Roblox's top bar.
 - A touch-screen laptop with a mouse is PC. A tablet with only a keyboard or gamepad is still touch, since it has no mouse to aim with.
 - The phone limit, a shorter side under 500 pixels, is `Config.Touch.PhoneShortSide`, not yet checked on devices.
+
+TASK M3 | FILES src/Client/TouchControls.luau (new), src/Client/ShotController.luau | CHECKS tests 555 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS below | DECISIONS none
+- ShotController: 22 small edits, no `Cue.show`/`Cue.place`/`cue.part` line. Two mouse-code lines change: the mouse now also needs `not Device.isTouch()` to aim or move the held ball. One mouse block in `pointerBegan` only lost its touch-only `if` around it (`git diff -w` shows it).
+- The View button is still Roblox's own touch button for the F action, as before.
+- Studio checks (Device Simulator, iPhone landscape, `Config.Debug.Coach` on, Table1), none of it seen yet:
+  1. Your turn: Lock shows beside the meter, the View button is on screen and neither it, Lock, the meter nor the hints overlap.
+  2. Drag on empty felt: the aim turns with the finger. Drag back from the cue ball: the meter fills. Let go: it shoots.
+  3. Tap Lock, then drag back from anywhere: it pulls and the aim holds. Drag forward again and let go: no shot, still locked.
+  4. Tap Lock mid-pull with a second finger, and separately open Roblox's menu mid-pull: no shot when the finger lifts.
+  5. Ball in hand (let the clock run out on Coach's side): drag moves the ball, a tap puts it down, a tap on it picks it up, a drag from it shoots.
+  6. On the 8: tap a pocket, the ring moves there and stays; the aim doesn't move.
+  7. Pinch on the table: nothing jumps. Leave the view mid-pull: no shot.
+  8. PC, simulator off: aim, Space, pull, right-click cancel, ball in hand and calling a pocket all as before, and no Lock button.
+- Request, lead: `TopDownView`'s `reserve.left` reads `UserInputService.TouchEnabled`; it should be `Device.isTouch()`, or a touch-screen laptop leaves room for a Lock button it doesn't show.
+- Request, UI: "Lock aim to pull from anywhere" is GAME_SPEC's hint, but `Theme.Controls.Width` (200) likely cuts it short; the phone layout needs a wider row. The F reminder's key box should say "View" when `Device.isTouch()`.
