@@ -4,11 +4,11 @@ Updated 2026-12-31. Restarted after the PC shut down: dev-shubhan f0a086f, nothi
 
 | Worker | Branch | Now | Last merged |
 |---|---|---|---|
-| UI | launch-ui | U17 animation pass | U16 (f65ea16) |
-| Mobile | launch-mobile | M17 phone power near the rail, tablets, accidental input | M16 (453adb6) |
-| Production | launch-production | P15 economy personas and fixes | P14 (24893a6) |
+| UI | launch-ui | U19 VFX and game feel | U18 box opening (2dc2ec5) |
+| Mobile | launch-mobile | M20 animated cosmetics | M19 effect levels (5239fc9) |
+| Production | launch-production | P16 security audit, release checklist | P15 economy pass (7aaa27a) |
 
-**Checks:** 765 tests pass (`lune run tests/runall` 23 s, `tests/run` 69 s), selene 0, luau-lsp 0, all six NativeCheck fingerprints unchanged; Daniel's Cue, Intro and ShotController edits kept uncommitted and intact.
+**Checks (cc3eb52):** 1057 tests pass, selene 0, luau-lsp 0, all six NativeCheck fingerprints unchanged; Daniel's three files intact and uncommitted.
 
 **Seen in the local test place** (PlaceId 0, never saved): the opening, Play, tutorial Skip, the lobby, floor arrows, the coin flip, a shot with the cinematic camera, 0 errors; iPhone 7 in the Device Simulator until the first non-touch input (then the game rightly switches to PC).
 

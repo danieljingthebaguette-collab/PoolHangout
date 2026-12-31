@@ -1088,11 +1088,11 @@
       ],
       "blockers": [],
       "retries": 0,
-      "commit": null,
-      "evidence": null,
+      "commit": "6daa659",
+      "evidence": "1026 tests, selene/luau-lsp 0; awaiting Studio screenshots (UI-REPORT STUDIO-CHECKS)",
       "agent": "ui",
       "priority": "P1",
-      "status": "running",
+      "status": "completed",
       "task": "Animation pass: shared motion helper, panels, buttons, end-screen rewards count-up, item bar"
     },
     {
@@ -1112,11 +1112,11 @@
       ],
       "blockers": [],
       "retries": 0,
-      "commit": null,
-      "evidence": null,
+      "commit": "cdbc0d8",
+      "evidence": "touchpull 214 cases, 84 near-rail fail before/pass after; awaiting device",
       "agent": "mobile",
       "priority": "P0",
-      "status": "running",
+      "status": "completed",
       "task": "Phone power near the rail (100% and Power Shot 150%, all screen sizes), tablets, accidental-input audit, real-device checklist"
     },
     {
@@ -1135,12 +1135,108 @@
       ],
       "blockers": [],
       "retries": 0,
+      "commit": "7aaa27a",
+      "evidence": "3 fail-first specs; personas in PROGRESSION.md; 5 proposals off",
+      "agent": "production",
+      "priority": "P0",
+      "status": "completed",
+      "task": "Economy personas at 30 min-50 h; correctness fixes now; balance proposals behind OFF flags"
+    },
+    {
+      "id": "M18",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "13f99fa",
+      "evidence": "touchtaps 10/10",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "task": "Spin ball 44 px touch area, double-tap and HUD-tap specs, every action by touch"
+    },
+    {
+      "id": "U18",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "2dc2ec5",
+      "evidence": "1040 tests; awaiting Studio per tier",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Box opening reward moment: same lead-up for every box, reveal by real rarity"
+    },
+    {
+      "id": "M19",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "5239fc9",
+      "evidence": "effectbudget 8/8",
+      "agent": "mobile",
+      "priority": "P1",
+      "status": "completed",
+      "task": "EffectBudget/EffectLevel: levels, caps, photosensitive rule, pool"
+    },
+    {
+      "id": "U19",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": null,
+      "evidence": null,
+      "agent": "ui",
+      "priority": "P1",
+      "status": "running",
+      "task": "VFX and game-feel pass: moments, 5 items, 9 dev abilities, on EffectLevel"
+    },
+    {
+      "id": "M20",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": null,
+      "evidence": null,
+      "agent": "mobile",
+      "priority": "P1",
+      "status": "running",
+      "task": "Animated looks for Rare/Epic cosmetics, distinct trails and victories (granted CosmeticLooks/Preview/Icons)"
+    },
+    {
+      "id": "P16",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [],
+      "retries": 0,
       "commit": null,
       "evidence": null,
       "agent": "production",
       "priority": "P0",
       "status": "running",
-      "task": "Economy personas at 30 min-50 h; correctness fixes now; balance proposals behind OFF flags"
+      "task": "Remote/persistence security audit, consolidated release checklist, acceptance session"
     }
   ]
 }
