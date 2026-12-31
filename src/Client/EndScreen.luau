@@ -276,7 +276,8 @@ end
 local findAfter: string? = nil
 
 -- The last game's payment, kept a moment in case it arrives before the end screen opens
-local paid: { coins: number, why: { string }, xp: number, summary: Progress.Summary?, at: number }? = nil
+local paid: { coins: number, why: { string }, xp: number, summary: Progress.Summary?, at: number, table: string? }? =
+	nil
 
 -- Why a game paid nothing, in words for the player (Shared/Progress/Rewards' reasons)
 local NO_COINS = {
@@ -732,10 +733,13 @@ local function show(
 			end),
 		},
 	}
-	if paid and workspace:GetServerTimeNow() - paid.at < menu.EndCoinsFresh then
-		showCoins(paid.coins, paid.why, paid.xp)
-		if paid.summary then
-			showRewards(paid.summary, paid.xp)
+	-- A payment that arrived just before this card, for this table only, used once
+	local kept = paid
+	if kept and EndLines.paidFor(kept.table, kept.at, model.Name, workspace:GetServerTimeNow(), menu.EndCoinsFresh) then
+		paid = nil
+		showCoins(kept.coins, kept.why, kept.xp)
+		if kept.summary then
+			showRewards(kept.summary, kept.xp)
 		end
 	end
 	made.fit()
@@ -803,11 +807,24 @@ function EndScreen.start(playerGui: Instance)
 		showGoals(false)
 	end)
 	Progress.onCoins(function(coins: number, why: { string }, xp: number, summary: Progress.Summary?)
-		paid = { coins = coins, why = why, xp = xp, summary = summary, at = workspace:GetServerTimeNow() }
-		showCoins(coins, why, xp)
-		if summary then
-			showRewards(summary, xp)
+		-- Shown on the card that's up; kept for the card about to open only when none is, for the table the player is at
+		if shown then
+			paid = nil
+			showCoins(coins, why, xp)
+			if summary then
+				showRewards(summary, xp)
+			end
+			return
 		end
+		local joined = Players.LocalPlayer:GetAttribute("JoinedTable")
+		paid = {
+			coins = coins,
+			why = why,
+			xp = xp,
+			summary = summary,
+			at = workspace:GetServerTimeNow(),
+			table = if type(joined) == "string" then joined else nil,
+		}
 	end)
 	-- A new turn (a rematch) or no game on the table any more closes it
 	Remotes.TurnStarted.OnClientEvent:Connect(function(model: Model?, shooter: Player?, _: boolean?, seats: { Player }?)
