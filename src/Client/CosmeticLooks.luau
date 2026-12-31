@@ -96,8 +96,8 @@ local CUE_PIECES = {
 local shooters: { [Model]: Instance } = {}
 -- Each cue part's own color, kept the first time a skin changes it, so the classic cue puts it back exactly
 local original: { [BasePart]: Color3 } = {}
--- Cues whose color cycles (Shift), and their skins
-local shifting: { [Model]: { Color3 } } = {}
+-- Cues whose color cycles (Shift): their colours and their shaft pieces, found once as the cue is painted
+local shifting: { [Model]: { colors: { Color3 }, parts: { BasePart } } } = {}
 -- Animated cues: the ribbons over their shaft pieces, and what they're made of
 type Ribbon = { beam: Beam, part: BasePart, u0: number, u1: number, made: { Instance } }
 local skins: { [Model]: { id: string, ribbons: { Ribbon }, look: { [string]: any } } } = {}
@@ -253,6 +253,7 @@ end
 function CosmeticLooks.paintCue(cue: Model, id: string)
 	local look = (looks.Cues :: any)[id] or {}
 	local shaftPart: BasePart? = nil
+	local shafts: { BasePart } = {}
 	for _, item in cue:GetDescendants() do
 		if item:IsA("BasePart") then
 			local role = CUE_PIECES[item.Name]
@@ -264,8 +265,11 @@ function CosmeticLooks.paintCue(cue: Model, id: string)
 					end)
 				end
 				item.Color = look[role] or original[item]
-				if role == "Shaft" and (not shaftPart or item.Size.Magnitude > shaftPart.Size.Magnitude) then
-					shaftPart = item
+				if role == "Shaft" then
+					table.insert(shafts, item)
+					if not shaftPart or item.Size.Magnitude > shaftPart.Size.Magnitude then
+						shaftPart = item
+					end
 				end
 			end
 		end
@@ -292,23 +296,27 @@ function CosmeticLooks.paintCue(cue: Model, id: string)
 			skinCue(cue, id, moving)
 		end
 	end
-	shifting[cue] = if moving then nil else look.Shift
+	if moving or not look.Shift then
+		shifting[cue] = nil
+	else
+		shifting[cue] = { colors = look.Shift, parts = shafts }
+	end
 	if shifting[cue] then
 		animate("shift", function(now: number): boolean
 			local any = false
-			for each, colors in shifting do
+			for each, shift in shifting do
 				if not each.Parent then
 					shifting[each] = nil
 					continue
 				end
 				any = true
+				local colors = shift.colors
 				local t = if still() then 0 else (now / looks.CueShiftSeconds)
 				local i, j, mix = CosmeticMotion.cyclic(#colors, t)
 				local color = colors[i]:Lerp(colors[j], mix)
-				for _, item in each:GetDescendants() do
-					if item:IsA("BasePart") and CUE_PIECES[item.Name] == "Shaft" then
-						item.Color = color
-					end
+				-- The pieces found as it was painted: nothing searched each frame (a rebuilt cue is painted again)
+				for _, item in shift.parts do
+					item.Color = color
 				end
 			end
 			return any
