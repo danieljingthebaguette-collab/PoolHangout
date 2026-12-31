@@ -120,3 +120,17 @@
 - **Requests:** Mobile: move View, Lock/Cancel and Turn under the squares (`PhoneHud.get()`: touchTop, touchWidth, touchGap,
   sideColumn). Lead, only after that: TopDownView keeps `phone.sideColumn` at each side.
 - **Decisions, Daniel:** is hiding the sunk-ball tray on phones OK?
+
+## U9 Touch wording and targets: ca76ebb
+- **Changed (by touch only):** Panel (close button at least 44 px, in a header that holds it), Hints ("View" for F),
+  AbilitiesPanel ("Tap its square to use it."), CosmeticLooks (an Emote button left of View in the normal view, for the
+  equipped emote), CosmeticPreview (one finger turns it), KitMaths and its spec, STYLE.md.
+- **All of it follows Device.changed,** so plugging in a mouse puts the PC words and sizes back.
+- **Note:** everyone has a default emote (Wave), so the button shows for every touch player once their cosmetics load.
+- **Checks:** 685 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Device Simulator: open and close every panel; the Emote button plays, hides in the top-down view
+  and clears View and the jump button; turn a cue in the Inventory with a finger; the page behind doesn't scroll. PC: a
+  panel's header is unchanged and G still emotes.
+- **Known gap, not in this task:** other panel buttons and tiles are drawn at about half size on a phone, so some are likely
+  under 44 px too. Suggest a measured pass next.
+- **Requests, decisions:** none.
