@@ -3217,6 +3217,9 @@ local Theme = {
 		},
 		BurstSeconds = 2.5, -- how long a burst's pieces live
 		HaloSpin = 1.2, -- radians a second the Trophy's halo turns
+		-- Studs from the camera past which an animated cue holds its last frame: a table too far to watch closely
+		-- (the next table over is about 26 studs away) costs nothing a frame
+		CueAnimateDistance = 45,
 		-- Inventory previews (ViewportFrames draw no beams, trails, particles or lights, so these are parts)
 		PreviewSegments = 12, -- pieces a cue's shaft is drawn in
 		PreviewSparks = 8, -- stand-ins for a trail's particles
