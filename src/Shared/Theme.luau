@@ -2566,6 +2566,25 @@ local Theme = {
 		NoteSeconds = 5, -- a note from the server (the 8's retry) on the banner
 		DisplayOrder = 1, -- below Lobby.CoverDisplayOrder, so it never counts as a panel over the lobby row
 	},
+
+	-- The HUD on a phone held sideways (UI): PhoneLayout works out where everything goes from these, and PhoneHud hands
+	-- it round. Only used while the device is a phone; a PC never reads them. In Roblox's screen units, which on phones
+	-- are points: a 1334 x 750 phone is 667 x 375. Touch controls read their sizes from here too.
+	Phone = {
+		Target = 44, -- the smallest anything you touch may be
+		TopBarScale = 0.66, -- the cards and the clock, against their PC size
+		RobloxButtons = 112, -- kept clear at the top left for Roblox's own buttons
+		Slot = 48, -- each ability square
+		BadgeScale = 0.75, -- why a target was refused, against its PC size: at the squares' own scale it's too small to read
+		HintScale = 0.7, -- the controls column...
+		HintWidth = 330, -- ...and a row's width before that scale: the touch hints are longer than the keyboard's
+		MeterHeight = 0.38, -- share of the screen's height, from the PC meter's top, so its % stays clear of the gear
+		TableShare = 0.5, -- the table keeps at least this share of the height, however big the UI scale setting
+		LobbyColumns = 3, -- the lobby's buttons in rows this long, between the thumbstick and the jump button...
+		LobbyScale = 0.76, -- ...at this share of their PC size...
+		LobbyWidth = 140, -- ...and this wide before it
+		LevelScale = 0.7, -- the level and Coins card
+	},
 }
 
 return Theme

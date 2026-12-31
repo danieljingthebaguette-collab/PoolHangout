@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local AbilitiesPanel = require(script.Parent.AbilitiesPanel)
 local InventoryPanel = require(script.Parent.InventoryPanel)
+local PhoneHud = require(script.Parent.PhoneHud)
 local PlayPanel = require(script.Parent.PlayPanel)
 local SettingsPanel = require(script.Parent.SettingsPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
@@ -59,6 +60,7 @@ type Entry = {
 	press: () -> (),
 	flash: (() -> ())?,
 	holder: Frame?,
+	tab: TextLabel?,
 }
 local BUTTONS: { Entry } = {
 	{
@@ -85,7 +87,7 @@ local function button(parent: Instance, order: number, entry: Entry)
 		border.Color = entry.edge
 	end
 	made.button.Activated:Connect(entry.press)
-	Ui.keyTab(entry.key.Name, made.holder, size.KeyTag, size.KeyTagTextSize)
+	entry.tab = Ui.keyTab(entry.key.Name, made.holder, size.KeyTag, size.KeyTagTextSize)
 	entry.flash = made.flash
 	entry.holder = made.holder
 end
@@ -151,6 +153,14 @@ local function watchCovers(playerGui: Instance, group: CanvasGroup)
 	end
 end
 
+-- How tall the buttons stand above the screen's bottom edge, their margin and key tabs included, before their scale: one
+-- row on a PC, and on a phone rows of Theme.Phone.LobbyColumns
+function LobbyButtons.height(): number
+	local bottom = math.max(Theme.Lobby.BottomMargin, kit.HoverGlow)
+	local rows = if PhoneHud.get() then math.ceil(#BUTTONS / Theme.Phone.LobbyColumns) else 1
+	return bottom + rows * size.Height + (rows - 1) * size.Gap + size.KeyTag / 2
+end
+
 function LobbyButtons.build(playerGui: Instance)
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "LobbyButtons"
@@ -185,13 +195,32 @@ function LobbyButtons.build(playerGui: Instance)
 	local scale = Instance.new("UIScale")
 	scale.Parent = group
 	local function fit()
-		scale.Scale = screen.AbsoluteSize.Y / kit.DesignHeight * UiScale.get()
+		local phone = PhoneHud.get()
+		-- On a phone always the same size, clear of the thumbstick and the jump button
+		scale.Scale = if phone then phone.lobby else screen.AbsoluteSize.Y / kit.DesignHeight * UiScale.get()
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	UiScale.onChanged(fit)
 	for i, entry in BUTTONS do
 		button(group, i, entry)
 	end
+	-- On a phone narrower buttons in rows, without key tabs (there are no keys)
+	PhoneHud.follow(function(phone)
+		local columns = if phone then Theme.Phone.LobbyColumns else #BUTTONS
+		local width = if phone then phone.lobbyWidth else size.Width
+		layout.Wraps = phone ~= nil
+		group.Size = UDim2.fromOffset(
+			columns * width + (columns - 1) * size.Gap + 2 * side,
+			LobbyButtons.height() - size.KeyTag / 2 + top
+		)
+		for _, entry in BUTTONS do
+			if entry.holder and entry.tab then
+				entry.holder.Size = UDim2.fromOffset(width, size.Height)
+				entry.tab.Visible = phone == nil
+			end
+		end
+		fit()
+	end)
 	screen.Parent = playerGui
 	fit()
 	gui = screen

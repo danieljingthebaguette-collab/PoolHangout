@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local PhoneHud = require(script.Parent.PhoneHud)
 local SpinSelector = require(script.Parent.SpinSelector)
 local Ui = require(script.Parent.Ui)
 
@@ -76,6 +77,16 @@ function PowerMeter.build(playerGui: Instance)
 	SpinSelector.build(gui, 0.5 - Theme.Ui.MeterHeight / 2)
 	gui.Parent = playerGui
 	meter = { gui = gui, track = track, fill = fill, flash = flash, percent = percent }
+	-- On a phone the meter keeps its top, under the spin ball, and is shorter, so its % clears the gear. Its height is
+	-- divided by the UI scale, which would grow it both ways over them.
+	PhoneHud.follow(function(phone)
+		local height = if phone then phone.meterHeight else Theme.Ui.MeterHeight
+		local middle = 0.5 + (height - Theme.Ui.MeterHeight) / 2
+		local tall = if phone then height / phone.uiScale else height
+		track.Position = UDim2.new(0, Theme.Ui.MeterReserve / 2, middle, 0)
+		track.Size = UDim2.new(0, Theme.Ui.MeterTrack, tall, 0)
+		percent.Position = UDim2.new(0, Theme.Ui.MeterReserve / 2, middle + height / 2, Theme.Ui.Padding)
+	end)
 end
 
 -- A short cream-white flash over the meter, fading out

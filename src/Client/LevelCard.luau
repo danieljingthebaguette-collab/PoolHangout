@@ -15,6 +15,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Card = require(script.Parent.Card)
 local LobbyButtons = require(script.Parent.LobbyButtons)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Panel = require(script.Parent.Panel)
 local Progress = require(script.Parent.Progress)
 local ProfilePanel = require(script.Parent.ProfilePanel)
@@ -47,7 +48,8 @@ function LevelCard.build(playerGui: Instance)
 	card.AnchorPoint = Vector2.new(1, 0)
 	-- Clear of Roblox's player list (Theme: PlayerListClearance), which would otherwise take the clicks on the card's top
 	local function place()
-		local listOn = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList)
+		-- (On a phone the list starts closed, and there's no room to stand clear of it)
+		local listOn = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) and not PhoneHud.get()
 		card.Position = UDim2.new(1, -look.Margin - (if listOn then look.PlayerListClearance else 0), 0, look.Margin)
 	end
 	-- (Game scripts can't listen for core GUI changes, and this game never turns the list off, so it's checked here and
@@ -175,11 +177,20 @@ function LevelCard.build(playerGui: Instance)
 	end)
 
 	local function fit()
+		local phone = PhoneHud.get()
+		if phone then
+			scale.Scale = phone.level * phone.uiScale
+			return
+		end
 		local inset = GuiService:GetGuiInset()
 		scale.Scale = (screen.AbsoluteSize.Y + inset.Y) / Theme.Kit.DesignHeight * UiScale.get()
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	UiScale.onChanged(fit)
+	PhoneHud.follow(function()
+		place()
+		fit()
+	end)
 
 	local tween: Tween? = nil
 	local shownLevel: number? = nil

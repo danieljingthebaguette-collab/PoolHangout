@@ -17,6 +17,7 @@ local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 local ItemIcons = require(script.Parent.ItemIcons)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
@@ -437,7 +438,8 @@ end
 
 -- How far down the screen the top bar reaches, for the top-down view's reserve and what sits under it
 function TopBar.height(): number
-	return Theme.Ui.Padding + Theme.Ui.CardHeight
+	local phone = PhoneHud.get()
+	return Theme.Ui.Padding + Theme.Ui.CardHeight * (if phone then phone.topBar else 1)
 end
 
 -- Places both cards either side of the gap and sizes them: as wide as Theme allows, but both narrower by the same
@@ -449,10 +451,12 @@ local function layout()
 		return
 	end
 	local ui = Theme.Ui
-	local scale = UiScale.get()
+	-- On a phone the cards are smaller than the rest of the HUD, and PhoneLayout has worked out their width
+	local phone = PhoneHud.get()
+	local scale = UiScale.get() * (if phone then phone.topBar else 1)
 	local gapHalf = ui.TopBarGap / 2 * scale
 	local room = (gui.AbsoluteSize.X / 2 - gapHalf - ui.Padding) / scale - ui.LeaveButtonWidth - ui.LeaveClear
-	cardWidth = math.max(math.floor(math.min(ui.CardWidth, room)), 1)
+	cardWidth = if phone then phone.cardWidth else math.max(math.floor(math.min(ui.CardWidth, room)), 1)
 	local reach = ui.TurnHalo
 	for _, side in sideCards do
 		local inward = if side.left then -1 else 1
@@ -473,6 +477,13 @@ function TopBar.build(gui: ScreenGui)
 	layout()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	UiScale.onChanged(layout)
+	PhoneHud.follow(function(phone)
+		for _, side in sideCards do
+			UiScale.setFactor(side.card, if phone then phone.topBar else nil)
+			UiScale.setFactor(side.halo, if phone then phone.topBar else nil)
+		end
+		layout()
+	end)
 end
 
 -- Draws the bar from a TurnStarted message: this player's side on the left and the other side on the right, or side A

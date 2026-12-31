@@ -12,7 +12,9 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Ui = require(script.Parent.Ui)
+local UiScale = require(script.Parent.UiScale)
 
 local ShotClock = {}
 
@@ -79,6 +81,9 @@ function ShotClock.build(gui: ScreenGui)
 	stroke.Enabled = false
 	stroke.Parent = edge
 	box, seconds, pulse, turnLabel = frame, label, stroke, whose
+	PhoneHud.follow(function(phone)
+		UiScale.setFactor(frame, if phone then phone.topBar else nil)
+	end)
 end
 
 local function stopCounting()
