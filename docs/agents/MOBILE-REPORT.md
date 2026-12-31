@@ -110,3 +110,13 @@ TASK M13 | COMMIT 0311e72 | FILES src/Shared/TouchGesture.luau, src/Client/Touch
 - The rule for dropping a touch (TouchGesture.keep) has specs. The menu, mouse and spin card wiring is only read through: it needs Roblox.
 - ShotController lines outside its touch functions: MenuOpened also calls touch.cancel, and so does TurnStarted. By mouse both do nothing.
 - In others' files: nothing found.
+
+TASK M10 (second pass, with the move to the right column) | COMMIT 95bd719 | FILES src/Client/TouchLayout.luau, src/Client/TouchControls.luau, src/Client/SpinSelector.luau, src/Client/AbilityInput.luau, tests/touchphone.luau (new, sizes shared by the touch specs), tests/touchpull.spec.luau, tests/touchlayout.spec.luau, docs/MOBILE.md | CHECKS tests 743 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS lead: TopDownView's side reserves on phones | DECISIONS Daniel: Config.Touch.CancelReach, with the new numbers
+- On phones View, Lock or Cancel, and Turn go down the right column under the ability squares, from PhoneHud's touchTop. In the normal view View is in the same column, never over the squares. Tablets and PC keep their places.
+- 24 new cases: four phones, three UI scales, the screen inside or under the notch: on the screen, off the notch, inside the column, clear of the squares and the jump button.
+- The spin card opens right beside the left column on phones, since Lock isn't there any more.
+- The use bar sits right over the hint line on phones, on the rail. It would have floated over the felt, and a home bar was counted twice.
+- A 150% pull fits everywhere with the aim locked, at least 43 px to spare at UI scale 100%. The felt takes 56-60% of a phone's height (was 40-46%). These count on the lead's side reserves.
+- Unlocked, against the near rail, phones now reach 41-43% power (was 78-98%): the bigger table leaves less room under it. Locked, everything is in reach. CancelReach costs 4-6 points of that.
+- Request, lead: in TopDownView's reserves, on a phone, left and right are each phone.sideColumn (UI scale already in it) plus the notch inset.
+- Studio checks (Device Simulator, a phone with a notch, then turned round): the three buttons under the squares in the top-down view, View under them in the normal view; "Unlock" and "Cancel" fit their 64 px buttons; the spin card and the use bar are clear of the buttons.
