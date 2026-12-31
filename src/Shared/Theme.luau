@@ -2961,6 +2961,9 @@ local Theme = {
 		MeterHeight = 0.38, -- share of the screen's height, from the PC meter's top, so its % stays clear of the gear
 		TableShare = 0.7, -- the table keeps at least this share of the height, however big the UI scale setting
 		MenuTarget = 65, -- a panel's buttons, tabs and rows are at least this tall: 44 at the smallest a phone draws one (0.68)
+		-- The widest a panel is laid out on a phone (Panel.new), so the Shop (860) and the Inventory (900) aren't drawn
+		-- at about 0.6 on a 568 × 320 screen, where their tabs, buy buttons, filters and Equip fell under 44 points (M22)
+		MenuWidth = 760,
 		EndButtonWidth = 176, -- the end screen's three buttons, side by side inside its card, at its top
 		RevealIcon = 96, -- a reveal's picture, so its card and buttons fit the height
 		RevealSkipFromBottom = 12,

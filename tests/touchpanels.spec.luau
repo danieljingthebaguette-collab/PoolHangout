@@ -46,9 +46,11 @@ local function touch(size: number): number
 	return math.max(size, phone.MenuTarget)
 end
 
--- The scale a panel `width` wide is drawn at (Panel.shell's fit), the setting lifted to 1 as PhoneLayout does
+-- The scale a panel `width` wide is drawn at (Panel.shell's fit), the setting lifted to 1 as PhoneLayout does. On a
+-- phone Panel.new lays a panel out no wider than Theme.Phone.MenuWidth (U24)
 local function panelScale(screen: any, width: number): number
-	return KitMaths.menuScale(screen.width, screen.height - TOP, math.max(SETTING, 1), width, menu :: any)
+	local laid = math.min(width, phone.MenuWidth)
+	return KitMaths.menuScale(screen.width, screen.height - TOP, math.max(SETTING, 1), laid, menu :: any)
 end
 
 -- The reward card's own fit on a phone (RewardReveal.buildCard): drawn smaller when taller than the screen allows.
@@ -84,8 +86,8 @@ local function inPanel(name: string, width: number, height: number, across: numb
 	}
 end
 
-local tabsShop = (menu.ShopWidth - 2 * menu.Padding) / 6 - menu.TabStripPadding
-local tabsInventory = (menu.InventoryWidth - 2 * menu.Padding) / 6 - menu.TabStripPadding
+local tabsShop = (math.min(menu.ShopWidth, phone.MenuWidth) - 2 * menu.Padding) / 6 - menu.TabStripPadding
+local tabsInventory = (math.min(menu.InventoryWidth, phone.MenuWidth) - 2 * menu.Padding) / 6 - menu.TabStripPadding
 local CASES: { Case } = {
 	inPanel("Shop tab", menu.ShopWidth, menu.TabHeight, tabsShop),
 	inPanel("Shop buy (Panel.confirm)", menu.ShopWidth, menu.ShopBuyHeight, menu.ShopBuyWidth),
@@ -106,7 +108,8 @@ local CASES: { Case } = {
 	{
 		name = "Box reveal Equip and Close",
 		high = function(screen: any): number
-			return touch(48) * revealFit(screen, true)
+			-- RewardReveal's fit raises the buttons so they're at least Target on screen (U24)
+			return math.max(touch(48) * revealFit(screen, true), TARGET)
 		end,
 		wide = function(screen: any): number
 			return rowButtonX * revealFit(screen, true)
@@ -115,7 +118,7 @@ local CASES: { Case } = {
 	{
 		name = "Ability reveal buttons",
 		high = function(screen: any): number
-			return touch(48) * revealFit(screen, false)
+			return math.max(touch(48) * revealFit(screen, false), TARGET)
 		end,
 		wide = function(screen: any): number
 			return rowButtonX * revealFit(screen, false)
@@ -125,12 +128,7 @@ local CASES: { Case } = {
 
 -- Below 44 today, in UI's files: sent as requests in M22
 local KNOWN: { [string]: boolean } = {
-	["Shop tab 568x320"] = true,
-	["Shop buy (Panel.confirm) 568x320"] = true,
-	["Inventory kind tab 568x320"] = true,
-	["Inventory filter 568x320"] = true,
-	["Inventory Equip 568x320"] = true,
-	["Box reveal Equip and Close 568x320"] = true,
+	-- (empty: U24 fixed the Shop's and the Inventory's targets and the box reveal's buttons)
 }
 
 return function(test, check)

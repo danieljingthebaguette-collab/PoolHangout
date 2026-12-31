@@ -208,6 +208,7 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 	line(spec.line, 6, menu.RevealLineSize, colors.Grey, true)
 	line(spec.footer, 7, menu.RevealLineSize, colors.Ink, true)
 	local buttons = Instance.new("Frame")
+	local holders: { Frame } = {}
 	buttons.Name = "Buttons"
 	buttons.LayoutOrder = 8
 	buttons.Size = UDim2.new(1, 0, 0, Panel.touch(menu.ButtonHeight))
@@ -222,6 +223,7 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 		made.holder.Name = button.text
 		made.holder.LayoutOrder = i
 		made.holder.Size = UDim2.fromOffset(menu.RowButton.X, Panel.touch(menu.ButtonHeight))
+		table.insert(holders, made.holder)
 		made.button.Activated:Connect(function()
 			button.action()
 			after()
@@ -240,6 +242,16 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 			local tall = stack.AbsoluteContentSize.Y / fitted + 4 * menu.AbilitiesIntroPadding
 			fitted = math.min(1, screen.AbsoluteSize.Y * menu.ScreenShare / math.max(tall, 1))
 			scale.Scale = fitted
+			-- The buttons stay a thumb's size on screen however small the card is drawn (M22): taller before the scale.
+			-- Only a real change resizes them, so the content's new size settles in a step or two
+			local high =
+				math.max(Panel.touch(menu.ButtonHeight), math.ceil(Theme.Phone.Target / math.max(fitted, 0.01)))
+			if math.abs(buttons.Size.Y.Offset - high) >= 1 then
+				buttons.Size = UDim2.new(1, 0, 0, high)
+				for _, holder in holders do
+					holder.Size = UDim2.fromOffset(menu.RowButton.X, high)
+				end
+			end
 		end
 		card.Position = UDim2.fromScale(0.5, 0.5)
 		stack:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)

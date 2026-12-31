@@ -300,6 +300,8 @@ function Panel.new(playerGui: Instance, name: string, title: string, width: numb
 	gui.Name = name
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = Theme.Lobby.PanelDisplayOrder -- an open panel covers the rest of the HUD and the end screen
+	-- On a phone no wider than Theme.Phone.MenuWidth, so it's drawn big enough for every target to stay 44 points (M22)
+	width = if PhoneHud.get() then math.min(width, Theme.Phone.MenuWidth) else width
 	local made = Panel.shell(gui, title, width)
 	local card = made.card
 	card.Visible = false
