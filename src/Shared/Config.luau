@@ -1006,6 +1006,9 @@ local Config = {
 		LockSeconds = 900,
 		LockWaits = 5, -- a record locked by a live server is tried again this many times...
 		LockWaitSeconds = 6, -- ...this far apart, before the player plays this session without saving
+		-- Server/Analytics: where new players stop, as funnels on the Creator Dashboard. Off until Daniel agrees; never
+		-- from Studio
+		Analytics = false,
 	},
 
 	Debug = {

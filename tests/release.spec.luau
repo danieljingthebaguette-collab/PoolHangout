@@ -84,6 +84,9 @@ local function profile(config: any): Profile
 	if not (config.Progress.Coins.PersistForfeits or config.Progress.Coins.PersistRepeats) then
 		add(found.decisions, "Progress.Coins.PersistForfeits", "off: changing servers resets the forfeit cap")
 	end
+	if not config.Data.Analytics then
+		add(found.decisions, "Data.Analytics", "off: nothing shows where new players stop")
+	end
 	return found
 end
 
