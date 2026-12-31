@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "statuses": [
     "pending",
     "running",
@@ -1060,16 +1060,87 @@
       "accept": [
         "the lead reads the diff; tests, selene, luau-lsp pass"
       ],
-      "blockers": [
-        "a change to .claude/hooks, asked by a worker: needs Shubhan's OK"
+      "blockers": [],
+      "retries": 0,
+      "commit": null,
+      "evidence": "Dropped 2026-12-31: Shubhan is gaming on this PC (Valorant background mode), so the hook keeps the sequential tests/run; tests/runall stays a manual tool.",
+      "agent": "lead",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Stop hook calls tests/runall instead of tests/run"
+    },
+    {
+      "id": "U17",
+      "deps": [],
+      "files": [
+        "src/Client/Motion.luau (new)",
+        "Panel",
+        "Ui",
+        "EndScreen",
+        "ItemSlots",
+        "Theme.Motion"
       ],
+      "accept": [
+        "PC and phone layouts unchanged in size",
+        "interruptible, Reduced motion instant/fade",
+        "rewards readable at once",
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [],
       "retries": 0,
       "commit": null,
       "evidence": null,
-      "agent": "lead",
+      "agent": "ui",
       "priority": "P1",
-      "status": "blocked",
-      "task": "Stop hook calls tests/runall instead of tests/run"
+      "status": "running",
+      "task": "Animation pass: shared motion helper, panels, buttons, end-screen rewards count-up, item bar"
+    },
+    {
+      "id": "M17",
+      "deps": [],
+      "files": [
+        "Touch*",
+        "Device",
+        "Config.Touch",
+        "tests/touch*",
+        "docs/MOBILE.md"
+      ],
+      "accept": [
+        "specs fail before and pass after",
+        "PC and server power range unchanged",
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": null,
+      "evidence": null,
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "running",
+      "task": "Phone power near the rail (100% and Power Shot 150%, all screen sizes), tablets, accidental-input audit, real-device checklist"
+    },
+    {
+      "id": "P15",
+      "deps": [],
+      "files": [
+        "Server/Progression",
+        "Shared/Progress/*",
+        "Config.Progress",
+        "docs/PROGRESSION.md"
+      ],
+      "accept": [
+        "no live number changes",
+        "fixes have failing-first specs",
+        "persona table in PROGRESSION.md"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": null,
+      "evidence": null,
+      "agent": "production",
+      "priority": "P0",
+      "status": "running",
+      "task": "Economy personas at 30 min-50 h; correctness fixes now; balance proposals behind OFF flags"
     }
   ]
 }

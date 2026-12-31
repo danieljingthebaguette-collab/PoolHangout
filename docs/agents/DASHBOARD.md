@@ -1,12 +1,12 @@
 # Pool! release-candidate dashboard
 
-Updated 2026-12-30, late. Lead: dev-shubhan pushed after P14. Machine-readable queue: docs/agents/queue.json. Every worker task is merged; UI, Mobile and Production stand by.
+Updated 2026-12-31. Restarted after the PC shut down: dev-shubhan f0a086f, nothing lost. **Background mode** (Shubhan is playing Valorant): no Studio, no input or screen capture, light test runs only; every Studio check is queued for the acceptance session.
 
 | Worker | Branch | Now | Last merged |
 |---|---|---|---|
-| UI | launch-ui | standing by | U16 (f65ea16) |
-| Mobile | launch-mobile | standing by | M16 (453adb6) |
-| Production | launch-production | standing by | P14 (24893a6) |
+| UI | launch-ui | U17 animation pass | U16 (f65ea16) |
+| Mobile | launch-mobile | M17 phone power near the rail, tablets, accidental input | M16 (453adb6) |
+| Production | launch-production | P15 economy personas and fixes | P14 (24893a6) |
 
 **Checks:** 765 tests pass (`lune run tests/runall` 23 s, `tests/run` 69 s), selene 0, luau-lsp 0, all six NativeCheck fingerprints unchanged; Daniel's Cue, Intro and ShotController edits kept uncommitted and intact.
 
