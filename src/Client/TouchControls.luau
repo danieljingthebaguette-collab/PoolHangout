@@ -205,10 +205,38 @@ function TouchControls.new(host: Host): Controls
 		return math.max(least, studs(Config.Touch.FingerReach))
 	end
 
+	-- The cards on screen now: a panel's, the end screen's and a reward's (Active CanvasGroups straight under a screen),
+	-- in a touch's own coordinates, which start under Roblox's top bar. Read once per touch, never per frame.
+	local function cardsOnScreen(): { TouchLayout.Box }
+		local found: { TouchLayout.Box } = {}
+		local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if not playerGui then
+			return found
+		end
+		local inset = GuiService:GetGuiInset().Y
+		for _, screen in playerGui:GetChildren() do
+			if screen:IsA("ScreenGui") and screen.Enabled then
+				local shift = if screen.IgnoreGuiInset then inset else 0
+				for _, child in screen:GetChildren() do
+					if child:IsA("CanvasGroup") and child.Active and child.Visible then
+						local at, size = child.AbsolutePosition, child.AbsoluteSize
+						table.insert(found, { x = at.X, y = at.Y - shift, width = size.X, height = size.Y })
+					end
+				end
+			end
+		end
+		return found
+	end
+
 	local controls: Controls
 	controls = {
 		began = function(input: InputObject, gameProcessed: boolean)
 			if gameProcessed or not Device.isTouch() then
+				return
+			end
+			-- A press on a card still springing open (drawn smaller than it will be, so Roblox doesn't count the touch as
+			-- on it) is the card's, never an aim or a pull: a hold or drag from it never reaches the table
+			if TouchLayout.covered(input.Position.X, input.Position.Y, cardsOnScreen(), 1 / Theme.Motion.OpenFrom) then
 				return
 			end
 			dropStale()
