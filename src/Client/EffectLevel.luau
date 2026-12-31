@@ -3,7 +3,7 @@
 --
 -- For effect modules (the UI worker's VFX pass):
 --   EffectLevel.get(): "full" | "reduced" | "minimal"
---   EffectLevel.caps(): EffectBudget.Caps, read fresh when an effect starts:
+--   EffectLevel.caps(): EffectBudget.Caps, frozen and shared (no copy, so it's cheap to read every frame):
 --     particles      the most particles one burst emits: emitter:Emit(math.min(wanted, caps.particles))
 --     effects        the most effects playing at once on this screen; a pool's acquire gives nil past it
 --     trailSegments  the most segments or attachments a trail is drawn with
@@ -13,6 +13,10 @@
 --     camera         whether camera emphasis (shake, punch-ins) is allowed; false with Reduced motion
 --   EffectLevel.changed: a signal fired when any cap changes (graphics level, a phone turned round, the camera
 --     setting); an effect already playing may finish as it started
+--   EffectLevel.begin(seconds): takes one of the screen's caps().effects slots for `seconds`, or false past the cap
+--     (skip the effect). One count for the whole screen: every module's effects share it.
+--   EffectLevel.flash(): whether a flash may start now under caps().flashRate, counting every module's flashes of
+--     the last second; records it when it may. Screen flashes also need caps().screenFlashes.
 --   EffectLevel.setReducedFlashes(on): session only, nothing saved, until a saved setting is approved
 --   EffectLevel.pool(make, keep?): reusable Instances. acquire() gives one (reused or made), or nil once caps().effects
 --     are out; release(item) puts it back (unparented) or destroys it past `keep` (Config.Effects.PoolKeep);
@@ -72,9 +76,23 @@ function EffectLevel.get(): EffectBudget.Level
 	return current.level
 end
 
--- A copy, so a caller can't change everyone's
+-- Frozen (EffectBudget.caps), so a caller can't change everyone's and nothing is copied
 function EffectLevel.caps(): EffectBudget.Caps
-	return table.clone(current)
+	return current
+end
+
+local slots = EffectBudget.slots()
+function EffectLevel.begin(seconds: number): boolean
+	if not slots.take(current.effects) then
+		return false
+	end
+	task.delay(seconds, slots.give)
+	return true
+end
+
+local flashes = EffectBudget.flashes()
+function EffectLevel.flash(): boolean
+	return flashes.allow(os.clock(), current.flashRate)
 end
 
 -- Session only: nothing is saved (a saved setting waits on approval)

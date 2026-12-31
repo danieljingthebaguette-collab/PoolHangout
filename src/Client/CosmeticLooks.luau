@@ -202,6 +202,9 @@ local function skinCue(cue: Model, id: string, moving: { [string]: any })
 	skins[cue] = { id = id, ribbons = ribbons, look = moving }
 	local glow = cue:FindFirstChild("CosmeticGlow", true)
 	local drawnStill = false
+	-- Each ribbon's last transparency and whether its colours were drawn once, so a hidden or far cue allocates nothing
+	local seen: { [Ribbon]: number } = {}
+	local drawnOnce: { [Ribbon]: boolean } = {}
 	animate(cue, function(now: number): boolean
 		if not cue.Parent or skins[cue] == nil then
 			skins[cue] = nil
@@ -210,20 +213,27 @@ local function skinCue(cue: Model, id: string, moving: { [string]: any })
 		local caps = EffectLevel.caps()
 		local holding = still()
 		local t = if holding then 0 else now
-		local count = samples(motion.CueSamples)
+		local camera = workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else nil
 		local drew = false
 		for _, ribbon in ribbons do
 			-- The ribbon shows only as much as its piece does: the cue hides and fades through its pieces
 			local hidden = ribbon.part.Transparency
 			local shows = hidden < 0.99 and ribbon.part:IsDescendantOf(workspace)
 			ribbon.beam.Enabled = shows
-			if shows and not (holding and drawnStill) then
-				ribbon.beam.Color = sequence(count, function(s: number): Color3
+			-- A cue on a table too far to watch keeps its last frame (but is always drawn once)
+			local far = eye ~= nil and (ribbon.part.Position - eye).Magnitude > motion.CueAnimateDistance
+			if shows and not (holding and drawnStill) and not (far and drawnOnce[ribbon]) then
+				ribbon.beam.Color = sequence(samples(motion.CueSamples), function(s: number): Color3
 					return CosmeticPreview.cueColor(moving, t, ribbon.u0 + (ribbon.u1 - ribbon.u0) * s, caps.flashRate)
 				end)
+				drawnOnce[ribbon] = true
 				drew = true
 			end
-			ribbon.beam.Transparency = NumberSequence.new(hidden)
+			if seen[ribbon] ~= hidden then
+				seen[ribbon] = hidden
+				ribbon.beam.Transparency = NumberSequence.new(hidden)
+			end
 		end
 		-- Held still, the still frame is drawn once, then left
 		drawnStill = holding and (drawnStill or drew)
@@ -313,11 +323,15 @@ local function paintTable(tableModel: Model)
 	end
 end
 
+-- The cue ball glows paintBalls made, for the breathing step to walk without searching every table each frame
+local glowLights: { PointLight } = {}
+
 -- Your ball set, on your screen
 local function paintBalls()
 	local id = CosmeticLooks.shown(Players.LocalPlayer, "balls")
 	local look = (looks.Balls :: any)[id] or {}
 	TableView.setEdgeStyle(look.Edge, look.EdgeScale)
+	table.clear(glowLights)
 	local tables = workspace:FindFirstChild("Tables")
 	for _, tableModel in if tables then tables:GetChildren() else {} do
 		local balls = tableModel:FindFirstChild("Balls")
@@ -333,6 +347,7 @@ local function paintBalls()
 				light.Shadows = false
 				light.Enabled = EffectLevel.caps().lights
 				light.Parent = cueBall
+				table.insert(glowLights, light)
 			elseif glow then
 				glow:Destroy()
 			end
@@ -346,19 +361,17 @@ local function paintBalls()
 			local t = if still() then 0 else now
 			local period = CosmeticMotion.safePeriod(pulse.Period, caps.flashRate)
 			local brightness = looks.CueBallGlowBrightness * CosmeticMotion.pulse(t, period, pulse.Low, pulse.High)
-			local any = false
-			local list = workspace:FindFirstChild("Tables")
-			for _, tableModel in if list then list:GetChildren() else {} do
-				local set = tableModel:FindFirstChild("Balls")
-				local cueBall = set and set:FindFirstChild("Ball0")
-				local light = cueBall and cueBall:FindFirstChild("CosmeticGlow")
-				if light and light:IsA("PointLight") then
-					any = true
+			-- Walked backwards so a glow gone with its ball (a table rebuilt or a tutorial room removed) drops out
+			for i = #glowLights, 1, -1 do
+				local light = glowLights[i]
+				if light.Parent then
 					light.Enabled = caps.lights
 					light.Brightness = brightness
+				else
+					table.remove(glowLights, i)
 				end
 			end
-			return any
+			return #glowLights > 0
 		end)
 	else
 		animate("ballGlow", nil)
@@ -505,6 +518,12 @@ function CosmeticLooks.burst(position: Vector3, colors: { Color3 }, count: numbe
 	if count <= 0 or #colors == 0 then
 		return
 	end
+	local ends = motion.BurstSeconds
+		+ (if pattern == "fireworks" then (math.max(1, style.Shells or 1) - 1) * style.Gap + style.Climb else 0)
+	-- One of the screen's effects at once (EffectLevel.begin): past the cap the pose plays without its burst
+	if not EffectLevel.begin(ends) then
+		return
+	end
 	local holding = still()
 	local folder = Instance.new("Folder")
 	folder.Name = "CosmeticBurst"
@@ -573,7 +592,6 @@ function CosmeticLooks.burst(position: Vector3, colors: { Color3 }, count: numbe
 			end
 		end
 	end
-	local ends = life + (if pattern == "fireworks" then (shells - 1) * style.Gap + style.Climb else 0)
 	local started = os.clock()
 	animate(folder, function(now: number): boolean
 		local age = now - started
@@ -612,6 +630,10 @@ end
 
 -- The Trophy's golden halo turning over the winner's head for `seconds`; still with Reduced motion
 local function halo(head: BasePart, style: { [string]: any }, seconds: number)
+	if not EffectLevel.begin(seconds) then
+		return
+	end
+	local lit = EffectLevel.caps().lights
 	local folder = Instance.new("Folder")
 	folder.Name = "CosmeticHalo"
 	folder.Parent = workspace
@@ -619,7 +641,8 @@ local function halo(head: BasePart, style: { [string]: any }, seconds: number)
 	for _ = 1, style.HaloPieces do
 		local made = piece(folder, style.Halo, 0.28)
 		made.Size = Vector3.new(0.28, 0.28, 0.28)
-		made.Material = Enum.Material.Neon
+		-- Glowing only with light accents on (phones and low graphics levels get plain gold)
+		made.Material = if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		table.insert(pieces, made)
 	end
 	local started = os.clock()
@@ -710,7 +733,23 @@ function CosmeticLooks.emote(character: Model, id: string)
 	end
 end
 
+-- A table destroyed (a tutorial or Training room going, a rebuild): its shooter and trail are forgotten, so neither
+-- the Model nor a player who has left stays referenced, and a trail's wait loop ends
+local forgetting: { [Model]: boolean } = {}
+local function forgetOnDestroy(tableModel: Model)
+	if forgetting[tableModel] then
+		return
+	end
+	forgetting[tableModel] = true
+	tableModel.Destroying:Connect(function()
+		forgetting[tableModel] = nil
+		shooters[tableModel] = nil
+		clearTrail(tableModel)
+	end)
+end
+
 local function watchTable(tableModel: Model)
+	forgetOnDestroy(tableModel)
 	tableModel.ChildAdded:Connect(function(child: Instance)
 		-- The shot controls build a cue per table when they start
 		if child.Name == "Cue" and child:IsA("Model") then
@@ -736,6 +775,7 @@ function CosmeticLooks.start()
 	end)
 	Remotes.TurnStarted.OnClientEvent:Connect(function(tableModel: Model?, shooter: Instance?)
 		if tableModel then
+			forgetOnDestroy(tableModel)
 			if shooter then
 				shooters[tableModel] = shooter
 			else
@@ -749,6 +789,7 @@ function CosmeticLooks.start()
 		if not tableModel then
 			return
 		end
+		forgetOnDestroy(tableModel)
 		clearTrail(tableModel)
 		local id = CosmeticLooks.shown(shooters[tableModel], "effect")
 		local balls = tableModel:FindFirstChild("Balls")
