@@ -3,6 +3,7 @@
 -- everything you touch is at least 44 points. Theme needs Roblox's Color3, so the sizes are read from its source.
 local fs = require("@lune/fs")
 local PhoneLayout = require("../src/Client/PhoneLayout")
+local TouchLayout = require("../src/Client/TouchLayout")
 local Config = require("../src/Shared/Config")
 
 local source = string.gsub(fs.readFile("src/Shared/Theme.luau"), "\r\n", "\n")
@@ -135,6 +136,167 @@ return function(test, check)
 			local view = screen.topInset + (screen.height - screen.topInset - ui.ButtonHeight * s) / 2
 			check.truthy(layout.slotsTop + slots <= view, `{name}: squares end over View at {view}`)
 		end)
+	end)
+
+	test("phone: nothing of the HUD's overlaps View, Lock or Cancel, or Turn", function()
+		type Box = { name: string, left: number, top: number, right: number, bottom: number }
+		local level = assert(string.match(source, "\n\t\tLevel = {(.-)\n\t\t},"), "Theme.ProgressUi.Level")
+		local function levelSize(key: string): number
+			return assert(tonumber(string.match(level, `\n\t\t\t{key} = ([%d%.]+),`)), key)
+		end
+		local card, moment, tip = section("AbilityCard"), section("BigMoment"), section("Tutorial")
+		-- The real screen, and what a notch keeps clear at each side and the home bar below
+		local screens = {
+			{ name = "667x375", width = 667, height = 375, notch = 0, home = 0 },
+			{ name = "800x360", width = 800, height = 360, notch = 0, home = 0 },
+			{ name = "800x360, notch and home bar", width = 800, height = 360, notch = 44, home = 21 },
+			{ name = "956x440", width = 956, height = 440, notch = 0, home = 0 },
+			{ name = "956x440, notch and home bar", width = 956, height = 440, notch = 62, home = 21 },
+		}
+		for _, screen in screens do
+			for _, setting in { 0.8, 1, 1.25 } do
+				-- Everything below is measured inside the safe area, which the HUD's screens cover
+				local wide, high = screen.width - 2 * screen.notch, screen.height - screen.home
+				local topInset = 58
+				local layout = PhoneLayout.compute({
+					width = wide,
+					height = high,
+					insetBottom = screen.home,
+					topInset = topInset,
+					uiScale = setting,
+				}, phone :: any, sizes)
+				local s = layout.uiScale
+				-- As TouchControls places them: on a screen that starts under Roblox's top bar
+				local safe = { left = screen.notch, top = 0, right = screen.width - screen.notch, bottom = high }
+				local gui = { left = safe.left, top = topInset, right = safe.right, bottom = high }
+				local touch = TouchLayout.compute(
+					gui,
+					safe,
+					{ meter = ui.MeterReserve, width = ui.LockButtonWidth, height = ui.ButtonHeight, gap = ui.Padding },
+					s,
+					{
+						top = layout.touchTop,
+						width = layout.touchWidth,
+						gap = layout.touchGap,
+						column = layout.sideColumn,
+					}
+				)
+				local function button(name: string, spot: TouchLayout.Spot): Box
+					local top = topInset + spot.y
+					return {
+						name = name,
+						left = spot.x,
+						top = top,
+						right = spot.x + touch.width,
+						bottom = top + touch.height,
+					}
+				end
+				local function box(name: string, left: number, top: number, width: number, height: number): Box
+					return { name = name, left = left, top = top, right = left + width, bottom = top + height }
+				end
+				local function middle(name: string, top: number, width: number, height: number): Box
+					return box(name, (wide - width) / 2, top, width, height)
+				end
+				local column = wide - layout.sideColumn / 2
+				local slot = phone.Slot * s
+				local cards = (sizes.topBarGap + 2 * layout.cardWidth) * layout.topBar * s + 2 * ui.TurnHalo * s
+				local hintScale = layout.hints * s
+				local badgeRight = column - slot / 2 - phone.SlotGap * s
+				local refusal = ui.BannerWidth / 2 * phone.BadgeScale * s -- wider than any refusal
+				local moments = layout.moments * s
+				local under = layout.topBand
+				local tipHeight = 4 * tip.TipTextSize * phone.TipScale * s + phone.Target
+				local always = {
+					box(
+						"Leave, or Skip",
+						column - layout.touchWidth / 2,
+						phone.ColumnTop,
+						layout.touchWidth,
+						ui.ButtonHeight * s
+					),
+					box(
+						"the ability squares and bar",
+						column - slot / 2,
+						layout.slotsTop,
+						slot,
+						2 * (slot + phone.SlotGap * s) + phone.SlotBar * s
+					),
+					box(
+						"a refusal",
+						badgeRight - refusal,
+						layout.slotsTop,
+						refusal,
+						abilities.BadgeHeight * phone.BadgeScale * s
+					),
+				}
+				local above = {
+					middle("the cards and the clock", 0, cards, layout.topBand),
+					middle(
+						"the hints",
+						high - layout.bottomBand + screen.home,
+						(2 * layout.hintWidth + controls.Gap) * hintScale,
+						layout.bottomBand - screen.home
+					),
+					middle("the banner", under, ui.BannerWidth * moments, ui.BannerHeight * moments),
+					middle(
+						"a big moment",
+						under,
+						moment.Width * moments,
+						(moment.Height + moment.TagHeight / 2) * moments
+					),
+					middle("an ability's name", under, card.Width * moments, high),
+					middle("the tutorial's card", high - tipHeight, wide - 2 * phone.TipSide, tipHeight),
+					box("spin, the meter and the gear", 0, 0, layout.sideColumn, high),
+					box(
+						"the open spin card",
+						layout.sideColumn,
+						0,
+						(ui.SpinLarge + phone.SpinButtonWidth + 3 * ui.Padding) * s,
+						high
+					),
+				}
+				local levelScale = layout.level * s
+				local levelWide, margin = levelSize("Width") * levelScale, levelSize("Margin")
+				local tall = (levelSize("Height") + levelSize("Rule") + levelSize("CoinHeight")) * levelScale
+				local lobby = (phone.LobbyColumns * layout.lobbyWidth + (phone.LobbyColumns - 1) * sizes.buttonGap)
+					* layout.lobby
+				local normal = {
+					box("the level card", wide - margin - levelWide, topInset + margin, levelWide, tall),
+					middle("the lobby's buttons", 0, lobby, high),
+					box(
+						"the View reminder",
+						0,
+						topInset,
+						wide - layout.sideColumn - ui.Padding,
+						controls.Height * hintScale + ui.Padding
+					),
+				}
+				local function clear(buttons: { Box }, pieces: { Box })
+					for _, a in buttons do
+						for _, b in pieces do
+							local apart = a.right <= b.left + 1e-6
+								or b.right <= a.left + 1e-6
+								or a.bottom <= b.top + 1e-6
+								or b.bottom <= a.top + 1e-6
+							check.truthy(
+								apart,
+								`{screen.name} at {setting}: {b.name} ({b.left}, {b.top} to {b.right}, {b.bottom}) over {a.name} ({a.left}, {a.top} to {a.right}, {a.bottom})`
+							)
+						end
+					end
+				end
+				local over = {
+					button("View", touch.view),
+					button("Lock or Cancel", touch.lock),
+					button("Turn", touch.turn),
+				}
+				local view = { button("View in the normal view", touch.viewNormal) }
+				clear(over, always)
+				clear(over, above)
+				clear(view, always)
+				clear(view, normal)
+			end
+		end
 	end)
 
 	test("phone: the cards' avatars, item strips and clock fit inside the shorter cards", function()
