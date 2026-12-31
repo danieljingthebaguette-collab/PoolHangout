@@ -1550,6 +1550,8 @@ end
 function Match.destroy(match: Match)
 	match.ended = true
 	match.closed = true
+	-- Stops the shot clock's loop and Coach's aim with it
+	match.clock = nil
 	match.tableModel:SetAttribute("BreakNext", false)
 	if match.connection then
 		match.connection:Disconnect()

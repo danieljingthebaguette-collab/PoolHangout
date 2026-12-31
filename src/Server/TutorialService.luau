@@ -563,8 +563,14 @@ startAbilities = function(room: Room)
 	)
 	local coach = room.coach
 	if not coach then
-		coach = TableService.spawnCoach(tableModel, 2, 1)
-		room.coach = coach
+		local spawned = TableService.spawnCoach(tableModel, 2, 1)
+		-- Spawning can yield: a room closed meanwhile keeps no Coach and starts no game
+		if room.ending then
+			spawned:Destroy()
+			return
+		end
+		coach = spawned
+		room.coach = spawned
 	end
 	local hooks: Match.Hooks = {
 		changed = function() end,
@@ -644,6 +650,10 @@ local function begin(room: Room)
 	local tableModel = room.tableModel
 	local felt = tableModel:FindFirstChild("Felt") :: BasePart
 	local coach = TableService.spawnCoach(tableModel, 2, 1)
+	if room.ending then
+		coach:Destroy()
+		return
+	end
 	room.coach = coach
 	if marker then
 		TableService.moveToSeat(room.player, marker, felt)

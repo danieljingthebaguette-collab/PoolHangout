@@ -295,8 +295,6 @@ local function startGame(tableModel: Model, token: {})
 	end)
 end
 
--- Takes a player off the table they joined and are waiting at, if any. During the countdown that calls the start off
--- at once, and the others stay joined, except Coach, who only came to play them.
 -- When each player last pressed Leave: joining again waits Config.Join.PlayCooldown, so E then Leave over and over
 -- can't call a table's start off without end (security pass 2026-12-30)
 local lastLeft: { [Player]: number } = {}
@@ -304,6 +302,8 @@ local function justLeft(player: Player): boolean
 	return os.clock() - (lastLeft[player] or -math.huge) < Config.Join.PlayCooldown
 end
 
+-- Takes a player off the table they joined and are waiting at, if any. During the countdown that calls the start off
+-- at once, and the others stay joined, except Coach, who only came to play them.
 local function unjoin(player: Player)
 	for tableModel, lobby in lobbies do
 		local wasJoined, calledOff = TableFlow.unjoin(lobby, player)
