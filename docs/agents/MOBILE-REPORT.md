@@ -130,3 +130,10 @@ TASK M14 | COMMIT f832111 | FILES src/Shared/TouchGesture.luau, src/Client/ShotC
 - Request, lead: Server/Match.luau:1375 says "press E at the table" to phones too. "Anyone can take their seat at the table." suits both; GAME_SPEC quotes the line.
 - Request, lead (docs): BUILD_PLAN's two known issues on touch are out of date. GAME_SPEC still says "(Phones: the Mobile phase.)" for ball in hand and the 8's pocket, and puts Lock next to the power meter; on phones it's in the right column.
 - Studio checks (by touch, Device Simulator or a phone): after a scratch, drag the cue ball, tap elsewhere, tap it to pick it up, then drag back from it to shoot. On the 8, tap a pocket. Freeze, Oil Slick (once just over the rail) and Pocket Block by tap. Drag the spin dot. Tap an ability square.
+
+TASK M15 | COMMIT c9efb72 | FILES src/Client/TouchControls.luau | CHECKS tests 764 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS UI: the same button for Emote | DECISIONS none
+- View, Lock/Cancel and Turn are `Ui.kitButton(text, nil, parent)`, the kit's quiet dark button: #171513, a 2 px cream border, cream-white text, darker while pressed. Same places and sizes as before (64 x 44 on phones). Tablets get them too.
+- Lock's border is mint and it says "Unlock" while the aim is held (locked, or mid-pull).
+- It doesn't read Theme.Phone.TouchButton: that entry didn't exist on any branch, and the kit already has these values. Nothing was added to Theme.
+- Request, UI: Emote (Client/CosmeticLooks.luau:70) can use the same call, so neither needs a Theme.Phone entry.
+- Studio checks (by touch): the four buttons are dark with a cream border; Lock turns mint when tapped and back to cream after the shot; no cream glow stays round a button after a tap.
