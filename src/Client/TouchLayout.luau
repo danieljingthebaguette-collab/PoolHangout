@@ -80,6 +80,21 @@ function TouchLayout.hitSize(drawn: number, shown: number, least: number): numbe
 	return math.max(drawn, least * drawn / shown)
 end
 
+-- Whether (x, y) is on one of `cards` (boxes as drawn now), each grown about its middle by `grow`: 1 over the smallest
+-- share of its size a card's opening spring draws it at (Theme.Motion.OpenFrom), so a touch where a springing card is
+-- about to be counts as on it, and never reaches the table under it
+export type Box = { x: number, y: number, width: number, height: number }
+function TouchLayout.covered(x: number, y: number, cards: { Box }, grow: number): boolean
+	local scale = math.max(grow, 1)
+	for _, box in cards do
+		local middleX, middleY = box.x + box.width / 2, box.y + box.height / 2
+		if math.abs(x - middleX) <= box.width * scale / 2 and math.abs(y - middleY) <= box.height * scale / 2 then
+			return true
+		end
+	end
+	return false
+end
+
 -- Which buttons show. While an ability has the table (`targeting`) Lock is gone; Cancel takes its place once there's
 -- something to back out of, so not while the ability's use bar fills, and Turn shows for one that turns.
 function TouchLayout.shown(
