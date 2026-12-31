@@ -39,8 +39,13 @@ local entries: { [Player]: Entry } = {}
 local loadedListeners: { (Player, SaveData.Record, boolean) -> () } = {}
 -- The DataStore, or Studio's in-memory TestStore (Config.Debug.TestStore); nil when neither is there
 local store: any = nil
--- Saves under way, which shutting down waits for
+-- Loads and saves under way, which shutting down waits for
 local inFlight = 0
+-- The server is shutting down: a record still loading is let go rather than kept
+local closing = false
+-- Leaving saves under way, by user id: a player back on this server at once waits for theirs, or they'd load the copy
+-- from before it (security pass 2026-12-30: that lost everything since the last save)
+local releasing: { [number]: number } = {}
 -- This server's name in the lock. Studio playtests all share one, so a playtest stopped without saving doesn't lock
 -- the tester out of their own record.
 local job = if RunService:IsStudio()
@@ -86,11 +91,15 @@ end
 
 local function load(player: Player)
 	local record: SaveData.Record? = nil
-	if store then
+	while releasing[player.UserId] do
+		task.wait()
+	end
+	if store and player.Parent and not closing then
 		local dataStore = store
+		inFlight += 1
 		for attempt = 1, Config.Data.LockWaits do
 			local answered, claimed = claim(player, dataStore)
-			if not answered or claimed or not player.Parent then
+			if not answered or claimed or not player.Parent or closing then
 				record = claimed
 				break
 			end
@@ -100,16 +109,22 @@ local function load(player: Player)
 				warn(`[PlayerData] {player.Name}'s record is held by another server, so nothing is saved this session`)
 			end
 		end
+		inFlight -= 1
 	end
-	if not player.Parent then
-		-- Gone while loading: let the claim go
+	if not player.Parent or closing then
+		-- Gone while loading, or the server is: let the claim go, or their next server couldn't save for them until the
+		-- lock ran out
 		if record and store then
 			local dataStore = store
-			task.spawn(try, function()
-				return dataStore:UpdateAsync(key(player), function(old: unknown)
-					local unlocked = SaveData.unlock(old, job)
-					return unlocked, if unlocked then { player.UserId } else nil
+			inFlight += 1
+			task.spawn(function()
+				try(function()
+					return dataStore:UpdateAsync(key(player), function(old: unknown)
+						local unlocked = SaveData.unlock(old, job)
+						return unlocked, if unlocked then { player.UserId } else nil
+					end)
 				end)
+				inFlight -= 1
 			end)
 		end
 		return
@@ -238,7 +253,15 @@ function PlayerData.start()
 		local entry = entries[player]
 		entries[player] = nil
 		if entry then
+			local id = player.UserId
+			releasing[id] = (releasing[id] or 0) + 1
 			save(player, entry, true)
+			local left = releasing[id] - 1
+			if left > 0 then
+				releasing[id] = left
+			else
+				releasing[id] = nil
+			end
 		end
 	end)
 	Remotes.SaveSettings.OnServerEvent:Connect(takeSettings)
@@ -253,6 +276,7 @@ function PlayerData.start()
 	end)
 	-- Shutting down: save and let go of everyone still here, all at once, and wait for every save under way
 	game:BindToClose(function()
+		closing = true
 		for player, entry in entries do
 			entries[player] = nil
 			task.spawn(save, player, entry, true)
