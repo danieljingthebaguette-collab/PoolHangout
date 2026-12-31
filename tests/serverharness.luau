@@ -160,6 +160,9 @@ function Harness.new(options)
 		},
 		PolicyService = {
 			GetPolicyInfoForPlayerAsync = function()
+				if options.policyLatency then
+					task.wait(options.policyLatency)
+				end
 				return options.policy or { ArePaidRandomItemsRestricted = false }
 			end,
 		},

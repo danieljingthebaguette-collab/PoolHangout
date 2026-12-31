@@ -95,6 +95,146 @@ hidden button, so this checklist is **mandatory before every cloud save and ever
 - [ ] No errors in Output during all of the above, apart from the known Studio DataStore message.
 - [ ] Multiplayer changes: a 2-player Server & Clients run (CLAUDE.md "Testing").
 
+## The release-candidate run
+
+Written 2026-12-30 for the merged Production, UI and Mobile work, which has only been tested in Lune. One ordered run
+that covers every Studio check the workers reported (docs/agents/*-REPORT.md; the task ids are in brackets). Do the parts in
+order: part B and C, one PC session alone with Coach, cover the most. It adds to the checklist above, which still has to pass.
+
+Write each result next to its line: OK, or what you saw. A failed line doesn't stop the run unless games can't finish.
+New visuals also need an art-director review, so take a screenshot where a line says **shot**.
+
+### A. Before Play
+
+- [ ] A1. Nobody else is in the Team Create session, and both preflights pass with the same fingerprint (ARCHITECTURE
+  "Deploy preflight").
+- [ ] A2. Saves go to the test store: `Config.Debug.TestStore` is on. `Debug.Coach` is on. No flag needs changing.
+- [ ] A3. Device Simulator off, window at 1920 x 1080, UI scale 100%. Keep Output open for the whole run: any new error is a
+  failure, whatever part it's in.
+
+### B. PC alone: the tutorial, lobby and panels
+
+- [ ] B1. Skip the opening. In the tutorial room, press Skip the moment it appears: you're at the spawn, no Coach is left
+  standing, no error [P7]. Do it in 3 sessions if you can, since it depends on timing.
+- [ ] B2. Training → Pool and spin: the tips name PC keys (F, Space, click), and it can be finished. One ability lesson too
+  [M8, P4].
+- [ ] B3. Lobby row, level card and coins look as before at UI scale 80, 100 and 125% **shot** [U1].
+- [ ] B4. Stand away from every table for 30 s: floor arrows point to the nearest open table, lie flat without flicker and
+  march smoothly **shot**. They go when you reach the table, and when you join [U6].
+- [ ] B5. Abilities (Z): the tooltip shows over a full and an empty loadout square and a mastery tag, points at it, stays on
+  screen, and goes when you move off, scroll it away or close the panel **shot** [U4].
+- [ ] B6. Filters in Abilities and Inventory (B) lighten on hover and mark the chosen one [U4].
+- [ ] B7. Shop (C): "Nothing is for sale for Robux..." shows uncut on all 6 tabs at UI scale 80 and 125% [U4].
+- [ ] B8. Settings (V): the UI scale slider and the toggles work. Set UI scale back to 100%.
+
+### C. PC alone: games against Coach at Table1
+
+Game 1, the table and the rules:
+
+- [ ] C1. Join with E, press Leave, press E again at once: it's refused for about 1 s, then works [P2].
+- [ ] C2. "Starting in 3" stays small. Coach shows as a drawn head on the coin flip and the top bar, not an empty square
+  [U2, U7].
+- [ ] C3. On your turn: aim, Space, pull, right-click cancel. No Lock, View, Cancel or Turn button on PC [M3, M5].
+- [ ] C4. The spin card opens where it always did and the mouse drags the dot [M4].
+- [ ] C5. The break shakes the picture for about 0.2 s and soft shots don't. The camera ends exactly where it was [U3].
+- [ ] C6. First legal pot: "YOU'RE SOLIDS" or "YOU'RE STRIPES" **shot** [U2].
+- [ ] C7. Scratch: "FOUL!" types on over the reason and fades at about 3 s **shot** [U2].
+- [ ] C8. Let your clock run out: "TIME'S UP!" [U2].
+- [ ] C9. Ball in hand comes when Coach fouls: the ball follows the mouse with its ticks round it, a click puts it down
+  [M3, U3].
+- [ ] C10. Press F while Coach plays: a cue is in your right hand, its butt just off the floor and not through your body as
+  you walk **shot**. Coach has none while shooting. Reset your character: the cue comes back [U6].
+- [ ] C11. On the 8: "CALL YOUR POCKET", and a click on a pocket moves the ring [U2, M3].
+- [ ] C12. Finish the game. The result names who sank the 8 [U2]. Award ribbons sit two to a row, an odd one centred, and
+  the whole card fits **shot** [U5].
+- [ ] C13. Press Rematch (Coach always accepts) and finish again: the running score shows and the winner's number pops once
+  **shot** [U5].
+- [ ] C14. Back to lobby, then join Table1 again and finish a game: no running score [U5].
+
+Game 2, abilities, with the Test panel's Give buttons:
+
+- [ ] C15. Use any ability: a compact card (at most 420 x 72) under the top bar, clear of the felt, with your headshot; it
+  goes as a pull starts, and sits under a banner if one is up **shot** [U2].
+- [ ] C16. Freeze: ring and ice shards sit still round the ball, and go when it thaws **shot** [U3]. A target on the 8 is refused,
+  and you can pick again.
+- [ ] C17. Pocket Block, a corner and a side pocket: the lid covers the hole without flicker, and a ball resting against it stays
+  visible **shot** [U3].
+- [ ] C18. Oil Slick: reads as wet, with balls and shadows showing on it **shot** [U3].
+- [ ] C19. Blast Ball: one burst, at the first hit only [U3].
+- [ ] C20. Power Shot: flames on every shot of your turn, none on Coach's next [U3].
+- [ ] C21. Keys 1 and 2, the preview under the mouse and right-click all work. For a Barrier (development), R and the wheel turn
+  it [M5].
+- [ ] C22. Settings: Screen shake off, then Reduced motion: neither shakes. With Reduced motion the big cards don't type
+  on. Put both back [U2, U3].
+
+Screens and sizes, during the same game:
+
+- [ ] C23. Top bar, clock, meter, hints, tray and squares at UI scale 80, 100 and 125% **shot**. Known: at 125% the meter can cover
+  the spin ball and its % [U1].
+- [ ] C24. Shrink the window to 1100 x 580, late in a game with many balls down. At UI scale 80, 100 and 125% the tray stays
+  clear of Leave and the hints **shot** [U7]. All 15 balls down is rare: note how many were.
+- [ ] C25. Walk from one table to another: the tray follows the new table, and only one tray shows [U1].
+- [ ] C26. In the Inventory, equip another cue between games. In the next game it's the one in your hand [U6].
+
+### D. Phone, in the Device Simulator, landscape
+
+Use an iPhone 8 first, then a 2400 x 1080 Android, then a phone with a notch. Coach plays again.
+
+- [ ] D1. `Device.isTouch()` and `Device.isPhone()` are true; on a tablet `isPhone()` is false [M1].
+- [ ] D2. Lobby buttons in two rows, clear of the thumbstick and jump button **shot** [U1]. Tap every one; open and close every
+  panel; tap the Join prompt [M7].
+- [ ] D3. The first tutorial by touch, the View step included, with tips that name touch controls. Then Training → Advanced
+  [M8].
+- [ ] D4. On your turn, View, Lock, the meter, the hints, the tray and the top bar don't overlap, the longest hint isn't cut
+  off, and a refusal is readable **shot** [M3, U1].
+- [ ] D5. Drag on empty felt aims. Drag back from the cue ball pulls, and letting go shoots [M3].
+- [ ] D6. Lock, then pull from anywhere. Drag forward again and let go: no shot, still locked [M3].
+- [ ] D7. Mid-pull: tap Lock with a second finger; open Roblox's menu; leave the view. None of them shoots [M3].
+- [ ] D8. Pinch on the table: nothing jumps. A tap that wobbles still taps, and a touch a fingertip from the cue ball pulls
+  [M3, M6].
+- [ ] D9. Ball in hand: drag moves it, a tap puts it down, a tap picks it up, a drag from it shoots [M3].
+- [ ] D10. On the 8, tap a pocket: the ring moves there and stays, and the aim doesn't move [M3].
+- [ ] D11. Spin: the card fits beside Lock and the meter **shot**. The dot stops at the ring and snaps to the centre. A second finger
+  does nothing. While it's open the felt neither aims nor pulls, and a tap off it closes it. The spin applies to the
+  shot, then resets [M4].
+- [ ] D12. Freeze: hold near a ball and slide to another; the ring follows, and lifting freezes that one. On the 8 it's refused.
+  Pocket Block and Oil Slick the same way [M5].
+- [ ] D13. Cancel, and tapping the square again, both back out without using the ability; then Lock is back. While choosing,
+  no touch aims or shoots [M5].
+- [ ] D14. Barrier (development): drag shows it, Turn turns it, lifting places it. Ratio: lifting near a ball marks it [M5].
+- [ ] D15. The phone with a notch, then turned round: View, Lock, Cancel and Turn stay clear of the notch, the spin card, the
+  thumbstick and the jump button. View works both ways, also when it isn't your turn **shot** [M9].
+- [ ] D16. The UI scale slider at both ends: nothing leaves the screen or overlaps [U1].
+- [ ] D17. Turn the simulator off: the PC layout is back, with no touch buttons [M1].
+
+### E. Two players (Server & Clients, 2 players)
+
+About 5.4 GB of memory has to be free first (RELEASE_BLOCKERS.md #1).
+
+- [ ] E1. Each sees the other's hand cue between turns, in that player's equipped colours, and none on the shooter [U6].
+- [ ] E2. Finish a game, both press Rematch, finish again: both screens show the same running score [U5].
+- [ ] E3. One picks Back to lobby. Play each other again: no running score [U5].
+- [ ] E4. The 8 in the wrong pocket: both screens name who sank it, and the right player wins [U2].
+- [ ] E5. Both players' Coins and XP on the end screen match their Profile.
+- [ ] E6. One leaves mid-game with the Leave button: the other wins, and there are no errors or leftover cues, arrows or trays.
+- [ ] E7. One player clicks through a tutorial replay while the other watches from the lobby: nothing of the room shows on the
+  other's screen, and both keep working after it closes.
+
+### F. Three or four players
+
+- [ ] F1. Three clients: two play and the third stands beside the table. The third's screen shows "... WINS!" with GAME OVER [U2].
+- [ ] F2. A 2v2 with two long names on one side: both readable, clear of the ball icons and item strips **shot** [U7]. Studio's test
+  names ("Player1") are short, so this needs real accounts on the private build.
+- [ ] F3. The rest of the 4-player run is RELEASE_BLOCKERS.md #1.
+
+### G. Only on a private published build
+
+Studio can't test these: its test store forgets everything when the session ends.
+
+- [ ] G1. Change the loadout, leave, and rejoin at once: the change is kept and Settings doesn't say "this session only" [P2].
+- [ ] G2. A real phone: parts D4 to D13, and 30 fps or more.
+- [ ] G3. The steps in RELEASE.md "The acceptance run", step 7.
+
 ## Recovery (a stale copy is in the place)
 
 1. Don't save the place. `bash tools/Snapshot.sh` to keep the damaged `src/`.

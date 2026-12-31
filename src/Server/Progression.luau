@@ -81,6 +81,48 @@ end
 local function forfeitHolder(id: number, record: SaveData.Record): SaveData.Record
 	return if Config.Progress.Coins.PersistForfeits then record else dailyHolder(id, record)
 end
+-- Forgets what this server keeps for players who have left, once it can't matter any more: every game is out of the repeat
+-- window and the counters are from an earlier day. Until then it stays, so leaving and rejoining resets nothing.
+-- Without it both tables grew by one entry for every player the server ever paid (cleanup audit 2026-12-30).
+local function forget()
+	local now = os.time()
+	local here: { [number]: boolean } = {}
+	for _, player in Players:GetPlayers() do
+		here[player.UserId] = true
+	end
+	for id, list in recent do
+		local newest = list[#list]
+		if not here[id] and (not newest or now - newest.at > Config.Progress.Coins.RepeatWindowSeconds) then
+			recent[id] = nil
+		end
+	end
+	for id, counter in counters do
+		if not here[id] and counter.day ~= Rewards.day(now) then
+			counters[id] = nil
+		end
+	end
+end
+
+-- For the tests: how many players this server keeps repeat games or daily counters for, and how many policy answers
+function Progression.remembered(): (number, number)
+	local ids: { [number]: boolean } = {}
+	for id in recent do
+		ids[id] = true
+	end
+	for id in counters do
+		ids[id] = true
+	end
+	local count = 0
+	for _ in ids do
+		count += 1
+	end
+	local answers = 0
+	for _ in rollsAllowed do
+		answers += 1
+	end
+	return count, answers
+end
+
 -- Called for each player a game paid, after the payment (Server/Cosmetics gives free boxes from it)
 local paidListeners: { (Player, SaveData.Record, string) -> () } = {}
 
@@ -396,6 +438,10 @@ end
 -- unlocks only, so nothing has to change if that ever does.
 local function checkPolicy(player: Player)
 	local ok, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+	if not player.Parent then
+		-- They left meanwhile: keeping an answer would hold their Player for good
+		return
+	end
 	if ok and type(info) == "table" and info.ArePaidRandomItemsRestricted == true then
 		rollsAllowed[player] = false
 	end
@@ -410,6 +456,7 @@ function Progression.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastRequest[player] = nil
 		rollsAllowed[player] = nil
+		forget()
 	end)
 	Remotes.EquipLoadout.OnServerEvent:Connect(equip)
 	Remotes.UnlockAbility.OnServerEvent:Connect(buy)
