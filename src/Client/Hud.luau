@@ -46,6 +46,7 @@ local FloorArrows = require(script.Parent.FloorArrows)
 local HandCues = require(script.Parent.HandCues)
 local Shake = require(script.Parent.Shake)
 local ShotClock = require(script.Parent.ShotClock)
+local Swap = require(script.Parent.Swap)
 local TopBar = require(script.Parent.TopBar)
 local TurnArrow = require(script.Parent.TurnArrow)
 local TableSigns = require(script.Parent.TableSigns)
@@ -61,10 +62,10 @@ local guis: { ScreenGui } = {}
 local inView = false
 -- The "TEST MODE" box, once it's built
 local testLabel: TextLabel? = nil
--- The table the top bar, clock and tray follow, the HUD's main screen, and taking down the tray built for that table
+-- The table the top bar, clock and tray follow, the HUD's main screen, and the tray, built anew for each table
 local current: Model? = nil
 local hudGui: ScreenGui? = nil
-local removeTray: (() -> ())? = nil
+local swapTray = Swap.new()
 -- Who was shooting at that table, so your balls pulse only as your turn starts, not on every shot you keep
 local lastShooter: Instance? = nil
 -- Who sits where at that table, from the last turn message, for the picture on an ability's card
@@ -267,19 +268,9 @@ function Hud.setTable(tableModel: Model)
 	TopBar.show(nil, nil, nil, nil)
 	TopBar.showItems(nil, nil)
 	ShotClock.show(nil)
-	if removeTray then
-		removeTray()
-		removeTray = nil
-	end
 	local gui = hudGui :: ScreenGui
-	task.spawn(function()
-		local remove = Tray.build(gui, tableModel)
-		-- Another switch while this one waited for the balls
-		if current == tableModel then
-			removeTray = remove
-		else
-			remove()
-		end
+	task.spawn(swapTray, function()
+		return Tray.build(gui, tableModel)
 	end)
 end
 
