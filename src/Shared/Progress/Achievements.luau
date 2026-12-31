@@ -65,7 +65,10 @@ function Achievements.countGame(record: SaveData.Record, why: { string }, sunk: 
 		return
 	end
 	record.stats.realGames += 1
-	if won then
+	-- A real win needs the win bonus's own test ("win" in `why`): a win the other side barely played ("noWinBonus")
+	-- is still a real game for the winner, but not a real win, or an idle second account would farm First Win and
+	-- Ten Wins (P15, 2026-12-31)
+	if won and table.find(why, "win") then
 		record.stats.realWins += 1
 	end
 	record.stats.pots += math.clamp(math.floor(sunk), 0, 15)

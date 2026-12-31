@@ -41,8 +41,11 @@ export type Game = {
 	allPresent: boolean?,
 }
 -- What this player has already earned today, and how many games against these same opponents they've had lately
-export type History = { earnedToday: number, repeats: number, abandonedToday: number? }
-export type Reward = { coins: number, why: { string } }
+-- `paidGames`: games that paid this player before (record.stats.paidGames), for the new-player proposal
+export type History = { earnedToday: number, repeats: number, abandonedToday: number?, paidGames: number? }
+-- `pots`: the own balls this reward counted (the player's own, or with Coins.TeamPots their side's in 2v2), which XP
+-- counts too
+export type Reward = { coins: number, why: { string }, pots: number }
 
 -- Whether a game was a real one for the repeat rule: every seat stayed to the end, it lasted QualitySeconds, and
 -- either each side took QualityShots shots or it was decided on the 8 (a quick legal win is a real game too). An arranged game between two accounts can still meet it, but only by taking
@@ -66,16 +69,33 @@ function Rewards.forGame(game: Game, history: { [number]: History }): { [number]
 		sideShots[seat.side] += seat.shots
 	end
 	local real = c.RepeatQuality and Rewards.quality(game)
+	-- Proposals for Daniel, each off by default (docs/PROGRESSION.md "Balance proposals, P15"):
+	-- FewShotsPay: in a real-length game nobody left, one shot is enough to have played, so a player the other side
+	-- (or a 2v2 teammate) ran the table on isn't treated as idle, and the winner keeps the win bonus
+	local minShots = if c.FewShotsPay
+			and game.allPresent ~= false
+			and game.seconds >= c.QualitySeconds
+		then math.min(1, c.MinShots)
+		else c.MinShots
+	-- TeamPots: in 2v2 each player counts their side's own balls, so a 2v2 game pays about what a 1v1 game does
+	local sidePots: { [string]: number } = { A = 0, B = 0 }
+	local sideSeats: { [string]: number } = { A = 0, B = 0 }
+	for _, seat in game.seats do
+		sidePots[seat.side] += math.max(0, seat.sunk)
+		sideSeats[seat.side] += 1
+	end
 	for _, seat in game.seats do
 		local why: { string } = {}
 		local coins = 0
+		local pots = if c.TeamPots and sideSeats[seat.side] > 1 then sidePots[seat.side] else seat.sunk
+		pots = math.clamp(math.floor(pots), 0, c.PotCap)
 		if game.bot then
 			table.insert(why, "bot")
 		elseif game.seconds < c.MinGameSeconds then
 			table.insert(why, "short")
 		elseif not seat.present then
 			table.insert(why, "left")
-		elseif seat.shots < c.MinShots then
+		elseif seat.shots < minShots then
 			table.insert(why, "idle")
 		elseif game.allPresent == false and game.seconds < c.ForfeitMinSeconds then
 			-- Someone left early. The leaver gets nothing (above); a player who stayed and played gets a share of a
@@ -84,7 +104,7 @@ function Rewards.forGame(game: Game, history: { [number]: History }): { [number]
 			if (past.abandonedToday or 0) >= c.AbandonDaily then
 				table.insert(why, "short")
 			else
-				coins = math.floor((c.Complete + math.min(seat.sunk, c.PotCap) * c.PerPot) * c.AbandonShare)
+				coins = math.floor((c.Complete + pots * c.PerPot) * c.AbandonShare)
 				table.insert(why, "abandoned")
 				if past.repeats >= c.RepeatLimit then
 					coins = math.floor(coins * c.RepeatShare)
@@ -93,17 +113,25 @@ function Rewards.forGame(game: Game, history: { [number]: History }): { [number]
 				coins = math.min(coins, math.max(0, c.DailyCap - past.earnedToday))
 			end
 		else
-			coins = c.Complete + math.min(seat.sunk, c.PotCap) * c.PerPot
+			coins = c.Complete + pots * c.PerPot
 			table.insert(why, "complete")
 			local loser: Side = if game.winner == "A" then "B" else "A"
-			if game.winner == seat.side and sideShots[loser] >= c.MinShots then
+			if game.winner == seat.side and sideShots[loser] >= minShots then
 				coins += c.Win
 				table.insert(why, "win")
 			elseif game.winner == seat.side then
 				-- Won, but the other side barely played: the end screen says why there's no bonus
 				table.insert(why, "noWinBonus")
+			else
+				-- Proposal, 0 (off) by default: a little more for finishing a game you lost
+				coins += c.LossBonus
 			end
-			local past = history[seat.id] or { earnedToday = 0, repeats = 0 }
+			local past: History = history[seat.id] or { earnedToday = 0, repeats = 0 }
+			-- Proposal, off by default: a player's first NewPlayerGames paid games each pay NewPlayerBonus more, counted
+			-- by games played, never by time, so nothing runs out while they're away
+			if c.NewPlayerGames > 0 and (past.paidGames or 0) < c.NewPlayerGames then
+				coins += c.NewPlayerBonus
+			end
 			if past.repeats >= c.RepeatLimit then
 				-- "repeatReal": a real game against the same people (Levels and the end screen read it)
 				coins = math.floor(coins * (if real then c.RepeatQualityShare else c.RepeatShare))
@@ -115,7 +143,7 @@ function Rewards.forGame(game: Game, history: { [number]: History }): { [number]
 				table.insert(why, "cap")
 			end
 		end
-		result[seat.id] = { coins = coins, why = why }
+		result[seat.id] = { coins = coins, why = why, pots = pots }
 	end
 	return result
 end
@@ -150,6 +178,12 @@ function Rewards.repeats(
 		table.remove(list, 1)
 	end
 	return count
+end
+
+-- Whether a reward's reasons (`why`) are a real finished game ("complete"), the games that count as paid for free
+-- boxes: an early-forfeit share ("abandoned") pays Coins but isn't one
+function Rewards.real(why: { string }): boolean
+	return table.find(why, "complete") ~= nil
 end
 
 function Rewards.day(unixSeconds: number): number

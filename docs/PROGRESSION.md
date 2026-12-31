@@ -63,7 +63,7 @@ Looks only: no cosmetic changes the physics, a shot, the rules or any stat. Sepa
 
 - Three boxes: Cue Box, Ball Box and Style Box (shot effects, victories, emotes), each with its own pool (`Shared/Progress/Boxes`). The chance of every item is shown before you buy or open one, adding up to 100%: a rarity's weight (`Boxes.Weights`) shared evenly among the items of that rarity you can still get.
 - A box gives one item you don't own. One with nothing left to give is swapped for half its price (`Boxes.RefundShare`).
-- **Earning:** a free box every `Boxes.GamesPerBox` games that paid Coins, in turn (Style, Cue, Ball), once per game. **Buying:** with earned Coins at the box's price. No Robux, no wagering, nothing to cash out.
+- **Earning:** a free box every `Boxes.GamesPerBox` real games that paid Coins (an early-forfeit share doesn't count, P15), in turn (Style, Cue, Ball), once per game. **Buying:** with earned Coins at the box's price. No Robux, no wagering, nothing to cash out.
 - **Opening** (`Client/BoxReveal`, on `Client/RewardReveal`): the server picks the item, takes the box and saves before the opening starts; the opening only shows it. The box (`Client/BoxModel`, built from parts) eases in, rocks the same way whatever is inside, the lid opens with sparkles in the item's rarity color, and the item rises out; then its card with Equip and Close. Skip, a click, or Reduced motion jump to the card. The shop behind doesn't update until the card shows, so nothing is spoiled. Closing the game mid-opening loses nothing: the item is already saved.
 
 ## The daily shop
@@ -149,6 +149,78 @@ What a preset changes, against today (the rows it leaves the same are left out):
 | XP hard cap 1,500 a day | the alt 29 → 22, quick legal wins 27 → 26 |
 | each level +50 XP, not +25 | casual 19 → 14, regular 23 → 17, alt 29 → 21 |
 | a free box every 8 paid games, not 5 | every cosmetic: casual 19.9 → 29.0 h, regular 15.3 → 21.9 h, one friend 14.2 → 20.5 h |
+
+## Economy pass P15 (2026-12-31): personas, two fixes, five proposals
+
+`lune run tools/EconomySim personas [preset word] [runs]` plays the brief's kinds of player (40 each, about 50 s on
+this PC) through the game's own reward code and prints Coins earned and held, XP, level, abilities and cosmetics owned
+and free boxes earned at 30 min, 1, 5, 10 and 50 h. **Everything about play is assumed, not measured:** minutes a day,
+game length, win rate, pots, how often the other side runs the table, and greedy spending (the cheapest ability, then
+the cheapest cosmetic, every box opened at once). The persona table is `PERSONAS` in the tool.
+
+**Today's rules** (after the two fixes below), each cell Coins earned · level · abilities owned (of 5) · cosmetics
+owned (of 47) · free boxes earned:
+
+| Persona (assumed play) | 30 min | 1 h | 5 h | 10 h | 50 h |
+|---|---|---|---|---|---|
+| new player (30 min a day, 35% wins, run over in 1 loss in 5) | 160 · L3 · 3 · 6 · 0 | 295 · L4 · 3 · 8 · 1 | 1,547 · L11 · 3.6 · 21 · 7 | 2,993 · L17 · 4.5 · 33 · 14 | 12,415 · L41 · 5 · 47 · 70 |
+| casual (30 min, 40%) | 181 · L3 · 3 · 6 · 0 | 390 · L5 · 3 · 9 · 1 | 1,770 · L12 · 3.5 · 23 · 8 | 3,453 · L18 · 4.8 · 35 · 15 | 14,345 · L45 · 5 · 47 · 77 |
+| skilled (90 min, 65%) | 285 · L4 · 3 · 8 · 1 | 695 · L7 · 3 · 12 · 2 | 2,798 · L17 · 4.1 · 29 · 10 | 4,837 · L26 · 5 · 41 · 20 | 20,792 · L61 · 5 · 47 · 98 |
+| frequent loser (60 min, 20%, run over in 1 loss in 4) | 137 · L3 · 3 · 6 · 0 | 255 · L4 · 3 · 8 · 1 | 1,483 · L11 · 3.6 · 21 · 7 | 2,846 · L17 · 4.3 · 33 · 15 | 11,978 · L40 · 5 · 47 · 74 |
+| two friends, 1v1 (60 min) | 259 · L4 · 3 · 8 · 1 | 592 · L6 · 3 · 11 · 2 | 2,740 · L16 · 4.6 · 28 · 10 | 4,764 · L23 · 5 · 41 · 20 | 20,691 · L55 · 5 · 47 · 103 |
+| four friends, 2v2 (60 min) | 186 · L3 · 3 · 7 · 1 | 400 · L5 · 3 · 9 · 2 | 1,843 · L13 · 3.6 · 24 · 8 | 3,433 · L19 · 4.9 · 36 · 17 | 15,080 · L45 · 5 · 47 · 85 |
+| cosmetic collector (90 min, cosmetics first) | 254 · L4 · 3 · 8 · 1 | 586 · L6 · 3 · 11 · 2 | 2,670 · L15 · 3 · 30 · 10 | 4,623 · L23 · 5 · 41 · 20 | 20,014 · L54 · 5 · 47 · 102 |
+| long-term dedicated (3 h a day, 55%) | 269 · L4 · 3 · 8 · 1 | 624 · L6 · 3 · 12 · 2 | 1,942 · L16 · 4.2 · 21 · 6 | 3,085 · L24 · 4.3 · 32 · 12 | 11,026 · L56 · 5 · 47 · 53 |
+| farmer: alt account, 2.5-min games, hopping | 790 · L5 · 4 · 11 · 2 | 900 · L8 · 4 · 12 · 2 | 2,550 · L20 · 5 · 23 · 7 | 3,848 · L29 · 5 · 34 · 13 | 16,191 · L68 · 5 · 47 · 66 |
+| farmer: alt sits out 1.6-min games | 685 · L5 · 3 · 13 · 3 | 775 · L7 · 3 · 14 · 3 | 2,425 · L18 · 3 · 29 · 10 | 3,659 · L26 · 5 · 38 · 18 | 15,761 · L62 · 5 · 47 · 90 |
+| farmer: arranged quick forfeits, hopping | 220 · L2 · 3 · 6 · 0 | 440 · L4 · 3 · 8 · 0 | 2,328 · L11 · 3 · 19 · 0 | 4,495 · L16 · 3 · 28 · 0 | 21,864 · L39 · 5 · 35 · 0 |
+
+What it shows:
+- **The first hour is thin for the players most likely to leave.** A new player or a frequent loser has 255-295
+  Coins, one box and no new ability after an hour; a skilled player has 695.
+- **2v2 pays about 70% of 1v1** for the same hour with the same friends (3,433 against 4,764 at 10 h): each player sinks
+  about half the balls, and pots are counted per player.
+- **The daily cap is what slows the 3-hours-a-day player:** 600 Coins a day leaves them about 200 Coins an hour after
+  their first hour each day (11,026 at 50 h, against 20,792 for a skilled 90-minute player). Working as designed
+  (anti-farming), but it's the one place a long session earns less; Daniel's call whether 600 is right.
+- **Farmers stay inside honest pacing** thanks to the cap, except arranged quick forfeits while hopping servers: 4,495
+  Coins at 10 h, the most of anyone. `PersistForfeits` (built, off; RELEASE_BLOCKERS) closes it; the box fix below
+  already takes their free boxes (394 → 0 by 50 h).
+
+### Fixed (correctness, with specs that failed before)
+
+1. **A game reported twice counted twice** for everything but Coins (tests/economy.spec "the same game reported twice
+   counts once"): the ledger refused the second Coins payment, but XP, `stats.games`, the achievement counters and
+   mastery were added again (XP 100 → 200). Server/Progression now settles each game id once (the last 200 kept).
+   Match doesn't report a game twice today, so no live record is known to be affected; this makes "paid once" true for
+   every reward.
+2. **Early-forfeit shares counted toward free boxes** (tests/economy.spec "early-forfeit shares don't count toward free
+   boxes"). GAME_SPEC gives a free box "every few real games"; a half-Coins share for an opponent leaving early counted
+   as a paid game, so arranged forfeits earned a box every 5 of them (394 boxes by 50 h hopping servers). Now only a
+   real game ("complete", `Rewards.real`) counts in `stats.paidGames`. Its Coins are unchanged.
+3. **A win the other side barely played counted as a real win** for First Win and Ten Wins (tests/achievements.spec),
+   though the end screen said it paid no win bonus ("noWinBonus"). An idle second account could farm both (125 Coins
+   once). `realWins` now needs the win bonus's own test.
+
+No other defect found: every payment, buy and box opening has its id in the ledger; boxes and random unlocks never give
+an owned item (economy.spec runs every box to empty); the daily cap and the 3-a-day forfeit cap hold; a leaver gets
+nothing; nothing pays in a game with Coach.
+
+### Balance proposals for Daniel (all built, all off; nothing players get today changed)
+
+Each is a `Config.Progress` value, off by default, reversible by setting it back; compare any of them with
+`lune run tools/EconomySim personas <word>` (30 players each). Numbers are Coins earned at 1 h / 10 h unless marked.
+
+| Proposal (flag) | Why | Before → after | Recommendation |
+|---|---|---|---|
+| **A run-out loser is paid** (`Coins.FewShotsPay`) | A player who stayed for a real-length game (90 s, nobody left) but only got 1-2 shots because the other side ran the table is "idle" today and gets nothing, and the winner loses the win bonus. One shot is enough while it's on | frequent loser 255 → 340 / 2,846 → 3,326; new player 295 → 317 / 2,993 → 3,274; skilled, collector, dedicated unchanged. Risk: an alt that takes one shot in 1.6-min games now gives its main the win XP (level 62 → 73 at 50 h; Coins capped, unchanged) | **On.** It's what the rule says it does ("a player who stayed to the end and really played"); the XP risk is small and XP buys nothing |
+| **2v2 counts the side's pots** (`Coins.TeamPots`) | Each teammate earns per ball as if they'd sunk all of their side's (at most `PotCap`), so 2v2 pays like 1v1 | four friends 2v2 400 → 484 / 3,433 → 4,025 (1v1 friends: 4,764); every 1v1 persona unchanged | **On.** Removes the reason to avoid 2v2 |
+| **A little for losing** (`Coins.LossBonus`, 0 → 5) | Finishing a lost game pays 20 + pots today; +5 makes losing streaks hurt less without paying for losing on purpose (the idle, short and leave rules still apply) | frequent loser 255 → 287 / 2,846 → 3,117; skilled 4,837 → 4,850 | Optional; FewShotsPay does more for the same players |
+| **A new player's first 10 paid games +10 Coins each** (`Coins.NewPlayerGames` 10, `NewPlayerBonus` 10) | A first unlock or cosmetic sooner, counted in games played, never in time, so nothing expires and nothing pressures a return | new player 295 → 375 at 1 h; everyone +100 once; 10 h within 3% | **On**, and the end screen should say "+10 welcome" (a UI request) |
+| **An early first free box** (`Boxes.FirstBoxAt` 0 → 2) | One extra box after the 2nd paid game, then the usual every 5, so the box opening is seen in the first session | boxes at 1 h: new player 1.0 → 2.0, frequent loser 1.1 → 2.0; one extra box for everyone, nothing else | **On.** Cheapest way to show the best moment early |
+| All five together | | new player 295 → 434 / 2,993 → 3,660; frequent loser 255 → 467 / 2,846 → 3,811; four friends 400 → 647 / 3,433 → 4,600; skilled 695 → 808 / 4,837 → 4,851; farmers unchanged in Coins | Turn on FewShotsPay, TeamPots and FirstBoxAt first |
+
+Not proposed: anything with streaks, timers, daily logins or reminders, and no change to prices, rarities or odds.
 
 ## Playing with friends, and the repeat rule across servers (2026-12-25)
 
@@ -236,7 +308,8 @@ Today the repeat list is kept in one server's memory, so moving server resets it
   balls sunk, levels 5 and 10 (placeholders, 25 to 200 Coins, 750 in all). The list and amounts are in
   `Config.Progress.Achievements.List`.
 - Counted only from real games: a game counts when the Coins rules call it "complete" (not with Coach, not short, not
-  left, not idle), into `stats.realGames`, `realWins` and `pots` (at most 15 a game). The older `games` and `wins`
+  left, not idle), into `stats.realGames`, `realWins` (only a win that earned the win bonus, P15) and `pots` (at most
+  15 a game). The older `games` and `wins`
   still count every game, as before.
 - Paid by `Progress/Achievements.award` through the ledger (kind `achievement`, outside the daily match cap), and the
   id kept in the record's `achievements`, so nothing pays twice (SaveData version 4; older records start at 0 with
@@ -272,6 +345,7 @@ Today the repeat list is kept in one server's memory, so moving server resets it
 | Which cosmetics are box-only | The flashiest of each kind (Aurora Cue, Neon Set, Comet and Rainbow trails, Fireworks, Spin), so boxes feel worth opening, but every kind has shop items too | As recommended |
 | Box duplicates | **Exclude**: a box only gives what you don't own; one with nothing left is swapped for half its price. "Refund" is the configurable alternative (`Boxes.Duplicates`) | Exclude |
 | Gamepasses and gifts | Not until monetization is decided; the shop's tabs say so | "Coming soon" tabs |
+| The P15 balance proposals ("Economy pass P15" above) | **Turn on `FewShotsPay`, `TeamPots` and `Boxes.FirstBoxAt` 2**; `NewPlayerGames`/`NewPlayerBonus` 10/10 too once the end screen can say "welcome"; `LossBonus` optional | All off |
 
 ## Built so far
 

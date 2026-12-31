@@ -130,10 +130,17 @@ end
 -- The box earned after a player's `games`th paid game, or nil if this game doesn't earn one
 function Boxes.earned(games: number): string?
 	local every = Config.Progress.Boxes.GamesPerBox
+	-- FirstBoxAt (a proposal, 0 = off): one extra box early, the first in ORDER, then the usual schedule goes on
+	-- from the next box in ORDER
+	local first = Config.Progress.Boxes.FirstBoxAt
+	local early = first > 0 and first < every
+	if early and games == first then
+		return Boxes.ORDER[1]
+	end
 	if every <= 0 or games <= 0 or games % every ~= 0 then
 		return nil
 	end
-	local index = (games // every - 1) % #Boxes.ORDER + 1
+	local index = (games // every - 1 + (if early then 1 else 0)) % #Boxes.ORDER + 1
 	return Boxes.ORDER[index]
 end
 

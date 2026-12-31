@@ -39,6 +39,10 @@ type Profile = {
 	team: boolean?, -- 2v2 with a fixed group of four: two of the other three are the opponents, rotating
 	hopEvery: number?, -- moves to a new server after this many games (resets the repeat list unless PersistRepeats)
 	leaveMinutes: number?, -- how far into a game the other side leaves, when it does (default: the game's length)
+	-- P15 personas (all optional)
+	runOverShare: number?, -- share of lost games the other side ran the table on: the player took only 2 shots
+	teamSunk: number?, -- 2v2 (team): the teammate's own balls sunk a game, so TeamPots can be compared
+	cosmeticsFirst: boolean?, -- spends on cosmetics before abilities (a collector)
 }
 
 local PROFILES: { Profile } = {
@@ -287,6 +291,8 @@ type Snapshot = {
 	capped: number,
 	repeatGames: number,
 	games: number,
+	xp: number,
+	boxesEarned: number, -- free boxes given so far (opened at once, so `boxes` held is about 0)
 }
 type Milestones = { [string]: number? }
 
@@ -296,8 +302,10 @@ local function roundPots(mean: number, rng: Random): number
 end
 
 -- One simulated player: plays sessions day by day until the last checkpoint, noting the checkpoints and when milestones fall
-local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
+local function play(profile: Profile, rng: Random, checkpoints: { number }?): ({ Snapshot }, Milestones)
+	local points = checkpoints or CHECKPOINTS
 	local record = SaveData.new()
+	local boxesEarned = 0
 	local recent: { { opponents: { number }, at: number } } = {}
 	local snapshots: { Snapshot } = {}
 	local milestones: Milestones = {}
@@ -334,12 +342,14 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 			capped = capped,
 			repeatGames = repeatGames,
 			games = games,
+			xp = record.xp,
+			boxesEarned = boxesEarned,
 		})
 	end
-	while nextCheck <= #CHECKPOINTS do
+	while nextCheck <= #points do
 		local sessionStart = START + day * DAY + 18 * 3600
 		local sessionMinutes = 0
-		while sessionMinutes + perGame <= profile.minutesPerDay and nextCheck <= #CHECKPOINTS do
+		while sessionMinutes + perGame <= profile.minutesPerDay and nextCheck <= #points do
 			local now = sessionStart + math.floor(sessionMinutes * 60)
 			sessionMinutes += perGame
 			played += perGame
@@ -368,6 +378,26 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 			local won = rng:NextNumber() < profile.winRate
 			local present = rng:NextNumber() >= profile.leaveShare
 			local sunk = roundPots(if won then profile.potsWon else profile.potsLost, rng)
+			-- Run over: the other side cleared the table and the player took only 2 shots
+			local shotsMine = profile.shotsMine or 12
+			if not won and rng:NextNumber() < (profile.runOverShare or 0) then
+				shotsMine = 2
+				sunk = math.min(sunk, 1)
+			end
+			local seats: { Rewards.Seat } = {
+				{ id = 1, side = "A", shots = shotsMine, sunk = sunk, present = present },
+				{ id = opponent, side = "B", shots = profile.shotsTheirs or 12, sunk = 3, present = not theyLeave },
+			}
+			if profile.team then
+				-- The teammate, for TeamPots: their own balls this game
+				table.insert(seats, {
+					id = 2,
+					side = "A",
+					shots = profile.shotsMine or 12,
+					sunk = roundPots(profile.teamSunk or sunk, rng),
+					present = true,
+				})
+			end
 			local repeats = Rewards.repeats(
 				recent,
 				opponents,
@@ -381,15 +411,13 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 				winner = if won then "A" else "B",
 				bot = false,
 				allPresent = present and not theyLeave,
-				seats = {
-					{ id = 1, side = "A", shots = profile.shotsMine or 12, sunk = sunk, present = present },
-					{ id = opponent, side = "B", shots = profile.shotsTheirs or 12, sunk = 3, present = not theyLeave },
-				},
+				seats = seats,
 			}, {
 				[1] = {
 					earnedToday = Ledger.earnedToday(record, now),
 					repeats = repeats,
 					abandonedToday = Ledger.abandonedToday(record, now),
+					paidGames = record.stats.paidGames,
 				},
 			})[1]
 			if table.find(reward.why, "cap") then
@@ -408,15 +436,19 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 			tx += 1
 			if reward.coins > 0 and Ledger.pay(record, `game:{tx}`, reward.coins, "match", now) then
 				earned += reward.coins
-				record.stats.paidGames += 1
-				local box = Boxes.earned(record.stats.paidGames)
-				if box and Ledger.giveBox(record, box, `earned:{tx}`, now) then
-					mark("first box")
+				-- Only real games count as paid (Server/Progression)
+				if Rewards.real(reward.why) then
+					record.stats.paidGames += 1
+					local box = Boxes.earned(record.stats.paidGames)
+					if box and Ledger.giveBox(record, box, `earned:{tx}`, now) then
+						boxesEarned += 1
+						mark("first box")
+					end
 				end
 			end
 			local length = (if theyLeave and profile.leaveMinutes then profile.leaveMinutes else profile.gameMinutes)
 				* 60
-			local xp = Levels.forGame(reward.why, sunk, won, length, Ledger.xpToday(record, now))
+			local xp = Levels.forGame(reward.why, reward.pots, won, length, Ledger.xpToday(record, now))
 			record.xp += xp
 			Ledger.noteGame(record, xp, table.find(reward.why, "abandoned") ~= nil, now)
 			Achievements.countGame(record, reward.why, sunk, won)
@@ -440,17 +472,32 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 					end
 				end
 			end
-			for _, offer in shopAbilities do
-				tx += 1
-				if Ledger.buyAbility(record, offer.id, `buy:{tx}`, now) then
-					mark("first ability unlock")
+			local function buyAbilities()
+				for _, offer in shopAbilities do
+					tx += 1
+					if Ledger.buyAbility(record, offer.id, `buy:{tx}`, now) then
+						mark("first ability unlock")
+					end
 				end
 			end
-			for _, offer in shopCosmetics do
-				tx += 1
-				if record.coins >= offer.price and Ledger.buyCosmetic(record, offer.id, offer.price, `c:{tx}`, now) then
-					mark("first cosmetic bought")
+			local function buyCosmetics()
+				for _, offer in shopCosmetics do
+					tx += 1
+					if
+						record.coins >= offer.price
+						and Ledger.buyCosmetic(record, offer.id, offer.price, `c:{tx}`, now)
+					then
+						mark("first cosmetic bought")
+					end
 				end
+			end
+			-- A collector buys cosmetics first; everyone else abilities first
+			if profile.cosmeticsFirst then
+				buyCosmetics()
+				buyAbilities()
+			else
+				buyAbilities()
+				buyCosmetics()
 			end
 			local allAbilities = true
 			for _, offer in shopAbilities do
@@ -481,7 +528,7 @@ local function play(profile: Profile, rng: Random): ({ Snapshot }, Milestones)
 					end
 				end
 			end
-			while nextCheck <= #CHECKPOINTS and played / 60 >= CHECKPOINTS[nextCheck] do
+			while nextCheck <= #points and played / 60 >= points[nextCheck] do
 				snapshot()
 				nextCheck += 1
 			end
@@ -576,6 +623,188 @@ local PRESETS: { Preset } = {
 		name = "a free box every 8 paid games, not 5",
 		set = { { group = Config.Progress.Boxes, key = "GamesPerBox", value = 8 } },
 	},
+	-- The P15 proposals (docs/PROGRESSION.md "Balance proposals, P15"), each off in Config
+	{ name = "P15 FewShotsPay (a run-out loser is paid)", set = { { group = C, key = "FewShotsPay", value = true } } },
+	{ name = "P15 TeamPots (2v2 counts the side's pots)", set = { { group = C, key = "TeamPots", value = true } } },
+	{ name = "P15 LossBonus 5", set = { { group = C, key = "LossBonus", value = 5 } } },
+	{
+		name = "P15 NewPlayer +10 Coins for the first 10 paid games",
+		set = { { group = C, key = "NewPlayerGames", value = 10 }, { group = C, key = "NewPlayerBonus", value = 10 } },
+	},
+	{
+		name = "P15 FirstBoxAt 2 (an early first box)",
+		set = { { group = Config.Progress.Boxes, key = "FirstBoxAt", value = 2 } },
+	},
+	{
+		name = "P15 all five together",
+		set = {
+			{ group = C, key = "FewShotsPay", value = true },
+			{ group = C, key = "TeamPots", value = true },
+			{ group = C, key = "LossBonus", value = 5 },
+			{ group = C, key = "NewPlayerGames", value = 10 },
+			{ group = C, key = "NewPlayerBonus", value = 10 },
+			{ group = Config.Progress.Boxes, key = "FirstBoxAt", value = 2 },
+		},
+	},
+}
+
+-- `lune run tools/EconomySim personas [preset word] [runs]` (P15): the brief's nine kinds of player at 30 min, 1, 5, 10
+-- and 50 h played, today's Config or one preset (matched by a word of its name). Play is ASSUMED, not measured: game
+-- length, win rate, pots, minutes a day and the run-out share below are guesses to replace with playtest numbers.
+local PERSONAS: { Profile } = {
+	{
+		name = "new player",
+		minutesPerDay = 30,
+		gameMinutes = 5.5,
+		betweenMinutes = 1.5,
+		winRate = 0.35,
+		potsWon = 6,
+		potsLost = 2,
+		opponents = 1000,
+		usesPerGame = 1,
+		leaveShare = 0.05,
+		runOverShare = 0.2,
+	},
+	{
+		name = "casual",
+		minutesPerDay = 30,
+		gameMinutes = 5,
+		betweenMinutes = 1.5,
+		winRate = 0.4,
+		potsWon = 6.5,
+		potsLost = 2.5,
+		opponents = 1000,
+		usesPerGame = 1.5,
+		leaveShare = 0.1,
+		runOverShare = 0.1,
+	},
+	{
+		name = "skilled",
+		minutesPerDay = 90,
+		gameMinutes = 4,
+		betweenMinutes = 1,
+		winRate = 0.65,
+		potsWon = 7,
+		potsLost = 4.5,
+		opponents = 1000,
+		usesPerGame = 2.5,
+		leaveShare = 0.03,
+	},
+	{
+		name = "frequent loser",
+		minutesPerDay = 60,
+		gameMinutes = 5,
+		betweenMinutes = 1,
+		winRate = 0.2,
+		potsWon = 6,
+		potsLost = 2,
+		opponents = 1000,
+		usesPerGame = 1.5,
+		leaveShare = 0.05,
+		runOverShare = 0.25,
+	},
+	{
+		name = "two friends 1v1",
+		minutesPerDay = 60,
+		gameMinutes = 4.5,
+		betweenMinutes = 1,
+		winRate = 0.5,
+		potsWon = 6.8,
+		potsLost = 3.5,
+		opponents = 1,
+		usesPerGame = 2,
+		leaveShare = 0,
+		runOverShare = 0.1,
+	},
+	{
+		name = "four friends 2v2",
+		minutesPerDay = 60,
+		gameMinutes = 5.5,
+		betweenMinutes = 1,
+		winRate = 0.5,
+		potsWon = 3.5,
+		potsLost = 1.8,
+		opponents = 3,
+		usesPerGame = 1.5,
+		leaveShare = 0,
+		shotsMine = 7,
+		shotsTheirs = 14,
+		team = true,
+		teamSunk = 3.5,
+		runOverShare = 0.15,
+	},
+	{
+		name = "cosmetic collector",
+		minutesPerDay = 90,
+		gameMinutes = 4.5,
+		betweenMinutes = 1,
+		winRate = 0.5,
+		potsWon = 6.8,
+		potsLost = 3.5,
+		opponents = 1000,
+		usesPerGame = 2,
+		leaveShare = 0.05,
+		cosmeticsFirst = true,
+	},
+	{
+		name = "long-term dedicated",
+		minutesPerDay = 180,
+		gameMinutes = 4.5,
+		betweenMinutes = 1,
+		winRate = 0.55,
+		potsWon = 6.9,
+		potsLost = 3.8,
+		opponents = 1000,
+		usesPerGame = 2,
+		leaveShare = 0.03,
+	},
+	{
+		name = "farmer: alt account, hopping",
+		minutesPerDay = 120,
+		gameMinutes = 2.55,
+		betweenMinutes = 0.5,
+		winRate = 1,
+		potsWon = 7,
+		potsLost = 0,
+		opponents = 1,
+		usesPerGame = 0,
+		leaveShare = 0,
+		shotsMine = 8,
+		shotsTheirs = 6,
+		hopEvery = 3,
+	},
+	{
+		-- FewShotsPay's worst case: the alt takes 1 shot and sits out 1.6-minute games (past QualitySeconds)
+		name = "farmer: alt sits out short games",
+		minutesPerDay = 120,
+		gameMinutes = 1.6,
+		betweenMinutes = 0.5,
+		winRate = 1,
+		potsWon = 7,
+		potsLost = 0,
+		opponents = 1,
+		usesPerGame = 0,
+		leaveShare = 0,
+		shotsMine = 8,
+		shotsTheirs = 1,
+		hopEvery = 3,
+	},
+	{
+		name = "farmer: quick forfeits, hopping",
+		minutesPerDay = 60,
+		gameMinutes = 1.02,
+		betweenMinutes = 0.5,
+		winRate = 1,
+		potsWon = 1,
+		potsLost = 0,
+		opponents = 1,
+		usesPerGame = 0,
+		leaveShare = 0,
+		shotsMine = 3,
+		shotsTheirs = 3,
+		opponentLeaves = 1,
+		hopEvery = 3,
+	},
 }
 -- The profiles the presets compare
 local COMPARED = {
@@ -648,6 +877,71 @@ if process.args[1] == "presets" then
 			)
 		end
 		for i, change in preset.set do
+			change.group[change.key] = saved[i]
+		end
+	end
+	return
+end
+
+if process.args[1] == "personas" then
+	local runs = tonumber(process.args[3]) or 40
+	local points = { 0.5, 1, 5, 10, 50 }
+	local chosen: Preset? = nil
+	if process.args[2] and process.args[2] ~= "today" then
+		for _, preset in PRESETS do
+			if string.find(preset.name, process.args[2], 1, true) then
+				chosen = preset
+				break
+			end
+		end
+		assert(chosen, `no preset matches {process.args[2]}`)
+	end
+	local saved = {}
+	if chosen then
+		for i, change in chosen.set do
+			saved[i] = change.group[change.key]
+			change.group[change.key] = change.value
+		end
+	end
+	print(`Config: {if chosen then chosen.name else "today"}; mean of {runs} players each; greedy spending`)
+	print(
+		"persona | hours | games | Coins earned | Coins held | XP | level | abilities owned | cosmetics owned | boxes earned"
+	)
+	for _, persona in PERSONAS do
+		local sums: { [number]: { [string]: number } } = {}
+		for run = 1, runs do
+			local snapshots = play(persona, newRandom(run), points)
+			for i, snap in snapshots do
+				local sum = sums[i] or {}
+				for _, key in { "games", "earned", "held", "xp", "level", "abilities", "cosmetics", "boxesEarned" } do
+					sum[key] = (sum[key] or 0) + (snap :: any)[key]
+				end
+				sums[i] = sum
+			end
+		end
+		for i, hours in points do
+			local s = sums[i]
+			print(
+				string.format(
+					"%s | %g | %.0f | %.0f | %.0f | %.0f | %.1f | %.1f/%d | %.1f/%d | %.1f",
+					persona.name,
+					hours,
+					s.games / runs,
+					s.earned / runs,
+					s.held / runs,
+					s.xp / runs,
+					s.level / runs,
+					s.abilities / runs,
+					3 + #shopAbilities,
+					s.cosmetics / runs,
+					cosmeticsTotal,
+					s.boxesEarned / runs
+				)
+			)
+		end
+	end
+	if chosen then
+		for i, change in chosen.set do
 			change.group[change.key] = saved[i]
 		end
 	end
