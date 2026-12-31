@@ -94,6 +94,12 @@ end
 
 local function give(item: Instance)
 	if item:IsA("GuiObject") and not item:FindFirstChildOfClass("UIScale") then
+		-- Forget those of destroyed elements, so a tray per table switch doesn't add up
+		for i = #scales, 1, -1 do
+			if not scales[i].Parent then
+				table.remove(scales, i)
+			end
+		end
 		local each = Instance.new("UIScale")
 		each.Scale = scale * (factors[item] or 1)
 		each.Parent = item
