@@ -17,8 +17,32 @@ local UiScale = require(script.Parent.UiScale)
 
 local Tray = {}
 
--- Builds the tray in `gui` for a table's balls, waiting for them. Returns a function that takes it down again.
+-- A table's 15 object balls by number, waiting for them, or nil if any hasn't come in time (the table may have gone:
+-- a tutorial room closing)
+local function findBalls(tableModel: Model): { BasePart }?
+	local giveUp = os.clock() + Theme.Ui.TrayWaitSeconds
+	local balls = tableModel:WaitForChild("Balls", Theme.Ui.TrayWaitSeconds)
+	if not balls then
+		return nil
+	end
+	local parts: { BasePart } = {}
+	for id = 1, 15 do
+		local part = balls:WaitForChild(`Ball{id}`, math.max(giveUp - os.clock(), 0))
+		if not (part and part:IsA("BasePart")) then
+			return nil
+		end
+		parts[id] = part
+	end
+	return parts
+end
+
+-- Builds the tray in `gui` for a table's balls, waiting for them first; without them, there's no tray. Returns a
+-- function that takes it down again.
 function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
+	local balls = findBalls(tableModel)
+	if not balls then
+		return function() end
+	end
 	local ui = Theme.Ui
 	local box = Instance.new("Frame")
 	box.AnchorPoint = Vector2.new(0.5, 0)
@@ -65,9 +89,7 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	local icons: { [number]: Frame } = {}
 	local sunk = 0
 	local connections: { RBXScriptConnection } = {}
-	local balls = tableModel:WaitForChild("Balls")
-	for id = 1, 15 do
-		local part = balls:WaitForChild(`Ball{id}`) :: BasePart
+	for id, part in balls do
 		local function update()
 			local down = part.Transparency == 1
 			if down and not icons[id] then

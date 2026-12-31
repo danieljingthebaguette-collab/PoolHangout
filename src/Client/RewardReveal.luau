@@ -16,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Panel = require(script.Parent.Panel)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Settings = require(script.Parent.Settings)
 local Ui = require(script.Parent.Ui)
 
@@ -109,7 +110,9 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 	local back = Instance.new("Frame")
 	back.Name = "Picture"
 	back.LayoutOrder = 1
-	back.Size = UDim2.fromOffset(menu.RevealIcon, menu.RevealIcon)
+	local phone = PhoneHud.get()
+	local icon = if phone then Theme.Phone.RevealIcon else menu.RevealIcon
+	back.Size = UDim2.fromOffset(icon, icon)
 	back.BackgroundColor3 = colors.Dark
 	back.BorderSizePixel = 0
 	back.Parent = card
@@ -139,7 +142,7 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
 	buttons.LayoutOrder = 7
-	buttons.Size = UDim2.new(1, 0, 0, menu.ButtonHeight)
+	buttons.Size = UDim2.new(1, 0, 0, Panel.touch(menu.ButtonHeight))
 	buttons.BackgroundTransparency = 1
 	buttons.Parent = card
 	local row = Panel.stack(buttons, menu.Gap, true)
@@ -148,11 +151,23 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 		local made = if button.main then Panel.mainButton(button.text, buttons) else Ui.kitButton(button.text, nil, buttons)
 		made.holder.Name = button.text
 		made.holder.LayoutOrder = i
-		made.holder.Size = UDim2.fromOffset(menu.RowButton.X, menu.ButtonHeight)
+		made.holder.Size = UDim2.fromOffset(menu.RowButton.X, Panel.touch(menu.ButtonHeight))
 		made.button.Activated:Connect(function()
 			button.action()
 			after()
 		end)
+	end
+	if phone then
+		-- Drawn smaller when it's taller than the screen allows, so its buttons are always on it
+		local scale = Instance.new("UIScale")
+		scale.Parent = card
+		local function fit()
+			local tall = stack.AbsoluteContentSize.Y / scale.Scale + 4 * menu.AbilitiesIntroPadding
+			scale.Scale = math.min(1, screen.AbsoluteSize.Y * menu.ScreenShare / math.max(tall, 1))
+		end
+		card.Position = UDim2.fromScale(0.5, 0.5)
+		stack:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+		fit()
 	end
 	return card
 end
@@ -190,8 +205,11 @@ function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onCl
 	local skip = Ui.kitButton("Skip", nil, screen)
 	skip.holder.Name = "Skip"
 	skip.holder.AnchorPoint = Vector2.new(0.5, 1)
-	skip.holder.Position = UDim2.new(0.5, 0, 1, -menu.RevealSkipFromBottom)
-	skip.holder.Size = UDim2.fromOffset(menu.RowButton.X, menu.RowButton.Y)
+	-- This screen isn't scaled, so on a phone a thumb's 44 points are just that
+	local look = Theme.Phone
+	local phone = PhoneHud.get()
+	skip.holder.Position = UDim2.new(0.5, 0, 1, if phone then -look.RevealSkipFromBottom else -menu.RevealSkipFromBottom)
+	skip.holder.Size = UDim2.fromOffset(menu.RowButton.X, if phone then look.Target else menu.RowButton.Y)
 
 	local finished = false
 	local closed = false

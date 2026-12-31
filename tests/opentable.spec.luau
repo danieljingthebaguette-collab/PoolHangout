@@ -54,6 +54,40 @@ return function(test, check)
 		check.equal(#OpenTable.path(3, 3, 3, 3, 0, LOOK), 0)
 	end)
 
+	test("arrows: the floor is looked for once per square, not every frame", function()
+		local looks = 0
+		local floors = OpenTable.floors(1, 5, 1.2, function(x: number): number?
+			looks += 1
+			return if math.floor(x) >= 15 then nil else 2
+		end)
+		-- 5 seconds of a player standing still, at 60 frames a second: 6 arrows each frame, over 18 studs of floor
+		for frame = 0, 299 do
+			for _, spot in OpenTable.path(0, 0, 100, 0, frame / 72 % 1, LOOK) do
+				check.equal(floors.at(spot.x, spot.z, 5, frame / 60), if math.floor(spot.x) >= 15 then nil else 2)
+			end
+		end
+		-- A place with no floor is remembered too
+		check.truthy(looks <= 20, `{looks} looks`)
+	end)
+
+	test("arrows: the floor is looked for again after a while, and on another level", function()
+		local looks = 0
+		local floors = OpenTable.floors(1, 5, 1.2, function(): number?
+			looks += 1
+			return 0
+		end)
+		floors.at(0.2, 0.2, 3, 0)
+		floors.at(0.8, 0.8, 4, 1)
+		check.equal(looks, 1)
+		floors.at(0.2, 0.2, 5, 2)
+		check.equal(looks, 2)
+		floors.at(0.2, 0.2, 5, 7)
+		check.equal(looks, 3)
+		-- Squares either side of zero are their own
+		floors.at(-0.2, 0.2, 5, 7)
+		check.equal(looks, 4)
+	end)
+
 	test("arrows: the march loops without a jump", function()
 		local last = OpenTable.path(0, 0, 100, 0, 0.9999, LOOK)
 		local first = OpenTable.path(0, 0, 100, 0, 0, LOOK)

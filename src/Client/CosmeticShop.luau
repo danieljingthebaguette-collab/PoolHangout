@@ -35,6 +35,11 @@ local function label(text: string, parent: Instance, order: number, size: number
 	return made
 end
 
+-- A card's height: taller on a phone, by as much as its buy button is
+local function cardHeight(): number
+	return menu.ShopCardHeight + menu.RarityTag.Y + Panel.touch(menu.ShopBuyHeight) - menu.ShopBuyHeight
+end
+
 local function coins(): number
 	local state = Progress.get()
 	return if state then state.coins else 0
@@ -45,7 +50,7 @@ end
 local function buyButton(parent: Instance, price: number, owned: boolean, send: () -> ()): Frame
 	local holder = Instance.new("Frame")
 	holder.Name = "Buy"
-	holder.Size = UDim2.new(1, 0, 0, menu.ShopBuyHeight)
+	holder.Size = UDim2.new(1, 0, 0, Panel.touch(menu.ShopBuyHeight))
 	holder.BackgroundTransparency = 1
 	holder.Parent = parent
 	if owned then
@@ -98,7 +103,7 @@ local function itemCard(id: string, price: number, where: string, parent: Instan
 	local box = Instance.new("Frame")
 	box.Name = id
 	box.LayoutOrder = order
-	box.Size = UDim2.new(width, UDim.new(0, menu.ShopCardHeight + menu.RarityTag.Y))
+	box.Size = UDim2.new(width, UDim.new(0, cardHeight()))
 	Card.style(box, false, true)
 	box.BackgroundColor3 = colors.Band
 	box.Parent = parent
@@ -137,7 +142,7 @@ local function itemCard(id: string, price: number, where: string, parent: Instan
 	end)
 	buy.AnchorPoint = Vector2.new(0, 1)
 	buy.Position = UDim2.new(0, pad, 1, -pad)
-	buy.Size = UDim2.new(1, -2 * pad, 0, menu.ShopBuyHeight)
+	buy.Size = UDim2.new(1, -2 * pad, 0, Panel.touch(menu.ShopBuyHeight))
 end
 
 -- A row of cards, wrapping onto new rows
@@ -151,7 +156,7 @@ local function grid(parent: Instance, order: number, columns: number): (Frame, U
 	frame.Parent = parent
 	local layout = Instance.new("UIGridLayout")
 	layout.CellPadding = UDim2.fromOffset(menu.ShopCardGap, menu.ShopCardGap)
-	layout.CellSize = UDim2.new(1 / columns, -menu.ShopCardGap, 0, menu.ShopCardHeight + menu.RarityTag.Y)
+	layout.CellSize = UDim2.new(1 / columns, -menu.ShopCardGap, 0, cardHeight())
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
 	return frame, UDim.new(1, 0)
@@ -272,13 +277,13 @@ function CosmeticShop.build(daily: Frame, boxes: Frame, direct: Frame): () -> ()
 		end
 		local actions = Instance.new("Frame")
 		actions.LayoutOrder = 3
-		actions.Size = UDim2.fromOffset(menu.ShopBuyWidth, 2 * menu.ShopBuyHeight + menu.Gap / 2)
+		actions.Size = UDim2.fromOffset(menu.ShopBuyWidth, 2 * Panel.touch(menu.ShopBuyHeight) + menu.Gap / 2)
 		actions.BackgroundTransparency = 1
 		actions.Parent = row
 		Panel.stack(actions, menu.Gap / 2)
 		local open = Ui.kitButton(if state.held > 0 then `Open ({state.held})` else "None held", nil, actions)
 		open.holder.LayoutOrder = 1
-		open.holder.Size = UDim2.new(1, 0, 0, menu.ShopBuyHeight)
+		open.holder.Size = UDim2.new(1, 0, 0, Panel.touch(menu.ShopBuyHeight))
 		open.button.TextSize = menu.ShopSoonSize
 		open.button.Activated:Connect(function()
 			if state.held > 0 then

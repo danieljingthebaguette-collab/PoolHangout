@@ -18,6 +18,7 @@ local Cosmetics = require(ReplicatedStorage.Shared.Progress.Cosmetics)
 local CosmeticIcons = require(script.Parent.CosmeticIcons)
 local CosmeticPreview = require(script.Parent.CosmeticPreview)
 local CosmeticStore = require(script.Parent.CosmeticStore)
+local Device = require(script.Parent.Device)
 local Panel = require(script.Parent.Panel)
 
 local InventoryPanel = {}
@@ -155,11 +156,14 @@ local function detail(parent: Frame, cosmetic: Cosmetics.Cosmetic)
 	local owned = owns(cosmetic)
 	label(if owned then "Owned" else SOURCES[cosmetic.source] or "", words, 4, menu.RevealLineSize, colors.Ink, true)
 	if cosmetic.kind == "emote" and owned then
-		label("Play your emote with G in the lobby.", words, 5, menu.RevealLineSize, colors.Grey, true)
+		local how = if Device.isTouch()
+			then "Tap Emote in the lobby to play it."
+			else "Play your emote with G in the lobby."
+		label(how, words, 5, menu.RevealLineSize, colors.Grey, true)
 	end
 	local action = Instance.new("Frame")
 	action.LayoutOrder = 6
-	action.Size = UDim2.fromOffset(menu.RowButton.X, menu.ButtonHeight)
+	action.Size = UDim2.fromOffset(menu.RowButton.X, Panel.touch(menu.ButtonHeight))
 	action.BackgroundTransparency = 1
 	action.Parent = words
 	if not owned then
@@ -202,7 +206,12 @@ function InventoryPanel.build(playerGui: Instance)
 	end)
 	for _, tab in strip:GetChildren() do
 		if tab:IsA("TextButton") then
-			tab.Size = UDim2.new(1 / #names, -menu.TabStripPadding - menu.TabStripPadding / #names, 0, menu.TabHeight)
+			tab.Size = UDim2.new(
+				1 / #names,
+				-menu.TabStripPadding - menu.TabStripPadding / #names,
+				0,
+				Panel.touch(menu.TabHeight)
+			)
 		end
 	end
 	-- The rarity filter
@@ -225,7 +234,7 @@ function InventoryPanel.build(playerGui: Instance)
 	local second = Instance.new("Frame")
 	second.Name = "Show"
 	second.LayoutOrder = 3
-	second.Size = UDim2.new(1, 0, 0, menu.FilterHeight)
+	second.Size = UDim2.new(1, 0, 0, Panel.touch(menu.FilterHeight))
 	second.BackgroundTransparency = 1
 	second.Parent = made.content
 	Panel.stack(second, menu.TabStripPadding, true)

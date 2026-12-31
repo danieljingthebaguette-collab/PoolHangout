@@ -146,3 +146,28 @@
   clear of the jump button and the thumbstick usable in the normal view; Next and Skip. PC: the card where it was.
 - **U11:** three replacement lines for BUILD_PLAN's known issues sent to the lead, to use after the Studio look.
 - **Decisions:** none.
+
+## U12 Thumb-sized buttons in every panel, on phones: 1350780
+- **Changed (phone only):** `Panel.touch(size)` grows a button to `Theme.Phone.MenuTarget` 65 units (44 points at the smallest scale a
+  phone draws a panel, 0.68), used by Play, Shop, Inventory, Abilities, Settings, the end screen, reveals and the economy tip.
+  Rows, strips and shop cards grow with their buttons. `KitMaths.menuScale` holds the panel's scale sum. STYLE.md.
+- **End screen:** its three buttons come first on the card, since Rematch lasts 10 seconds and the card scrolls on a phone.
+- **Reveals:** the card shrinks to fit the height, with a smaller picture; the opening box is at most 75% of the height.
+- **Startup:** by touch, `PhoneHud.start` waits (at most 5 s) for the camera's size, since panels size themselves once, when built.
+- **Limit:** a window that turns into a phone after joining (the Device Simulator switched mid-play) keeps the PC button sizes.
+- **Checks:** 691 tests pass (new `tests/menutouch.spec.luau`), selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Device Simulator set BEFORE Play, 667 x 375 and 800 x 360: every panel and Shop tab, a setting's toggle
+  and slider, a box opened to its card, the end screen's three buttons. PC: panels, end screen and reveals unchanged.
+- **Decisions:** the end screen's buttons on top, phones only (Daniel).
+
+## U13 Production's review P8, the UI's five: da56a40
+- **FloorArrows:** the floor's height is looked for once per 1-stud square and remembered for 5 s (`OpenTable.floors`, pure), not up to
+  6 raycasts a frame; colour, fade and parent are set only when they change. Not on the 0.5 s pick as suggested: the arrows march,
+  so heights from one pick would be wrong between picks. Standing still that's at most 20 looks in 5 s, from up to 1,800.
+- **Tray:** finds the 15 balls first, within `Theme.Ui.TrayWaitSeconds` (30); without them it makes no box and no connections.
+- **ItemEffects, HandCues, UiScale:** nothing is kept for a table with no effects, for a table that's gone, or for destroyed elements.
+  UiScale prunes when an element is added, not in `setFactor(item, nil)`, which living elements (the banner, the hints) call too.
+- **Checks:** 693 tests pass (2 new in `tests/opentable.spec.luau`), selene 0, luau-lsp 0. Not run in Studio.
+- **Needs a Studio check:** 30 s idle in the lobby: arrows march, skip tables and sofas, follow a step up; switch tables and see the
+  tray; leave a tutorial room and see one tray at the next table.
+- **Decisions:** none.

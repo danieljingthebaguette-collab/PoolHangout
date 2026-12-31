@@ -139,6 +139,7 @@ local Theme = {
 		TrayReserve = 72, -- screen width the top-down view keeps clear on the right for the sunk-ball tray
 		TrayWidth = 36,
 		TrayGap = 2, -- pixels between the balls stacked in the tray
+		TrayWaitSeconds = 30, -- for a table's balls to load; after that, no tray
 		CardWidth = 300, -- each side's card in the top bar at most: room for two avatars and a group's eight balls in 2v2...
 		CardHeight = 82, -- ...as tall as the kit's score card, with each avatar's item slots and bar inside, under it
 		-- Both cards shrink by the same amount so the right one ends at least this far left of Leave (pixels at 1080p,
@@ -2665,6 +2666,11 @@ local Theme = {
 		HintWidth = 330, -- ...and each one's width before that scale: the touch hints are longer than the keyboard's
 		MeterHeight = 0.38, -- share of the screen's height, from the PC meter's top, so its % stays clear of the gear
 		TableShare = 0.7, -- the table keeps at least this share of the height, however big the UI scale setting
+		MenuTarget = 65, -- a panel's buttons, tabs and rows are at least this tall: 44 at the smallest a phone draws one (0.68)
+		EndButtonWidth = 176, -- the end screen's three buttons, side by side inside its card, at its top
+		RevealIcon = 96, -- a reveal's picture, so its card and buttons fit the height
+		RevealSkipFromBottom = 12,
+		RevealView = 0.75, -- the opening box, at most this share of the screen's height
 		TipScale = 0.58, -- the tutorial's card, against its 1080p size: 13-point words, two lines over the near rail...
 		TipSide = 110, -- ...this far in from each side at least, clear of the jump button
 		SpinButton = 44, -- the open spin card's close button and Reset, beside its ball instead of over and under it...
@@ -2753,7 +2759,9 @@ local Theme = {
 		KeepMargin = 5, -- ...and how much nearer another must be to change it
 		RootHeight = 3, -- an R6 character's middle over the floor it stands on...
 		LevelSlack = 1.2, -- ...and how far off that level (a jump, a low step) an arrow can still lie
-		Reach = 8, -- how far down to look for the floor
+		Reach = 8, -- how far down to look for the floor...
+		FloorCell = 1, -- ...once for each square of it this wide...
+		FloorSeconds = 5, -- ...remembered this long
 	},
 
 	-- The cue in each player's hand between their turns (UI, step 7d; HandCues). Studs; the pieces go from the butt up and

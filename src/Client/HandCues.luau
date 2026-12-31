@@ -70,6 +70,12 @@ end
 -- Gives out and puts away cues to match the games on now
 local function refresh()
 	local wanted: { [Seat.Seat]: boolean } = {}
+	-- A table that's gone (a tutorial room closing) may never send its game's end
+	for model in games do
+		if not model.Parent then
+			games[model] = nil
+		end
+	end
 	if not topDown then
 		for _, playing in games do
 			for _, seat in playing.seats do

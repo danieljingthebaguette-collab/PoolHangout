@@ -75,7 +75,7 @@ end
 -- A kit button that can't be pressed: dimmed, its words saying why
 local function button(text: string, main: boolean, enabled: boolean, parent: Instance, size: Vector2): Ui.KitButton
 	local made = if main and enabled then Panel.mainButton(text, parent) else Ui.kitButton(text, nil, parent)
-	made.holder.Size = UDim2.fromOffset(size.X, size.Y)
+	made.holder.Size = UDim2.fromOffset(size.X, Panel.touch(size.Y))
 	made.button.TextSize = menu.RowButtonTextSize
 	made.button.Active = enabled
 	made.button.AutoButtonColor = false

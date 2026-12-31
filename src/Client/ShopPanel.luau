@@ -59,7 +59,12 @@ function ShopPanel.build(playerGui: Instance)
 	-- Six tabs share the strip's width
 	for _, tab in strip:GetChildren() do
 		if tab:IsA("TextButton") then
-			tab.Size = UDim2.new(1 / #TABS, -menu.TabStripPadding - menu.TabStripPadding / #TABS, 0, menu.TabHeight)
+			tab.Size = UDim2.new(
+				1 / #TABS,
+				-menu.TabStripPadding - menu.TabStripPadding / #TABS,
+				0,
+				Panel.touch(menu.TabHeight)
+			)
 		end
 	end
 	-- On every tab: nothing is for sale for real money

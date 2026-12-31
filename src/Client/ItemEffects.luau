@@ -769,6 +769,10 @@ function ItemEffects.show(tableModel: Model, shown: Shown?)
 			end
 		end
 	end
+	-- Nothing kept for a table with nothing on it, so tutorial rooms that close leave nothing behind
+	if next(now) == nil then
+		drawn[tableModel] = nil
+	end
 end
 
 function ItemEffects.start()

@@ -47,7 +47,7 @@ local function choiceRow(
 	local made = Ui.kitButton("", Theme.Kit.Colors.PastelBlue, row.control)
 	made.holder.AnchorPoint = Vector2.new(1, 0.5)
 	made.holder.Position = UDim2.fromScale(1, 0.5)
-	made.holder.Size = UDim2.fromOffset(menu.ChoiceWidth, menu.ChoiceHeight)
+	made.holder.Size = UDim2.fromOffset(menu.ChoiceWidth, Panel.touch(menu.ChoiceHeight))
 	made.button.TextSize = menu.ChoiceTextSize
 	local function index(): number
 		local now = (Settings.get() :: any)[field]
@@ -100,6 +100,19 @@ local function sliderRow(
 			end
 			else nil,
 	})
+	-- On a phone the segments keep their size inside a bar tall enough for a thumb
+	local tall = Panel.touch(menu.SliderHeight)
+	local spare = tall - menu.SliderHeight
+	local bar, value = control:FindFirstChild("Segments") :: TextButton, control:FindFirstChild("Value") :: TextLabel
+	if spare > 0 then
+		control.Size = UDim2.fromOffset(control.Size.X.Offset, tall)
+		value.Position = UDim2.fromOffset(0, spare / 2)
+		bar.Size = UDim2.fromOffset(menu.SliderWidth, tall)
+		local around = Instance.new("UIPadding")
+		around.PaddingTop = UDim.new(0, spare / 2)
+		around.PaddingBottom = around.PaddingTop
+		around.Parent = bar
+	end
 	local row = Panel.row(text, line, parent, order, control.Size.X.Offset)
 	control.AnchorPoint = Vector2.new(1, 0.5)
 	control.Position = UDim2.fromScale(1, 0.5)

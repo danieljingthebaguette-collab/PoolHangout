@@ -20,6 +20,7 @@ local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local EndLines = require(script.Parent.EndLines)
 local Panel = require(script.Parent.Panel)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Progress = require(script.Parent.Progress)
 local Settings = require(script.Parent.Settings)
 local Ui = require(script.Parent.Ui)
@@ -532,31 +533,34 @@ local function show(
 
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
-	buttons.Size = UDim2.new(1, 0, 0, menu.ButtonHeight + 2 * Theme.Kit.HoverGlow + look.ButtonGap)
+	buttons.Size = UDim2.new(1, 0, 0, Panel.touch(menu.ButtonHeight) + 2 * Theme.Kit.HoverGlow + look.ButtonGap)
 	buttons.BackgroundTransparency = 1
-	buttons.LayoutOrder = 11
+	-- First on a phone, where the card is taller than the screen: Rematch lasts 10 seconds, and shouldn't need finding
+	local phone = PhoneHud.get() ~= nil
+	buttons.LayoutOrder = if phone then 0 else 11
+	local buttonWidth = if phone then Theme.Phone.EndButtonWidth else menu.EndButtonWidth
 	buttons.Parent = content
 	local buttonList = Panel.stack(buttons, menu.Gap * 2, true)
 	local above = Instance.new("UIPadding")
-	above.PaddingTop = UDim.new(0, look.ButtonGap)
+	above.PaddingTop = UDim.new(0, if phone then 0 else look.ButtonGap)
 	above.Parent = buttons
 	buttonList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	buttonList.VerticalAlignment = Enum.VerticalAlignment.Center
 	-- Rematch is the one mint main action; Back to lobby a pastel second-rank button beside it
 	local rematch = Panel.mainButton("Rematch", buttons)
 	rematch.holder.Name = "Rematch"
-	rematch.holder.Size = UDim2.fromOffset(menu.EndButtonWidth, menu.ButtonHeight)
+	rematch.holder.Size = UDim2.fromOffset(buttonWidth, Panel.touch(menu.ButtonHeight))
 	rematch.holder.Visible = canRematch
 	local lobby = Ui.kitButton("Back to lobby", colors.PastelBlue, buttons)
 	lobby.holder.Name = "Lobby"
 	lobby.holder.LayoutOrder = 1 -- after Rematch
-	lobby.holder.Size = UDim2.fromOffset(menu.EndButtonWidth, menu.ButtonHeight)
+	lobby.holder.Size = UDim2.fromOffset(buttonWidth, Panel.touch(menu.ButtonHeight))
 	lobby.button.TextSize = menu.ButtonTextSize
 	-- Find a match: off this table and straight into Quick Play for the same mode (the server picks the table)
 	local find = Ui.kitButton(Theme.ProgressUi.EndRewards.FindText, colors.PastelBlue, buttons)
 	find.holder.Name = "FindMatch"
 	find.holder.LayoutOrder = 2
-	find.holder.Size = UDim2.fromOffset(menu.EndButtonWidth, menu.ButtonHeight)
+	find.holder.Size = UDim2.fromOffset(buttonWidth, Panel.touch(menu.ButtonHeight))
 	find.button.TextSize = menu.ButtonTextSize
 	-- The same button in mint, shown instead whenever Rematch is gone, so the card always has one main action
 	local findMain = Panel.mainButton(look.FindText, buttons)

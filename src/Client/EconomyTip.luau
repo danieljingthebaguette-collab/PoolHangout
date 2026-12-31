@@ -125,7 +125,7 @@ function EconomyTip.build(playerGui: Instance)
 	local button = Ui.kitButton("Got it", nil, content)
 	button.holder.Name = "GotIt"
 	button.holder.LayoutOrder = 2
-	button.holder.Size = UDim2.fromOffset(tip.Button.X, tip.Button.Y)
+	button.holder.Size = UDim2.fromOffset(tip.Button.X, Panel.touch(tip.Button.Y))
 	button.button.TextSize = tip.ButtonTextSize
 
 	local function fit()
