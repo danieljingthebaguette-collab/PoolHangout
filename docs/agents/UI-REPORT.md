@@ -76,3 +76,18 @@
   art-director review. The rematch needs 2 players or Coach.
 - **Requests:** lead: a GAME_SPEC "End of a game" line for the score and the awards.
 - **Decisions, Daniel:** the award names, and whether that's the rematch score they meant.
+
+## U6 Floor arrows (7c) and a cue in players' hands (7d): 1fe89b6
+- **Changed:** new `Client/FloorArrows`, `Client/HandCues` and pure `Client/OpenTable`, started from Hud; `Theme.FloorArrows`,
+  `Theme.HandCue`; STYLE.md; `tests/opentable.spec.luau`. Cue.luau untouched.
+- **Arrows:** after 30 s away from every table (counted from Play, and again after each game), up to 6 chevrons march to the
+  nearest open table, or to a free seat if none is open; the choice is a tested pure function. A straight line, so any
+  that would lie over a table or furniture are left out rather than led round it.
+- **Hand cues:** every player and Coach during a game, in their equipped cue's colours; away for the shooter (the table's
+  cue is out then) and in the top-down view.
+- **Checks:** 551 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** wait 30 s in the lobby: chevrons point the right way, lie flat with no flicker, march smoothly, and go
+  on joining, on F and near the table. In a game against Coach, press F after your turn passes: Coach shoots without a
+  hand cue, yours is in your right hand, its butt just off the floor, not through your body when walking; reset your
+  character mid-game: it comes back. Equip another cue: it repaints within half a second. Then an art-director review.
+- **Requests:** none. **Decisions, Daniel:** the looks; whether 3D watchers should also see a cue on the shooter.
