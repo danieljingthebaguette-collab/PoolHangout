@@ -635,6 +635,44 @@ local Theme = {
 		},
 	},
 
+	-- The shared UI motion (Client/Motion, curves in Client/MotionMaths): every timing and spring in seconds and
+	-- shares. A new motion on the same thing finishes the old one first; clicking an end screen jumps every motion on it
+	-- to its end; the Reduced motion camera setting makes all of it instant. Nothing here moves or resizes a layout at
+	-- rest: springs scale a card or button about its own middle and settle at exactly its size.
+	Motion = {
+		-- A panel or the end screen opening: from this share of its size, springing just past full, fading in over the
+		-- first part; closing: a quick fade as it shrinks a little
+		OpenSeconds = 0.24,
+		OpenFrom = 0.9,
+		OpenOvershoot = 1.4, -- MotionMaths.back's strength: about 8% past its size, back in a blink
+		OpenFadeShare = 0.55,
+		CloseSeconds = 0.12,
+		CloseTo = 0.95,
+		-- A kit button: held down to this size quickly, then springing back on release; its hover glow fades in
+		PressScale = 0.94,
+		PressSeconds = 0.05,
+		ReleaseSeconds = 0.2,
+		ReleaseOvershoot = 2.2,
+		HoverSeconds = 0.1,
+		-- Rows revealed one after another, each fading in; the last starts no later than RevealLongest
+		RevealSeconds = 0.22,
+		RevealStep = 0.07,
+		RevealLongest = 0.45,
+		RevealDelay = 0.2, -- after the Coins start counting
+		-- Coins and XP counting up, and the XP bar filling, from when they arrive
+		CountSeconds = 0.8,
+		FillSeconds = 0.7,
+		FillDelay = 0.1,
+		-- A tag popping in (LEVEL UP!, the bar's "+4"): from this size with a bouncy spring
+		PopFrom = 0.3,
+		PopSeconds = 0.4,
+		PopOvershoot = 2.6,
+		LevelUpDelay = 0.55, -- once the XP bar has mostly filled
+		-- The ability bar's segments filling as points arrive (a drop, like an item arriving, is instant)
+		BarFillSeconds = 0.35,
+		ItemPopIn = 0.25, -- the "+4" pops in over this, then rises and fades over the rest of Ui.ItemPopSeconds
+	},
+
 	-- The controls column at the right edge (Hints), stacked from the bottom, on the kit (docs/STYLE.md): each row a
 	-- cream label with the control's name and a black key box inside its right end. Pixels, like the rest of the table
 	-- HUD (scaled by the UI scale setting): about 0.8 of the kit's 1080p sizes (Kit.Controls), so two rows fit under

@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Abilities = require(ReplicatedStorage.Shared.Progress.Abilities)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -19,6 +20,8 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local EndLines = require(script.Parent.EndLines)
+local Motion = require(script.Parent.Motion)
+local MotionMaths = require(script.Parent.MotionMaths)
 local Panel = require(script.Parent.Panel)
 local PhoneHud = require(script.Parent.PhoneHud)
 local Progress = require(script.Parent.Progress)
@@ -287,9 +290,9 @@ local function showCoins(coins: number, why: { string }, xp: number)
 	if not screen then
 		return
 	end
-	local text
+	-- The words after the amount, the same however far it has counted
+	local text = ""
 	if coins > 0 then
-		text = `+{coins} Coins`
 		if table.find(why, "abandoned") then
 			text ..= Theme.ProgressUi.EndAbandonedNote
 		elseif table.find(why, "repeat") then
@@ -312,11 +315,16 @@ local function showCoins(coins: number, why: { string }, xp: number)
 			end
 		end
 	end
-	-- The XP it gave, on the same line (Shared/Progress/Levels: only real games give any)
-	if xp > 0 then
-		text ..= `{Theme.ProgressUi.EndXpJoin}+{xp} XP`
-	end
-	screen.coins.Text = text
+	-- The XP it gave, on the same line (Shared/Progress/Levels: only real games give any). The Coins and the XP count
+	-- up together from 0 (Motion.count); a click on the card shows the totals at once.
+	local notes = text
+	Motion.count(screen.coins, function(share: number): string
+		local words = if coins > 0 then `+{MotionMaths.count(0, coins, share)} Coins{notes}` else notes
+		if xp > 0 then
+			words ..= `{Theme.ProgressUi.EndXpJoin}+{MotionMaths.count(0, xp, share)} XP`
+		end
+		return words
+	end)
 	screen.coinIcon.Visible = coins > 0
 	screen.coinsRow.Visible = true
 	screen.band.Visible = true
@@ -325,8 +333,9 @@ end
 
 -- What the game gave beyond its Coins (Progress.Summary, read back from the saved record): the level and its XP bar,
 -- "LEVEL UP!" when it rose, each achievement earned, each mastery tier reached and any box earned. Anything listed
--- here keeps the card up after the table resets, until it's closed (`linger`)
-local function showRewards(summary: Progress.Summary)
+-- here keeps the card up after the table resets, until it's closed (`linger`). `xp` is what this game gave, where
+-- the XP bar starts filling from.
+local function showRewards(summary: Progress.Summary, xp: number)
 	local screen = shown
 	if not screen then
 		return
@@ -350,12 +359,23 @@ local function showRewards(summary: Progress.Summary)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	local levelUp = level > summary.levelFrom
 	if levelUp then
-		local tag = Panel.text(look.LevelUpText, levelRow, look.TagSize, colors.Ink)
-		tag.Name = "LevelUp"
-		tag.LayoutOrder = 0
-		tag.Size = UDim2.fromOffset(look.Tag.X, look.Tag.Y)
+		-- A holder the tag's size keeps the row's layout still while the tag inside it pops in with a small overshoot,
+		-- once the XP bar has mostly filled
+		local slot = Instance.new("Frame")
+		slot.Name = "LevelUp"
+		slot.LayoutOrder = 0
+		slot.Size = UDim2.fromOffset(look.Tag.X, look.Tag.Y)
+		slot.BackgroundTransparency = 1
+		slot.Parent = levelRow
+		local tag = Panel.text(look.LevelUpText, slot, look.TagSize, colors.Ink)
+		tag.AnchorPoint = Vector2.new(0.5, 0.5)
+		tag.Position = UDim2.fromScale(0.5, 0.5)
+		tag.Size = UDim2.fromScale(1, 1)
 		tag.BackgroundTransparency = 0
 		tag.BackgroundColor3 = colors.Mint
+		local grow = Instance.new("UIScale")
+		grow.Parent = tag
+		Motion.pop(grow, Theme.Motion.LevelUpDelay)
 	end
 	local title = Panel.text(`Level {level}`, levelRow, look.LevelTextSize, colors.Ink)
 	title.LayoutOrder = 1
@@ -382,6 +402,15 @@ local function showRewards(summary: Progress.Summary)
 	count.LayoutOrder = 3
 	count.AutomaticSize = Enum.AutomaticSize.X
 	count.Size = UDim2.fromScale(0, 1)
+	-- The bar fills from where this game's XP started (from empty after a level up) as its count rises with it
+	if needed > 0 then
+		local start = if levelUp then 0 else math.max(0, into - xp)
+		Motion.fill(fill, start / needed, into / needed, nil, Theme.Motion.FillDelay)
+		Motion.count(count, function(share: number): string
+			return `{MotionMaths.count(start, into, share)} / {needed} XP`
+		end, Theme.Motion.FillDelay)
+	end
+	local revealed: { GuiObject } = {}
 
 	-- Each achievement as a tinted row: a mint square with a tick, its name, then its Coins with the coin
 	for i, achievement in summary.achievements do
@@ -392,6 +421,7 @@ local function showRewards(summary: Progress.Summary)
 		row.BackgroundColor3 = look.RowTint
 		row.BorderSizePixel = 0
 		row.Parent = holder
+		table.insert(revealed, row)
 		local rowLayout = Panel.stack(row, menu.Gap, true)
 		rowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 		local inset = Instance.new("UIPadding")
@@ -429,7 +459,10 @@ local function showRewards(summary: Progress.Summary)
 		local label = Panel.text(text, holder, look.TextSize, colors.Ink)
 		label.LayoutOrder = 1 + #summary.achievements + i
 		label.Size = UDim2.new(1, 0, 0, look.TextSize + menu.EndStatusLeading)
+		table.insert(revealed, label)
 	end
+	-- The achievement, mastery and box rows fade in one after another where they sit, after the Coins start counting
+	Motion.reveal(revealed, Theme.Motion.RevealDelay)
 	screen.rewarded = levelUp or #lines > 0 or #summary.achievements > 0
 	holder.Visible = true
 	screen.fit()
@@ -638,12 +671,20 @@ local function show(
 		connections = {
 			RunService.Heartbeat:Connect(tick),
 			screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit),
+			-- A click or tap anywhere while it's up (on its buttons too) shows every count, bar and row at its final
+			-- value at once
+			UserInputService.InputBegan:Connect(function(input: InputObject)
+				local kind = input.UserInputType
+				if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+					Motion.finishWithin(card)
+				end
+			end),
 		},
 	}
 	if paid and workspace:GetServerTimeNow() - paid.at < menu.EndCoinsFresh then
 		showCoins(paid.coins, paid.why, paid.xp)
 		if paid.summary then
-			showRewards(paid.summary)
+			showRewards(paid.summary, paid.xp)
 		end
 	end
 	made.fit()
@@ -710,7 +751,7 @@ function EndScreen.start(playerGui: Instance)
 		paid = { coins = coins, why = why, xp = xp, summary = summary, at = workspace:GetServerTimeNow() }
 		showCoins(coins, why, xp)
 		if summary then
-			showRewards(summary)
+			showRewards(summary, xp)
 		end
 	end)
 	-- A new turn (a rematch) or no game on the table any more closes it

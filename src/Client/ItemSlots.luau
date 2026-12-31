@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local ItemIcons = require(script.Parent.ItemIcons)
+local Motion = require(script.Parent.Motion)
 local PhoneHud = require(script.Parent.PhoneHud)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
@@ -248,10 +249,25 @@ local function pop(points: number)
 	local edge = Instance.new("UIStroke")
 	edge.Color = Theme.Colors.Text
 	edge.Parent = label
-	local info = TweenInfo.new(Theme.Ui.ItemPopSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local rise = UDim2.new(from, away, 0.5, -Theme.Ui.ItemPopRise)
-	TweenService:Create(label, info, { Position = rise, TextTransparency = 1 }):Play()
-	TweenService:Create(edge, info, { Transparency = 1 }):Play()
+	-- It springs in where it starts (Motion.pop), then rises and fades over the rest of ItemPopSeconds; with Reduced
+	-- motion it only fades
+	local popIn = math.min(Theme.Motion.ItemPopIn, Theme.Ui.ItemPopSeconds)
+	local grow = Instance.new("UIScale")
+	grow.Parent = label
+	Motion.pop(grow, 0, popIn)
+	local info = TweenInfo.new(Theme.Ui.ItemPopSeconds - popIn, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local rise = if Motion.reduced() then label.Position else UDim2.new(from, away, 0.5, -Theme.Ui.ItemPopRise)
+	local fades = {
+		TweenService:Create(label, info, { Position = rise, TextTransparency = 1 }),
+		TweenService:Create(edge, info, { Transparency = 1 }),
+	}
+	task.delay(popIn, function()
+		if label.Parent then
+			for _, fade in fades do
+				fade:Play()
+			end
+		end
+	end)
 	task.delay(Theme.Ui.ItemPopSeconds, label.Destroy, label)
 end
 
