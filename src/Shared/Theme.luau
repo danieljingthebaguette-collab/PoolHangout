@@ -2044,7 +2044,14 @@ local Theme = {
 		LoseSeconds = 1.8,
 		LoseTransparency = 0.6,
 		GlowSeconds = 0.8, -- Reduced motion's edge glow
-		DisplayOrder = 1, -- the feel screen: under the end screen, below Lobby.CoverDisplayOrder so it never hides the row
+		-- The feel screen: under the HUD (default 0) and the end screen, so the foul band never covers the top bar, the
+		-- meter or the controls column (REVIEW-U19 #9)
+		DisplayOrder = -1,
+		-- A table's effects play on this screen only at the player's own table or within this many studs of the camera
+		-- (tables are 26 apart): far ones never take this screen's effect slots (REVIEW-U19 #1)
+		NearDistance = 40,
+		-- How a watcher's result banner ends for a legal 8 (Server/Match's eightPotted reason), for their gold burst
+		EightWords = "sank the 8 in the called pocket",
 	},
 
 	-- Client/GameEvents: the least time, in seconds, between two events of one kind on one table, so a break's
@@ -2954,6 +2961,9 @@ local Theme = {
 		MeterHeight = 0.38, -- share of the screen's height, from the PC meter's top, so its % stays clear of the gear
 		TableShare = 0.7, -- the table keeps at least this share of the height, however big the UI scale setting
 		MenuTarget = 65, -- a panel's buttons, tabs and rows are at least this tall: 44 at the smallest a phone draws one (0.68)
+		-- The widest a panel is laid out on a phone (Panel.new), so the Shop (860) and the Inventory (900) aren't drawn
+		-- at about 0.6 on a 568 × 320 screen, where their tabs, buy buttons, filters and Equip fell under 44 points (M22)
+		MenuWidth = 760,
 		EndButtonWidth = 176, -- the end screen's three buttons, side by side inside its card, at its top
 		RevealIcon = 96, -- a reveal's picture, so its card and buttons fit the height
 		RevealSkipFromBottom = 12,

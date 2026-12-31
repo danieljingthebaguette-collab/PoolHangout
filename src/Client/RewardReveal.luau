@@ -18,6 +18,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Panel = require(script.Parent.Panel)
 local PhoneHud = require(script.Parent.PhoneHud)
+local RevealSlot = require(script.Parent.RevealSlot)
 local Settings = require(script.Parent.Settings)
 local Motion = require(script.Parent.Motion)
 local MotionMaths = require(script.Parent.MotionMaths)
@@ -63,7 +64,8 @@ export type Reveal = {
 	run: (step: (Reveal) -> ()) -> (),
 }
 
-local current: {}? = nil
+-- The one reveal playing, on any of the reveal screens (AbilityReveal's, BoxReveal's): a new one closes it first
+local slot = RevealSlot.new()
 
 -- Whether reveals start at their end (the Reduced motion shot camera setting)
 function RewardReveal.reduced(): boolean
@@ -206,6 +208,7 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 	line(spec.line, 6, menu.RevealLineSize, colors.Grey, true)
 	line(spec.footer, 7, menu.RevealLineSize, colors.Ink, true)
 	local buttons = Instance.new("Frame")
+	local holders: { Frame } = {}
 	buttons.Name = "Buttons"
 	buttons.LayoutOrder = 8
 	buttons.Size = UDim2.new(1, 0, 0, Panel.touch(menu.ButtonHeight))
@@ -220,6 +223,7 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 		made.holder.Name = button.text
 		made.holder.LayoutOrder = i
 		made.holder.Size = UDim2.fromOffset(menu.RowButton.X, Panel.touch(menu.ButtonHeight))
+		table.insert(holders, made.holder)
 		made.button.Activated:Connect(function()
 			button.action()
 			after()
@@ -238,6 +242,16 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 			local tall = stack.AbsoluteContentSize.Y / fitted + 4 * menu.AbilitiesIntroPadding
 			fitted = math.min(1, screen.AbsoluteSize.Y * menu.ScreenShare / math.max(tall, 1))
 			scale.Scale = fitted
+			-- The buttons stay a thumb's size on screen however small the card is drawn (M22): taller before the scale.
+			-- Only a real change resizes them, so the content's new size settles in a step or two
+			local high =
+				math.max(Panel.touch(menu.ButtonHeight), math.ceil(Theme.Phone.Target / math.max(fitted, 0.01)))
+			if math.abs(buttons.Size.Y.Offset - high) >= 1 then
+				buttons.Size = UDim2.new(1, 0, 0, high)
+				for _, holder in holders do
+					holder.Size = UDim2.fromOffset(menu.RowButton.X, high)
+				end
+			end
 		end
 		card.Position = UDim2.fromScale(0.5, 0.5)
 		stack:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
@@ -256,10 +270,14 @@ end
 -- Starts a reveal on `screen` that ends on `spec`'s card. `onShown` runs once the card shows (the screens behind may
 -- catch up), `onClosed` when it closes. The caller draws its stage on reveal.stage and calls reveal.run with its steps.
 function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onClosed: (() -> ())?): Reveal
+	-- Close is defined below; the slot and the card's buttons reach it through this. Taking the slot closes the reveal
+	-- before this one (its screen too), so it can never stay up without its card
+	local closeNow: () -> () = function() end
+	local token = slot.take(function()
+		closeNow()
+	end)
 	screen:ClearAllChildren()
 	screen.Enabled = true
-	local token = {}
-	current = token
 	local rarityColor: Color3 = RewardReveal.rarityColor(spec.rarity)
 
 	local scrim = Instance.new("TextButton")
@@ -277,8 +295,6 @@ function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onCl
 	stage.BackgroundTransparency = 1
 	stage.Parent = screen
 
-	-- Close is defined below; the card's buttons reach it through this
-	local closeNow: () -> () = function() end
 	local built = buildCard(screen, spec, rarityColor, function()
 		closeNow()
 	end)
@@ -298,15 +314,17 @@ function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onCl
 	local closed = false
 	local reveal: Reveal
 	local function live(): boolean
-		return not finished and current == token
+		return not finished and slot.holds(token)
 	end
 	local function close()
 		if closed then
 			return
 		end
 		closed = true
-		if current == token then
-			current = nil
+		slot.drop(token)
+		-- Its own screen, whatever plays now, as long as the screen still holds this reveal (a newer one on the same
+		-- screen has already cleared it and drawn its own)
+		if stage.Parent == screen then
 			screen.Enabled = false
 			screen:ClearAllChildren()
 		end
@@ -317,7 +335,7 @@ function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onCl
 	end
 	closeNow = close
 	local function finish()
-		if finished or current ~= token then
+		if finished or not slot.holds(token) then
 			return
 		end
 		finished = true

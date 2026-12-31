@@ -79,6 +79,27 @@ function FeelMaths.flash(history: { number }, now: number, rate: number): boolea
 	return true
 end
 
+-- Whether a table's effects play on this screen: always at the player's own table (`here`), otherwise only within
+-- `within` studs of the camera (`distance` nil: unknown, so no)
+function FeelMaths.near(here: boolean, distance: number?, within: number): boolean
+	return here or (distance ~= nil and distance == distance and distance <= within)
+end
+
+-- Ties delayed effect pieces to the state they were scheduled in: each table's generation, bumped when it's cleared
+-- (a rack, a reset, the table going). A delay checks `current` against the one it captured.
+export type Generations = { [any]: number }
+function FeelMaths.generation(gens: Generations, key: any): number
+	return gens[key] or 0
+end
+function FeelMaths.bump(gens: Generations, key: any)
+	gens[key] = (gens[key] or 0) + 1
+end
+
+-- Whether `text` ends with `tail`
+function FeelMaths.endsWith(text: string, tail: string): boolean
+	return #tail > 0 and string.sub(text, -#tail) == tail
+end
+
 -- A part of a ring of `count` pieces round a point, `index` from 1: the angle it sits at, in radians, starting at
 -- `offset`, evenly spread
 function FeelMaths.around(index: number, count: number, offset: number): number

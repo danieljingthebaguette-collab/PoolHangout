@@ -422,14 +422,13 @@ function ProfilePanel.build(playerGui: Instance)
 			return
 		end
 		local ownedAll, total = 0, 0
+		-- Cosmetics.collection: the same count the box reveal and the Next up goals use
+		local ownedSet: { [string]: boolean } = {}
+		for _, id in cosmetics.owned do
+			ownedSet[id] = true
+		end
 		for i, kind in Cosmetics.KINDS do
-			local owned, count = 0, 0
-			for _, cosmetic in Cosmetics.ofKind(kind) do
-				count += 1
-				if cosmetic.source == "default" or table.find(cosmetics.owned, cosmetic.id) then
-					owned += 1
-				end
-			end
+			local owned, count = Cosmetics.collection(kind, ownedSet)
 			ownedAll += owned
 			total += count
 			local equipped = Cosmetics.get(cosmetics.equipped[kind])

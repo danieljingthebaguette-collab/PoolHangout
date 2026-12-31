@@ -10,6 +10,7 @@
 -- with light accents, rail bands count as flashes, and with Reduced motion pieces only fade where they are.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
@@ -27,9 +28,30 @@ local TINY = Vector3.new(0.001, 0.001, 0.001)
 -- Canvas pixels a ball radius for the flat rings, so their lines are sharp from any view
 local PIXELS = 50
 
-local function feltOf(tableModel: Model): BasePart?
+-- A table's felt, for an effect starting there: nil for a table this screen doesn't play effects for (not the
+-- player's own and not near the camera), so far tables never take this screen's slots (REVIEW-U19 #1). Every entry
+-- point starts here.
+local function feltOf(tableModel: Model?): BasePart?
+	if not (tableModel and FeelBudget.near(tableModel)) then
+		return nil
+	end
 	local felt = tableModel:FindFirstChild("Felt")
 	return if felt and felt:IsA("BasePart") then felt else nil
+end
+
+-- Each table's generation, bumped by `clear`: a delayed piece captures it when it's scheduled and draws nothing if the
+-- table racked, reset or went since (REVIEW-U19 #4). Weak keys, so a destroyed table isn't kept.
+local generations: FeelMaths.Generations = setmetatable({}, { __mode = "k" }) :: any
+
+-- Runs `fn` after `seconds`, unless the table `felt` belongs to was cleared or went in the meantime
+local function later(felt: BasePart, seconds: number, fn: () -> ())
+	local tableModel = felt.Parent
+	local gen = FeelMaths.generation(generations, tableModel)
+	task.delay(seconds, function()
+		if felt.Parent == tableModel and FeelMaths.generation(generations, tableModel) == gen then
+			fn()
+		end
+	end)
 end
 
 local function radius(): number
@@ -102,9 +124,6 @@ local function ring(
 )
 	local r = radius()
 	local function go()
-		if not felt.Parent then
-			return
-		end
 		local still = FeelBudget.reduced()
 		local start = (if still then (from + to) / 2 else from) * r
 		local part =
@@ -121,7 +140,7 @@ local function ring(
 		)
 	end
 	if delay and delay > 0 then
-		task.delay(delay, go)
+		later(felt, delay, go)
 	else
 		go()
 	end
@@ -180,6 +199,7 @@ end
 
 -- Clears every game-feel piece on a table: it racked, reset or went
 function FeelDraw.clear(tableModel: Model)
+	FeelMaths.bump(generations, tableModel)
 	local folder = tableModel:FindFirstChild("Feel")
 	if folder then
 		folder:Destroy()
@@ -300,9 +320,11 @@ function FeelDraw.rail(tableModel: Model, pattern: string, color: Color3)
 	local length, width = felt.Size.X, felt.Size.Z
 	local out = look.RailOut * r
 	local h = look.RailHeight * r
+	-- The bands brighten the rails, so they're flashes: only at this player's own table, under the screen's limit
+	local own = FeelBudget.here(tableModel)
 	local function bands(delay: number, only: { number }?)
-		task.delay(delay, function()
-			if not felt.Parent or not FeelBudget.flash() then
+		later(felt, delay, function()
+			if not own or not FeelBudget.flash() then
 				return
 			end
 			-- Long sides at y = ±(width/2 + out), ends at x = ±(length/2 + out)
@@ -321,13 +343,7 @@ function FeelDraw.rail(tableModel: Model, pattern: string, color: Color3)
 				local size = if along
 					then Vector3.new(span, look.RailLine * r, look.RailLine * r)
 					else Vector3.new(look.RailLine * r, look.RailLine * r, span)
-				local part = piece(
-					felt,
-					color,
-					size,
-					TableSpace.toWorld(felt, side.x, side.y, h),
-					look.RailSeconds
-				)
+				local part = piece(felt, color, size, TableSpace.toWorld(felt, side.x, side.y, h), look.RailSeconds)
 				part.Transparency = look.RailTransparency
 				tween(part, look.RailSeconds, { Transparency = 1 }, Enum.EasingDirection.In)
 			end
@@ -363,33 +379,45 @@ function FeelDraw.rail(tableModel: Model, pattern: string, color: Color3)
 			bands(0)
 			return
 		end
-		-- Pieces running once round the rails, a little apart, like a comet's tail
+		-- Pieces running once round the rails, a little apart, like a comet's tail, all moved by one Heartbeat that
+		-- stops when they're gone (REVIEW-U19 #7)
 		local count = FeelMaths.pieces(look.OrbitPieces, look.OrbitPieces, 1, FeelBudget.caps().particles)
+		local lag = 0.04
+		local pieces: { Part } = {}
 		for i = 1, count do
-			local lag = (i - 1) * 0.04
-			local part = piece(
-				felt,
-				color,
-				Vector3.one * look.OrbitSize * r * (1 - (i - 1) / (count + 1)),
-				TableSpace.toWorld(felt, 0, -(width / 2 + out), h),
-				look.OrbitSeconds + lag + 0.05
+			table.insert(
+				pieces,
+				piece(
+					felt,
+					color,
+					Vector3.one * look.OrbitSize * r * (1 - (i - 1) / (count + 1)),
+					TableSpace.toWorld(felt, 0, -(width / 2 + out), h),
+					look.OrbitSeconds + (i - 1) * lag + 0.05
+				)
 			)
-			local start = os.clock() + lag
-			task.spawn(function()
-				while part.Parent do
-					local t = (os.clock() - start) / look.OrbitSeconds
-					if t >= 1 then
-						part:Destroy()
-						return
-					end
-					if t >= 0 then
-						local px, py = FeelMaths.railPoint(t, length + 2 * out, width + 2 * out)
-						part.CFrame = TableSpace.toWorld(felt, px, py, h)
-					end
-					task.wait()
-				end
-			end)
 		end
+		local start = os.clock()
+		local beat: RBXScriptConnection
+		beat = RunService.Heartbeat:Connect(function()
+			local any = false
+			for i, part in pieces do
+				local t = (os.clock() - start - (i - 1) * lag) / look.OrbitSeconds
+				if not part.Parent or t >= 1 then
+					if part.Parent then
+						part:Destroy()
+					end
+					continue
+				end
+				any = true
+				if t >= 0 then
+					local px, py = FeelMaths.railPoint(t, length + 2 * out, width + 2 * out)
+					part.CFrame = TableSpace.toWorld(felt, px, py, h)
+				end
+			end
+			if not any then
+				beat:Disconnect()
+			end
+		end)
 	end
 end
 
@@ -478,10 +506,7 @@ function FeelDraw.placed(tableModel: Model, spot: Spot, parent: Instance?)
 			{ CFrame = TableSpace.toWorld(felt, pocket.x, pocket.y, height) },
 			Enum.EasingDirection.In
 		)
-		task.delay(look.SlamSeconds, function()
-			if not felt.Parent then
-				return
-			end
+		later(felt, look.SlamSeconds, function()
 			ring(
 				felt,
 				pocket.x,

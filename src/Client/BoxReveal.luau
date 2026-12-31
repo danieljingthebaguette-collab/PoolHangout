@@ -38,23 +38,20 @@ local gui: ScreenGui? = nil
 
 type Tier = { Hold: number, Sparkles: number, Rings: number, Beams: number, Rays: number, Bursts: number, Halo: number }
 
--- How many of `kind` the player owns before and after this result, of how many there are (as the Profile counts)
+-- How many of `kind` the player owns before and after this result, of how many there are: Cosmetics.collection, the
+-- count the Profile and the Next up goals use (live items only, defaults owned)
 local function collection(cosmetic: Cosmetics.Cosmetic, duplicate: boolean): (number, number, number)
 	local state = CosmeticStore.get()
-	local owned = 0
-	local all = Cosmetics.ofKind(cosmetic.kind)
-	local hasIt = false
-	for _, other in all do
-		local mine = other.source == "default" or (state ~= nil and table.find(state.owned, other.id) ~= nil)
-		if mine then
-			owned += 1
-			hasIt = hasIt or other.id == cosmetic.id
-		end
+	local owned: { [string]: boolean } = {}
+	for _, id in (if state then state.owned else {}) :: { string } do
+		owned[id] = true
 	end
+	local have, total = Cosmetics.collection(cosmetic.kind, owned)
+	local counted = cosmetic.live and (cosmetic.source == "default" or owned[cosmetic.id] == true)
 	-- The store holds its state until the card shows, so a new item usually isn't counted yet
-	local before = if not duplicate and hasIt then owned - 1 else owned
-	local after = if duplicate then before else before + 1
-	return before, after, #all
+	local before = if not duplicate and counted then have - 1 else have
+	local after = if duplicate or not cosmetic.live then before else before + 1
+	return before, after, total
 end
 
 -- A 2D piece over the view, centred at `at`, under `stage`

@@ -50,6 +50,12 @@ export type Score = { players: string, games: number, A: number, B: number }
 
 -- The score after a game `winner` won. It goes on from `before` only if this game was a rematch of that one
 -- (`rematch`: everyone pressed it) with the same players on the same sides; otherwise it starts again.
+-- Whether a payment kept from before an end screen opened is this game's: it came for the same table (the card showing
+-- then, or the table the player was joined to) and within `fresh` seconds. A kept payment is used once (REVIEW-U17-U18 #3)
+function EndLines.paidFor(paidTable: string?, paidAt: number, tableName: string, now: number, fresh: number): boolean
+	return paidTable ~= nil and paidTable == tableName and now - paidAt >= 0 and now - paidAt < fresh
+end
+
 function EndLines.score(before: Score?, rematch: boolean, players: string, winner: string): Score
 	local from = if before and rematch and before.players == players then before else nil
 	return {

@@ -72,4 +72,12 @@ return function(test, check)
 			check.equal(again.B, 1)
 		end
 	)
+
+	test("a kept payment is only for its own table, and only while fresh", function()
+		check.truthy(EndLines.paidFor("Table3", 100, "Table3", 102, 5))
+		check.equal(EndLines.paidFor("Table3", 100, "Table4", 102, 5), false)
+		check.equal(EndLines.paidFor(nil, 100, "Table3", 102, 5), false)
+		check.equal(EndLines.paidFor("Table3", 100, "Table3", 105, 5), false)
+		check.equal(EndLines.paidFor("Table3", 100, "Table3", 99, 5), false)
+	end)
 end

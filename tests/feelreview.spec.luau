@@ -64,4 +64,62 @@ return function(test, check)
 		check.truthy(string.find(halo, "EffectLevel.begin(seconds)", 1, true))
 		check.truthy(string.find(halo, "if lit then Enum.Material.Neon", 1, true))
 	end)
+
+	-- U22: UI's fixes for REVIEW-U19 in FeelDraw, FeelBudget, GameFeel, ItemEffects and Shake
+	local draw = source("src/Client/FeelDraw.luau")
+	local budget = source("src/Client/FeelBudget.luau")
+	local feel = source("src/Client/GameFeel.luau")
+	local items = source("src/Client/ItemEffects.luau")
+	local shake = source("src/Client/Shake.luau")
+
+	test("#1: every FeelDraw entry point goes through the near check", function()
+		local felt = block(draw, "local function feltOf(", "end")
+		check.truthy(string.find(felt, "FeelBudget.near(tableModel)", 1, true))
+		local count = 0
+		for name in string.gmatch(draw, "\nfunction FeelDraw%.(%a+)%(tableModel") do
+			if name ~= "clear" then
+				count += 1
+				local body = block(draw, `function FeelDraw.{name}(`, "end")
+				check.truthy(string.find(body, "feltOf(tableModel)", 1, true), `{name} skips feltOf`)
+			end
+		end
+		check.truthy(count >= 8, `only {count} entry points found`)
+		check.truthy(string.find(shake, "Theme.Feel.NearDistance", 1, true))
+	end)
+
+	test("#2: screen flashes read screenFlashes", function()
+		check.truthy(string.find(block(budget, "function FeelBudget.screenFlash()", "end"), "screenFlashes", 1, true))
+		local _, uses = string.gsub(feel, "FeelBudget%.screenFlash%(%)", "")
+		check.truthy(uses >= 2, `screenFlash used {uses} times`)
+		check.equal(string.find(feel, "FeelBudget.flash()", 1, true), nil, "no screen flash bypasses screenFlashes")
+	end)
+
+	test("#3: FeelBudget keeps no counts of its own; Shake hands it EffectLevel's", function()
+		check.equal(string.find(budget, "FeelMaths.slots", 1, true), nil)
+		check.equal(string.find(budget, "FeelMaths.flash(", 1, true), nil)
+		check.truthy(string.find(shake, "begin = EffectLevel.begin", 1, true))
+		check.truthy(string.find(shake, "flash = EffectLevel.flash", 1, true))
+	end)
+
+	test("#4 and #7: delayed pieces check the table's generation, and the orbit runs on one connection", function()
+		check.truthy(string.find(block(draw, "function FeelDraw.clear(", "end"), "FeelMaths.bump", 1, true))
+		local _, raw = string.gsub(draw, "task%.delay%(", "")
+		-- Only `later` itself and each piece's own Destroy use task.delay
+		check.equal(raw, 2, `task.delay used {raw} times`)
+		check.equal(string.find(draw, "task.spawn", 1, true), nil, "no thread per orbit piece")
+	end)
+
+	test("#5 and #6: tables are forgotten when destroyed, and a catch-up message plays no looks", function()
+		check.truthy(string.find(feel, "Destroying:Once", 1, true))
+		check.truthy(string.find(items, "Destroying:Once", 1, true))
+		local feelBody = block(items, "local function feel(", "end")
+		check.truthy(string.find(feelBody, "if baseline then", 1, true))
+	end)
+
+	test("#8 and #9: no nil table reaches the result, and the feel screen sits under the HUD", function()
+		local watchBody = block(feel, "local function watch(", "end")
+		check.truthy(string.find(watchBody, 'typeof(tableModel) ~= "Instance"', 1, true))
+		local theme = source("src/Shared/Theme.luau")
+		check.truthy(string.find(theme, "\n\t\tDisplayOrder = -1,", 1, true))
+	end)
 end

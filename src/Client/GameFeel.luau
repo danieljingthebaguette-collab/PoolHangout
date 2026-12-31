@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local FeelBudget = require(script.Parent.FeelBudget)
@@ -38,6 +39,25 @@ local function forget(tableModel: Model)
 	eightAt[tableModel] = nil
 	legalAt[tableModel] = nil
 	usedAt[tableModel] = nil
+end
+
+-- The first time a table is seen, everything kept for it goes when it's destroyed (a tutorial or Training room), so
+-- nothing keeps a table that's gone (REVIEW-U19 #5). False for a table this module shouldn't track (nil, or gone)
+local watched: { [Model]: boolean } = {}
+local function watch(tableModel: Model?): boolean
+	if typeof(tableModel) ~= "Instance" or not tableModel.Parent then
+		return false
+	end
+	local model = tableModel :: Model
+	if not watched[model] then
+		watched[model] = true
+		model.Destroying:Once(function()
+			watched[model] = nil
+			forget(model)
+			breakNext[model] = nil
+		end)
+	end
+	return true
 end
 
 local function shareOf(speed: number): number
@@ -90,7 +110,8 @@ end
 
 -- A foul at a table this player is at: the red edge pulse, under the flash limit; never a full flash
 local function foul(tableModel: Model)
-	if FeelBudget.here(tableModel) and FeelBudget.flash() then
+	-- A screen flash: off with Reduced motion, reduced flashing and the minimal level (REVIEW-U19 #2)
+	if FeelBudget.here(tableModel) and FeelBudget.screenFlash() then
 		edgePulse(look.Foul, look.FoulPeak, look.FoulSeconds)
 	end
 end
@@ -104,7 +125,8 @@ local function celebrate(won: boolean)
 	end
 	local seconds = if won then look.WinSeconds else look.LoseSeconds
 	if FeelBudget.reduced() or not FeelBudget.begin(seconds) then
-		if FeelBudget.flash() then
+		-- Only where screen flashes are allowed; otherwise nothing, and the end screen says who won
+		if FeelBudget.screenFlash() then
 			edgePulse(if won then look.Gold else look.LoseColor, if won then 0.6 else 0.8, look.GlowSeconds)
 		end
 		return
@@ -191,12 +213,18 @@ function GameFeel.start(playerGui: Instance)
 	screen = gui
 
 	GameEvents.on("rack", function(event)
+		if not watch(event.table) then
+			return
+		end
 		FeelDraw.clear(event.table)
 		forget(event.table)
 		breakNext[event.table] = true
 	end)
 	GameEvents.on("cueStrike", function(event)
 		local tableModel = event.table
+		if not watch(tableModel) then
+			return
+		end
 		local isBreak = breakNext[tableModel] == true
 		breakNext[tableModel] = nil
 		breakHitNext[tableModel] = if isBreak then true else nil
@@ -216,7 +244,7 @@ function GameFeel.start(playerGui: Instance)
 		end
 	end)
 	GameEvents.on("pocket", function(event)
-		if event.id ~= 8 then
+		if event.id ~= 8 or not watch(event.table) then
 			return
 		end
 		local felt = event.table:FindFirstChild("Felt")
@@ -227,6 +255,9 @@ function GameFeel.start(playerGui: Instance)
 		end
 	end)
 	GameEvents.on("matchResult", function(event)
+		if not watch(event.table) then
+			return
+		end
 		local tableModel = event.table :: Model
 		-- A legal 8: Match sends EightBall's reason id with GameOver
 		if event.reason == "eightPotted" then
@@ -238,7 +269,21 @@ function GameFeel.start(playerGui: Instance)
 		end
 	end)
 	GameEvents.on("abilityActivated", function(event)
-		used(event.table, event.item)
+		if watch(event.table) then
+			used(event.table, event.item)
+		end
+	end)
+	-- Anyone else near the table gets the result as a banner, not GameOver (Match): the same legal-8 burst for watchers.
+	-- The 8's reason is the message's last words, which a display name (20 characters at most) can't fake
+	Remotes.Banner.OnClientEvent:Connect(function(model: Model?, text: string, _seconds: number?, kind: string?)
+		if kind ~= nil or type(text) ~= "string" or not watch(model) then
+			return
+		end
+		local tableModel = model :: Model
+		if FeelMaths.endsWith(text, look.EightWords) then
+			legalAt[tableModel] = os.clock()
+			goldIfLegal(tableModel)
+		end
 	end)
 	GameEvents.on("parry", function(event)
 		FeelDraw.rail(event.table, "flash", FeelDraw.colorOf("parry"))

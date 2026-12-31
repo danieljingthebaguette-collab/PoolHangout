@@ -51,12 +51,23 @@ local function drop(run: Run)
 	end
 end
 
+-- A step or done that errors is dropped with one warning, so it can't stop every other motion (REVIEW-U17-U18 #7)
+local warned = false
+local function safely(fn: (...any) -> (), ...: any): boolean
+	local ok: boolean, problem: any
+	ok, problem = pcall(fn, ...)
+	if not ok and not warned then
+		warned = true
+		warn(`Motion step failed: {problem}`)
+	end
+	return ok
+end
+
 -- Ends a run at its last frame and calls what waits on it
 local function finish(run: Run)
 	drop(run)
-	run.step(1)
-	if run.done then
-		run.done()
+	if safely(run.step, 1) and run.done then
+		safely(run.done)
 	end
 end
 
@@ -69,8 +80,8 @@ local function frame()
 		local t = (now - run.started - run.delay) / run.seconds
 		if t >= 1 then
 			finish(run)
-		elseif t >= 0 then
-			run.step(t)
+		elseif t >= 0 and not safely(run.step, t) then
+			drop(run)
 		end
 	end
 end

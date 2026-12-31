@@ -657,6 +657,22 @@ end
 -- Where each effect on a table sits, by a key without its hits (so a cracked pad is the same pad), for the game-feel
 -- looks as one is placed and as it goes (FeelDraw)
 local placedAt: { [Model]: { [string]: FeelDraw.Spot } } = {}
+-- Tables whose effects this screen already knows: the first message after a table is seen or cleared (a game's first,
+-- or the whole state caught up on a takeover or a mid-game join) only sets what's there, with no looks or shake
+-- (REVIEW-U19 #6). Both maps drop a table when it's destroyed (REVIEW-U19 #5)
+local known: { [Model]: boolean } = {}
+local watching: { [Model]: boolean } = {}
+local function watchTable(tableModel: Model)
+	if watching[tableModel] then
+		return
+	end
+	watching[tableModel] = true
+	tableModel.Destroying:Once(function()
+		watching[tableModel] = nil
+		known[tableModel] = nil
+		placedAt[tableModel] = nil
+	end)
+end
 
 -- Where an effect `instance` is on the felt, in table space
 local function spotOf(felt: BasePart, instance: Instance?): (number?, number?)
@@ -676,9 +692,13 @@ local function feel(tableModel: Model, shown: Shown?, now: { [string]: Instance 
 	local felt = tableModel:FindFirstChild("Felt")
 	if not shown or not (felt and felt:IsA("BasePart")) then
 		placedAt[tableModel] = nil
+		known[tableModel] = nil
 		FeelDraw.clear(tableModel)
 		return
 	end
+	watchTable(tableModel)
+	local baseline = not known[tableModel]
+	known[tableModel] = true
 	local params = PhysicsTestAccess.params().Table
 	local spots: { [string]: FeelDraw.Spot } = {}
 	local balls = tableModel:FindFirstChild("Balls")
@@ -721,6 +741,12 @@ local function feel(tableModel: Model, shown: Shown?, now: { [string]: Instance 
 			{ item = "freezeSpace", x = centre.x, y = centre.y, size = 2 * abilities.FreezeSpace.Radius }
 	end
 	local before: { [string]: FeelDraw.Spot } = placedAt[tableModel] or {}
+	if baseline then
+		if next(spots) ~= nil then
+			placedAt[tableModel] = spots
+		end
+		return
+	end
 	for key, spot in spots do
 		if not before[key] then
 			FeelDraw.placed(tableModel, spot)
