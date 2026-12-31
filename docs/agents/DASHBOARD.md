@@ -1,14 +1,14 @@
 # Pool! release-candidate dashboard
 
-Updated 2026-12-30. Lead: dev-shubhan at 75ba549 (pushed). Machine-readable queue: docs/agents/queue.json (45 completed, 4 running, 3 blocked).
+Updated 2026-12-30, late. Lead: dev-shubhan pushed after P14. Machine-readable queue: docs/agents/queue.json. Every worker task is merged; UI, Mobile and Production stand by.
 
 | Worker | Branch | Now | Last merged |
 |---|---|---|---|
-| UI | launch-ui | U15: art-director fixes (Emote colour, red coin-flip header, Coach avatar, level card text) | U14 (12d9345) |
-| Mobile | launch-mobile | M15: View, Lock, Turn as dark kit buttons | M14 (f832111) |
-| Production | launch-production | P13: client review of today's merges; RELEASE_BLOCKERS refresh | P12 (156a6cf) |
+| UI | launch-ui | standing by | U16 (f65ea16) |
+| Mobile | launch-mobile | standing by | M16 (453adb6) |
+| Production | launch-production | standing by | P14 (24893a6) |
 
-**Checks at 75ba549:** 764 tests pass, selene 0, luau-lsp 0, all six NativeCheck fingerprints unchanged; Daniel's Cue, Intro and ShotController edits kept uncommitted and intact.
+**Checks:** 765 tests pass (`lune run tests/runall` 23 s, `tests/run` 69 s), selene 0, luau-lsp 0, all six NativeCheck fingerprints unchanged; Daniel's Cue, Intro and ShotController edits kept uncommitted and intact.
 
 **Seen in the local test place** (PlaceId 0, never saved): the opening, Play, tutorial Skip, the lobby, floor arrows, the coin flip, a shot with the cinematic camera, 0 errors; iPhone 7 in the Device Simulator until the first non-touch input (then the game rightly switches to PC).
 

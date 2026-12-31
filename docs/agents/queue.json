@@ -898,11 +898,11 @@
       ],
       "blockers": [],
       "retries": 0,
-      "commit": null,
-      "evidence": null,
+      "commit": "a83eedf",
+      "evidence": "merged and pushed; tests 765 (runall 23 s, run 69 s), selene 0, luau-lsp 0, six fingerprints unchanged",
       "agent": "ui",
       "priority": "P1",
-      "status": "running",
+      "status": "completed",
       "task": "Art-director fixes: Emote not gold, red coin-flip header, Coach avatar, level card text size"
     },
     {
@@ -916,11 +916,11 @@
       ],
       "blockers": [],
       "retries": 0,
-      "commit": null,
-      "evidence": null,
+      "commit": "c9efb72",
+      "evidence": "merged and pushed; tests 765 (runall 23 s, run 69 s), selene 0, luau-lsp 0, six fingerprints unchanged",
       "agent": "mobile",
       "priority": "P1",
-      "status": "running",
+      "status": "completed",
       "task": "Touch buttons View, Lock, Turn as dark kit buttons, not gold"
     },
     {
@@ -932,11 +932,11 @@
       ],
       "blockers": [],
       "retries": 0,
-      "commit": null,
-      "evidence": null,
+      "commit": "2d60cff",
+      "evidence": "merged and pushed; tests 765 (runall 23 s, run 69 s), selene 0, luau-lsp 0, six fingerprints unchanged",
       "agent": "production",
       "priority": "P0",
-      "status": "running",
+      "status": "completed",
       "task": "Read-only review of today's client merges; refresh RELEASE_BLOCKERS"
     },
     {
@@ -988,6 +988,88 @@
       "priority": "P1",
       "status": "completed",
       "task": "PC smoke test and art-director review of merged visuals in the local test place"
+    },
+    {
+      "id": "U16",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "f65ea16",
+      "evidence": "merged and pushed; tests 765 (runall 23 s, run 69 s), selene 0, luau-lsp 0, six fingerprints unchanged",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Panels unlit after a tap (Ui.isLit); Leave's No as a dark kit button"
+    },
+    {
+      "id": "M16",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "453adb6",
+      "evidence": "merged and pushed; tests 765 (runall 23 s, run 69 s), selene 0, luau-lsp 0, six fingerprints unchanged",
+      "agent": "mobile",
+      "priority": "P1",
+      "status": "completed",
+      "task": "P13 nits: use bar layout, kept safe area, Cancel only when it cancels, slider hover"
+    },
+    {
+      "id": "P14",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "24893a6",
+      "evidence": "merged and pushed; tests 765 (runall 23 s, run 69 s), selene 0, luau-lsp 0, six fingerprints unchanged; 11 planted physics bugs caught as before",
+      "agent": "production",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Faster specs without weakening them; parallel runner tests/runall"
+    },
+    {
+      "id": "L10",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [],
+      "retries": 0,
+      "commit": "0100b00",
+      "evidence": "merged and pushed; tests 765 (runall 23 s, run 69 s), selene 0, luau-lsp 0, six fingerprints unchanged",
+      "agent": "lead",
+      "priority": "P1",
+      "status": "completed",
+      "task": "P13 lead findings: Main.local table catch-up, tablet bottom inset"
+    },
+    {
+      "id": "L11",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "the lead reads the diff; tests, selene, luau-lsp pass"
+      ],
+      "blockers": [
+        "a change to .claude/hooks, asked by a worker: needs Shubhan's OK"
+      ],
+      "retries": 0,
+      "commit": null,
+      "evidence": null,
+      "agent": "lead",
+      "priority": "P1",
+      "status": "blocked",
+      "task": "Stop hook calls tests/runall instead of tests/run"
     }
   ]
 }
