@@ -94,7 +94,7 @@ for line in fs.readFile(studioFile):gmatch("[^\r\n]+") do
 			)
 			problems += 1
 		end
-	elseif line:match("^STRAY ") then
+	elseif line:match("^STRAY ") or line:match("^ODD ") then
 		print(line)
 		problems += 1
 	end

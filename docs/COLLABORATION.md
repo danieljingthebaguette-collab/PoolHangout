@@ -34,6 +34,43 @@ workflow for both of us. It doesn't need Rojo, though the Rojo switch (docs/SYNC
   development variant waiting on Daniel's OK), and Workspace's `Environment` attribute ("Standard" or "Premium")
   overrides it. It's unset in the place.
 
+## Caught live (2026-12-30, 20:45)
+
+- 20:45:18: Output logged "TheWinningDJ joined live editing session".
+- 20:45:21: five files on Shubhan's disk (Hud, Main.local, ShotController, TableView, Config) became exactly the
+  stale 72-script set's versions. This PC's Script Sync had reconnected when the place was reopened at 20:40, and it
+  wrote the session's scripts over disk. Saved in `PoolHangout-Validation/sync-20261230/damaged-2045`, then
+  restored from git and the session's first snapshot.
+- 20:52:03: Shubhan's Studio was kicked from the live scripting session ("Server received illegal atomic
+  operation").
+
+So the stale scripts arrive from TheWinningDJ's Studio within seconds of it joining. Still unknown: whether they come
+from his Script Sync folder or from old script drafts in his Studio. "Check your build" below answers that. Until
+then, the shared place is not deployed to or saved, and nobody keeps Script Sync connected.
+
+## One deployment owner
+
+`tools/DEPLOY_OWNER` names the only person who puts scripts into the shared place, and `tools/Deploy.sh` refuses
+anyone else, and any worker worktree. To hand over: the owner disconnects Rojo or Script Sync, edits the file,
+commits and pushes, and the new owner pulls. Everyone else works on disk and in git only, with Script Sync off.
+
+## Studio edits (getting Daniel's Studio-made code into git)
+
+A deploy overwrites Studio's scripts with git's, so code written in Studio must reach git first:
+1. File → Save to File As… → a `.rbxl` anywhere outside the repo. This only saves a copy: the cloud place is
+   untouched.
+2. `lune run tools/StudioDiff <that file> --search ../PoolHangout-Validation --export ../studio-capture`. It lists
+   every script that's new work (in no commit or backup) and writes each one to `../studio-capture/`.
+3. Copy the ones you mean into `src/`, check them with `git diff`, and commit them on your own branch
+   (`git switch -c daniel-<topic>`). Push it, and the deployment owner merges it.
+4. Only then deploy. Deploy.sh refuses while Studio holds new work, so nothing can be lost by accident.
+
+Better still: edit code on disk (VS Code or any editor) and let the deploy carry it in.
+
+Daniel's uncommitted Cue, Intro and ShotController edits exist only in Shubhan's working tree, with a copy, a diff and
+checksums in `PoolHangout-Validation/daniel-wip-20261230`. They're deployed with every build from that tree, so on
+any other computer Deploy.sh sees Studio's copies as new work and refuses until Daniel decides what to commit.
+
 ## The rules
 
 1. **Code lives in git on `dev-shubhan`.** Studio's copy of the scripts is a copy, and so is every cloud version.
@@ -52,9 +89,10 @@ workflow for both of us. It doesn't need Rojo, though the Rojo switch (docs/SYNC
 7. **Before saving the place to the cloud:** play once and read the `[Build]` line. It must say "all 128 scripts
    present" (or whatever count the latest stamp has) with the same id the other person sees. Don't save a session
    showing no `[Build]` line, an older id, or "scripts MISSING".
-8. **Claude's side** (any session that deploys): `tools/Snapshot.sh`, then `tools/Preflight.sh`, the ServeSrc and
-   StudioDeploy deploy (no Script Sync), `tools/StudioPreflight.luau`, a Play check, then the save. The version number
-   and fingerprint go in the report.
+8. **Claude's side:** only the lead session in the main checkout deploys, through `tools/Deploy.sh` (or ServeSrc and
+   StudioDeploy until Rojo is switched on), then `tools/StudioPreflight.luau`, a Play check and the save. The version
+   number and fingerprint go in the report. Never reopen the place while TheWinningDJ is in the session with
+   Script Sync connected here.
 
 ## Checking that we run the same build
 

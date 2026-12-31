@@ -1,0 +1,4 @@
+# Who may deploy scripts into the shared place (docs/COLLABORATION.md "One deployment owner").
+# tools/Deploy.sh refuses unless the first line below is your `git config user.name`.
+# To hand over: the owner disconnects Rojo, changes this line, commits and pushes; the new owner pulls.
+Shubhan Poojari

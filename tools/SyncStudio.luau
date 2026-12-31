@@ -1,7 +1,8 @@
 --!strict
 -- Run in Studio (MCP execute_luau, Edit data model, or the command bar). Prints one "Prefix/Path=Class=hash" line per
--- synced script, plus "STRAY <name>" for any script outside the three synced folders, for tools/SyncCheck.luau to
--- compare with disk. Read-only: it changes nothing in the place.
+-- synced script, "STRAY <name>" for any script outside the three synced folders and "ODD <name> (<class>)" for
+-- anything inside them that isn't a script or a folder, for tools/SyncCheck.luau and tools/StudioDiff.luau to compare
+-- with disk. Read-only: it changes nothing in the place.
 local function hash(source: string): number
 	local s = source:gsub("\r", ""):gsub("\n+$", "")
 	local x = 0
@@ -36,6 +37,9 @@ for prefix, root in roots do
 				lines,
 				("%s/%s=%s=%d"):format(prefix, table.concat(parts, "/"), item.ClassName, hash((item :: any).Source))
 			)
+		elseif not item:IsA("Folder") then
+			-- Not a script or a folder inside a synced folder: a deploy tool could delete it (tools/StudioDiff refuses)
+			table.insert(lines, ("ODD %s (%s)"):format(item:GetFullName(), item.ClassName))
 		end
 	end
 end

@@ -1,0 +1,36 @@
+{
+  "name": "PoolHangout",
+  "emitLegacyScripts": true,
+  "tree": {
+    "$className": "DataModel",
+    "$ignoreUnknownInstances": true,
+    "ServerScriptService": {
+      "$ignoreUnknownInstances": true,
+      "Server": {
+        "$path": "src/Server",
+        "$ignoreUnknownInstances": true
+      }
+    },
+    "StarterPlayer": {
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$ignoreUnknownInstances": true,
+        "Client": {
+          "$path": "src/Client",
+          "$ignoreUnknownInstances": true
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "$ignoreUnknownInstances": true,
+      "Shared": {
+        "$path": "src/Shared",
+        "$ignoreUnknownInstances": true
+      }
+    }
+  },
+  "syncRules": [
+    { "pattern": "*.local.luau", "use": "clientScript", "suffix": ".local.luau" },
+    { "pattern": "*.server.luau", "use": "serverScript", "suffix": ".server.luau" }
+  ]
+}
