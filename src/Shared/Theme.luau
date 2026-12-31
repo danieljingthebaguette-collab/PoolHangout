@@ -2908,6 +2908,151 @@ local Theme = {
 			{ Name = "ChalkColour", Length = 0.05, Thickness = 0.1, Color = Color3.fromRGB(60, 110, 170) },
 		},
 	},
+	-- Animated cosmetics (Mobile, M20; Client/CosmeticLooks and CosmeticPreview, maths in Shared/CosmeticMotion). Display
+	-- only. Every period is at least a second, under EffectLevel's flash limit, and with the Reduced motion camera each
+	-- look holds still at its first frame. Counts are for the "full" effects level and shrink with EffectLevel.caps().
+	CosmeticMotion = {
+		-- Cues: a skin drawn over the shaft as a ribbon (a Beam the shaft's width, facing the camera), never longer or
+		-- wider than the shaft, so the cue's length, tip and aim read exactly the same
+		Cues = {
+			-- The northern lights flowing up the shaft
+			cueAurora = {
+				Style = "flow",
+				Colors = {
+					Color3.fromRGB(90, 230, 200),
+					Color3.fromRGB(110, 160, 255),
+					Color3.fromRGB(190, 110, 255),
+					Color3.fromRGB(120, 255, 170),
+				},
+				Bands = 1.2, -- loops of the colors along the shaft
+				Period = 5, -- seconds for one loop to pass
+				Light = 0.35, -- the ribbon's LightEmission
+			},
+			-- Night blue drifting slowly through violet, with a pale star glint now and then
+			cueCelestial = {
+				Style = "flow",
+				Colors = { Color3.fromRGB(40, 50, 120), Color3.fromRGB(100, 60, 160), Color3.fromRGB(30, 80, 140) },
+				Bands = 0.8,
+				Period = 9,
+				Light = 0.2,
+				Glint = { Color = Color3.fromRGB(255, 244, 214), Period = 4, Sweep = 0.35, Width = 0.06 },
+			},
+			-- Dark wood with coals glowing and dimming along it, each on its own beat
+			cueEmber = {
+				Style = "coals",
+				Base = Color3.fromRGB(58, 32, 24),
+				Hot = Color3.fromRGB(255, 120, 40),
+				Spots = 6,
+				Width = 0.1,
+				Period = 2.6,
+				Low = 0.05,
+				Light = 0.5,
+				LightPulse = { Low = 0.5, High = 1.3 }, -- the glow's brightness, times Cosmetics.CueGlowBrightness
+			},
+			-- Icy blue with a cold, bright band drifting slowly up and down
+			cueFrost = {
+				Style = "shimmer",
+				Base = Color3.fromRGB(150, 205, 245),
+				Hot = Color3.fromRGB(240, 252, 255),
+				Width = 0.22,
+				Period = 3.5,
+				Low = 0.1,
+				Light = 0.3,
+			},
+			-- Black ebony with a gold glint running down it every few seconds
+			cueEbony = {
+				Style = "glint",
+				Base = Color3.fromRGB(30, 24, 22),
+				Hot = Color3.fromRGB(255, 214, 110),
+				Width = 0.12,
+				Period = 3.2,
+				Sweep = 0.4,
+				Light = 0.4,
+			},
+		},
+		CueRibbonWidth = 0.95, -- of each shaft piece's thickness
+		CueRibbonOffset = 0.03, -- studs toward the camera, so it draws over the shaft
+		CueSamples = 16, -- color points along the shaft (EffectLevel's trailSegments caps it)
+		-- Ball sets: the cue ball's glow breathing (ballsNeon, ballsCelestial), times Cosmetics.CueBallGlowBrightness
+		BallGlowPulse = { Period = 2.8, Low = 0.6, High = 1.3 },
+		-- Shot trails: extras on top of Cosmetics.Effects' trail. Particles use Roblox's default sparkle, stay small, live
+		-- under half a second and are drawn under the ball (ZOffset), so they stay behind it and never hide a ball
+		Trails = {
+			effectSpark = {
+				Particles = {
+					Colors = { Color3.fromRGB(255, 220, 110), Color3.fromRGB(255, 110, 40) },
+					Rate = 30,
+					Lifetime = 0.35,
+					Size = 0.5, -- of the ball's radius
+					Light = 0.6,
+				},
+			},
+			effectComet = {
+				Particles = {
+					Colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 200, 255) },
+					Rate = 40,
+					Lifetime = 0.45,
+					Size = 0.8,
+					Light = 0.8,
+				},
+			},
+			effectFrost = {
+				Particles = {
+					Colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 220, 255) },
+					Rate = 25,
+					Lifetime = 0.45,
+					Size = 0.45,
+					Light = 0.4,
+				},
+			},
+			effectStars = {
+				Particles = {
+					Colors = { Color3.fromRGB(255, 225, 120), Color3.fromRGB(255, 255, 255) },
+					Rate = 30,
+					Lifetime = 0.45,
+					Size = 0.6,
+					Light = 0.7,
+				},
+			},
+			effectElectric = {
+				Jitter = 0.35, -- of the ball's radius: the ribbon's ends crackle about
+				JitterRate = 14, -- new positions a second (movement only: its brightness never changes)
+				Particles = {
+					Colors = { Color3.fromRGB(200, 255, 255), Color3.fromRGB(60, 160, 255) },
+					Rate = 25,
+					Lifetime = 0.2,
+					Size = 0.4,
+					Light = 0.9,
+				},
+			},
+			effectRainbow = { Flow = { Bands = 1, Period = 1.2 } }, -- the colors run down the tail
+			effectConfetti = {
+				Flow = { Bands = 1.5, Period = 1.6 },
+				Particles = {
+					Colors = { Color3.fromRGB(255, 90, 120), Color3.fromRGB(255, 220, 80) },
+					Rate = 20,
+					Lifetime = 0.45,
+					Size = 0.5,
+					Light = 0.2,
+				},
+			},
+		},
+		ParticleZOffset = -0.3, -- studs away from the camera: under the ball
+		-- Victories: how the burst plays (Cosmetics.Victory has its colors and count). "fountain" thrown up from over the
+		-- head (the default), "fireworks" rockets that burst into rings, "fall" pieces drifting down from above
+		Victories = {
+			victoryFireworks = { Pattern = "fireworks", Shells = 3, Gap = 0.5, Climb = 0.45, Speed = 7 },
+			victoryStars = { Pattern = "fall", Spread = 5, Fall = 3.5, Sway = 0.8, Size = 0.32 },
+			victorySnow = { Pattern = "fall", Spread = 5, Fall = 2, Sway = 1.2, Size = 0.2 },
+			victoryTrophy = { Pattern = "fountain", Halo = Color3.fromRGB(255, 210, 80), HaloPieces = 10, HaloRadius = 1.4 },
+			victorySpotlight = { Pattern = "fountain", Light = Color3.fromRGB(255, 236, 196), Brightness = 4, Angle = 35 },
+		},
+		BurstSeconds = 2.5, -- how long a burst's pieces live
+		HaloSpin = 1.2, -- radians a second the Trophy's halo turns
+		-- Inventory previews (ViewportFrames draw no beams, trails, particles or lights, so these are parts)
+		PreviewSegments = 12, -- pieces a cue's shaft is drawn in
+		PreviewSparks = 8, -- stand-ins for a trail's particles
+	},
 }
 
 return Theme
