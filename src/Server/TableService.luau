@@ -29,6 +29,7 @@ local TableFlow = require(ReplicatedStorage.Shared.Rules.TableFlow)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Balls = require(script.Parent.Balls)
 local QuickPlay = require(ReplicatedStorage.Shared.Rules.QuickPlay)
+local Analytics = require(script.Parent.Analytics)
 local Match = require(script.Parent.Match)
 
 local TableService = {}
@@ -251,6 +252,14 @@ local function startMatch(tableModel: Model, players: { Seat.Seat })
 	end, hooks)
 	matches[tableModel] = match
 	updatePrompt(tableModel)
+	-- The funnel's first and second game (Server/Analytics; does nothing while it's off). Rematches come through here too
+	local people: { Player } = {}
+	for _, seat in players do
+		if seat:IsA("Player") then
+			table.insert(people, seat)
+		end
+	end
+	Analytics.gameStarted(people)
 end
 
 -- Every seat is taken: "Starting in 3", "2", "1" for everyone at the table, then the players go to their seats and the game

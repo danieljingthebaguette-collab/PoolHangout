@@ -41,6 +41,8 @@ require(script.Parent.TableService).start()
 -- Coins, the ability collection and loadouts, after the tables, whose games it pays for
 require(script.Parent.Progression).start()
 require(script.Parent.Cosmetics).start()
+-- The new-player funnel (off until Daniel agrees: Config.Data.Analytics)
+require(script.Parent.Analytics).start()
 -- The first-join tutorial: a private room with Coach for a new player, after the opening's Play
 require(script.Parent.TutorialService).start()
 -- Puts anyone who ends up off the rooftop back on the spawn pad

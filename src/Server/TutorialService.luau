@@ -27,6 +27,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Tutorial = require(ReplicatedStorage.Shared.Rules.Tutorial)
 local Balls = require(script.Parent.Balls)
 local Match = require(script.Parent.Match)
+local Analytics = require(script.Parent.Analytics)
 local Progression = require(script.Parent.Progression)
 local TableService = require(script.Parent.TableService)
 
@@ -293,6 +294,7 @@ local function close(room: Room, finished: boolean?)
 		room.match = nil
 	end
 	if finished ~= nil and not room.replay then
+		Analytics.tutorialEnded(player, room.course, finished)
 		if room.course == "pool" then
 			Progression.tutorialDone(player, finished)
 		end
@@ -400,6 +402,9 @@ local function feed(room: Room, event: string): { Simulate.Ball }?
 		return nil
 	end
 	local _, result = Tutorial.advance(room.state, event)
+	if not room.replay then
+		Analytics.tutorialStep(room.player, "pool", room.state.index - 1)
+	end
 	local restore: { Simulate.Ball }? = nil
 	for _, action in result.actions do
 		if action == "snapshot" then
@@ -413,6 +418,7 @@ local function feed(room: Room, event: string): { Simulate.Ball }?
 			if room.state.finished and Config.Tutorial.AbilityCourse and not room.replay then
 				-- The pool course is done and paid; the ability course follows in the same room
 				Progression.tutorialDone(room.player, true)
+				Analytics.tutorialEnded(room.player, "pool", true)
 				task.delay(Config.Tutorial.EndSeconds, function()
 					if not room.ending then
 						startAbilities(room)
@@ -520,6 +526,9 @@ local function feedAbility(room: Room, event: string, note: string?)
 	end
 	local before = room.ability.index
 	local _, result = AbilityTutorial.advance(room.ability, event)
+	if not room.replay then
+		Analytics.tutorialStep(room.player, "abilities", room.ability.index - 1)
+	end
 	apply(room, result)
 	if not room.ending and (room.ability.index ~= before or note) then
 		sendStep(room, note)
