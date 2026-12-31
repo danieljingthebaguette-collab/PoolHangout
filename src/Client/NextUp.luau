@@ -34,7 +34,7 @@ function NextUp.rows(parent: Instance, goals: { GoalText.Goal }, width: number, 
 		local row = Instance.new("Frame")
 		row.Name = "Goal"
 		row.LayoutOrder = order + i
-		row.Size = UDim2.fromOffset(width, look.TextSize + 2 + 3 + look.Bar)
+		row.Size = UDim2.fromOffset(width, NextUp.rowHeight())
 		row.BackgroundTransparency = 1
 		row.Parent = parent
 		local label = Panel.text(GoalText.line(goal), row, look.TextSize, colors.Ink, not GoalText.ready(goal))
@@ -44,7 +44,7 @@ function NextUp.rows(parent: Instance, goals: { GoalText.Goal }, width: number, 
 		label.Size = UDim2.new(1, 0, 0, look.TextSize + 2)
 		local track = Instance.new("Frame")
 		track.Name = "Bar"
-		track.Position = UDim2.fromOffset(0, look.TextSize + 2 + 3)
+		track.Position = UDim2.fromOffset(0, look.TextSize + 2 + look.LineGap)
 		track.Size = UDim2.new(1, 0, 0, look.Bar)
 		track.BackgroundColor3 = colors.Dark
 		track.BorderSizePixel = 0
@@ -66,6 +66,16 @@ function NextUp.rows(parent: Instance, goals: { GoalText.Goal }, width: number, 
 	return made
 end
 
+-- The lobby card's height for `count` goals: its padding, the title and each row with the gaps between
+function NextUp.height(count: number): number
+	return 2 * look.Padding + (look.TitleSize + 2) + count * (NextUp.rowHeight() + look.RowGap)
+end
+
+-- One goal's row: its line over its bar
+function NextUp.rowHeight(): number
+	return look.TextSize + 2 + look.LineGap + look.Bar
+end
+
 -- The lobby card on the level card's screen, under `below` (the level card), scaled with it by `scale`.
 -- `visible()` says whether the level card shows; `onVisible` hears it change.
 function NextUp.build(
@@ -75,25 +85,28 @@ function NextUp.build(
 	visible: () -> boolean,
 	onVisible: ((boolean) -> ()) -> ()
 )
+	-- The kit card holds only its brackets and dots (Card.style) and one content frame: the list layout lives in the
+	-- content, never on the card, or it would stack the card's decorations as rows and push the goals out of sight
+	-- (found in Studio 2026-12-31, the economy pointer's bug of 2026-12-27). Its height is set from its rows.
 	local card = Instance.new("Frame")
 	card.Name = "NextUp"
 	card.AnchorPoint = Vector2.new(1, 0)
 	card.Size = UDim2.fromOffset(look.Width, 0)
-	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.Visible = false
 	card.Parent = screen
 	Card.style(card, false, true)
 	card.BackgroundColor3 = colors.Cream
 	local own = Instance.new("UIScale")
 	own.Parent = card
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, look.Padding)
-	pad.PaddingRight = pad.PaddingLeft
-	pad.PaddingTop = UDim.new(0, look.Padding)
-	pad.PaddingBottom = pad.PaddingTop
-	pad.Parent = card
-	Panel.stack(card, look.RowGap)
-	local title = Panel.text(look.Title, card, look.TitleSize, colors.Grey)
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.Position = UDim2.fromOffset(look.Padding, look.Padding)
+	content.Size = UDim2.new(1, -2 * look.Padding, 1, -2 * look.Padding)
+	content.BackgroundTransparency = 1
+	content.ZIndex = 3
+	content.Parent = card
+	Panel.stack(content, look.RowGap)
+	local title = Panel.text(look.Title, content, look.TitleSize, colors.Grey)
 	title.LayoutOrder = 0
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Size = UDim2.new(1, 0, 0, look.TitleSize + 2)
@@ -125,7 +138,8 @@ function NextUp.build(
 		local goals = NextUp.current()
 		count = #goals
 		-- The bars ease in only while the card is on screen; otherwise they're simply at their value when it opens
-		rows = NextUp.rows(card, goals, look.Width - 2 * look.Padding, 0, card.Visible)
+		rows = NextUp.rows(content, goals, look.Width - 2 * look.Padding, 0, card.Visible)
+		card.Size = UDim2.fromOffset(look.Width, NextUp.height(#goals))
 		show()
 	end
 	Progress.onGoals(function()

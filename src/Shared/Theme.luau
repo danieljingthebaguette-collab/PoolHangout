@@ -2817,6 +2817,7 @@ local Theme = {
 			Title = "NEXT UP",
 			TitleSize = 13, -- warm grey capitals
 			TextSize = 17, -- each goal's line, ink
+			LineGap = 3, -- between a line and its bar
 			Bar = 6, -- its bar under it: a dark track filling mint (gold when ready)
 			RowGap = 6,
 			FillSeconds = 0.5, -- a bar rising eases; a new list starts at its value
