@@ -56,7 +56,7 @@ It fits on every screen measured, with the aim locked. The worst shot is the cue
 | Phone, 932 × 430 | 17.6 px | 24 px | 45% | 41% |
 | Tablet, 1024 × 768 | 23.4 px | 24 px | 96% | 95% |
 
-- **Why:** a finger may wobble 10 px (`TapSlop`) and still be a tap. The zone was 10 px on the smallest phone with the first phone layout, so a tap on the cue ball could slip out of it and shoot; the bigger table makes that rarer, not impossible on a small screen. The zone is now never smaller than that wobble, even with the floor off.
+- **Why:** a finger may wobble 10 px (`TapSlop`) and still be a tap. The zone was 10 px on the smallest phone with the first phone layout, so a tap on the cue ball could slip out of it and shoot. With the bigger table it would be 14 px or more, so the floor is now about matching a fingertip, with room to spare over a wobble. The zone is now never smaller than that wobble, even with the floor off.
 - **The cost:** every pull is up to 10 px longer. How far power takes to fill, and the speed it gives, are unchanged.
 
 ## Everything outside the shot (audit, 2026-12-30)
