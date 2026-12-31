@@ -48,3 +48,16 @@
 - **Requests:** none. (Shake can't be required by ItemEffects, TableView or Settings: that's a require cycle.)
 - **Decisions, Daniel:** the looks. The art director suggests a cream lid, since gold also means the called pocket; kept gold
   (GAME_SPEC), and it's one line to change (`Theme.ItemEffects.Lid`).
+
+## U4 The kit's panel pieces (3b) and the panels on them: 72017cf
+- **Already there** (2026-12-10): the panel, tab row, toggle and slider look; Abilities, Settings and Shop on the shell.
+- **Added:** Panel gains the tooltip, the ribbon (U5 uses it) and one shared filter tab (it was built by hand in 3 places);
+  new pure `Client/KitMaths`; Abilities (tooltips on loadout squares and mastery tags), Inventory filters; the Shop says on
+  every tab "Nothing is for sale for Robux. Coins come only from playing."; `Theme.Menu`; STYLE.md. Slider.luau untouched.
+- **Checks:** 542 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Abilities (Z): hover a full and an empty loadout square, and a mastery tag: the tooltip sits over it,
+  points at it, stays on screen, and goes on leaving, scrolling it out of view and closing the panel. Filters in Abilities
+  and Inventory (B) lighten on hover and mark the chosen one. Shop (C): the note shows on all 6 tabs, uncut, at UI
+  scale 80% and 125%. Then an art-director review.
+- **Requests:** none. **Not built:** the owner-only kit sheet from BUILD_PLAN 3b, since the brief leaves it out.
+- **Decisions, Daniel:** the looks.
