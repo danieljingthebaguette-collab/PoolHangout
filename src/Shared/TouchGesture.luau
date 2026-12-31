@@ -227,6 +227,24 @@ function TouchGesture.cancel(gesture: Gesture): { Action }
 	return { { kind = "release" } }
 end
 
+-- Whether what the finger is doing can still go on, given what's going on `now`: its turn may have ended, or a second
+-- finger may have backed out of an ability, or started one
+local function fits(gesture: Gesture, now: Context): boolean
+	if gesture.mode == "target" then
+		return now.targeting
+	elseif now.targeting then
+		return false
+	elseif gesture.mode == "place" then
+		return now.canPlace and now.holding
+	end
+	return now.canShoot
+end
+
+-- Drops the touch, with nothing fired, once what it was doing can't go on
+function TouchGesture.keep(gesture: Gesture, now: Context): { Action }
+	return if gesture.finger == nil or fits(gesture, now) then {} else TouchGesture.cancel(gesture)
+end
+
 -- The one of `points` nearest (x, y) and within `reach` of it, or nil: what a tap there picks
 function TouchGesture.nearest(
 	points: { { id: number, x: number, y: number } },

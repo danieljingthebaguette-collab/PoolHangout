@@ -490,13 +490,15 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		end,
 		context = function(): TouchGesture.Context
 			local cueX, cueY = TableSpace.toTable(felt, cueBall.Position)
+			-- The open spin card holds the aim and the cue ball, as it does for the mouse
+			local free = not SpinSelector.isOpen()
 			return {
 				aim = aim,
 				locked = locked,
 				cueX = cueX,
 				cueY = cueY,
-				canShoot = canShoot() and strike == nil,
-				canPlace = canPlace(),
+				canShoot = free and canShoot() and strike == nil,
+				canPlace = free and canPlace(),
 				holding = holding,
 				targeting = abilities.busy() or picking ~= nil,
 				maxPower = math.max(abilities.powerCap(), if powerOn then Config.Items.PowerShotMax else 1),
@@ -881,6 +883,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			UserInputService.InputEnded:Connect(pointerEnded),
 			-- Esc opens Roblox's menu, which the game can't bind, so opening the menu is what cancels
 			GuiService.MenuOpened:Connect(cancelPull),
+			GuiService.MenuOpened:Connect(touch.cancel),
 		}
 		touch.setView(true)
 		characterInput.Enabled = false
@@ -930,6 +933,8 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			if model ~= tableModel then
 				return
 			end
+			-- By touch, a finger still down from before does nothing in the new turn
+			touch.cancel()
 			-- A cue ball moved here but never shot goes back where the server has it
 			if placed then
 				cueBall.CFrame = placed.from
