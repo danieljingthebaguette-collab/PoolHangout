@@ -42,6 +42,32 @@ function Ui.accentButton(text: string, color: Color3, parent: Instance): TextBut
 	return button
 end
 
+-- A touch button (View, Lock, Turn, Emote): dark with a cream border, turning cream while it's held (Theme.Phone
+-- .TouchButton). Size and place it like any button.
+function Ui.touchButton(text: string, parent: Instance): TextButton
+	local look = Theme.Phone.TouchButton
+	local button = Instance.new("TextButton")
+	button.AutoButtonColor = false
+	button.BorderSizePixel = 0
+	button.FontFace = Theme.Font
+	button.TextSize = Theme.TextSize
+	button.Text = text
+	local border = Instance.new("UIStroke")
+	border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	border.Color = look.Border
+	border.Thickness = look.BorderThickness
+	border.Parent = button
+	local function show()
+		local held = button.GuiState == Enum.GuiState.Press
+		button.BackgroundColor3 = if held then look.HeldFill else look.Fill
+		button.TextColor3 = if held then look.HeldText else look.Text
+	end
+	show()
+	button:GetPropertyChangedSignal("GuiState"):Connect(show)
+	button.Parent = parent
+	return button
+end
+
 export type KitButton = {
 	-- Size and place this; the button fills it, and the hover glow spreads outside it
 	holder: Frame,
@@ -346,6 +372,45 @@ function Ui.silhouette(avatar: GuiObject, color: Color3, zIndex: number?): { Fra
 		shape.Parent = avatar
 	end
 	return { head, body }
+end
+
+-- What stands in for a headshot on `avatar`: a plain figure for a player whose picture hasn't come, or Coach's own, in
+-- a cap with a whistle (a bot never has a picture). `back` is the avatar's own color. `show` picks one, or
+-- "none" once there's a picture; `shapes` is every piece, for what fades them.
+export type Figure = { shapes: { Frame }, show: (kind: "none" | "player" | "coach") -> () }
+function Ui.figure(avatar: GuiObject, color: Color3, back: Color3, zIndex: number?): Figure
+	local plain = Ui.silhouette(avatar, color, zIndex)
+	local coach: { Frame } = {}
+	for i, piece in Theme.Coin.CoachPieces do
+		local shape = Instance.new("Frame")
+		shape.Name = "Coach"
+		shape.AnchorPoint = Vector2.new(0.5, 0.5)
+		shape.Position = UDim2.fromScale(piece.X, piece.Y)
+		shape.Size = UDim2.fromScale(piece.Width, piece.Height)
+		shape.Rotation = piece.Turn
+		shape.BackgroundColor3 = if piece.Cut then back else color
+		shape.BorderSizePixel = 0
+		shape.ZIndex = plain[1].ZIndex
+		shape.Visible = false
+		if piece.Round > 0 then
+			Ui.roundCorners(shape, UDim.new(piece.Round, 0))
+		end
+		shape.Parent = avatar
+		coach[i] = shape
+	end
+	local shapes = table.clone(plain)
+	table.move(coach, 1, #coach, #shapes + 1, shapes)
+	return {
+		shapes = shapes,
+		show = function(kind: "none" | "player" | "coach")
+			for _, shape in plain do
+				shape.Visible = kind ~= "none"
+			end
+			for _, shape in coach do
+				shape.Visible = kind == "coach"
+			end
+		end,
+	}
 end
 
 -- A coin drawn in code, `size` pixels across: a tan disc with a darker rim and a cream "C" (Theme.ProgressUi.Coin)

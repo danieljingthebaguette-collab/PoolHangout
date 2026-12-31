@@ -67,7 +67,7 @@ local function buildEmoteButton()
 	gui.Name = "TouchEmote"
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
-	local button = Ui.accentButton("Emote", Theme.Colors.Button, gui)
+	local button = Ui.touchButton("Emote", gui)
 	button.AnchorPoint = Vector2.new(1, 0.5)
 	button.Size = UDim2.fromOffset(ui.LockButtonWidth, ui.ButtonHeight)
 	button.Activated:Connect(function()

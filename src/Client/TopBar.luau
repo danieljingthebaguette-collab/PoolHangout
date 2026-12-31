@@ -34,7 +34,7 @@ type SideCard = {
 	card: Frame,
 	outline: UIStroke,
 	avatars: { ImageLabel },
-	figures: { { Frame } },
+	figures: { Ui.Figure },
 	rings: { UIStroke },
 	strips: { Strip },
 	flames: { Frame },
@@ -192,8 +192,8 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 		avatar.BorderSizePixel = 0
 		avatar.Visible = false
 		avatar.Parent = card
-		-- Coach, a bot, has no headshot: a head and shoulders shows instead, and while a player's loads
-		figures[i] = Ui.silhouette(avatar, Theme.Colors.AvatarFigure)
+		-- Coach, a bot, has no headshot: its own figure shows instead, and a plain one while a player's loads
+		figures[i] = Ui.figure(avatar, Theme.Colors.AvatarFigure, Theme.Colors.AvatarBack)
 		local ring = Instance.new("UIStroke")
 		ring.Color = Theme.Colors.TurnGlow
 		ring.Thickness = Theme.Ui.TurnGlow
@@ -279,19 +279,17 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 end
 
 -- Puts a player's picture on an avatar. Asking Roblox for it can wait or fail; the card works without it.
-local function showAvatar(avatar: ImageLabel, figure: { Frame }, userId: number?)
+local function showAvatar(avatar: ImageLabel, figure: Ui.Figure, userId: number?)
 	local function showFigure()
-		for _, shape in figure do
-			shape.Visible = avatar.Image == ""
-		end
+		figure.show(if avatar.Image == "" then "player" else "none")
 	end
-	if shownUsers[avatar] == userId then
-		return
-	elseif not userId then
+	if not userId then
 		-- Coach, the bot, has no avatar picture
 		shownUsers[avatar] = nil
 		avatar.Image = ""
-		showFigure()
+		figure.show("coach")
+		return
+	elseif shownUsers[avatar] == userId then
 		return
 	end
 	shownUsers[avatar] = userId

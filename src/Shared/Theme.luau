@@ -763,6 +763,17 @@ local Theme = {
 		SilhouetteHeadY = 0.38, -- ...centred this far down
 		SilhouetteBody = 0.8, -- the shoulders' width...
 		SilhouetteBodyTop = 0.64, -- ...their top this far down, running off the bottom
+		-- Coach's own figure over that: a cap with its peak sticking out to the right, and a whistle on a cord. Each
+		-- piece by its middle, as shares of the square, `Turn` in degrees; `Cut` ones are in the square's own color, so
+		-- they show as gaps in the ink. Drawn in this order
+		CoachPieces = {
+			{ X = 0.5, Y = 0.23, Width = 0.48, Height = 0.26, Turn = 0, Round = 0.5, Cut = false }, -- the cap
+			{ X = 0.5, Y = 0.39, Width = 0.5, Height = 0.05, Turn = 0, Round = 0, Cut = true }, -- the gap under it
+			{ X = 0.61, Y = 0.33, Width = 0.7, Height = 0.08, Turn = 0, Round = 0.5, Cut = false }, -- its peak
+			{ X = 0.42, Y = 0.75, Width = 0.26, Height = 0.06, Turn = 55, Round = 0, Cut = true }, -- the cord...
+			{ X = 0.58, Y = 0.75, Width = 0.26, Height = 0.06, Turn = -55, Round = 0, Cut = true },
+			{ X = 0.5, Y = 0.88, Width = 0.16, Height = 0.16, Turn = 0, Round = 0.5, Cut = true }, -- ...and the whistle
+		},
 		NameTextSize = 32,
 		NameTextSizeTwo = 24,
 		-- The result card, just under the coin: a mint tag over a cream card, a strip in the winner's colour along
@@ -2522,11 +2533,11 @@ local Theme = {
 			TitleSize = 22, -- "Level 3" in ink...
 			Bar = 10, -- ...the XP bar under it: a dark track filling mint, with a pale mint edge...
 			BarInset = 2, -- (the fill sits this far inside the track)
-			XpTextSize = 16, -- ...and "120 / 200 XP" in warm grey under that
+			XpTextSize = 20, -- ...and "120 / 200 XP" in warm grey under that
 			FillSeconds = 0.6, -- XP arriving slides the fill this long
 			Coin = 34, -- the coin...
 			CoinTextSize = 26, -- ...then "1,240" in ink...
-			CoinWordSize = 17, -- ..."Coins" in warm grey after it
+			CoinWordSize = 20, -- ..."Coins" in warm grey after it
 			MaxText = "Top level",
 		},
 		-- The economy pointer: a cream kit card just above the lobby row, the Shop and Abilities buttons pulsing once
@@ -2657,6 +2668,16 @@ local Theme = {
 		ColumnGap = 8, -- ...the space between its touch buttons...
 		ColumnButton = 64, -- ...and how wide they and Leave are
 		TouchButtons = 3, -- View, Lock or Cancel, and Turn, under the squares
+		-- How every touch button looks, on phones and tablets (Ui.touchButton): the kit's dark button, since gold is only
+		-- the turn's and the called pocket's. Held, it turns cream with ink text, like a held key's box
+		TouchButton = {
+			Fill = KIT_DARK,
+			Text = Color3.fromRGB(255, 254, 237), -- the kit's cream-white
+			Border = Color3.fromRGB(254, 250, 234), -- the kit's cream...
+			BorderThickness = 2, -- ...in pixels
+			HeldFill = Color3.fromRGB(254, 250, 234),
+			HeldText = Color3.fromRGB(21, 19, 15), -- the kit's ink
+		},
 		RobloxButtons = 112, -- kept clear at the top left for Roblox's own buttons
 		Slot = 48, -- each ability square, one over the other in the right column...
 		SlotGap = 6, -- ...this far apart, and from Leave over them...
