@@ -1203,7 +1203,7 @@
       "evidence": null,
       "agent": "ui",
       "priority": "P1",
-      "status": "running",
+      "status": "completed",
       "task": "VFX and game-feel pass: moments, 5 items, 9 dev abilities, on EffectLevel"
     },
     {
@@ -1219,7 +1219,7 @@
       "evidence": null,
       "agent": "mobile",
       "priority": "P1",
-      "status": "running",
+      "status": "completed",
       "task": "Animated looks for Rare/Epic cosmetics, distinct trails and victories (granted CosmeticLooks/Preview/Icons)"
     },
     {
@@ -1235,8 +1235,206 @@
       "evidence": null,
       "agent": "production",
       "priority": "P0",
-      "status": "running",
+      "status": "completed",
       "task": "Remote/persistence security audit, consolidated release checklist, acceptance session"
+    },
+    {
+      "id": "P17",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "6a451db",
+      "evidence": "goals 9/9",
+      "agent": "production",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Next up goals data, welcome reason tag"
+    },
+    {
+      "id": "U20",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "24df616",
+      "evidence": "goaltext 4/4",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Next up card, welcome line, animated icons, shared panel notes and confirms"
+    },
+    {
+      "id": "M21",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "324d007",
+      "evidence": "feelreview 6/6",
+      "agent": "mobile",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Review of U19 (REVIEW-U19.md), shared screen budgets"
+    },
+    {
+      "id": "P18",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "7bf25fe",
+      "evidence": "progress 22",
+      "agent": "production",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Review of U17-U18 (REVIEW-U17-U18.md), a token per reveal hold"
+    },
+    {
+      "id": "P19",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "784bb67",
+      "evidence": "economy 16, goals 11",
+      "agent": "production",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Shared collection count, refused ledger pays nothing"
+    },
+    {
+      "id": "M22",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "b2b7cba",
+      "evidence": "touchpanels 5/5",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "task": "Touch audit of new UI, springing-card guard"
+    },
+    {
+      "id": "M23",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "7069d64",
+      "evidence": "touchcards 4/4",
+      "agent": "mobile",
+      "priority": "P0",
+      "status": "completed",
+      "task": "Card guard only while springing, CanvasGroup decisions spec"
+    },
+    {
+      "id": "U21",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "a83e4af",
+      "evidence": "revealslot, endlines",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "task": "Reveal slot, end-screen payment per table, Motion pcall"
+    },
+    {
+      "id": "U22",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "a83e4af",
+      "evidence": "feelmaths, feelreview",
+      "agent": "ui",
+      "priority": "P1",
+      "status": "completed",
+      "task": "All nine REVIEW-U19 fixes"
+    },
+    {
+      "id": "U23",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "a83e4af",
+      "evidence": "full suite",
+      "agent": "ui",
+      "priority": "P2",
+      "status": "completed",
+      "task": "Reveal and Profile use Cosmetics.collection"
+    },
+    {
+      "id": "U24",
+      "deps": [],
+      "files": [],
+      "accept": [
+        "lead reads the diff; checks pass"
+      ],
+      "blockers": [
+        "Studio screenshots in the acceptance session"
+      ],
+      "retries": 0,
+      "commit": "a83e4af",
+      "evidence": "touchpanels KNOWN empty",
+      "agent": "ui",
+      "priority": "P0",
+      "status": "completed",
+      "task": "568x320 touch sizes: MenuWidth 760, reveal buttons"
     }
   ]
 }

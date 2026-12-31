@@ -1,20 +1,15 @@
 # Pool! release-candidate dashboard
 
-Updated 2026-12-31. Restarted after the PC shut down: dev-shubhan f0a086f, nothing lost. **Background mode** (Shubhan is playing Valorant): no Studio, no input or screen capture, light test runs only; every Studio check is queued for the acceptance session.
+Updated 2026-12-31. **Background mode** (Shubhan is playing Valorant): no Studio, no input or screen capture, light test runs only. Machine-readable queue: docs/agents/queue.json. Release checklist (six statuses): docs/RELEASE.md. The acceptance session for later: docs/ACCEPTANCE.md.
 
-| Worker | Branch | Now | Last merged |
+| Worker | Branch | Now | Merged today |
 |---|---|---|---|
-| UI | launch-ui | U19 VFX and game feel | U18 box opening (2dc2ec5) |
-| Mobile | launch-mobile | M20 animated cosmetics | M19 effect levels (5239fc9) |
-| Production | launch-production | P16 security audit, release checklist | P15 economy pass (7aaa27a) |
+| UI | launch-ui | standing by | U17 motion, U18 box opening, U19 game feel, U20 Next up and panel states, U21-U24 review fixes and 568x320 sizes |
+| Mobile | launch-mobile | standing by | M17 near-rail pull, M18 double-tap specs, M19 effect levels, M20 animated cosmetics, M21 review of U19, M22-M23 touch audit and card guard |
+| Production | launch-production | standing by | P15 economy personas and fixes, P16 security and checklist, P17 goals data, P18 review of U17-U18, P19 collection count |
 
-**Checks (cc3eb52):** 1057 tests pass, selene 0, luau-lsp 0, all six NativeCheck fingerprints unchanged; Daniel's three files intact and uncommitted.
+**Checks (a83e4af):** 1127 tests pass, selene 0, luau-lsp 0, all six NativeCheck fingerprints unchanged; Daniel's Cue, Intro and ShotController edits intact and uncommitted.
 
-**Seen in the local test place** (PlaceId 0, never saved): the opening, Play, tutorial Skip, the lobby, floor arrows, the coin flip, a shot with the cinematic camera, 0 errors; iPhone 7 in the Device Simulator until the first non-touch input (then the game rightly switches to PC).
+**Not verified yet (needs Studio):** every new look and animation (U17-U24, M20), the box reveal per tier, effects per ability, the Next up card. Each worker's STUDIO-CHECKS are in docs/VISUAL_HANDOFF.md, docs/MOBILE.md and docs/ACCEPTANCE.md.
 
-**Blocked:**
-- In-game phone layout by touch: needs Shubhan touching the Device Simulator (MCP input counts as mouse and keyboard).
-- U11's BUILD_PLAN lines: wait for U15's Coach avatar.
-- L5, and every look, flag and number decision: Daniel.
-
-**Waiting on Daniel:** foot rings in the top-down view; the opening's Skip button on phones (Intro.luau, 51 × 16 px at 667 × 375); phones' unlocked pull against the near rail (41-43% power, full when locked; CancelReach costs 4-6 points); the tray hidden on phones; the end screen's buttons first on phones; the release flags in docs/RELEASE.md (8 rows; Season.Theme would still be Christmas on Jan 15).
+**Blocked on people:** phone checks by touch (Device Simulator or a real phone); 2- and 4-player sessions; Daniel's sync recovery (L5); every look, flag and number in RELEASE.md's "Awaiting Daniel's approval" rows, including the aim-line phone pull, the five P15 economy proposals, Theme.Motion timings, and a saved "Reduce flashing" setting.
