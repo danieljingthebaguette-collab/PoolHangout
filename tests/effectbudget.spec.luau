@@ -127,4 +127,51 @@ return function(test, check)
 		limit = 0
 		check.equal(pool.acquire(), nil, "the cap is read fresh")
 	end)
+
+	test("caps are frozen and shared: read every frame without a copy, changed by nobody", function()
+		local a = caps(10)
+		check.truthy(table.isfrozen(a))
+		check.errors(function()
+			(a :: any).particles = 999
+		end, "a caller can't raise everyone's cap")
+		check.equal(a.particles, Config.Effects.Levels.full.Particles)
+	end)
+
+	test("one count of effects at once for the whole screen, its cap read at each take", function()
+		local slots = EffectBudget.slots()
+		check.truthy(slots.take(2))
+		check.truthy(slots.take(2))
+		check.equal(slots.take(2), false, "past the cap")
+		check.truthy(slots.take(3), "a higher cap read fresh")
+		check.equal(slots.live(), 3)
+		slots.give()
+		slots.give()
+		slots.give()
+		slots.give() -- one too many never goes below 0
+		check.equal(slots.live(), 0)
+		check.equal(slots.take(0), false, "minimal with no room")
+	end)
+
+	test("the flash count covers every module's flashes in the last second, never above 3", function()
+		local flashes = EffectBudget.flashes()
+		check.truthy(flashes.allow(0, 3))
+		check.truthy(flashes.allow(0.1, 3))
+		check.truthy(flashes.allow(0.2, 3))
+		check.equal(flashes.allow(0.3, 3), false, "a 4th inside the second")
+		check.equal(flashes.allow(0.4, 10), false, "a rate over the rule still stops at 3")
+		check.truthy(flashes.allow(1.05, 3), "the first has left the second")
+		local calm = EffectBudget.flashes()
+		check.truthy(calm.allow(0, 1))
+		check.equal(calm.allow(0.9, 1), false, "reduced flashing: 1 a second")
+		check.truthy(calm.allow(1, 1))
+		-- A long run never keeps more than a second of history
+		local long = EffectBudget.flashes()
+		local allowed = 0
+		for step = 0, 600 do
+			if long.allow(step / 60, 3) then
+				allowed += 1
+			end
+		end
+		check.truthy(allowed <= 3 * 11, "at most 3 a second over 10 s")
+	end)
 end

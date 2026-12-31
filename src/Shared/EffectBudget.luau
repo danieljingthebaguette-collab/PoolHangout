@@ -9,7 +9,9 @@
 -- and with reduced flashing or Reduced motion there are no full-screen flashes at all and at most
 -- Config.Effects.ReducedFlashRate a second.
 --
--- Also a small pool for instances an effect makes over and over (particles, parts): `EffectBudget.pool`.
+-- Also a small pool for instances an effect makes over and over (particles, parts): `EffectBudget.pool`; and the
+-- screen's two shared counts, so every effect module keeps to one cap rather than one each: `EffectBudget.slots`
+-- (effects playing at once) and `EffectBudget.flashes` (the flashes of the last second).
 
 local Config = require("./Config")
 
@@ -59,12 +61,13 @@ function EffectBudget.level(input: Input): Level
 	return ORDER[math.clamp(index, 1, #ORDER)]
 end
 
+-- Frozen, so every effect can read the same table each frame without a copy, and none can change it for the others
 function EffectBudget.caps(input: Input): Caps
 	local level: Level = EffectBudget.level(input)
 	local set = Config.Effects.Levels[level]
 	local calm = input.reducedMotion or input.reducedFlashes == true
 	local rate = math.min(set.FlashRate, Config.Effects.MaxFlashRate)
-	return {
+	return table.freeze({
 		level = level :: Level,
 		particles = set.Particles,
 		effects = set.Effects,
@@ -73,6 +76,53 @@ function EffectBudget.caps(input: Input): Caps
 		screenFlashes = set.ScreenFlashes and not calm,
 		flashRate = if calm then math.min(rate, Config.Effects.ReducedFlashRate) else rate,
 		camera = set.Camera and not input.reducedMotion,
+	})
+end
+
+-- Effects playing at once: `take(cap)` gives a slot, or false when `cap` are already out; `give()` hands one back
+export type Slots = { take: (cap: number) -> boolean, give: () -> (), live: () -> number }
+function EffectBudget.slots(): Slots
+	local live = 0
+	return {
+		take = function(cap: number): boolean
+			if live >= cap then
+				return false
+			end
+			live += 1
+			return true
+		end,
+		give = function()
+			live = math.max(0, live - 1)
+		end,
+		live = function(): number
+			return live
+		end,
+	}
+end
+
+-- The photosensitive count: `allow(now, rate)` says whether one more flash may start at `now` (seconds) with `rate`
+-- a second allowed, counting every flash any module started in the second before, and records it when it may
+export type Flashes = { allow: (now: number, rate: number) -> boolean }
+function EffectBudget.flashes(): Flashes
+	local times: { number } = {}
+	return {
+		allow = function(now: number, rate: number): boolean
+			local kept = 0
+			for _, at in times do
+				if now - at < 1 then
+					kept += 1
+					times[kept] = at
+				end
+			end
+			for i = #times, kept + 1, -1 do
+				times[i] = nil
+			end
+			if kept >= math.floor(math.min(rate, Config.Effects.MaxFlashRate)) then
+				return false
+			end
+			times[kept + 1] = now
+			return true
+		end,
 	}
 end
 

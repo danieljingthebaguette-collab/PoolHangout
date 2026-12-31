@@ -3179,11 +3179,24 @@ local Theme = {
 			victoryFireworks = { Pattern = "fireworks", Shells = 3, Gap = 0.5, Climb = 0.45, Speed = 7 },
 			victoryStars = { Pattern = "fall", Spread = 5, Fall = 3.5, Sway = 0.8, Size = 0.32 },
 			victorySnow = { Pattern = "fall", Spread = 5, Fall = 2, Sway = 1.2, Size = 0.2 },
-			victoryTrophy = { Pattern = "fountain", Halo = Color3.fromRGB(255, 210, 80), HaloPieces = 10, HaloRadius = 1.4 },
-			victorySpotlight = { Pattern = "fountain", Light = Color3.fromRGB(255, 236, 196), Brightness = 4, Angle = 35 },
+			victoryTrophy = {
+				Pattern = "fountain",
+				Halo = Color3.fromRGB(255, 210, 80),
+				HaloPieces = 10,
+				HaloRadius = 1.4,
+			},
+			victorySpotlight = {
+				Pattern = "fountain",
+				Light = Color3.fromRGB(255, 236, 196),
+				Brightness = 4,
+				Angle = 35,
+			},
 		},
 		BurstSeconds = 2.5, -- how long a burst's pieces live
 		HaloSpin = 1.2, -- radians a second the Trophy's halo turns
+		-- Studs from the camera past which an animated cue holds its last frame: a table too far to watch closely
+		-- (the next table over is about 26 studs away) costs nothing a frame
+		CueAnimateDistance = 45,
 		-- Inventory previews (ViewportFrames draw no beams, trails, particles or lights, so these are parts)
 		PreviewSegments = 12, -- pieces a cue's shaft is drawn in
 		PreviewSparks = 8, -- stand-ins for a trail's particles
