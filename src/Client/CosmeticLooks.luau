@@ -21,7 +21,10 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Cosmetics = require(ReplicatedStorage.Shared.Progress.Cosmetics)
 local CharacterPose = require(script.Parent.CharacterPose)
 local CosmeticStore = require(script.Parent.CosmeticStore)
+local Device = require(script.Parent.Device)
 local TableView = require(script.Parent.TableView)
+local Ui = require(script.Parent.Ui)
+local UiScale = require(script.Parent.UiScale)
 
 local CosmeticLooks = {}
 
@@ -48,9 +51,44 @@ local trails: { [Model]: { Instance } } = {}
 
 -- Whether this screen's top-down view is open: no emotes then, so one never fights the shot pose
 local topDown = false
+-- Shows or hides the touch Emote button, once it's built
+local showEmoteButton: () -> () = function() end
 
 function CosmeticLooks.setTopDown(inView: boolean)
 	topDown = inView
+	showEmoteButton()
+end
+
+-- By touch there's no G: an Emote button left of the View button, at the right edge halfway down (TouchLayout), in the
+-- normal view with an emote equipped
+local function buildEmoteButton()
+	local ui = Theme.Ui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TouchEmote"
+	gui.ResetOnSpawn = false
+	gui.Enabled = false
+	local button = Ui.accentButton("Emote", Theme.Colors.Button, gui)
+	button.AnchorPoint = Vector2.new(1, 0.5)
+	button.Size = UDim2.fromOffset(ui.LockButtonWidth, ui.ButtonHeight)
+	button.Activated:Connect(function()
+		if not topDown then
+			CosmeticStore.emote()
+		end
+	end)
+	local function place()
+		button.Position = UDim2.new(1, -2 * ui.Padding - ui.LockButtonWidth * UiScale.get(), 0.5, 0)
+	end
+	place()
+	UiScale.onChanged(place)
+	UiScale.apply(gui)
+	showEmoteButton = function()
+		local state = CosmeticStore.get()
+		gui.Enabled = Device.isTouch() and not topDown and state ~= nil and state.equipped.emote ~= nil
+	end
+	showEmoteButton()
+	Device.changed:Connect(showEmoteButton)
+	CosmeticStore.onChanged(showEmoteButton)
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
 -- What a player (or Coach) shows in `kind`: their attribute, or the default
@@ -347,6 +385,7 @@ function CosmeticLooks.start()
 		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.G)
+	buildEmoteButton()
 end
 
 return CosmeticLooks

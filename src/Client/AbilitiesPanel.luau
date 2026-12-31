@@ -16,6 +16,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Abilities = require(ReplicatedStorage.Shared.Progress.Abilities)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Mastery = require(ReplicatedStorage.Shared.Progress.Mastery)
+local Device = require(script.Parent.Device)
 local ItemIcons = require(script.Parent.ItemIcons)
 local Panel = require(script.Parent.Panel)
 local Progress = require(script.Parent.Progress)
@@ -25,6 +26,7 @@ local AbilitiesPanel = {}
 
 local EARN = "Unlock abilities with Coins in the Shop. Equip the ones you want to bring into games."
 local USE = "In a game your bar fills and gives you one of your equipped abilities. Press 1 or 2 to use it."
+local USE_TOUCH = "In a game your bar fills and gives you one of your equipped abilities. Tap its square to use it."
 
 local menu = Theme.Menu
 local colors = Theme.Kit.Colors
@@ -317,7 +319,12 @@ function AbilitiesPanel.build(playerGui: Instance)
 	pad(intro, menu.AbilitiesIntroPadding)
 	Panel.stack(intro, menu.Gap / 2)
 	paragraph(EARN, intro, 1, menu.AbilitiesIntroSize, colors.Ink, true)
-	paragraph(USE, intro, 2, menu.AbilitiesIntroSize, colors.Ink, true)
+	local use = paragraph(USE, intro, 2, menu.AbilitiesIntroSize, colors.Ink, true)
+	local function sayUse()
+		use.Text = if Device.isTouch() then USE_TOUCH else USE
+	end
+	sayUse()
+	Device.changed:Connect(sayUse)
 
 	local coins = paragraph("", made.content, 2, menu.CoinsSize, colors.Ink)
 	local loadoutBand = Panel.band("Your loadout", made.content, 3)

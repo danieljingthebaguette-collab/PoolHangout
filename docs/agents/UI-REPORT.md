@@ -105,3 +105,32 @@
   Coach's square on the top bar. Then an art-director review.
 - **Requests:** lead: remove three BUILD_PLAN known issues once seen (Coach's square, two long names, the 15th ball).
 - **Decisions, Daniel:** none.
+
+## U8 Phone sizes: 254cb6c
+- **Changed (phone only):** PhoneLayout, PhoneHud, TopBar, ShotClock, ItemSlots, Hints, LeaveButton, Tray, SpinSelector (sizes
+  only), Theme.Phone, STYLE.md, `tests/phonelayout.spec.luau`.
+- **Layout:** shorter cards and clock (43.6 px kept at the top); the two hints side by side in one line at the bottom (26.4 px plus
+  any home bar); Leave, the two 48 px squares and their bar in a 72 px right column. The tray is hidden: the cards grey out
+  sunk balls. The spin card's close and Reset are 64 x 44, beside its ball.
+- **Ball, worked out not seen:** 800 x 360: 12.0 px. 667 x 375: 10.3 px now, 12.4 px once the left side keeps 72 px instead
+  of 160 (needs the two requests). With a 21 px home bar: 11.2 px at 360 high, 12.3 at 390.
+- **Checks:** 684 tests pass, selene 0, luau-lsp 0. PC paths are gated on PhoneHud; not compared on a screen.
+- **Needs a Studio check:** Device Simulator at 667 x 375 and 800 x 360: a game in both views, a refused target's badge, the
+  "+4", 2v2 cards, the spin card, the View reminder. Then a PC game at 1080p: nothing moved.
+- **Requests:** Mobile: move View, Lock/Cancel and Turn under the squares (`PhoneHud.get()`: touchTop, touchWidth, touchGap,
+  sideColumn). Lead, only after that: TopDownView keeps `phone.sideColumn` at each side.
+- **Decisions, Daniel:** is hiding the sunk-ball tray on phones OK?
+
+## U9 Touch wording and targets: ca76ebb
+- **Changed (by touch only):** Panel (close button at least 44 px, in a header that holds it), Hints ("View" for F),
+  AbilitiesPanel ("Tap its square to use it."), CosmeticLooks (an Emote button left of View in the normal view, for the
+  equipped emote), CosmeticPreview (one finger turns it), KitMaths and its spec, STYLE.md.
+- **All of it follows Device.changed,** so plugging in a mouse puts the PC words and sizes back.
+- **Note:** everyone has a default emote (Wave), so the button shows for every touch player once their cosmetics load.
+- **Checks:** 685 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Device Simulator: open and close every panel; the Emote button plays, hides in the top-down view
+  and clears View and the jump button; turn a cue in the Inventory with a finger; the page behind doesn't scroll. PC: a
+  panel's header is unchanged and G still emotes.
+- **Known gap, not in this task:** other panel buttons and tiles are drawn at about half size on a phone, so some are likely
+  under 44 px too. Suggest a measured pass next.
+- **Requests, decisions:** none.

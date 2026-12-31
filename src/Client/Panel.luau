@@ -17,6 +17,7 @@ local UserInputService = game:GetService("UserInputService")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 local KitMaths = require(script.Parent.KitMaths)
+local Device = require(script.Parent.Device)
 local Settings = require(script.Parent.Settings)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
@@ -194,6 +195,27 @@ function Panel.shell(parent: Instance, title: string, width: number, options: Sh
 	padding.Parent = content
 	local layout = Panel.stack(content, menu.Gap)
 
+	-- By touch the close button is big enough for a thumb however small the card is drawn, in a header that holds it.
+	-- Returns the header's height at scale `s`.
+	local grown = false
+	local function sizeHeader(s: number): number
+		if not shut or (not grown and not Device.isTouch()) then
+			return headerHeight
+		end
+		grown = Device.isTouch()
+		local close, tall = menu.Close, headerHeight
+		if grown then
+			close, tall = KitMaths.touchHeader(menu.Close, headerHeight, Theme.Phone.Target, s)
+		end
+		shut.Size = UDim2.fromOffset(close, close)
+		header.Size = UDim2.new(1, 0, 0, tall)
+		local room = math.max(close + 2 * menu.CloseMargin, menu.TitleInset)
+		heading.Size = UDim2.new(1, -menu.TitleInset - room, 1, 0)
+		body.Position = UDim2.fromOffset(0, tall)
+		body.Size = UDim2.new(1, 0, 1, -tall)
+		return tall
+	end
+
 	-- Its size: as tall as the header and the body's contents, shrunk only by scrolling. Its scale: the UI scale
 	-- setting times the screen's height over 1080 (at least MinScale), and never wider than the screen allows.
 	local function fit()
@@ -210,11 +232,16 @@ function Panel.shell(parent: Instance, title: string, width: number, options: Sh
 		-- The contents' size is measured after the card's own scale, so take it back out
 		local contentHeight = layout.AbsoluteContentSize.Y / scale.Scale + menu.Padding * 2 - menu.Gap / 2
 		local tallest = room.Y * menu.ScreenShare / s
-		local height = math.min(headerHeight + contentHeight, tallest)
+		local top = sizeHeader(s)
+		local height = math.min(top + contentHeight, tallest)
 		card.Size = UDim2.fromOffset(width, height)
 		scale.Scale = s
-		body.ScrollingEnabled = headerHeight + contentHeight > tallest
+		body.ScrollingEnabled = top + contentHeight > tallest
 	end
+	local touched = Device.changed:Connect(fit)
+	card.Destroying:Connect(function()
+		touched:Disconnect()
+	end)
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 	card:GetPropertyChangedSignal("Parent"):Connect(fit)
 	return {
