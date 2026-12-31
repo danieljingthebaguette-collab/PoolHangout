@@ -15,6 +15,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Device = require(script.Parent.Device)
 local PhoneHud = require(script.Parent.PhoneHud)
+local PhoneLayout = require(script.Parent.PhoneLayout)
 local Spin = require(script.Parent.Spin)
 local UiScale = require(script.Parent.UiScale)
 
@@ -167,13 +168,15 @@ function SpinSelector.build(gui: ScreenGui, meterTop: number)
 	text(reset, "Reset", Theme.TextSize, Theme.Colors.SpinHeaderText)
 	reset.Parent = card
 
-	-- On a phone a thumb-sized close button and Reset stand beside the ball, with no header, so the card stays short
-	PhoneHud.follow(function(phone)
+	-- By touch (a phone or a tablet) a thumb-sized close button and Reset stand beside the ball, with no header, so the
+	-- card stays short and nothing on it is under 44 px
+	local function layout(phone: PhoneLayout.Layout?)
 		local look = Theme.Phone
 		local beside = 2 * pad + ui.SpinLarge
-		header.Visible = phone == nil
-		large.Position = UDim2.fromOffset(pad, if phone then pad else ui.SpinHeader + pad)
-		if phone then
+		local compact = phone ~= nil or Device.isTouch()
+		header.Visible = not compact
+		large.Position = UDim2.fromOffset(pad, if compact then pad else ui.SpinHeader + pad)
+		if compact then
 			card.Size = UDim2.fromOffset(beside + look.SpinButtonWidth + pad, ui.SpinLarge + 2 * pad)
 			close.Parent = card
 			close.AnchorPoint = Vector2.zero
@@ -190,6 +193,15 @@ function SpinSelector.build(gui: ScreenGui, meterTop: number)
 			reset.Position = UDim2.fromOffset(pad, ui.SpinHeader + ui.SpinLarge + 2 * pad)
 			reset.Size = UDim2.fromOffset(ui.SpinLarge, ui.SpinButton)
 		end
+	end
+	local followed: PhoneLayout.Layout? = nil
+	PhoneHud.follow(function(phone)
+		followed = phone
+		layout(phone)
+	end)
+	-- A tablet has no phone layout to follow, so a mouse coming or going lays it out again
+	Device.changed:Connect(function()
+		layout(followed)
 	end)
 
 	-- Both dots show the chosen point: a ball's radius is half its size, so `top` radii up is top / 2 of it

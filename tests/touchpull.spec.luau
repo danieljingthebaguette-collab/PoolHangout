@@ -5,6 +5,7 @@
 -- `lune run tests/run touchpull` checks the claims in docs/MOBILE.md; set PRINT for the numbers.
 local TouchDevice = require("../src/Client/TouchDevice")
 local Config = require("../src/Shared/Config")
+local TouchGesture = require("../src/Shared/TouchGesture")
 local Phone = require("./touchphone")
 
 local PRINT = false
@@ -23,6 +24,14 @@ type Fit = {
 	down: number,
 	table: number,
 	unlocked: number,
+	-- Studs down the screen from the table's middle: the top and bottom of where a finger can go, and the top of the
+	-- ability squares (on a phone, the hints), and the screen's own top
+	topEdge: number,
+	bottomEdge: number,
+	belowEdge: number,
+	screenTop: number,
+	-- The finger's sizes in studs, as Client/TouchControls works them out
+	settings: TouchGesture.Settings,
 }
 
 -- Client/TopDownView's framing and reserves, at the UI scale setting `setting`. `cancelReach` is Config.Touch's.
@@ -66,6 +75,8 @@ local function measure(screen: Phone.Screen, setting: number, cancelReach: numbe
 	local toBottom = bottom + (height - top - bottom) / 2 - screen.home
 	local grab = math.max(Config.Aim.GrabRadius * radius * perStud, Config.Touch.FingerReach)
 	local room = toBottom - (Config.Table.Width / 2 - radius) * perStud + grab
+	local middle = top + (height - top - bottom) / 2
+	local slop = Config.Touch.TapSlop / perStud
 	return {
 		perStud = perStud,
 		full = pull,
@@ -76,16 +87,86 @@ local function measure(screen: Phone.Screen, setting: number, cancelReach: numbe
 		down = height - below - pull,
 		table = Config.Table.Width * perStud / height,
 		unlocked = math.clamp((room - cancel) / full, 0, Config.Items.PowerShotMax),
+		topEdge = (cards - middle) / perStud,
+		bottomEdge = (height - screen.home - middle) / perStud,
+		belowEdge = (height - below - middle) / perStud,
+		screenTop = -middle / perStud,
+		settings = {
+			grab = grab / perStud,
+			cueBack = 10,
+			placeGrab = math.max(Config.Aim.PlaceGrabRadius * radius, Config.Touch.FingerReach / perStud),
+			deadZone = Config.Aim.DragDeadZone * radius,
+			tapSlop = slop,
+			cancel = cancel / perStud,
+			full = Config.Shot.FullPullDistance,
+			line = Config.Touch.LineReach / perStud,
+			lineTurn = math.rad(Config.Touch.LineAngle),
+		},
 	}
 end
 
 local SCREENS: { Phone.Screen } = {
 	{ name = "PC 1920 x 1080", width = 1920, height = 1080, touch = false, notch = 0, home = 0 },
 	{ name = "Tablet 1024 x 768", width = 1024, height = 768, touch = true, notch = 0, home = 0 },
+	{ name = "Tablet 1366 x 1024", width = 1366, height = 1024, touch = true, notch = 0, home = 20 },
 }
 table.move(Phone.PHONES, 1, #Phone.PHONES, #SCREENS + 1, SCREENS)
 
+-- The worst shot by touch: the cue ball against the near long rail, shooting straight across the screen, `up` or down
+-- it. The finger presses at `from` and drags straight back to `to` (studs down the screen from the table's middle) in
+-- small steps, then lifts. The power it shoots with, or 0 when it never shoots.
+local function shoot(fit: Fit, up: boolean, locked: boolean, max: number, from: number, to: number): number
+	local rail = Config.Table.Width / 2 - Config.Table.BallRadius
+	local gesture = TouchGesture.new(fit.settings)
+	local context: TouchGesture.Context = {
+		aim = if up then -math.pi / 2 else math.pi / 2,
+		locked = locked,
+		cueX = 0,
+		cueY = if up then rail else -rail,
+		canShoot = true,
+		canPlace = false,
+		holding = false,
+		targeting = false,
+		maxPower = max,
+	}
+	TouchGesture.down(gesture, "finger", 0, from, context)
+	local steps = 40
+	for step = 1, steps - 1 do
+		TouchGesture.move(gesture, "finger", 0, from + (to - from) * step / steps)
+	end
+	for _, action in TouchGesture.up(gesture, "finger", 0, to) do
+		if action.kind == "shoot" then
+			return (action :: any).power
+		end
+	end
+	return 0
+end
+
 return function(test, check)
+	-- Every touch screen, at every UI scale: full power and Power Shot's 150%, the aim locked and not
+	for _, screen in SCREENS do
+		if not screen.touch then
+			continue
+		end
+		for _, setting in { 0.8, 1, 1.25 } do
+			local fit = measure(screen, setting, Config.Touch.CancelReach)
+			local edge = 1 / fit.perStud -- a pixel in
+			for _, max in { 1, Config.Items.PowerShotMax } do
+				for _, locked in { true, false } do
+					local how = `{if locked then "locked" else "unlocked, from the aim line"}, {max * 100}%`
+					test(`near rail, shooting up the screen, {how}: {screen.name} at {setting}`, function()
+						local power = shoot(fit, true, locked, max, fit.topEdge + edge, fit.bottomEdge - edge)
+						check.equal(power, max)
+					end)
+					test(`near rail, shooting down the screen, {how}: {screen.name} at {setting}`, function()
+						local power = shoot(fit, false, locked, max, fit.belowEdge - edge, fit.screenTop + edge)
+						check.equal(power, max)
+					end)
+				end
+			end
+		end
+	end
+
 	for _, screen in SCREENS do
 		for _, setting in { 0.8, 1, 1.25 } do
 			if PRINT then
