@@ -46,3 +46,36 @@ TASK M6 | FILES tests/touchpull.spec.luau, docs/MOBILE.md, Config.Touch, src/Cli
 - Fixed from M3: the tap's wobble was in ball radii, only 6 px on a small phone. It's 10 px now, and grabbing the cue ball reaches at least a fingertip (24 px).
 - The spec copies Theme's HUD sizes, since Lune can't load Theme. Request, UI: when the phone layout changes the reserves, tell Mobile so the spec and the table in MOBILE.md are redone.
 - Proposal, lead: the cancel zone is about 10 px on small phones, where GAME_SPEC says fingertip size. Look again once the phone layout has enlarged the table.
+
+TASK M9 | COMMIT 05a51ef | FILES src/Client/TouchLayout.luau (new, pure), tests/touchlayout.spec.luau (new), src/Client/TouchControls.luau, src/Client/ShotController.luau (the F action and touch branches), src/Client/AbilityInput.luau, src/Client/SpinSelector.luau | CHECKS tests 641 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS none | DECISIONS none
+- View is our own button now, since Roblox places its touch button itself and nothing could prove it stays clear. F's `BindAction` no longer asks for a touch button; on PC F does the same as before.
+- 48 cases: four phones, notch left, right or both, UI scale 100% and 125%, and the screen inside or under the notch. The buttons now also grow with the UI scale, like the meter.
+- Studio checks (Device Simulator, a phone with a notch, then turned round): View, Lock, Cancel and Turn clear of the notch, the meter, the spin card, the tray, the thumbstick and the jump button. View switches both ways, also when it isn't your turn.
+
+TASK M8 | FILES src/Client/Tutorial.luau | CHECKS tests 641 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS the touch wording below | DECISIONS none
+- Fixed (in M9's commit): the `view` step waited for the F key, so a phone player would have been stuck there with only Skip. The View button reports it now. Cancel also counts for the lesson on putting an ability back.
+- `Remotes.Tutorial`'s client handler takes an optional 6th value, `touchTip`, and shows it by touch. Nothing sends it yet, so phones still read the PC words until the lead's part is in. PC strings are untouched.
+- Request, lead (the text is in the protected Shared/Rules): add an optional `touchTip` to these steps, and send it as the 6th value at the four `Remotes.Tutorial:FireClient` calls in TutorialService that send a tip (`note` and `ack` before it, nil where they're missing today). Steps not listed name no key. All are within the specs' word limits (17 and 20).
+
+| Step | Touch wording |
+|---|---|
+| Tutorial `join` | Walk to Coach's table and tap Join table. |
+| Tutorial `breakShot` | Drag to aim. Drag back from the cue ball for power, let go. |
+| Tutorial `spin` | Tap the white ball over the power. Drag the dot: high rolls on, low pulls back. |
+| Tutorial `ballInHand` | End your turn. Coach fouls: drag the cue ball, tap to place it, shoot. |
+| Tutorial `view` | Tap View to switch views. |
+| Tutorial `eight` | Tap a pocket to call it, then sink the 8 there to win. |
+| AbilityTutorial `JOIN_TIP` | Abilities lesson: walk to Coach's table and tap Join table to start. |
+| STEPS `select` | Tap the Spring Pad's square to pick it. Nothing is used yet. |
+| STEPS `deselect` | Tap its square again to put it back. |
+| STEPS `activate` | Tap its square, then tap the table to use it. |
+| STEPS `cancel` | The pad snaps to a cushion. Red means no. Tap Cancel to back out. |
+| STEPS `place` | Use the pad again, drag to a cushion where it isn't red, let go. |
+| STEPS `enhancer` | Tap 200% Shot's square, tap the table, then pull past 100%. |
+| STEPS `counter` | Coach's Parry stops your next ability. Tap Bomb Ball's square, then the table. |
+| STEPS `comboPad` | Now two abilities in one turn. Use the Spring Pad and place it. |
+| STEPS `comboShot` | Use 200% Shot and drive the cue ball into the pad. |
+| BASIC_STEPS `select` | Tap its square to pick it. Tap it again to put it back. |
+| BASIC_STEPS `enhancer` | Tap the table to use it, then pull past 100% and shoot. |
+
+- Studio checks (Device Simulator, phone): the whole first tutorial by touch, View step included; then Training's Advanced course.

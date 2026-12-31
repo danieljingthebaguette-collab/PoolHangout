@@ -19,6 +19,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Banner = require(script.Parent.Banner)
 local Card = require(script.Parent.Card)
+local Device = require(script.Parent.Device)
 local Intro = require(script.Parent.Intro)
 local Panel = require(script.Parent.Panel)
 local Settings = require(script.Parent.Settings)
@@ -358,12 +359,14 @@ function Tutorial.start(playerGui: Instance)
 	place()
 
 	Remotes.Tutorial.OnClientEvent:Connect(
-		function(step: number?, of: number?, tip: string?, note: string?, ack: boolean?)
+		function(step: number?, of: number?, tip: string?, note: string?, ack: boolean?, touchTip: string?)
 			if typeof(step) ~= "number" or typeof(of) ~= "number" or typeof(tip) ~= "string" then
 				hide()
 				return
 			end
-			show(step, of, tip, ack == true)
+			-- By touch, the tip's own wording where it has one: no keys or mouse
+			local words = if Device.isTouch() and typeof(touchTip) == "string" then touchTip else tip
+			show(step, of, words, ack == true)
 			if typeof(note) == "string" and note ~= "" then
 				Banner.show(note, look.NoteSeconds)
 			end
@@ -376,7 +379,7 @@ function Tutorial.start(playerGui: Instance)
 		end
 	end)
 
-	-- F switches the view: the F step's progress, display only
+	-- F switches the view: the F step's progress, display only (the phones' View button reports it in ShotController)
 	-- ShotController binds F with ContextActionService, which marks it processed, so only typing in a text box is skipped
 	UserInputService.InputBegan:Connect(function(input: InputObject)
 		local typing = UserInputService:GetFocusedTextBox() ~= nil
