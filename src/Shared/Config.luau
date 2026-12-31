@@ -1065,8 +1065,11 @@ local Config = {
 	Touch = {
 		-- Pixels: a touch screen whose shorter side is under this counts as a phone, over it as a tablet
 		PhoneShortSide = 500,
-		TapSlop = 1.5, -- ball radii: a finger that never strays further than this from where it pressed is a tap
-		-- Pixels round a tap within which the nearest ball or pocket is picked: a 48-pixel-wide fingertip
+		-- Pixels, since a ball is only about 8 across on a small phone: a finger that never strays further than this from
+		-- where it pressed is a tap
+		TapSlop = 10,
+		-- Pixels round a touch within which it means the nearest ball or pocket, or the cue ball and the cue: a
+		-- 48-pixel-wide fingertip. Where the mouse's own distance is more, that counts instead.
 		FingerReach = 24,
 	},
 }

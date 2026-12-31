@@ -10,7 +10,7 @@ local SETTINGS: TouchGesture.Settings = {
 	cueBack = 10,
 	placeGrab = Config.Aim.PlaceGrabRadius * R,
 	deadZone = Config.Aim.DragDeadZone * R,
-	tapSlop = Config.Touch.TapSlop * R,
+	tapSlop = 0.3,
 	cancel = Config.Shot.CancelRadius * R,
 	full = Config.Shot.FullPullDistance,
 }

@@ -47,8 +47,8 @@ export type Controls = {
 	setTargeting: (targeting: boolean, turns: boolean) -> (),
 	-- Where the finger choosing a target is, or was when it lifted; nil before the first
 	target: () -> (number?, number?),
-	-- `studs`, or how far a fingertip reaches on the table if that's more
-	reach: (studs: number) -> number,
+	-- `least` studs, or how far a fingertip reaches on the table if that's more
+	reach: (least: number) -> number,
 	destroy: () -> (),
 }
 
@@ -61,7 +61,7 @@ function TouchControls.new(host: Host): Controls
 		cueBack = host.cueBack,
 		placeGrab = Config.Aim.PlaceGrabRadius * radius,
 		deadZone = Config.Aim.DragDeadZone * radius,
-		tapSlop = Config.Touch.TapSlop * radius,
+		tapSlop = 0, -- in pixels, so worked out for each touch, like the others' fingertip reach
 		cancel = Config.Shot.CancelRadius * radius,
 		full = Config.Shot.FullPullDistance,
 	})
@@ -114,6 +114,18 @@ function TouchControls.new(host: Host): Controls
 		end
 	end
 
+	-- How far some pixels on the screen reach along the table's middle, in studs
+	local function studs(pixels: number): number
+		local camera = workspace.CurrentCamera
+		local middle = camera:WorldToViewportPoint(TableSpace.toWorld(host.felt, 0, 0, 0).Position)
+		local along = camera:WorldToViewportPoint(TableSpace.toWorld(host.felt, 1, 0, 0).Position)
+		local perStud = Vector2.new(along.X - middle.X, along.Y - middle.Y).Magnitude
+		return if perStud > 0 then pixels / perStud else 0
+	end
+	local function reach(least: number): number
+		return math.max(least, studs(Config.Touch.FingerReach))
+	end
+
 	local controls: Controls
 	controls = {
 		began = function(input: InputObject, gameProcessed: boolean)
@@ -122,7 +134,11 @@ function TouchControls.new(host: Host): Controls
 			end
 			forgetStale()
 			-- The full pull comes from the test panel's slider when there is one, read fresh for each touch
-			gesture.settings.full = PhysicsTestAccess.shot().FullPullDistance
+			local settings = gesture.settings
+			settings.full = PhysicsTestAccess.shot().FullPullDistance
+			settings.tapSlop = studs(Config.Touch.TapSlop)
+			settings.grab = reach(Config.Aim.GrabRadius * radius)
+			settings.placeGrab = reach(Config.Aim.PlaceGrabRadius * radius)
 			local x, y = host.point(input)
 			act(input, TouchGesture.down(gesture, input, x, y, host.context()))
 		end,
@@ -166,14 +182,7 @@ function TouchControls.new(host: Host): Controls
 		target = function(): (number?, number?)
 			return targetX, targetY
 		end,
-		reach = function(studs: number): number
-			-- How many pixels a stud along the table takes up at its middle
-			local camera = workspace.CurrentCamera
-			local middle = camera:WorldToViewportPoint(TableSpace.toWorld(host.felt, 0, 0, 0).Position)
-			local along = camera:WorldToViewportPoint(TableSpace.toWorld(host.felt, 1, 0, 0).Position)
-			local perStud = Vector2.new(along.X - middle.X, along.Y - middle.Y).Magnitude
-			return if perStud > 0 then math.max(studs, Config.Touch.FingerReach / perStud) else studs
-		end,
+		reach = reach,
 		destroy = function()
 			deviceChanged:Disconnect()
 			for _, item in { lockButton, cancelButton, turnButton } do
