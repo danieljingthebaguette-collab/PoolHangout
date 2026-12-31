@@ -171,3 +171,16 @@
 - **Needs a Studio check:** 30 s idle in the lobby: arrows march, skip tables and sofas, follow a step up; switch tables and see the
   tray; leave a tutorial room and see one tray at the next table.
 - **Decisions:** none.
+
+## U14 One tray, and the right column checked against Mobile's buttons: 12d9345
+- **Merged** dev-shubhan e28c2d3 (Mobile's right column, the lead's side reserves) first; no conflicts.
+- **Tray race:** switching A to B and back to A while A's balls were still loading could leave two trays. New pure `Client/Swap`: only
+  the newest build stays, whichever finishes first; `Hud.setTable` uses it. `tests/swap.spec.luau` tries every finishing order.
+- **Overlaps:** a new spec in `tests/phonelayout.spec.luau` puts PhoneLayout and TouchLayout together at 667x375, 800x360 and 956x440
+  (the last two with and without a notch and home bar), UI scale 80, 100 and 125%. View, Lock or Cancel, and Turn stay clear of Leave
+  or Skip, the squares and bar, a refusal, the cards, clock, hints, banner, big moments, ability name, tutorial card, spin card, meter
+  and gear; the normal view's View also of the level card, lobby buttons and reminder. Nothing overlapped, so no layout changed.
+- **Limits:** the spec copies each piece's position from its code. Roblox's jump button is covered by Mobile's touchlayout.spec.
+- **Checks:** 757 tests pass, selene 0, luau-lsp 0. Not run in Studio.
+- **Needs a Studio check:** switch between two tables quickly, one tray; a phone's right column in both views.
+- **Decisions:** none.
