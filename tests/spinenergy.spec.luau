@@ -26,8 +26,12 @@ local function paramsWith(spinHits: string, tableOverride: any?): Simulate.Param
 end
 
 -- Steps a shot and returns the largest rise in the balls' total energy over one sub-step, by what happened in it
--- ("none", "rail" or "ball"), ignoring sub-steps where a ball dropped
-local function rises(balls: { Simulate.Ball }, s: Simulate.Shot, params: Simulate.Params): { [string]: number }
+-- ("none", "rail" or "ball"), ignoring sub-steps where a ball dropped, and the finished shot
+local function rises(
+	balls: { Simulate.Ball },
+	s: Simulate.Shot,
+	params: Simulate.Params
+): ({ [string]: number }, Simulate.Sim)
 	local sim = Simulate.start(balls, s, params)
 	local worst: { [string]: number } = { none = 0, rail = 0, ball = 0 }
 	local function total(): (number, number)
@@ -35,7 +39,7 @@ local function rises(balls: { Simulate.Ball }, s: Simulate.Shot, params: Simulat
 		for _, b in sim.balls do
 			if b.pocket then
 				dropped += 1
-			else
+			elseif b.vx ~= 0 or b.vy ~= 0 or b.sx or b.sy or b.sz then -- a resting ball has none
 				e += energy(b)
 			end
 		end
@@ -58,7 +62,19 @@ local function rises(balls: { Simulate.Ball }, s: Simulate.Shot, params: Simulat
 		end
 		prev, prevDropped = now, dropped
 	end
-	return worst
+	return worst, sim
+end
+
+-- Every event's time and speed and where every ball ended, exactly
+local function path(sim: Simulate.Sim): string
+	local parts = {}
+	for _, event in sim.events do
+		table.insert(parts, string.format("%s %d %.17g %.17g", event.kind, event.id, event.time, event.speed or 0))
+	end
+	for _, b in sim.balls do
+		table.insert(parts, string.format("%d %.17g %.17g %s", b.id, b.x, b.y, tostring(b.pocket)))
+	end
+	return table.concat(parts, ";")
 end
 
 -- The fastest the cue ball goes after its first cushion, over its speed just after it, for a straight shot into the
@@ -141,7 +157,10 @@ return function(test, check)
 				for _, side in { -0.3, 0, 0.3 } do
 					local s = { dirX = 1, dirY = 0, power = power, spinTop = top, spinSide = side }
 					local worst = rises({ ball(0, -900, 0) }, s, paramsWith("slip", big))
-					check.truthy(worst.none <= 1e-9, `power {power}, top {top}, side {side}: the cloth added {worst.none}`)
+					check.truthy(
+						worst.none <= 1e-9,
+						`power {power}, top {top}, side {side}: the cloth added {worst.none}`
+					)
 				end
 			end
 		end
@@ -168,23 +187,29 @@ return function(test, check)
 	end)
 
 	test("no shot without spin ever gains energy, in any hit mode", function()
-		for _, mode in { "slip", "rails", "capped" } do
-			local worst = { none = 0, rail = 0, ball = 0 }
-			for _, case in shots(false) do
-				for kind, rise in rises(case.balls, case.shot, paramsWith(mode)) do
-					worst[kind] = math.max(worst[kind], rise)
-				end
+		local worst = { none = 0, rail = 0, ball = 0 }
+		for i, case in shots(false) do
+			local rose, sim = rises(case.balls, case.shot, paramsWith("slip"))
+			for kind, rise in rose do
+				worst[kind] = math.max(worst[kind], rise)
 			end
-			for kind, rise in worst do
-				check.truthy(rise <= 1e-6, `{mode}: a {kind} sub-step added {rise}`)
+			-- The other modes only act on spin, so they play the very same shot, with the same energy all the way
+			local slip = path(sim)
+			for _, mode in { "rails", "capped" } do
+				local other = path(Simulate.run(case.balls, case.shot, paramsWith(mode)))
+				check.truthy(other == slip, `{mode}: shot {i} differs from slip's with no spin on it`)
 			end
+		end
+		for kind, rise in worst do
+			check.truthy(rise <= 1e-6, `a {kind} sub-step added {rise}`)
 		end
 	end)
 
 	test("with SpinHits rails or capped, no cushion or cloth adds energy to a spinning ball", function()
+		local cases = shots(true)
 		for _, mode in { "rails", "capped" } do
 			local worst = { none = 0, rail = 0 }
-			for _, case in shots(true) do
+			for _, case in cases do
 				local r = rises(case.balls, case.shot, paramsWith(mode))
 				worst.none = math.max(worst.none, r.none)
 				worst.rail = math.max(worst.rail, r.rail)

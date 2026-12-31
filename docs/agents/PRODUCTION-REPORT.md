@@ -286,3 +286,40 @@ is ever added, boxes need the same check first.
 - **RELEASE_BLOCKERS.md:** refreshed against this build. New: the Christmas look on Jan 15, the client start-up gap (#1), the
   shared place not being safe to deploy to, Daniel's uncommitted edits, and the step-off flag. Mobile is now "built, needs a person".
 - **Checks:** read-only and docs. **Studio check:** none new. **Daniel:** nothing beyond the blockers list.
+
+## P14: the slow Lune run
+
+- **The hang doesn't reproduce, and I don't think it was one.** Nothing loops for ever: the next run without a limit passed
+  all 764 in 104 s, and today the same specs took 75 s. The PC had 1.4 GB of memory free then, with other sessions running,
+  so load is the likely cause; I didn't measure it directly. The runner prints almost nothing until the end, so slow looks stuck.
+- **Why it grew:** five spec files are over 80% of the run, and four of them were added or extended on Dec 25 and 26.
+- **Seconds per file,** old and new specs run in turn on the same PC, two full runs each:
+
+| File | Before | After |
+|---|---|---|
+| ratiocombos | 17.8, 17.6 | 14.2, 14.0 |
+| combos | 15.4, 15.2 | 9.1, 9.2 |
+| games | 13.3, 13.2 | 13.3, 13.2 (not changed) |
+| spinenergy | 10.3, 10.2 | 7.1, 7.2 |
+| placements | 5.7, 5.6 | 3.9, 3.9 |
+| jawpocket, pocketblock, physics, collisionorder | 9.7, 9.9 | 9.5, 9.6 (not changed) |
+| **Whole run, 68 files** | **75.2, 74.7** | **60.2, 60.3** |
+| **`lune run tests/runall`** (new) | | **22.2** (4 at a time), 38.3 (2), 20.7 (6) |
+
+- **What changed. No sweep is smaller:** every seed, shot, power and spin is still there.
+  - combos: spin combinations simulated a repeat shot and threw the result away; that's gone. The plain comparison shot only
+    runs when the launch speed alone doesn't already prove the bound.
+  - combos and ratiocombos: the "same twice" repeat now runs in one go instead of step by step, so it also proves that how a
+    shot is stepped doesn't matter.
+  - spinenergy: a shot without spin has its energy checked in "slip" mode, and "rails" and "capped" must then play exactly the
+    same shot. That's stricter than before. Shots are built once, and resting balls are skipped.
+  - placements: the vortex stress test built an error message for every ball on every step; now only on a failure.
+- **They still catch what they caught.** I planted 11 bugs in copies of Simulate, one at a time, and ran the old and new version
+  of all four files on each. Every test that failed before still fails, and one test catches one more bug. Ten of the bugs are
+  caught by these files. The other, a missing Spring Pad speed cap, was missed by both versions; springpad.spec catches it.
+- **tests/runall.luau (new):** each file in its own process, `JOBS` at a time (default 4). A file with no summary counts as a
+  failure, and it exits 1 on any failure (checked with a broken spec). physics runs alone, last, because one of its tests
+  requires a break to simulate in under 50 ms.
+- **Requests for the lead:** `.claude/hooks/check.sh:56` can call `lune run tests/runall`. `tests/run` is unchanged and still
+  takes a filter.
+- **Daniel:** nothing. **Studio check:** none.

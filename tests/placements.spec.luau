@@ -499,17 +499,12 @@ return function(test, check)
 					local isBreak = n % 6 == 0
 					local dy = if isBreak then 0 else (rand() - 0.5) * 1.2
 					local l = math.sqrt(1 + dy * dy)
-					local sim = Simulate.start(
-						balls,
-						{
-							dirX = 1 / l,
-							dirY = dy / l,
-							power = if isBreak then 1 else 0.2 + rand() * 0.8,
-							isBreak = isBreak,
-						},
-						nil,
-						{ vortices = spot }
-					)
+					local sim = Simulate.start(balls, {
+						dirX = 1 / l,
+						dirY = dy / l,
+						power = if isBreak then 1 else 0.2 + rand() * 0.8,
+						isBreak = isBreak,
+					}, nil, { vortices = spot })
 					local last: { [number]: number } = {}
 					local seen = 0
 					while not sim.done do
@@ -520,14 +515,17 @@ return function(test, check)
 						end
 						seen = #sim.events
 						for _, b in sim.balls do
+							-- The messages are only built on a failure: this runs for every ball on every step
 							local v = speedOf(b)
-							if not hit and last[b.id] then
-								check.truthy(v <= last[b.id] + 1e-9, `rate {rate}: ball {b.id} sped up with no hit`)
+							local before = last[b.id]
+							if not hit and before and not (v <= before + 1e-9) then
+								check.truthy(false, `rate {rate}: ball {b.id} sped up with no hit`)
 							end
 							last[b.id] = v
-							if not b.pocket then
-								local onFelt = math.abs(b.x) <= T.Length / 2 and math.abs(b.y) <= T.Width / 2
-								check.truthy(onFelt, "on the felt")
+							if
+								not b.pocket and not (math.abs(b.x) <= T.Length / 2 and math.abs(b.y) <= T.Width / 2)
+							then
+								check.truthy(false, "on the felt")
 							end
 						end
 					end
@@ -537,5 +535,4 @@ return function(test, check)
 		end
 		V.Model, V.TurnRate = saved[1], saved[2]
 	end)
-
 end
