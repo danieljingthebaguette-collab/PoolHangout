@@ -1074,6 +1074,10 @@ local Config = {
 		-- Pixels round a touch within which it means the nearest ball or pocket, or the cue ball and the cue: a
 		-- 48-pixel-wide fingertip. Where the mouse's own distance is more, that counts instead.
 		FingerReach = 24,
+		-- Pixels: by touch, the first stretch of a pull, where letting go cancels, is at least this long, about a
+		-- fingertip. Shot.CancelRadius counts instead where it's more. 0 leaves it to CancelRadius, as on PC (but never
+		-- shorter than TapSlop).
+		CancelReach = 24,
 	},
 }
 

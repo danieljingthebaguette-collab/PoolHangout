@@ -77,13 +77,14 @@ end
 
 function TouchControls.new(host: Host): Controls
 	local radius = Config.Table.BallRadius
+	local cancelRadius = Config.Shot.CancelRadius * radius
 	local gesture = TouchGesture.new({
 		grab = Config.Aim.GrabRadius * radius,
 		cueBack = host.cueBack,
 		placeGrab = Config.Aim.PlaceGrabRadius * radius,
 		deadZone = Config.Aim.DragDeadZone * radius,
 		tapSlop = 0, -- in pixels, so worked out for each touch, like the others' fingertip reach
-		cancel = Config.Shot.CancelRadius * radius,
+		cancel = cancelRadius,
 		full = Config.Shot.FullPullDistance,
 	})
 
@@ -204,6 +205,8 @@ function TouchControls.new(host: Host): Controls
 			if input ~= gesture.finger then
 				return
 			end
+			-- Never smaller than a tap's wobble, or a tap on the cue ball could shoot
+			settings.cancel = math.max(cancelRadius, studs(Config.Touch.CancelReach), settings.tapSlop)
 			forgetStale()
 			local x, y = host.point(input)
 			act(input, TouchGesture.move(gesture, input, x, y))

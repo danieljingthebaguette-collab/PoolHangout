@@ -10,7 +10,7 @@ How Pool! plays by touch. The rules are GAME_SPEC's ("Taking a shot", "Using ite
 | `Shared/TouchGesture` | What a finger going down, moving and lifting does, as a pure state machine. Power is `Shared/Pull`'s, the mouse's own rule |
 | `Client/TouchControls` | Feeds it the fingers, and has the View, Lock, Cancel and Turn buttons, placed by `Client/TouchLayout` (pure) clear of a notch on either side. ShotController does what comes out, with the same state and remotes as the mouse |
 | `Client/SpinSelector`, `Client/AbilityInput` | The spin card's finger drag, and the abilities' touch hints |
-| `Config.Touch` | The phone limit, the tap's wobble and a fingertip's reach, in pixels |
+| `Config.Touch` | The phone limit, the tap's wobble, a fingertip's reach and the shortest cancel zone, in pixels |
 
 ## The controls
 
@@ -26,24 +26,38 @@ How Pool! plays by touch. The rules are GAME_SPEC's ("Taking a shot", "Using ite
 | Spin | Tap the small ball, drag the dot, tap off the card |
 | Abilities | Tap a square, hold a finger on the table to see what it would pick, lift to pick it. Cancel or the same square backs out |
 
-One finger plays at a time and others are ignored, so a pinch does nothing. A touch the phone takes away (a system swipe) never shoots or picks.
+One finger plays at a time and others are ignored, so a pinch does nothing. A touch is dropped, and lifting it does nothing, once what it was doing is over: the turn changes, the view or the menu opens, an ability starts or is cancelled, the spin card opens, or a mouse takes over. A touch the phone takes away (a system swipe) never shoots or picks.
 
 ## Power Shot's 150% pull
 
-It fits on every screen measured, so nothing needs to change. The worst shot is the cue ball against a long rail, shooting straight across, with the pull running along the screen's short side. Numbers are from `tests/touchpull.spec.luau`, at UI scale 100% with today's HUD. "To spare" is the room left over between the top bar's cards and the bottom edge (shooting up), or between the ability squares and the top edge (shooting down).
+It fits on every screen measured, with the phone layout on. The worst shot is the cue ball against a long rail, shooting straight across, with the pull running along the screen's short side. Numbers are from `tests/touchpull.spec.luau`, which reads the sizes from Theme and `Client/PhoneLayout`, at UI scale 100% and with the touch cancel zone below (80% and 125% fit too). "To spare" is the room left over between the top bar's cards and the bottom edge or home bar (shooting up), or between the ability squares and the top edge (shooting down).
 
-| Screen | Pixels a stud | A 150% pull | To spare, up | To spare, down |
+| Screen | Pixels a stud | The felt's share of the height | A 150% pull | To spare, up | To spare, down |
+|---|---|---|---|---|---|
+| PC, 1920 × 1080 | 78.1 | 58% | 746 px | 244 px | 180 px |
+| Phone, 667 × 375 | 21.4 | 46% | 217 px | 96 px | 80 px |
+| Phone, 800 × 360, notch | 18.0 | 40% | 186 px | 91 px | 75 px |
+| Phone, 844 × 390, notch | 20.8 | 43% | 211 px | 95 px | 79 px |
+| Phone, 932 × 430, notch | 24.6 | 46% | 245 px | 101 px | 85 px |
+| Tablet, 1024 × 768 | 42.6 | 44% | 407 px | 271 px | 249 px |
+
+- **On touch this needs the aim locked.** Unlocked, a pull has to start near the cue ball, and against the near rail it runs out of screen at 78–98% on the phones and 95% on the tablet, just short of a normal full shot. The Lock button is the way round it.
+- **First pass.** The UI session is making the top bar and bottom band smaller next, so the table and the pull will grow. The spec follows by itself; this table needs a second look then.
+
+## The cancel zone by touch
+
+**Proposal, built and on: at least 24 px by touch** (`Config.Touch.CancelReach`), half a 48 px fingertip, like `FingerReach`. GAME_SPEC says "about fingertip size on a phone". PC keeps `Config.Shot.CancelRadius`, and 0 turns the floor off.
+
+| Screen | Cancel zone before | After | Most power unlocked, worst shot, before | After |
 |---|---|---|---|---|
-| PC, 1920 × 1080 | 78.1 | 746 px | 244 px | 180 px |
-| Phone, 667 × 375 (1334 × 750) | 17.5 | 167 px | 118 px | 150 px |
-| Phone, 800 × 360 (2400 × 1080) | 16.0 | 153 px | 117 px | 150 px |
-| Phone, 844 × 390 | 18.9 | 180 px | 120 px | 149 px |
-| Phone, 932 × 430 | 22.6 | 216 px | 124 px | 148 px |
-| Tablet, 1024 × 768 | 42.6 | 407 px | 271 px | 250 px |
+| Phone, 667 × 375 | 11.8 px | 24 px | 96% | 86% |
+| Phone, 800 × 360 | 10.0 px | 24 px | 111% | 98% |
+| Phone, 844 × 390 | 11.5 px | 24 px | 98% | 88% |
+| Phone, 932 × 430 | 13.5 px | 24 px | 85% | 78% |
+| Tablet, 1024 × 768 | 23.4 px | 24 px | 96% | 95% |
 
-- **On touch this needs the aim locked.** Unlocked, a pull has to start near the cue ball, and against the near rail it runs out of screen at 102–137% on the phones and 96% on the tablet. On the tablet that's short of even a normal full shot.
-- **The table is small on phones today.** The HUD's top and bottom bands are fixed pixels, about half of a 375 px screen, so a ball is about 8 px across. If the phone layout makes the table bigger, the pull grows with it: rerun the spec with the new sizes. The limit is about 90% of the screen's height, if the table filled it.
-- **The cancel zone is about 10 px on the smallest phones,** where GAME_SPEC says about fingertip size. It's `Config.Shot.CancelRadius`, the same distance as on PC. Proposal for the lead: leave it until the phone layout is in, then look again.
+- **Why:** a finger may wobble 10 px (`TapSlop`) and still be a tap. With a 10 px cancel zone, a tap on the cue ball could slip out of it and shoot. The zone is now never smaller than that wobble, even with the floor off.
+- **The cost:** every pull is up to 14 px longer. How far power takes to fill, and the speed it gives, are unchanged.
 
 ## Everything outside the shot (audit, 2026-12-30)
 
