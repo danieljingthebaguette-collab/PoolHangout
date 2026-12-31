@@ -3,51 +3,15 @@
 -- cue ball against a long rail, shooting straight across, so the pull runs down (or up) the screen's short side. On
 -- phones it uses the phone HUD's real layout (Client/PhoneLayout), so it follows any change to that or to Theme.
 -- `lune run tests/run touchpull` checks the claims in docs/MOBILE.md; set PRINT for the numbers.
-local fs = require("@lune/fs")
-local PhoneLayout = require("../src/Client/PhoneLayout")
 local TouchDevice = require("../src/Client/TouchDevice")
 local Config = require("../src/Shared/Config")
+local Phone = require("./touchphone")
 
 local PRINT = false
 
--- Lune can't load Theme (it has Roblox colors), so its plain numbers are read from its source
-local source = string.gsub(fs.readFile("src/Shared/Theme.luau"), "\r\n", "\n")
-local function section(name: string): { [string]: number }
-	local _, from = string.find(source, `\n\t{name} = \{\n`, 1, true)
-	assert(from, `Theme.{name} not found`)
-	local to = string.find(source, "\n\t},", from, true)
-	local numbers = {}
-	for key, value in string.gmatch("\n" .. string.sub(source, from, to), "\n\t\t(%a+) = ([%d%.]+),") do
-		numbers[key] = tonumber(value)
-	end
-	return setmetatable(numbers, {
-		__index = function(_, key)
-			error(`Theme.{name}.{key} not found`)
-		end,
-	}) :: any
-end
-local ui, abilities, controls, phoneLook = section("Ui"), section("Abilities"), section("Controls"), section("Phone")
+local ui, abilities, controls = Phone.ui, Phone.abilities, Phone.controls
 local PAD = ui.Padding
 local SLOTS = abilities.BottomMargin + abilities.SlotSize + abilities.BarGap + abilities.BarBoxHeight
-
--- Client/PhoneHud's SIZES
-local SIZES: PhoneLayout.Sizes = {
-	padding = PAD,
-	cardWidth = ui.CardWidth,
-	cardHeight = ui.CardHeight,
-	topBarGap = ui.TopBarGap,
-	leaveWidth = ui.LeaveButtonWidth,
-	leaveClear = ui.LeaveClear,
-	meterHeight = ui.MeterHeight,
-	spinIcon = ui.SpinIcon,
-	spinTag = ui.SpinTag,
-	slotSize = abilities.SlotSize,
-	slotStack = SLOTS,
-	barWidth = abilities.BarWidth,
-	buttonHeight = tonumber((string.match(source, "\n\t\tButton = { Height = (%d+)"))) :: number,
-}
-
-type Screen = { name: string, width: number, height: number, touch: boolean, notch: number, home: number }
 
 -- Pixels: a stud, the whole pull, the cancel zone, and the room to spare for the pull up and down the screen; the
 -- share of the height the felt takes; and `unlocked`, the most power without locking the aim
@@ -62,28 +26,26 @@ type Fit = {
 }
 
 -- Client/TopDownView's framing and reserves, at the UI scale setting `setting`. `cancelReach` is Config.Touch's.
-local function measure(screen: Screen, setting: number, cancelReach: number): Fit
+local function measure(screen: Phone.Screen, setting: number, cancelReach: number): Fit
 	local width, height = screen.width, screen.height
-	local phone: PhoneLayout.Layout? = nil
-	if TouchDevice.isPhone(screen.touch, width, height, Config.Touch.PhoneShortSide) then
-		phone = PhoneLayout.compute({
-			width = width - 2 * screen.notch,
-			height = height - screen.home,
-			insetBottom = screen.home,
-			topInset = 58,
-			uiScale = setting,
-		}, phoneLook :: any, SIZES)
+	local touch = screen.touch
+	local left, right, cards, top, below, bottom
+	if TouchDevice.isPhone(touch, width, height, Config.Touch.PhoneShortSide) then
+		local phone = Phone.layout(screen, setting)
+		left, right = phone.sideColumn + screen.notch, phone.sideColumn + screen.notch
+		cards, top = phone.topBand, phone.topBand
+		below, bottom = phone.bottomBand, phone.bottomBand
+	else
+		-- TopBar.height, Hints.bottomBand and ItemSlots.reserve
+		local s = setting
+		left = (ui.MeterReserve + (if touch then ui.LockButtonWidth + PAD else 0)) * s
+		right = ui.TrayReserve * s
+		cards = (PAD + ui.CardHeight) * s
+		top = cards + PAD * s
+		below = SLOTS * height / 1080 * s + PAD
+		local rows = ui.HintRows * controls.Height + (ui.HintRows - 1) * controls.Gap
+		bottom = math.max((math.max(ui.ButtonHeight, rows) + 2 * PAD) * s, below)
 	end
-	local s = if phone then phone.uiScale else setting
-	-- TopBar.height, Hints.bottomBand and ItemSlots.reserve
-	local cards = (PAD + ui.CardHeight * (if phone then phone.topBar else 1)) * s
-	local rows = (ui.HintRows * controls.Height + (ui.HintRows - 1) * controls.Gap) * (if phone then phone.hints else 1)
-	local hints = (math.max(ui.ButtonHeight, rows) + 2 * PAD) * s
-	local slots = if phone then phone.bottomBand else SLOTS * height / 1080 * s + PAD
-
-	local left = (ui.MeterReserve + (if screen.touch then ui.LockButtonWidth + PAD else 0)) * s + screen.notch
-	local right = ui.TrayReserve * s + screen.notch
-	local top, bottom = cards + PAD * s, math.max(hints, slots)
 	local tanHeight = math.tan(math.rad(Config.Camera.TopDownFieldOfView / 2))
 	local tanWidth = tanHeight * width / height
 	local margin = Config.Camera.TopDownMargin
@@ -108,22 +70,20 @@ local function measure(screen: Screen, setting: number, cancelReach: number): Fi
 		perStud = perStud,
 		full = pull,
 		cancel = cancel,
-		-- Locked: from just under the cards to the bottom edge, and from just above the ability squares to the top edge
+		-- Locked: from just under the cards to the bottom edge, and from just above the ability squares (on a phone, the
+		-- hints) to the top edge
 		up = height - screen.home - cards - pull,
-		down = height - slots - pull,
+		down = height - below - pull,
 		table = Config.Table.Width * perStud / height,
 		unlocked = math.clamp((room - cancel) / full, 0, Config.Items.PowerShotMax),
 	}
 end
 
-local SCREENS: { Screen } = {
+local SCREENS: { Phone.Screen } = {
 	{ name = "PC 1920 x 1080", width = 1920, height = 1080, touch = false, notch = 0, home = 0 },
-	{ name = "Phone 667 x 375 (iPhone SE)", width = 667, height = 375, touch = true, notch = 0, home = 0 },
-	{ name = "Phone 800 x 360 (2400 x 1080)", width = 800, height = 360, touch = true, notch = 44, home = 21 },
-	{ name = "Phone 844 x 390 (iPhone 14)", width = 844, height = 390, touch = true, notch = 47, home = 21 },
-	{ name = "Phone 932 x 430 (iPhone Pro Max)", width = 932, height = 430, touch = true, notch = 59, home = 21 },
 	{ name = "Tablet 1024 x 768", width = 1024, height = 768, touch = true, notch = 0, home = 0 },
 }
+table.move(Phone.PHONES, 1, #Phone.PHONES, #SCREENS + 1, SCREENS)
 
 return function(test, check)
 	for _, screen in SCREENS do

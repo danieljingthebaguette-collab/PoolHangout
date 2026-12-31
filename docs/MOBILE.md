@@ -8,7 +8,7 @@ How Pool! plays by touch. The rules are GAME_SPEC's ("Taking a shot", "Using ite
 |---|---|
 | `Client/Device` | `isTouch()`, `isPhone()`, `safeArea()` and `changed`. Its rules are in `Client/TouchDevice` (pure). A touch-screen laptop with a mouse is PC; a tablet with no mouse is touch, whatever else is plugged in |
 | `Shared/TouchGesture` | What a finger going down, moving and lifting does, as a pure state machine. Power is `Shared/Pull`'s, the mouse's own rule |
-| `Client/TouchControls` | Feeds it the fingers, and has the View, Lock, Cancel and Turn buttons, placed by `Client/TouchLayout` (pure) clear of a notch on either side. ShotController does what comes out, with the same state and remotes as the mouse |
+| `Client/TouchControls` | Feeds it the fingers, and has the View, Lock, Cancel and Turn buttons, placed by `Client/TouchLayout` (pure) clear of a notch on either side: on a phone in the right column under the ability squares, on a tablet beside the meter. ShotController does what comes out, with the same state and remotes as the mouse |
 | `Client/SpinSelector`, `Client/AbilityInput` | The spin card's finger drag, and the abilities' touch hints |
 | `Config.Touch` | The phone limit, the tap's wobble, a fingertip's reach and the shortest cancel zone, in pixels |
 
@@ -19,8 +19,8 @@ How Pool! plays by touch. The rules are GAME_SPEC's ("Taking a shot", "Using ite
 | Aim | Drag anywhere away from the cue ball and the cue; the aim turns as far as the finger sweeps round the cue ball |
 | Shoot | Drag back from the cue ball or the cue and let go. With the aim locked, drag back from anywhere |
 | Cancel a pull | Push back into the cancel zone and let go, or tap the Lock button |
-| Lock, unlock | The button beside the meter |
-| Change view | The View button |
+| Lock, unlock | The Lock button: on a phone in the right column, under the ability squares; on a tablet beside the meter |
+| Change view | The View button, over Lock |
 | Ball in hand | Drag to move the ball, tap to put it down (a tap away from it moves it there first). Tap it to pick it up; a drag from it shoots |
 | Call the 8's pocket | Tap the pocket |
 | Spin | Tap the small ball, drag the dot, tap off the card |
@@ -30,19 +30,19 @@ One finger plays at a time and others are ignored, so a pinch does nothing. A to
 
 ## Power Shot's 150% pull
 
-It fits on every screen measured, with the phone layout on. The worst shot is the cue ball against a long rail, shooting straight across, with the pull running along the screen's short side. Numbers are from `tests/touchpull.spec.luau`, which reads the sizes from Theme and `Client/PhoneLayout`, at UI scale 100% and with the touch cancel zone below (80% and 125% fit too). "To spare" is the room left over between the top bar's cards and the bottom edge or home bar (shooting up), or between the ability squares and the top edge (shooting down).
+It fits on every screen measured, with the aim locked. The worst shot is the cue ball against a long rail, shooting straight across, with the pull running along the screen's short side. Numbers are from `tests/touchpull.spec.luau`, which reads the sizes from Theme and `Client/PhoneLayout`, at UI scale 100% and with the touch cancel zone below (80% and 125% fit too). "To spare" is the room left over between the top bar's cards and the bottom edge or home bar (shooting up), or between the ability squares (on a phone, the hint line) and the top edge (shooting down).
 
 | Screen | Pixels a stud | The felt's share of the height | A 150% pull | To spare, up | To spare, down |
 |---|---|---|---|---|---|
 | PC, 1920 × 1080 | 78.1 | 58% | 746 px | 244 px | 180 px |
-| Phone, 667 × 375 | 21.4 | 46% | 217 px | 96 px | 80 px |
-| Phone, 800 × 360, notch | 18.0 | 40% | 186 px | 91 px | 75 px |
-| Phone, 844 × 390, notch | 20.8 | 43% | 211 px | 95 px | 79 px |
-| Phone, 932 × 430, notch | 24.6 | 46% | 245 px | 101 px | 85 px |
+| Phone, 667 × 375 | 28.1 | 60% | 277 px | 54 px | 71 px |
+| Phone, 800 × 360, notch | 25.4 | 56% | 252 px | 43 px | 60 px |
+| Phone, 844 × 390, notch | 28.2 | 58% | 278 px | 48 px | 65 px |
+| Phone, 932 × 430, notch | 32.0 | 59% | 312 px | 54 px | 71 px |
 | Tablet, 1024 × 768 | 42.6 | 44% | 407 px | 271 px | 249 px |
 
-- **On touch this needs the aim locked.** Unlocked, a pull has to start near the cue ball, and against the near rail it runs out of screen at 78–98% on the phones and 95% on the tablet, just short of a normal full shot. The Lock button is the way round it.
-- **First pass.** The UI session is making the top bar and bottom band smaller next, so the table and the pull will grow. The spec follows by itself; this table needs a second look then.
+- **The phones' numbers count on TopDownView's side reserves** being `phone.sideColumn` plus the notch at each side, which the lead is changing together with this. Before that the table is a little smaller.
+- **On a phone, a strong shot off the near rail needs the aim locked.** Unlocked, a pull has to start near the cue ball, and there it runs out of screen at 41–43% power on the phones (it was 78–98% while the table was smaller), 64% on PC, where a pull can start anywhere anyway, and 95% on the tablet. Locked, it can start anywhere, so nothing is out of reach.
 
 ## The cancel zone by touch
 
@@ -50,14 +50,14 @@ It fits on every screen measured, with the phone layout on. The worst shot is th
 
 | Screen | Cancel zone before | After | Most power unlocked, worst shot, before | After |
 |---|---|---|---|---|
-| Phone, 667 × 375 | 11.8 px | 24 px | 96% | 86% |
-| Phone, 800 × 360 | 10.0 px | 24 px | 111% | 98% |
-| Phone, 844 × 390 | 11.5 px | 24 px | 98% | 88% |
-| Phone, 932 × 430 | 13.5 px | 24 px | 85% | 78% |
+| Phone, 667 × 375 | 15.5 px | 24 px | 49% | 43% |
+| Phone, 800 × 360 | 14.0 px | 24 px | 49% | 43% |
+| Phone, 844 × 390 | 15.5 px | 24 px | 46% | 41% |
+| Phone, 932 × 430 | 17.6 px | 24 px | 45% | 41% |
 | Tablet, 1024 × 768 | 23.4 px | 24 px | 96% | 95% |
 
-- **Why:** a finger may wobble 10 px (`TapSlop`) and still be a tap. With a 10 px cancel zone, a tap on the cue ball could slip out of it and shoot. The zone is now never smaller than that wobble, even with the floor off.
-- **The cost:** every pull is up to 14 px longer. How far power takes to fill, and the speed it gives, are unchanged.
+- **Why:** a finger may wobble 10 px (`TapSlop`) and still be a tap. The zone was 10 px on the smallest phone with the first phone layout, so a tap on the cue ball could slip out of it and shoot; the bigger table makes that rarer, not impossible on a small screen. The zone is now never smaller than that wobble, even with the floor off.
+- **The cost:** every pull is up to 10 px longer. How far power takes to fill, and the speed it gives, are unchanged.
 
 ## Everything outside the shot (audit, 2026-12-30)
 
@@ -65,7 +65,7 @@ Every action that has a key, and how it's done by touch. Read from the code, not
 
 | Action | Where | By touch |
 |---|---|---|
-| F, switch views | Client/ShotController.luau:911 | Our own View button (Client/TouchControls), beside the meter in the top-down view and at the right edge in the normal one. It replaces Roblox's touch button |
+| F, switch views | Client/ShotController.luau:911 | Our own View button (Client/TouchControls), at the right edge (on a tablet in the top-down view, beside the meter). It replaces Roblox's touch button |
 | Space, lock | Client/ShotController.luau:889 | The Lock button |
 | 1 and 2, abilities | Client/ShotController.luau:895 | Tap the square (Client/ItemSlots.luau:60) |
 | Right-click, back out | Client/ShotController.luau:752 | The Cancel button; a pull cancels with Lock or by pushing back |

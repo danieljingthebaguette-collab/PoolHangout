@@ -347,7 +347,13 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			local phone = PhoneHud.get()
 			local size = if phone then phone.badge * phone.slots * phone.uiScale else height / 1080
 			scale.Scale = size
-			holder.Position = UDim2.new(0.5, 0, 1, -(ItemSlots.reserve(height) + look.UseRise * size))
+			local up = ItemSlots.reserve(height) + look.UseRise * size
+			if phone then
+				-- Right over the hints, on the rail rather than the felt: the squares aren't under it there. The band counts
+				-- from the screen's real bottom, and this screen already ends above the home bar.
+				up = phone.bottomBand - math.max(height - Device.safeArea().Max.Y, 0)
+			end
+			holder.Position = UDim2.new(0.5, 0, 1, -up)
 		end)
 	)
 

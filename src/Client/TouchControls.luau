@@ -16,6 +16,7 @@ local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local TouchGesture = require(ReplicatedStorage.Shared.TouchGesture)
 local Device = require(script.Parent.Device)
+local PhoneHud = require(script.Parent.PhoneHud)
 local TouchLayout = require(script.Parent.TouchLayout)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
@@ -118,11 +119,20 @@ function TouchControls.new(host: Host): Controls
 		local covers = GuiService:GetInsetArea(viewGui.ScreenInsets)
 		local ui = Theme.Ui
 		local scale = UiScale.get()
+		local phone = PhoneHud.get()
 		local layout = TouchLayout.compute(
 			toArea(Rect.new(covers.Min - screen.Min, covers.Max - screen.Min)),
 			toArea(Device.safeArea()),
 			{ meter = ui.MeterReserve, width = ui.LockButtonWidth, height = ui.ButtonHeight, gap = ui.Padding },
-			scale
+			scale,
+			if phone
+				then {
+					top = phone.touchTop,
+					width = phone.touchWidth,
+					gap = phone.touchGap,
+					column = phone.sideColumn,
+				}
+				else nil
 		)
 		for item, spot in
 			{
@@ -138,6 +148,9 @@ function TouchControls.new(host: Host): Controls
 		end
 	end
 	placers[place] = true
+	local stopFollowing = PhoneHud.follow(function()
+		place()
+	end)
 	showButtons()
 	place()
 	local watching = {
@@ -258,6 +271,7 @@ function TouchControls.new(host: Host): Controls
 		reach = reach,
 		destroy = function()
 			placers[place] = nil
+			stopFollowing()
 			for _, connection in watching do
 				connection:Disconnect()
 			end

@@ -284,9 +284,11 @@ function SpinSelector.build(gui: ScreenGui, meterTop: number)
 	local mouseLeft = card.Position.X.Offset
 	local function setOpen(open: boolean)
 		if open then
-			-- By touch, right of the Lock button rather than over it
-			local left = if Device.isTouch()
-				then (ui.MeterReserve + ui.LockButtonWidth) * UiScale.get() + pad
+			-- By touch, right of the Lock button rather than over it; on a phone that's in the right column
+			local phone = PhoneHud.get()
+			local left = if phone
+				then phone.sideColumn
+				elseif Device.isTouch() then (ui.MeterReserve + ui.LockButtonWidth) * UiScale.get() + pad
 				else mouseLeft
 			card.Position = UDim2.new(0, left, meterTop, iconTop)
 		end

@@ -1,8 +1,9 @@
 --!strict
 -- Where the touch buttons go (Client/TouchControls), in plain Luau so Lune can test them against a notch on either side
 -- (tests/touchlayout.spec). In the top-down view a column beside the power meter: View, Lock (or Cancel in its place)
--- and Turn. In the normal view only View, at the right edge halfway down, between the level card and the jump button
--- and away from the thumbstick's side.
+-- and Turn; on a phone, in the right column under the ability squares instead (Client/PhoneLayout). In the normal view
+-- only View, at the right edge halfway down, between the level card and the jump button and away from the thumbstick's
+-- side.
 
 -- Rectangles in pixels from the screen's real top left
 export type Area = { left: number, top: number, right: number, bottom: number }
@@ -12,6 +13,13 @@ export type Sizes = {
 	height: number,
 	gap: number,
 }
+-- A phone's right column, from the safe area's top, with the UI scale already in it
+export type Column = {
+	top: number, -- where the buttons start, under the squares
+	width: number, -- of a button
+	gap: number,
+	column: number, -- the column's own width, against the safe area's right edge
+}
 -- A button's top left corner, from the corner of the screen it's drawn on
 export type Spot = { x: number, y: number }
 export type Layout = { width: number, height: number, view: Spot, lock: Spot, turn: Spot, viewNormal: Spot }
@@ -20,7 +28,7 @@ local TouchLayout = {}
 
 -- `gui` is what the buttons' ScreenGui covers, `safe` the screen clear of notches (Device.safeArea), `scale` the UI
 -- scale. A ScreenGui that already keeps clear of the notch isn't moved a second time.
-function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number): Layout
+function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number, phone: Column?): Layout
 	local width, height = sizes.width * scale, sizes.height * scale
 	local pitch = height + sizes.gap
 	local left = math.max(safe.left - gui.left, 0)
@@ -31,6 +39,20 @@ function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number)
 	-- Lock level with the meter's middle, unless that pushes the column's ends off a short screen
 	local lockY = (gui.bottom - gui.top) / 2 - height / 2
 	lockY = math.max(math.min(lockY, bottom - height - pitch), top + pitch)
+	if phone then
+		local columnX = right - (phone.column + phone.width) / 2
+		-- Not `top`: the column starts at the safe area's top, which is above a screen that starts under Roblox's bar
+		local first, step = safe.top - gui.top + phone.top, height + phone.gap
+		return {
+			width = phone.width,
+			height = height,
+			view = { x = columnX, y = first },
+			lock = { x = columnX, y = first + step },
+			turn = { x = columnX, y = first + 2 * step },
+			-- The squares are there in the normal view too
+			viewNormal = { x = columnX, y = math.max(lockY, first) },
+		}
+	end
 	return {
 		width = width,
 		height = height,
