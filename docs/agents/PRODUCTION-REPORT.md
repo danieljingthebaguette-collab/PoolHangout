@@ -217,7 +217,7 @@ is ever added, boxes need the same check first.
 
 | # | Severity | Where | What | Fix |
 |---|---|---|---|---|
-| 1 | Medium, older than this diff | TutorialService:417-428, Match:875 | Winning the pool course's 8 leaves the match running for 4 s, so `shoot` goes on to `finish` and the player gets the normal end screen. Coach always votes for a rematch, so pressing either Rematch or Back to lobby closes the match, whose `onEnd` closes the room: back to the spawn, and no ability course until they next join. Found by reading, not run | In `feed`, before the delay: `if room.match then Match.destroy(room.match) room.match = nil end`. `startAbilities` already handles a missing match, and `shoot` returns once a match has ended. Check live that the closing tip still shows |
+| 1 | Low (first filed as Medium; harm overstated, see P12) | TutorialService:417-428, Match:875 | Winning the pool course's 8 leaves the match running for 4 s, so `shoot` goes on to `finish` and the player gets the normal end screen. Coach always votes for a rematch, so pressing either Rematch or Back to lobby closes the match, whose `onEnd` closes the room: back to the spawn, and no ability course until they next join. Found by reading, not run | In `feed`, before the delay: `if room.match then Match.destroy(room.match) room.match = nil end`. `startAbilities` already handles a missing match, and `shoot` returns once a match has ended. Check live that the closing tip still shows |
 | 2 | Medium | TableService:298-303, 580 | The Leave cooldown (1 s) is shorter than the countdown (3 s), so one player can still press E, wait, and Leave for ever, and the other never gets a game. My P2 proposal was too weak | Have `unjoin` return `calledOff`, and only then make that player wait longer, about 10 s, in its own Config number. An ordinary Leave keeps 1 s |
 | 3 | Low | Match:875 | The result can name the wrong player. In 2v2, if the shooter presses Leave while the 8 rolls, `seatName(match, shotSeat)` gives their teammate (checked: `Leaving.shooterSeat(1, {left, in, in, in}, 4)` is 3). If someone takes a leaver's seat mid-shot, it gives the taker | `{Seat.name(player)}`: `player` is who shot |
 | 4 | Low, flag off | ShotStance:52, 56 | `math.clamp` errors if `reach` is under `halfX + clear`. Today that's 11.119 against 11.1, so 0.02 studs to spare: a `PromptDistance` of 11.9 or a `ReachMargin` of 0.6 breaks it when a shooter steps off past an end rail. Checked: it throws with 0.5 less reach | Clamp to `math.max(reach, halfX + clear)`, and the same for `halfY`. Do it before `StepOffInReach` goes on |
@@ -241,3 +241,22 @@ is ever added, boxes need the same check first.
 - **Found while listing them:** `Season.Theme` never changes by date, so a Jan 15 launch would still be Christmas.
 - **Checks:** docs only. **Studio check:** none. **Requests:** none.
 - **Daniel:** the eight rows in step 1. Only `PhysicsTestLive` always flips.
+
+## P12: specs for the P10 fixes, on the real table modules
+
+- **Files:** tests/servertables.spec.luau (new, 4 specs), tests/serverworld.luau (new: fake instances, characters and tables),
+  tests/serverharness.luau (`tables` option: runs the real Match, Balls, TableService and TutorialService; its `task.wait` now
+  returns the time waited, like Roblox's; `Disconnect` now disconnects).
+- **(a)** A Leave that calls a start off keeps that player off tables at 9.9 s and lets them on at 10.1 s, and the other
+  player stays joined. A plain Leave: off at 0.9 s, on at 1.1 s.
+- **(b)** The harness can drive the tutorial. The spec plays the whole pool course through the shot remote, with the balls
+  lined up by hand for each pot. After the legal 8: no `GameOver`, no game listening for shots, then the ability course starts
+  in the same room.
+- **(c)** Five Play presses in half a second just after a Leave get one refusal and no seat.
+- **Against 6f8f1a8:** (a), (b) and (c) fail. The plain-Leave spec passes there too, since that rule didn't change.
+- **Correction to P10 #1: I overstated it.** I said either end-screen button would close the room and lose the ability course.
+  Run on 6f8f1a8, that doesn't happen: TableService passes votes only to the lodge's own tables, so the buttons did nothing
+  and the ability course started as normal. The real fault was only a stray end screen over the tutorial. The fix is still right.
+- **Not covered:** what the screens draw, real character movement, and Roblox's own prompt range.
+- **Checks:** 758 passed, 0 failed; selene and luau-lsp clean. **Studio check:** the closing tip still shows after the
+  tutorial's 8. **Requests:** none. **Daniel:** nothing.

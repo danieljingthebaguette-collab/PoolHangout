@@ -5,7 +5,9 @@
 -- Never touches Roblox or real records.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local Config = require("../src/Shared/Config")
 local TestStore = require("../src/Server/TestStore")
+local World = require("./serverworld")
 
 local Harness = {}
 
@@ -13,13 +15,22 @@ local function signal()
 	local self = { listeners = {} }
 	function self:Connect(fn)
 		table.insert(self.listeners, fn)
-		return { Disconnect = function() end }
+		return {
+			Disconnect = function()
+				local at = table.find(self.listeners, fn)
+				if at then
+					table.remove(self.listeners, at)
+				end
+			end,
+		}
 	end
 	return self
 end
 
 -- options: studio (boolean), latency (seconds each store call takes), store (a TestStore to share between servers),
--- job (this server's JobId), now (os.time at the start), policy (what PolicyService answers)
+-- job (this server's JobId), now (os.time at the start), policy (what PolicyService answers), and tables: a list of
+-- modes, like { "1v1", "2v2" }, which also runs the real Match, Balls, TableService and TutorialService at tables of those
+-- modes, on tests/serverworld's fake instances. Then players have characters, and h.press(player, table) is E.
 function Harness.new(options)
 	options = options or {}
 	local h = {
@@ -62,8 +73,10 @@ function Harness.new(options)
 	end
 	function task.wait(seconds)
 		-- A frame at least, so a loop on task.wait() moves the clock on
+		local from = h.time
 		schedule(math.max(seconds or 0, 1 / 60), coroutine.running())
-		return coroutine.yield()
+		coroutine.yield()
+		return h.time - from
 	end
 	function h.advance(seconds)
 		local finish = h.time + seconds
@@ -102,9 +115,13 @@ function Harness.new(options)
 	})
 	-- A client's message: every handler on that remote hears it
 	function h.fire(name, player, ...)
-		for _, fn in remotes[name].OnServerEvent.listeners do
+		for _, fn in table.clone(remotes[name].OnServerEvent.listeners) do
 			task.spawn(fn, player, ...)
 		end
+	end
+	-- How many handlers a client's message on that remote reaches now
+	function h.listening(name)
+		return #remotes[name].OnServerEvent.listeners
 	end
 	-- A game decided: everything listening to Match.onFinished hears it
 	function h.finished(result)
@@ -179,6 +196,28 @@ function Harness.new(options)
 			end,
 		}),
 	}
+	local world = if options.tables then World.new(signal) else nil
+	if world then
+		h.workspace = world.workspace
+		h.workspace.GetServerTimeNow = function()
+			return h.time
+		end
+		world.tables(options.tables, Config.Table)
+		services.Players.CreateHumanoidModelFromDescription = function()
+			if options.coachLatency then
+				task.wait(options.coachLatency)
+			end
+			return world.character("Coach")
+		end
+		-- No mesh, so the balls are plain parts
+		services.AssetService = {}
+		-- E at a table, as its prompt hears it
+		function h.press(player, tableModel)
+			for _, fn in table.clone(tableModel.Felt.JoinPrompt:FindFirstChildOfClass("ProximityPrompt").Triggered.listeners) do
+				task.spawn(fn, player)
+			end
+		end
+	end
 	local game = { JobId = options.job or "job" }
 	function game:GetService(name)
 		return services[name] or error("harness has no service " .. name)
@@ -194,6 +233,15 @@ function Harness.new(options)
 		end
 		function player:GetAttribute(name)
 			return self.attributes[name]
+		end
+		if world then
+			local plain = player
+			player = world.make("Player")
+			player.UserId, player.Name, player.DisplayName = userId, plain.Name, plain.DisplayName
+			player.Character = world.character(plain.Name)
+			player.Character.Parent = h.workspace
+			world.list = world.list or world.make("Folder")
+			player.Parent = world.list
 		end
 		table.insert(list, player)
 		for _, fn in added.listeners do
@@ -234,8 +282,11 @@ function Harness.new(options)
 			canTest = function()
 				return options.studio == true
 			end,
+			params = function()
+				return { Table = Config.Table, Physics = Config.Physics }
+			end,
 		},
-		["Server/Match"] = {
+		["Server/Match"] = if world then nil else {
 			onFinished = function(fn)
 				table.insert(h.finishedListeners, fn)
 			end,
@@ -243,21 +294,30 @@ function Harness.new(options)
 				h.loadoutOf = fn
 			end,
 		},
-		["Server/TableService"] = {
+		["Server/TableService"] = if world then nil else {
 			busy = function(player)
 				return h.inGame[player] == true
 			end,
 		},
 		["Server/TestStore"] = TestStore,
 	}
+	-- Shared modules that use Roblox's own types, so Lune can't require them as they are
+	local TYPED = { ["Shared/Theme"] = true, ["Shared/Seat"] = true, ["Shared/TableSpace"] = true }
+	-- A module's globals, with the fake world's when there is one
+	local function withWorld(environment)
+		for name, value in if world then world.globals else {} do
+			environment[name] = value
+		end
+		return environment
+	end
 	function h.require(path)
 		if loaded[path] == nil then
-			if path:sub(1, 7) == "Shared/" then
+			if path:sub(1, 7) == "Shared/" and not TYPED[path] then
 				loaded[path] = require("../src/" .. path)
 			else
 				local chunk = luau.load(fs.readFile("src/" .. path .. ".luau"), {
 					debugName = path,
-					environment = {
+					environment = withWorld({
 						game = game,
 						script = { Parent = node("Server") },
 						task = task,
@@ -274,8 +334,11 @@ function Harness.new(options)
 						Random = {
 							new = function()
 								return {
-									NextNumber = function()
-										return 0.5
+									NextNumber = function(_, low, high)
+										return if low then (low + high) / 2 else 0.5
+									end,
+									NextInteger = function(_, low, high)
+										return (low + high) // 2
 									end,
 								}
 							end,
@@ -288,7 +351,7 @@ function Harness.new(options)
 								return math.floor(start + h.time)
 							end,
 						}, { __index = os }),
-					},
+					}),
 				})
 				loaded[path] = chunk()
 			end
@@ -302,6 +365,10 @@ function Harness.new(options)
 	h.PlayerData.start()
 	h.Progression.start()
 	h.Cosmetics.start()
+	if world then
+		h.require("Server/TableService").start()
+		h.require("Server/TutorialService").start()
+	end
 	return h
 end
 
