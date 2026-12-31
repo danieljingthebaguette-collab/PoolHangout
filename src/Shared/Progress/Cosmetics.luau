@@ -246,6 +246,22 @@ function Cosmetics.ofKind(kind: string): { Cosmetic }
 	return list
 end
 
+-- How much of kind `kind`'s collection a player has: (owned, of how many), counting live cosmetics only, since one
+-- that isn't live can't be got yet, and defaults as owned. The one count for the "Next up" goals, the box opening's
+-- card and the Profile (P19, 2026-12-31). `owned` is a set of ids (SaveData.owned or a client's owned list made a set).
+function Cosmetics.collection(kind: string, owned: { [string]: boolean }): (number, number)
+	local have, total = 0, 0
+	for _, cosmetic in Cosmetics.LIST do
+		if cosmetic.kind == kind and cosmetic.live then
+			total += 1
+			if cosmetic.source == "default" or owned[cosmetic.id] == true then
+				have += 1
+			end
+		end
+	end
+	return have, total
+end
+
 -- What a player shows in each kind: their saved choice if they still own it and it's live, else the default
 function Cosmetics.equipped(owned: { [string]: boolean }, saved: { [string]: string }): { [string]: string }
 	local shown = {}

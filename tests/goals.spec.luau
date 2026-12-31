@@ -202,4 +202,96 @@ return function(test, check)
 			check.truthy(goal.current == goal.current and goal.current >= 0, goal.kind)
 		end
 	end)
+
+	-- P19: one collection count for the goals, the box opening's card and the Profile: live items only, defaults owned
+	test("Cosmetics.collection: live items of the kind, defaults counted as owned, the goal uses it", function()
+		for _, kind in Cosmetics.KINDS do
+			local live, defaults = 0, 0
+			for _, cosmetic in Cosmetics.ofKind(kind) do
+				if cosmetic.live then
+					live += 1
+					if cosmetic.source == "default" then
+						defaults += 1
+					end
+				end
+			end
+			local have, total = Cosmetics.collection(kind, {})
+			check.equal(total, live, kind)
+			check.equal(have, defaults, kind .. ": a new player owns only the defaults")
+		end
+		-- Owning one more of a kind raises only that kind's count
+		local kind = Cosmetics.KINDS[1]
+		local extra: string? = nil
+		for _, cosmetic in Cosmetics.ofKind(kind) do
+			if cosmetic.live and cosmetic.source ~= "default" then
+				extra = cosmetic.id
+				break
+			end
+		end
+		check.truthy(extra ~= nil)
+		local before = Cosmetics.collection(kind, {})
+		local after = Cosmetics.collection(kind, { [extra :: string] = true })
+		check.equal(after, before + 1)
+		check.equal((Cosmetics.collection("noSuchKind", {})), 0)
+		-- A cosmetic that isn't live counts for neither side of a collection, or the goal could never finish
+		local first = Cosmetics.ofKind(kind)[1]
+		local was = first.live
+		first.live = false
+		local _, liveTotal = Cosmetics.collection(kind, {})
+		first.live = was
+		local _, fullTotal = Cosmetics.collection(kind, {})
+		check.equal(liveTotal, fullTotal - (if was then 1 else 0))
+		-- The goal's numbers are exactly the shared count's
+		local g = goalsOf(SaveData.new()).collection
+		local have, total = Cosmetics.collection(g.id :: string, {})
+		check.equal(g.current, have)
+		check.equal(g.target, total)
+	end)
+
+	-- P19 audit: the box goal follows Boxes.earned, the server's own schedule (Server/Cosmetics' onPaid), with the
+	-- P15 FirstBoxAt proposal on too
+	test("box goal with FirstBoxAt on: the early box first, then the usual schedule, matching Boxes.earned", function()
+		local boxes = Config.Progress.Boxes
+		local every = boxes.GamesPerBox
+		local old = boxes.FirstBoxAt
+		boxes.FirstBoxAt = 2
+		local ok, err = pcall(function()
+			check.truthy(every > 2, "the proposal only applies below GamesPerBox")
+			for games = 0, every * 3 do
+				local record = SaveData.new()
+				record.stats.paidGames = games
+				local g = goalsOf(record).box
+				check.truthy(g ~= nil, `a box goal at {games}`)
+				local goal = g :: Goals.Goal
+				-- The next game that earns one, by the server's own rule, and the last one before it
+				local nextAt, last = games + 1, 0
+				while not Boxes.earned(nextAt) do
+					nextAt += 1
+				end
+				for k = games, 1, -1 do
+					if Boxes.earned(k) then
+						last = k
+						break
+					end
+				end
+				check.equal(goal.current, games - last, `current at {games}`)
+				check.equal(goal.target, nextAt - last, `target at {games}`)
+				check.equal(goal.id, Boxes.earned(nextAt), `box at {games}`)
+				check.truthy(goal.current < goal.target, `not done at {games}`)
+			end
+			-- The concrete schedule: the early box at 2, then the first regular one at `every`
+			local record = SaveData.new()
+			check.equal((goalsOf(record).box :: Goals.Goal).target, 2)
+			check.equal((goalsOf(record).box :: Goals.Goal).id, Boxes.ORDER[1])
+			record.stats.paidGames = 2
+			local g = goalsOf(record).box :: Goals.Goal
+			check.equal(g.current, 0)
+			check.equal(g.target, every - 2)
+			check.equal(g.id, Boxes.ORDER[2])
+		end)
+		boxes.FirstBoxAt = old
+		if not ok then
+			error(err, 0)
+		end
+	end)
 end

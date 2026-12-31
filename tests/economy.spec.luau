@@ -167,6 +167,39 @@ return function(test, check)
 			clean(h)
 		end)
 
+		test("a game the ledger already paid gives nothing more, and the end screen is told 0", function()
+			-- P19: the ledger refusing "game:<id>" (the payment already in the record, past the settled-once table)
+			-- used to still send the reward's Coins, and add XP, stats and achievements again
+			local h = Harness.new()
+			local a, b, winner = pair(h)
+			local seeded = "seeded-game"
+			check.truthy(Ledger.pay(winner, "game:" .. seeded, 1, "match", os.time()), "the ledger seeded")
+			local coins, xp, games, paidGames = winner.coins, winner.xp, winner.stats.games, winner.stats.paidGames
+			local sentBefore = #h.sent
+			finish(h, a, b, function(r)
+				r.id = seeded
+			end)
+			check.equal(winner.coins, coins, "no second payment")
+			check.equal(winner.xp, xp, "no XP")
+			check.equal(winner.stats.games, games, "no game counted")
+			check.equal(winner.stats.paidGames, paidGames, "no paid game, so no box")
+			check.equal(next(winner.boxes), nil)
+			local told = nil
+			for i = sentBefore + 1, #h.sent do
+				local message = h.sent[i]
+				if message.remote == "CoinsEarned" and message.player == a then
+					told = message.args
+				end
+			end
+			check.truthy(told ~= nil, "the winner is still told")
+			check.equal(told[1], 0, "0 Coins")
+			check.equal(told[3], 0, "0 XP")
+			check.equal(told[4], nil, "no rewards summary")
+			-- The loser's own payment is untouched
+			check.truthy((h.PlayerData.get(b) :: any).coins > 0)
+			clean(h)
+		end)
+
 		test("early-forfeit shares don't count toward free boxes: only real games do", function()
 			-- P15: GAME_SPEC gives a free box "every few real games"; an arranged quick forfeit (half Coins) counted
 			-- as a paid game, so hopping servers earned boxes about five times faster than playing

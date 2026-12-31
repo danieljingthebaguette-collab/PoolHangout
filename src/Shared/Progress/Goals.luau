@@ -195,15 +195,7 @@ local function collectionGoal(owned: { [string]: boolean }): Goal?
 	local best: Goal? = nil
 	local fewest = math.huge
 	for _, kind in Cosmetics.KINDS do
-		local have, total = 0, 0
-		for _, cosmetic in Cosmetics.ofKind(kind) do
-			if cosmetic.live then
-				total += 1
-				if Cosmetics.owns(owned, cosmetic.id) then
-					have += 1
-				end
-			end
-		end
+		local have, total = Cosmetics.collection(kind, owned)
 		local missing = total - have
 		if missing > 0 and missing < fewest then
 			fewest = missing

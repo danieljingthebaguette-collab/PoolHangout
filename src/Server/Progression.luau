@@ -330,6 +330,17 @@ local function paid(finished: Match.Finished)
 		if not (record and reward and seat.present) then
 			continue
 		end
+		-- The ledger refusing this game's Coins means its payment is already in the record (a game settled before,
+		-- past the settled-once table): nothing more is given, no stats, XP, achievements or boxes, and the end screen
+		-- is told 0 with no rewards, so it never shows what the record didn't get (P19, 2026-12-31)
+		local given = 0
+		if reward.coins > 0 then
+			if not Ledger.pay(record, "game:" .. finished.id, reward.coins, "match", now) then
+				Remotes.CoinsEarned:FireClient(seat.player, 0, reward.why, 0)
+				continue
+			end
+			given = reward.coins
+		end
 		record.stats.games += 1
 		if seat.side == finished.winner then
 			record.stats.wins += 1
@@ -338,11 +349,7 @@ local function paid(finished: Match.Finished)
 		local boxesBefore = boxCount(record)
 		-- Only a real game counts as paid (free boxes, the economy pointer): an early-forfeit share pays its Coins
 		-- but doesn't count, since GAME_SPEC gives a box "every few real games" (P15, 2026-12-31)
-		if
-			reward.coins > 0
-			and Ledger.pay(record, "game:" .. finished.id, reward.coins, "match", now)
-			and Rewards.real(reward.why)
-		then
+		if given > 0 and Rewards.real(reward.why) then
 			record.stats.paidGames += 1
 			for _, listener in paidListeners do
 				listener(seat.player, record, finished.id)
@@ -381,7 +388,7 @@ local function paid(finished: Match.Finished)
 			mastery = raised,
 			boxes = math.max(0, boxCount(record) - boxesBefore),
 		}
-		Remotes.CoinsEarned:FireClient(seat.player, reward.coins, reward.why, xp, summary)
+		Remotes.CoinsEarned:FireClient(seat.player, given, reward.why, xp, summary)
 		send(seat.player)
 	end
 end
