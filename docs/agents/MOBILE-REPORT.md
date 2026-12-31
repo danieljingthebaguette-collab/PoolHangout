@@ -79,3 +79,13 @@ TASK M8 | FILES src/Client/Tutorial.luau | CHECKS tests 641 passed, selene, luau
 | BASIC_STEPS `enhancer` | Tap the table to use it, then pull past 100% and shoot. |
 
 - Studio checks (Device Simulator, phone): the whole first tutorial by touch, View step included; then Training's Advanced course.
+
+TASK M7 | COMMITS 05a51ef (fixes), 52846fd (the audit, in docs/MOBILE.md "Everything outside the shot") | CHECKS tests 641 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS Device Simulator, phone: tap the Join prompt, every lobby button, and open and close every panel | REQUESTS below | DECISIONS none
+- Every key-only action works by touch in the code, except G (emote). Fixed in Mobile's files: View, and the tutorial step that waited for the F key.
+- Request, UI, blocking: `Client/PhoneHud.luau:11` still requires `DeviceStub`, which always says PC, so the phone layout never turns on. Require `script.Parent.Device` and delete DeviceStub.luau. Same interface.
+- Request, lead: `Client/TopDownView.luau:270` should read `Device.isTouch()`, not `UserInputService.TouchEnabled`. `reserve` is also worked out once per table, so the top bar's and hints' phone sizes only count if the phone layout is on by then: work it out in `framing()`, or again on `Device.changed`.
+- Request, UI: `Client/CosmeticLooks.luau:344`, an Emote button by touch in the normal view, shown only with an emote equipped, calling `CosmeticStore.emote()`.
+- Request, UI: `Client/Panel.luau`, the close button at least 44 px on screen by touch (36 x the 0.75 MinScale is 27 now).
+- Request, UI: `Client/Hints.luau:196`, "View" for "F"; `Client/AbilitiesPanel.luau:27`, "Tap its square to use it." for "Press 1 or 2 to use it."; both when `Device.isTouch()`.
+- Request, UI, low: `Client/CosmeticPreview.luau:214-229`, take `UserInputType.Touch` as well as the mouse.
+- Request, UI and lead: once the phone layout is on, tests/touchpull.spec and its table in docs/MOBILE.md need redoing with the new sizes. I'll do it when told.
