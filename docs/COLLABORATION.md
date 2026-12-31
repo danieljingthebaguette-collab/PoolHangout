@@ -116,3 +116,24 @@ any other computer Deploy.sh sees Studio's copies as new work and refuses until 
    Send all three outputs. Don't change anything yet.
 5. Then, with Studio closed: commit or stash anything `git status` showed, `git switch dev-shubhan`, `git pull`,
    and `bash tools/Preflight.sh`. On PASS reopen the place, and step 1 should show the id Shubhan sees.
+
+## A local test place (the lead's, while the shared place is unsafe)
+
+Found 2026-12-30: a test place that never touches the shared session or the cloud. Studio's start page, the
+Baseplate template, opens as a new unpublished place (`game.PlaceId` 0, no Team Create, no Script Sync), so nothing
+can overwrite it and nothing in it reaches anyone. It isn't saved: rebuild it each time, about 5 minutes.
+
+1. Close the shared place (`close_place`), then `open_place` the Baseplate template (place 95206881). Check
+   `game.PlaceId == 0` before anything else.
+2. `lune run tools/ServeSrc <abs path to src> 80`, and a copy of `tools/BuildTable.luau` and
+   `tools/BuildRooftop.luau` in a scratch folder's `Server/` served on port 81 (ServeSrc serves only
+   Server/Client/Shared).
+3. In Edit: make the three synced folders and `Workspace.Tables`; run BuildTable then BuildRooftop by loadstring
+   from port 81; deploy src with tools/StudioDeploy's body (create, update, remove).
+4. Play: both [Build] lines say "all N scripts present". Differences from the real place: R15 avatars (the avatar
+   setting is a game setting), a plain cylinder cue (no CueTemplate), Lighting.Technology as the template has it.
+   Fine for rules, UI and flow; not for a look review.
+
+First run (2026-12-30, build ad95770+3, 148 scripts): the opening, the tutorial room and Skip, Table1 against Coach,
+the coin flip, a break by real mouse input with the cinematic camera, the next turn: 0 errors, 0 warnings on the
+server and the client.
