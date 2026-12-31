@@ -137,3 +137,11 @@ TASK M15 | COMMIT c9efb72 | FILES src/Client/TouchControls.luau | CHECKS tests 7
 - It doesn't read Theme.Phone.TouchButton: that entry didn't exist on any branch, and the kit already has these values. Nothing was added to Theme.
 - Request, UI: Emote (Client/CosmeticLooks.luau:70) can use the same call, so neither needs a Theme.Phone entry.
 - Studio checks (by touch): the four buttons are dark with a cream border; Lock turns mint when tapped and back to cream after the shot; no cream glow stays round a button after a tap.
+
+TASK M16 | COMMIT 453adb6 | FILES src/Client/AbilityInput.luau, Device.luau, TouchControls.luau, TouchLayout.luau, Slider.luau, ShotController.luau (the setTargeting call only), tests/touchlayout.spec.luau, docs/MOBILE.md | CHECKS tests 765 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS none | DECISIONS none
+- (5) The use bar's size and place are worked out only while it or its note shows.
+- (6) Device.safeArea() returns the area kept from the last check. Each check looks again one frame later, in case Roblox moves the insets just after the change it reported.
+- (7) Cancel shows only when there's something to back out of: not while the server answers or the use bar fills. Which buttons show is TouchLayout.shown, with a spec. No Lock or Cancel shows during those moments.
+- (8) MOBILE.md: the table layout is reused in every per-frame lookup. The Geometry.build calls left in src/Client run once per event or at load.
+- (9) The settings sliders' edge ignores hover by touch.
+- Studio checks: by touch, use a storyboard ability: Cancel is there once it's selected, gone while the bar fills, back while placing. A settings slider's edge goes out after a drag. Turn a notched phone round in the simulator: the buttons still clear the notch. By mouse, the slider's edge still lights on hover.
