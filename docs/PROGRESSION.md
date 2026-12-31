@@ -222,6 +222,12 @@ Each is a `Config.Progress` value, off by default, reversible by setting it back
 
 Not proposed: anything with streaks, timers, daily logins or reminders, and no change to prices, rarities or odds.
 
+## One collection count, a refused payment, and the box goal with FirstBoxAt (P19, 2026-12-31)
+
+- `Cosmetics.collection(kind, owned)` gives (owned, of how many) for one kind, counting only live cosmetics (one that isn't live can't be got, so a goal on it could never finish) and defaults as owned. The goals use it. The box opening's card and the Profile counted every cosmetic, including any that aren't live; they agree today because all 47 are live, and are moving to the same count.
+- A game whose Coins the ledger refuses (its `game:<id>` payment is already in the record) now gives nothing more: no stats, XP, achievements, mastery or box, and the end screen is told 0 Coins and 0 XP with no rewards list. Before, it showed the reward's Coins and added the rest again. The settled-once table already stops this on one server; this is the record's own guard (tests/economy.spec).
+- The box goal reads the server's own schedule (`Boxes.earned`, what Server/Cosmetics gives a box by), so it stays right with the FirstBoxAt proposal on: at FirstBoxAt 2 and GamesPerBox 5 it reads 0/2, then 0/3 toward the box at 5, then every 5 (tests/goals.spec, every count up to 15). One difference stays by design: when the next box has nothing left to give, the goal hides, though the server still gives the box, which opens for its Coins refund.
+
 ## "Next up" goals, P17 (2026-12-31)
 
 `Shared/Progress/Goals` works out a player's nearest goals from what their record really counts, and the client keeps
