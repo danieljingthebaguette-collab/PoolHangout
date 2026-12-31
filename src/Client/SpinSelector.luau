@@ -16,6 +16,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Device = require(script.Parent.Device)
 local PhoneHud = require(script.Parent.PhoneHud)
 local PhoneLayout = require(script.Parent.PhoneLayout)
+local TouchLayout = require(script.Parent.TouchLayout)
 local Spin = require(script.Parent.Spin)
 local UiScale = require(script.Parent.UiScale)
 
@@ -311,6 +312,29 @@ function SpinSelector.build(gui: ScreenGui, meterTop: number)
 		end
 	end
 	icon.Activated:Connect(function()
+		setOpen(not card.Visible)
+	end)
+	-- By touch, a clear button over the small ball, never under a fingertip (Config.Touch.MinTarget) on the screen
+	-- however small the UI scale draws the ball. Hidden with a mouse, so a PC click is the ball's own, exactly as before.
+	local hit = Instance.new("TextButton")
+	hit.Name = "SpinHit"
+	hit.Text = ""
+	hit.AutoButtonColor = false
+	hit.BackgroundTransparency = 1
+	hit.AnchorPoint = Vector2.new(0.5, 0.5)
+	hit.Position = UDim2.fromScale(0.5, 0.5)
+	hit.ZIndex = 9
+	hit.Parent = icon
+	local function sizeHit()
+		local shown = icon.AbsoluteSize.X
+		local size = if shown > 0 then TouchLayout.hitSize(ui.SpinIcon, shown, Config.Touch.MinTarget) else ui.SpinIcon
+		hit.Size = UDim2.fromOffset(size, size)
+		hit.Visible = Device.isTouch()
+	end
+	icon:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeHit)
+	Device.changed:Connect(sizeHit)
+	sizeHit()
+	hit.Activated:Connect(function()
 		setOpen(not card.Visible)
 	end)
 	backdrop.Activated:Connect(function()

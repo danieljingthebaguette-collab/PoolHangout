@@ -59,6 +59,16 @@ return function(test, check)
 		check.truthy(TouchLayout.compute(gui, gui, without, 0.8).height < 44, "it was, without the floor")
 	end)
 
+	test("the small spin ball's touch area is never under 44 px on the screen, at any UI scale", function()
+		local drawn = 44 -- Theme.Ui.SpinIcon
+		for _, scale in { 0.8, 1, 1.25 } do
+			local size = TouchLayout.hitSize(drawn, drawn * scale, Config.Touch.MinTarget)
+			check.truthy(size * scale >= Config.Touch.MinTarget - 1e-9, `at {scale}: {size * scale} px`)
+			check.truthy(size >= drawn, "never smaller than the ball")
+		end
+		check.equal(TouchLayout.hitSize(drawn, 0, 44), 44, "before it's measured")
+	end)
+
 	-- On a phone: the right column, with the phone HUD's real sizes
 	for _, screen in Phone.PHONES do
 		for _, setting in { 0.8, 1, 1.25 } do
