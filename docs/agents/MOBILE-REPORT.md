@@ -120,3 +120,13 @@ TASK M10 (second pass, with the move to the right column) | COMMIT 95bd719 | FIL
 - Unlocked, against the near rail, phones now reach 41-43% power (was 78-98%): the bigger table leaves less room under it. Locked, everything is in reach. CancelReach costs 4-6 points of that.
 - Request, lead: in TopDownView's reserves, on a phone, left and right are each phone.sideColumn (UI scale already in it) plus the notch inset.
 - Studio checks (Device Simulator, a phone with a notch, then turned round): the three buttons under the squares in the top-down view, View under them in the normal view; "Unlock" and "Cancel" fit their 64 px buttons; the spin card and the use bar are clear of the buttons.
+
+TASK M14 | COMMIT f832111 | FILES src/Shared/TouchGesture.luau, src/Client/ShotController.luau (touchTarget only), tests/touch.spec.luau, tests/touchtips.spec.luau (new), docs/MOBILE.md (the audit table, "Phase 5's list against the code") | CHECKS tests 757 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS below | DECISIONS none
+- Ball in hand by touch isn't missing: it was built in M3 (cc7a79c) and has specs. BUILD_PLAN's known issue is out of date.
+- Also done: calling the pocket, item targets, the spin dot, tutorial tips, the phone HUD, the 150% pull. The spin dot's drag, the squares' tap and what View does have no spec: read through only.
+- Built: a tap for Oil Slick just off the felt now means the felt beside it, within a fingertip (it picked nothing). A spec that every tutorial tip naming a key or the mouse has touch wording that doesn't.
+- Not done: 30 fps and readable text on a real phone, and Daniel's own check.
+- Request, lead: Client/ShotController.luau `showPickPreview` (outside my touch branches) and Client/AimIndicator.luau `showPocketRing` call Geometry.build every frame while they show; Geometry.cached gives the same layout. That finishes BUILD_PLAN's "build once and reuse".
+- Request, lead: Server/Match.luau:1375 says "press E at the table" to phones too. "Anyone can take their seat at the table." suits both; GAME_SPEC quotes the line.
+- Request, lead (docs): BUILD_PLAN's two known issues on touch are out of date. GAME_SPEC still says "(Phones: the Mobile phase.)" for ball in hand and the 8's pocket, and puts Lock next to the power meter; on phones it's in the right column.
+- Studio checks (by touch, Device Simulator or a phone): after a scratch, drag the cue ball, tap elsewhere, tap it to pick it up, then drag back from it to shoot. On the 8, tap a pocket. Freeze, Oil Slick (once just over the rail) and Pocket Block by tap. Drag the spin dot. Tap an ability square.

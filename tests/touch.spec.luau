@@ -300,6 +300,17 @@ return function(test, check)
 		check.truthy(find(TouchGesture.down(gesture, "two", 0, 0, context()), "pull"))
 	end)
 
+	test("a spot on the felt: a finger just over the edge means the felt beside it, further off nothing", function()
+		local x, y = TouchGesture.onFelt(3, -2, 8, 4, 1)
+		check.equal(x, 3)
+		check.equal(y, -2)
+		x, y = TouchGesture.onFelt(8.5, 4.5, 8, 4, 1)
+		check.equal(x, 8)
+		check.equal(y, 4)
+		check.equal(TouchGesture.onFelt(8.9, 4.9, 8, 4, 1), nil, "past the corner by more than a fingertip")
+		check.equal(TouchGesture.onFelt(0, -5.1, 8, 4, 1), nil)
+	end)
+
 	test("a tap picks the nearest point within a finger's reach, or nothing", function()
 		local points = { { id = 4, x = 0, y = 0 }, { id = 9, x = 1, y = 0 }, { id = 2, x = 5, y = 5 } }
 		check.equal(TouchGesture.nearest(points, 0.6, 0, 1), 9)

@@ -451,7 +451,9 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			end
 			return TouchGesture.nearest(pockets, x, y, touch.reach(Config.Aim.PocketPickRadius * radius))
 		end
-		return pickTarget(kind, x, y)
+		local size = PhysicsTestAccess.params().Table
+		local spotX, spotY = TouchGesture.onFelt(x, y, size.Length / 2, size.Width / 2, touch.reach(0))
+		return if spotX and spotY then { x = spotX, y = spotY } else nil
 	end
 	-- Where a finger at (x, y) puts an ability: there, or on the ball it's nearest when it goes on a ball
 	local function touchPlace(x: number, y: number): (number, number)
