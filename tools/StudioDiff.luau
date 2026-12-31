@@ -149,8 +149,8 @@ local function backupOf(h: number): string?
 				if fs.isDir(full) then
 					walk(full)
 				elseif name:match("%.luau$") then
-					local h = hash(fs.readFile(full))
-					found[h] = found[h] or full
+					local fileHash = hash(fs.readFile(full))
+					found[fileHash] = found[fileHash] or full
 				end
 			end
 		end

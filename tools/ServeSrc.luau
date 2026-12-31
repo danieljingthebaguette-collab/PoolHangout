@@ -6,6 +6,11 @@ local fs = require("@lune/fs")
 local net = require("@lune/net")
 local serde = require("@lune/serde")
 local process = require("@lune/process")
+-- Worker worktrees (docs/PARALLEL_DEVELOPMENT.md) never deploy: they carry a .no-deploy marker
+if fs.isFile(".no-deploy") or fs.isFile((process.args[1] or ".") .. "/../.no-deploy") then
+	print("REFUSED: this is a worker worktree. Only the lead deploys (docs/PARALLEL_DEVELOPMENT.md).")
+	process.exit(1)
+end
 local root = process.args[1]
 local files = {}
 local function walk(dir, rel)
