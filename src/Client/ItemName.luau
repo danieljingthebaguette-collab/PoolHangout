@@ -29,7 +29,7 @@ local shown: {
 	group: CanvasGroup,
 	pop: UIScale,
 	avatar: ImageLabel,
-	figure: { Frame },
+	figure: Ui.Figure,
 	icon: Frame,
 	text: TextLabel,
 	line: TextLabel,
@@ -88,7 +88,7 @@ function ItemName.build(playerGui: Instance)
 	avatar.BorderSizePixel = 0
 	avatar.ZIndex = 3
 	avatar.Parent = box
-	local figure = Ui.silhouette(avatar, Theme.Colors.AvatarFigure, 3)
+	local figure = Ui.figure(avatar, Theme.Colors.AvatarFigure, Theme.Colors.AvatarBack, 3)
 	local icon = Instance.new("Frame")
 	icon.AnchorPoint = Vector2.new(0, 0.5)
 	icon.Position = UDim2.new(0, look.Padding + look.Picture + look.Gap, 0.5, 0)
@@ -143,8 +143,8 @@ function ItemName.clear()
 	end
 end
 
--- Shows `item`'s name, what it does, its icon and who used it, replacing any name still up. Coach, and a user this
--- screen doesn't know, show as a plain figure.
+-- Shows `item`'s name, what it does, its icon and who used it, replacing any name still up. Coach shows as its own
+-- figure, a user this screen doesn't know as a plain one.
 function ItemName.show(item: string, user: Seat.Seat?)
 	if not shown then
 		return
@@ -156,19 +156,15 @@ function ItemName.show(item: string, user: Seat.Seat?)
 		fading:Cancel()
 	end
 	local avatar, figure = shown.avatar, shown.figure
-	local function picture(image: string)
-		avatar.Image = image
-		for _, shape in figure do
-			shape.Visible = image == ""
-		end
-	end
-	picture("")
 	local userId = if user then Seat.userId(user) else nil
+	avatar.Image = ""
+	figure.show(if user and not userId then "coach" else "player")
 	if userId then
 		Headshot.get(userId, function(image: string)
 			-- A newer card may be another player's by now
 			if namesShown == mine then
-				picture(image)
+				avatar.Image = image
+				figure.show(if image == "" then "player" else "none")
 			end
 		end)
 	end

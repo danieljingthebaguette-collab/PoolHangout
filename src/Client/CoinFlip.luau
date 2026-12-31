@@ -44,7 +44,7 @@ export type Show = {
 -- One property of one piece, and its value when fully shown, so a group fades by scaling every piece's transparency
 type Fade = { item: Instance, property: string, base: number }
 
-type Row = { frame: Frame, avatar: ImageLabel, name: TextLabel, silhouette: { Frame } }
+type Row = { frame: Frame, avatar: ImageLabel, name: TextLabel, figure: Ui.Figure }
 
 -- One ring of the winner's glow: its four sides, as see-through as `base` at full strength
 type Band = { sides: { Frame }, base: number }
@@ -265,16 +265,16 @@ local function sideCard(stage: Frame, side: string, coinCenter: Vector2): SideCa
 		avatar.Parent = frame
 		remember(group, avatar, "BackgroundTransparency")
 		remember(group, avatar, "ImageTransparency")
-		-- A head and shoulders in ink, for Coach and while a headshot loads (shared with the top bar's cards)
-		local silhouette = Ui.silhouette(avatar, look.AvatarInk, 3)
-		for _, shape in silhouette do
+		-- Coach's own figure in ink, or a plain one while a headshot loads (shared with the top bar's cards)
+		local figure = Ui.figure(avatar, look.AvatarInk, look.AvatarTan, 3)
+		for _, shape in figure.shapes do
 			remember(group, shape, "BackgroundTransparency")
 		end
 		local name = textLabel(frame, "", look.NameTextSize, Theme.Kit.Colors.Ink)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.TextTruncate = Enum.TextTruncate.AtEnd
 		remember(group, name, "TextTransparency")
-		table.insert(rows, { frame = frame, avatar = avatar, name = name, silhouette = silhouette })
+		table.insert(rows, { frame = frame, avatar = avatar, name = name, figure = figure })
 	end
 	return {
 		group = group,
@@ -636,17 +636,15 @@ local function fillRows(card: SideCard, names: { string }, ids: { number }?, tok
 			row.frame.Size = UDim2.new(1, -2 * look.CardPadding, 0, rowHeight)
 			row.avatar.Size = UDim2.fromOffset(avatarSize, avatarSize)
 			row.avatar.Image = ""
-			-- The silhouette shows for Coach, and until a player's headshot arrives
-			for _, shape in row.silhouette do
-				shape.Visible = true
-			end
+			-- A figure shows for Coach, and until a player's headshot arrives
+			local id = if ids then ids[i] else nil
+			row.figure.show(if id == 0 then "coach" else "player")
 			row.name.Text = name
 			row.name.TextSize = if two then look.NameTextSizeTwo else look.NameTextSize
 			row.name.Position = UDim2.fromOffset(avatarSize + look.CardPadding, 0)
 			row.name.Size = UDim2.new(1, -(avatarSize + look.CardPadding), 1, 0)
-			local id = if ids then ids[i] else nil
 			if id and id > 0 then
-				local avatar, silhouette = row.avatar, row.silhouette
+				local avatar, figure = row.avatar, row.figure
 				task.spawn(function()
 					local ok, image = pcall(function()
 						return Players:GetUserThumbnailAsync(
@@ -657,9 +655,7 @@ local function fillRows(card: SideCard, names: { string }, ids: { number }?, tok
 					end)
 					if ok and run == token then
 						avatar.Image = image
-						for _, shape in silhouette do
-							shape.Visible = false
-						end
+						figure.show("none")
 					end
 				end)
 			end
