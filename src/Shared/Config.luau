@@ -1056,6 +1056,15 @@ local Config = {
 			{ group = "Shot", name = "FullPullDistance", min = 2, max = 10, step = 0.1 },
 		},
 	},
+
+	-- Touch controls (Mobile)
+	Touch = {
+		-- Pixels: a touch screen whose shorter side is under this counts as a phone, over it as a tablet
+		PhoneShortSide = 500,
+		TapSlop = 1.5, -- ball radii: a finger that never strays further than this from where it pressed is a tap
+		-- Pixels round a tap within which the nearest ball or pocket is picked: a 48-pixel-wide fingertip
+		FingerReach = 24,
+	},
 }
 
 return Config
