@@ -962,6 +962,15 @@ local Config = {
 			-- Config.Debug.PersistRepeatsInStudio, on the in-memory test store only
 			PersistRepeats = false,
 			RecentKept = 30, -- at most this many recent games kept per record (a 30-minute window holds at most 30 games of 60 s)
+			-- Balance proposals (P15, 2026-12-31), every one off, so today's rewards are unchanged until Daniel picks
+			-- (docs/PROGRESSION.md "Balance proposals, P15"; compare with `lune run tools/EconomySim personas <name>`):
+			-- one shot is enough to have played a real-length game nobody left (a run-out loser isn't "idle")
+			FewShotsPay = false,
+			-- in 2v2, each player's pots count their side's own balls (at most PotCap), so 2v2 pays like 1v1
+			TeamPots = false,
+			LossBonus = 0, -- extra Coins for finishing a game you lost (proposed 5)
+			NewPlayerGames = 0, -- a player's first this many paid games... (proposed 10)
+			NewPlayerBonus = 0, -- ...each pay this many more Coins (proposed 10); counted in games, never time
 		},
 		Loadout = {
 			Slots = 3, -- abilities a player brings into a game (2, 3 and 4 to be tried: docs/PROGRESSION.md)
@@ -992,6 +1001,9 @@ local Config = {
 			Duplicates = "exclude",
 			RefundShare = 0.5,
 			GamesPerBox = 5, -- a free box every this many paid games (the box is the next in Boxes.ORDER)
+			-- Proposal (P15), 0 (off) by default: the first free box after this many paid games (proposed 2, under
+			-- GamesPerBox), then the usual schedule, so a new player opens a box in their first session
+			FirstBoxAt = 0,
 			MaxHeld = 20, -- unopened boxes of one kind a player can hold; earned ones past it aren't given
 		},
 		Ledger = 40, -- the last this many transactions are kept in the record, so a repeated one is caught

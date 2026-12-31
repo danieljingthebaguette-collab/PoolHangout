@@ -148,6 +148,44 @@ return function(test, check)
 			end)
 		end)
 
+		test("the same game reported twice counts once: XP, games, achievements and mastery too", function()
+			-- P15: the ledger stopped a second payment of Coins, but XP, the stats and mastery were added again
+			local h = Harness.new()
+			local a, b, winner = pair(h)
+			local result = finish(h, a, b, function(r)
+				r.seats[1].used = { powerShot = 2 }
+			end)
+			local xp, games, real, coins = winner.xp, winner.stats.games, winner.stats.realGames, winner.coins
+			check.truthy(xp > 0)
+			h.finished(result)
+			h.advance(1)
+			check.equal(winner.xp, xp)
+			check.equal(winner.stats.games, games)
+			check.equal(winner.stats.realGames, real)
+			check.equal(winner.mastery.powerShot, 2)
+			check.equal(winner.coins, coins)
+			clean(h)
+		end)
+
+		test("early-forfeit shares don't count toward free boxes: only real games do", function()
+			-- P15: GAME_SPEC gives a free box "every few real games"; an arranged quick forfeit (half Coins) counted
+			-- as a paid game, so hopping servers earned boxes about five times faster than playing
+			withConfig({ { c, "AbandonDaily", 100 } }, function()
+				local h = Harness.new()
+				local a, b, stayer = pair(h)
+				for _ = 1, Config.Progress.Boxes.GamesPerBox do
+					finish(h, a, b, function(r)
+						r.seconds = c.ForfeitMinSeconds - 30
+						r.seats[2].present = false
+					end)
+				end
+				check.truthy(stayer.coins > 0, "each still pays the stayer their share")
+				check.equal(stayer.stats.paidGames, 0)
+				check.equal(next(stayer.boxes), nil, "no free box")
+				clean(h)
+			end)
+		end)
+
 		test("a payment whose save fails is kept, and the next autosave writes it", function()
 			local h = Harness.new()
 			local a, b, winner = pair(h)

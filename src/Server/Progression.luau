@@ -270,8 +270,22 @@ local function boxCount(record: SaveData.Record): number
 	return count
 end
 
+-- Games this server has already settled, by id, oldest first, so one reported twice counts once: the ledger alone
+-- stopped a second payment of Coins, but XP, the stats, achievements and mastery were added again (P15, 2026-12-31)
+local settled: { [string]: boolean } = {}
+local settledOrder: { string } = {}
+local SETTLED_KEPT = 200
+
 -- A decided game: pays each player who earned Coins, once per game
 local function paid(finished: Match.Finished)
+	if settled[finished.id] then
+		return
+	end
+	settled[finished.id] = true
+	table.insert(settledOrder, finished.id)
+	if #settledOrder > SETTLED_KEPT then
+		settled[table.remove(settledOrder, 1) :: string] = nil
+	end
 	local c = Config.Progress.Coins
 	local now = os.time()
 	local seats: { Rewards.Seat } = {}
@@ -296,6 +310,7 @@ local function paid(finished: Match.Finished)
 			earnedToday = if record then Ledger.earnedToday(record, now) else 0,
 			repeats = repeats,
 			abandonedToday = if record then Ledger.abandonedToday(forfeitHolder(id, record), now) else 0,
+			paidGames = if record then record.stats.paidGames else 0,
 		}
 		table.insert(seats, { id = id, side = seat.side, shots = seat.shots, sunk = seat.sunk, present = seat.present })
 		allPresent = allPresent and seat.present
@@ -319,7 +334,13 @@ local function paid(finished: Match.Finished)
 		end
 		local levelBefore = (Levels.of(record.xp))
 		local boxesBefore = boxCount(record)
-		if reward.coins > 0 and Ledger.pay(record, "game:" .. finished.id, reward.coins, "match", now) then
+		-- Only a real game counts as paid (free boxes, the economy pointer): an early-forfeit share pays its Coins
+		-- but doesn't count, since GAME_SPEC gives a box "every few real games" (P15, 2026-12-31)
+		if
+			reward.coins > 0
+			and Ledger.pay(record, "game:" .. finished.id, reward.coins, "match", now)
+			and Rewards.real(reward.why)
+		then
 			record.stats.paidGames += 1
 			for _, listener in paidListeners do
 				listener(seat.player, record, finished.id)
@@ -328,7 +349,7 @@ local function paid(finished: Match.Finished)
 		-- XP under the same rules, scaled by how long the game ran (Progress/Levels)
 		local xp = Levels.forGame(
 			reward.why,
-			seat.sunk,
+			reward.pots, -- the pots the Coins counted (the player's own; their side's with Coins.TeamPots)
 			seat.side == finished.winner,
 			finished.seconds,
 			Ledger.xpToday(dailyHolder(seat.player.UserId, record), now)

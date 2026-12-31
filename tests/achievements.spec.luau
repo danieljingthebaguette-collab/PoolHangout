@@ -38,6 +38,17 @@ return function(test, check)
 		check.equal(record.stats.pots, 3 + 15, "one game counts at most 15 pots")
 	end)
 
+	test("a win the other side barely played (no win bonus) is a real game but not a real win", function()
+		-- P15: an idle second account let a quick win count toward First Win and Ten Wins though the end screen
+		-- said the win paid no bonus
+		local record = SaveData.new()
+		Achievements.countGame(record, { "complete", "noWinBonus" }, 7, true)
+		check.equal(record.stats.realGames, 1)
+		check.equal(record.stats.realWins, 0)
+		check.equal(record.stats.pots, 7)
+		check.equal(byId(Achievements.award(record, 9, 1, 0)).firstWin, nil)
+	end)
+
 	test("a reached achievement pays once, and never again", function()
 		local record = SaveData.new()
 		Achievements.countGame(record, { "complete", "win" }, 2, true)
