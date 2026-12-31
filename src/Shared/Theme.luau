@@ -1906,6 +1906,141 @@ local Theme = {
 		MaxParts = 36,
 	},
 
+	-- Game feel (Client/FeelDraw on the table, Client/GameFeel on the screen; numbers in Client/FeelMaths): a puff at
+	-- the cue strike, a shockwave for Power Shot past 100%, a wide ring at the rack on the break, a gold burst from the
+	-- pocket of a legal 8, each ability's own look as it's used, placed, hit and removed, a red edge pulse on a foul,
+	-- and a short celebration on the winner's screen (a calm one for the loser). Every piece is short-lived, sits off the
+	-- felt's play or under the screen's aim line (drawn over the world), never over the cue ball, and is capped by
+	-- Client/EffectLevel: pieces per burst, effects at once, glow (Neon) only with light accents, flashes at most its
+	-- rate a second, camera shakes only with camera emphasis. Sizes in ball radii, heights above the felt; screen sizes
+	-- in pixels at 1080p.
+	Feel = {
+		SoftestStrike = 0.15, -- strikes softer than this share of full power get no puff
+		BigMargin = 0.05, -- past full power by more than this is a Power Shot strike (or the break)
+		PieceSeconds = 0.35, -- the default life of a flying piece
+		-- The cue strike: a few cream puffs from behind the cue ball, back along the cue, never over the ball
+		Puff = CREAM,
+		PuffPieces = { 2, 5 }, -- at the softest strike, up to full power
+		PuffSize = 0.35,
+		PuffFrom = 1.3, -- from this far behind the ball's middle...
+		PuffReach = 1.6, -- ...flying this much further back
+		PuffSpread = 40, -- degrees either side of straight back
+		PuffHeight = 0.6,
+		PuffSeconds = 0.2,
+		-- Power Shot past 100%: a flat orange shockwave out from the cue ball as it's struck, and its flames closer
+		-- together and bigger (Effects.flame)
+		Wave = ORANGE,
+		WaveFrom = 2.4, -- across, in ball radii: clear of the ball
+		WaveTo = 10,
+		WaveLine = 0.5,
+		WaveHeight = 0.06,
+		WaveSeconds = 0.35,
+		PowerFlameGap = 1.2, -- ball radii between flames past 100% (Effects.FlameGap otherwise)
+		PowerFlameScale = 1.4,
+		-- The break: a wide cream ring out from the rack where the cue ball first hits it, and more sparks
+		BreakRing = CREAM,
+		BreakFrom = 3,
+		BreakTo = 16,
+		BreakLine = 0.6,
+		BreakSeconds = 0.45,
+		BreakSparks = 10,
+		-- The legal 8: gold rays and a ring out of its pocket, over the rails and the plates, not across the felt
+		Gold = ACCENT,
+		GoldRays = 10,
+		GoldRayLength = 3.2,
+		GoldRayWidth = 0.35,
+		GoldRingTo = 3, -- times the pocket's mouth
+		GoldHeight = 1.9, -- over the corner plates
+		GoldSeconds = 0.6,
+		-- Along the cushion tops, outside the felt: an ability's use, a parry. A bright band on each rail, pieces running
+		-- round them, or embers rising off them, in the ability's own colour (Items)
+		RailHeight = 1.75,
+		RailOut = 0.7, -- out from the felt's edge, over the cushion
+		RailLine = 0.3,
+		RailTransparency = 0.2,
+		RailSeconds = 0.4,
+		TwinGap = 0.16, -- 200% Shot's second band
+		OrbitPieces = 6,
+		OrbitSize = 0.5,
+		OrbitSeconds = 0.7, -- once round the table
+		EmberPieces = 12,
+		EmberSize = 0.3,
+		EmberRise = 2.2,
+		EmberSeconds = 0.55,
+		-- Each ability: its colour (a Theme.ItemIcons name, its icon's), what plays as it's used (`Use`: a rail band
+		-- "flash", "twin" bands, "embers", an "orbit" round the rails, a "split" from both ends; none for those placed on
+		-- the table, which play `Place` there instead), as it's placed and as it goes (`Gone`)
+		Items = {
+			powerShot = { Color = "Flame", Use = "embers" },
+			blastBall = { Color = "Burst", Use = "flash" },
+			freeze = { Color = "Ice", Place = "crystals", Gone = "shatter" },
+			oilSlick = { Color = "OilEdge", Place = "ripple", Gone = "evaporate" },
+			pocketBlock = { Color = "Lid", Place = "slam", Gone = "lift" },
+			springPad = { Color = "Spring", Place = "sparkle", Gone = "dust" },
+			barriers = { Color = "Wall", Place = "dust", Gone = "dust" },
+			vortex = { Color = "Swirl", Place = "swirl", Gone = "unwind" },
+			freezeSpace = { Color = "IcePatch", Place = "crystals", Gone = "shatter" },
+			shot200 = { Color = "Double", Use = "twin" },
+			bombBall = { Color = "BombFuse", Use = "embers" },
+			infiniteSpin = { Color = "Orbit", Use = "orbit" },
+			parry = { Color = "Shield", Use = "flash" },
+			ratio = { Color = "SplitMark", Use = "split" },
+		} :: { [string]: { Color: string, Use: string?, Place: string?, Gone: string? } },
+		-- Placed and gone, round the spot: crystals or shards flying out from just clear of it, a glossy ripple, a lid
+		-- slamming down, sparkles, dust, a swirl closing in or opening out
+		Crystal = Color3.fromRGB(214, 240, 255),
+		CrystalPieces = 8,
+		CrystalSize = 0.35,
+		CrystalFrom = 1.6, -- ball radii from the middle: clear of the ball
+		CrystalReach = 2.4,
+		CrystalSeconds = 0.45,
+		Ripple = CREAM,
+		RippleRings = 2,
+		RippleGap = 0.15,
+		RippleLine = 0.18,
+		RippleTransparency = 0.3,
+		RippleHeight = 0.02, -- just over the oil, under the balls
+		RippleSeconds = 0.6,
+		SlamDrop = 3, -- the lid falls from this high
+		SlamSeconds = 0.16,
+		SlamShake = 3, -- pixels, at that table, with camera emphasis
+		Dust = CREAM,
+		DustPieces = 6,
+		DustSize = 0.3,
+		DustSeconds = 0.35,
+		SwirlPieces = 8,
+		SwirlSeconds = 0.6,
+		SwirlSize = 0.35,
+		-- Ability hits on pads and barriers: a ring off the spot in its colour
+		ImpactLine = 0.3,
+		ImpactTo = 4,
+		ImpactSeconds = 0.3,
+		-- A blast: a second, thinner cream shockwave just behind Effects.burst's orange ring
+		BlastEcho = CREAM,
+		BlastEchoDelay = 0.06,
+		-- A parry: the rails flash in the shield's colour, and a small shake
+		ParryShake = 3,
+		-- A foul, on the players' screens at that table: a brief red pulse at the screen's edges, never a full flash
+		Foul = Color3.fromRGB(237, 16, 93), -- the kit's side red
+		FoulEdge = 0.07, -- of the screen's height, fading inward
+		FoulPeak = 0.55, -- transparency at its strongest
+		FoulSeconds = 0.5,
+		-- The match's end, on its players' screens, under the end screen's card: confetti falling for the winners, a few
+		-- slow motes rising for the others; with Reduced motion only a soft glow at the edges
+		WinColors = { ACCENT, CREAM, KIT_MINT_BRIGHT },
+		WinPieces = 36,
+		WinSize = 12,
+		WinSeconds = 1.6,
+		WinFall = 0.7, -- of the screen's height
+		LoseColor = CREAM,
+		LosePieces = 10,
+		LoseSize = 8,
+		LoseSeconds = 1.8,
+		LoseTransparency = 0.6,
+		GlowSeconds = 0.8, -- Reduced motion's edge glow
+		DisplayOrder = 1, -- the feel screen: under the end screen, below Lobby.CoverDisplayOrder so it never hides the row
+	},
+
 	-- Client/GameEvents: the least time, in seconds, between two events of one kind on one table, so a break's
 	-- dozens of clicks reach listeners as a readable few (docs/GAME_EVENTS.md)
 	GameEvents = {

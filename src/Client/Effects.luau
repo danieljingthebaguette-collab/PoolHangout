@@ -246,12 +246,12 @@ function Effects.burst(felt: BasePart, r: number, x: number, y: number, reach: n
 end
 
 -- One flame of Power Shot's trail at a ball `r` in radius: a chunky block that shrinks as it rises, colors in turn
-function Effects.flame(felt: BasePart, r: number, x: number, y: number)
+function Effects.flame(felt: BasePart, r: number, x: number, y: number, scale: number?)
 	if live >= look.MaxParts then
 		return
 	end
 	nextColor = nextColor + 1
-	local size = Vector3.one * look.FlameSize * r
+	local size = Vector3.one * look.FlameSize * r * (scale or 1)
 	local turn = CFrame.Angles(0, math.random() * math.pi, 0)
 	local part = newPart(
 		felt,

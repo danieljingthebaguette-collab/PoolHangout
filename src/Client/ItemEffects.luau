@@ -19,6 +19,7 @@ local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local EffectMaths = require(script.Parent.EffectMaths)
 local Effects = require(script.Parent.Effects)
+local FeelDraw = require(script.Parent.FeelDraw)
 local GameEvents = require(script.Parent.GameEvents)
 
 -- What ItemsChanged says is on a table: nil when no game is on
@@ -562,8 +563,9 @@ local function stopFlames(tableModel: Model)
 	end
 end
 
--- Flames behind a table's cue ball while it's quick, one every FlameGap ball radii it rolls
-local function startFlames(tableModel: Model)
+-- Flames behind a table's cue ball while it's quick, one every FlameGap ball radii it rolls; `strong` (struck past
+-- 100%) closer together and bigger (Theme.Feel)
+local function startFlames(tableModel: Model, strong: boolean)
 	stopFlames(tableModel)
 	local felt = tableModel:FindFirstChild("Felt")
 	local balls = tableModel:FindFirstChild("Balls")
@@ -586,9 +588,9 @@ local function startFlames(tableModel: Model)
 			return
 		end
 		rolled += moved
-		if rolled >= Theme.Effects.FlameGap * r then
+		if rolled >= (if strong then Theme.Feel.PowerFlameGap else Theme.Effects.FlameGap) * r then
 			rolled = 0
-			Effects.flame(felt, r, x, y)
+			Effects.flame(felt, r, x, y, if strong then Theme.Feel.PowerFlameScale else 1)
 		end
 	end)
 end
@@ -612,6 +614,7 @@ local function setOff(tableModel: Model, cue: BasePart)
 		end
 	end
 	Effects.burst(felt, r, hitX, hitY, Config.Items.BlastReach)
+	FeelDraw.blastEcho(tableModel, hitX, hitY, Config.Items.BlastReach)
 	if onBlast then
 		onBlast(tableModel)
 	end
@@ -635,7 +638,8 @@ local function followShots()
 	GameEvents.on("cueStrike", function(event)
 		blastArmed[event.table] = blastOn[event.table]
 		if powered[event.table] then
-			startFlames(event.table)
+			local share = event.speed / PhysicsTestAccess.params().Physics.FullPowerSpeed
+			startFlames(event.table, share > 1 + Theme.Feel.BigMargin)
 		end
 	end)
 	GameEvents.on("ballHit", function(event)
@@ -648,6 +652,90 @@ local function followShots()
 		blastArmed[event.table] = nil
 		stopFlames(event.table)
 	end)
+end
+
+-- Where each effect on a table sits, by a key without its hits (so a cracked pad is the same pad), for the game-feel
+-- looks as one is placed and as it goes (FeelDraw)
+local placedAt: { [Model]: { [string]: FeelDraw.Spot } } = {}
+
+-- Where an effect `instance` is on the felt, in table space
+local function spotOf(felt: BasePart, instance: Instance?): (number?, number?)
+	local part = if instance and instance:IsA("BasePart")
+		then instance
+		elseif instance then instance:FindFirstChildWhichIsA("BasePart", true)
+		else nil
+	if not part then
+		return nil, nil
+	end
+	return TableSpace.toTable(felt, part.Position)
+end
+
+-- After an ItemsChanged: each effect new since the last plays its placing look, each gone its going look. A table
+-- cleared (`shown` nil: a reset or a rack) only clears, with no looks
+local function feel(tableModel: Model, shown: Shown?, now: { [string]: Instance })
+	local felt = tableModel:FindFirstChild("Felt")
+	if not shown or not (felt and felt:IsA("BasePart")) then
+		placedAt[tableModel] = nil
+		FeelDraw.clear(tableModel)
+		return
+	end
+	local params = PhysicsTestAccess.params().Table
+	local spots: { [string]: FeelDraw.Spot } = {}
+	local balls = tableModel:FindFirstChild("Balls")
+	for _, id in (shown.frozen or {}) :: { number } do
+		local ball = balls and balls:FindFirstChild("Ball" .. id)
+		if ball and ball:IsA("BasePart") then
+			local x, y = TableSpace.toTable(felt, ball.Position)
+			spots["frozen" .. id] = { item = "freeze", x = x, y = y }
+		end
+	end
+	for _, spot in (shown.oil or {}) :: { { x: number, y: number } } do
+		spots[string.format("oil%.3f,%.3f", spot.x, spot.y)] =
+			{ item = "oilSlick", x = spot.x, y = spot.y, size = 2 * Config.Items.OilRadius }
+	end
+	local pockets = Geometry.build(params).pockets
+	for _, index in (shown.blocked or {}) :: { number } do
+		local pocket = pockets[index]
+		if pocket then
+			spots["lid" .. index] = { item = "pocketBlock", x = pocket.x, y = pocket.y }
+		end
+	end
+	for _, pad in (shown.pads or {}) :: { Simulate.Pad } do
+		local key = string.format("pad%d:%.4f", pad.rail, pad.from)
+		local x, y = spotOf(felt, now[key .. ":" .. pad.hits])
+		if x and y then
+			spots[key] = { item = "springPad", x = x, y = y }
+		end
+	end
+	for _, barrier in (shown.barriers or {}) :: { Simulate.Barrier } do
+		local key = string.format("wall%.3f,%.3f,%.3f,%.3f", barrier.ax, barrier.ay, barrier.bx, barrier.by)
+		spots[key] = { item = "barriers", x = (barrier.ax + barrier.bx) / 2, y = (barrier.ay + barrier.by) / 2 }
+	end
+	local abilities = Config.Abilities
+	for _, centre in (shown.vortices or {}) :: { { x: number, y: number } } do
+		spots[string.format("vortex%.3f,%.3f", centre.x, centre.y)] =
+			{ item = "vortex", x = centre.x, y = centre.y, size = 2 * abilities.Vortex.Radius }
+	end
+	for _, centre in (shown.spaces or {}) :: { { x: number, y: number } } do
+		spots[string.format("space%.3f,%.3f", centre.x, centre.y)] =
+			{ item = "freezeSpace", x = centre.x, y = centre.y, size = 2 * abilities.FreezeSpace.Radius }
+	end
+	local before: { [string]: FeelDraw.Spot } = placedAt[tableModel] or {}
+	for key, spot in spots do
+		if not before[key] then
+			FeelDraw.placed(tableModel, spot)
+		end
+	end
+	for key, spot in before do
+		if not spots[key] then
+			FeelDraw.removed(tableModel, spot)
+		end
+	end
+	if next(spots) ~= nil then
+		placedAt[tableModel] = spots
+	else
+		placedAt[tableModel] = nil
+	end
 end
 
 -- Draws a table's item effects from an ItemsChanged message: `shown` nil clears them all
@@ -773,6 +861,7 @@ function ItemEffects.show(tableModel: Model, shown: Shown?)
 	if next(now) == nil then
 		drawn[tableModel] = nil
 	end
+	feel(tableModel, shown, now)
 end
 
 function ItemEffects.start()
