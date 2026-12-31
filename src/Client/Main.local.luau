@@ -81,14 +81,20 @@ end
 local controls = ShotController.start(tableModel, testsHere(tableModel), onView)
 Hud.start(tableModel)
 
-ActiveTable.onChanged(function(newTable: Model)
+local function follow(newTable: Model)
 	tableModel = newTable
 	controls.destroy()
 	controls = ShotController.start(newTable, testsHere(newTable), onView)
 	Hud.setTable(newTable)
 	-- The new table's turn, if a game is on there
 	Remotes.ClientReady:FireServer()
-end)
+end
+ActiveTable.onChanged(follow)
+-- Starting can wait (Hud waits up to 5 s for a touch screen's size): a table followed meanwhile is caught up here
+-- (code review 2026-12-30)
+if ActiveTable.get() ~= tableModel then
+	follow(ActiveTable.get())
+end
 
 -- Everything listens now, so the server can tell this screen about games already on
 Remotes.ClientReady:FireServer()

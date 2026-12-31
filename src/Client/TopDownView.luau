@@ -284,10 +284,12 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 				math.max(Hints.bottomBand() * s, ItemSlots.reserve(viewport.Y))
 		end
 		local left = Theme.Ui.MeterReserve + (if Device.isTouch() then Theme.Ui.LockButtonWidth + Theme.Ui.Padding else 0)
+		-- A tablet's home bar at the bottom (0 on a PC)
+		local insetBottom = if safe.Max.Y > 0 then math.max(viewport.Y - safe.Max.Y, 0) else 0
 		return left * s + insetLeft,
 			Theme.Ui.TrayReserve * s + insetRight,
 			(TopBar.height() + Theme.Ui.Padding) * s,
-			math.max(Hints.bottomBand() * s, ItemSlots.reserve(viewport.Y))
+			math.max(Hints.bottomBand() * s, ItemSlots.reserve(viewport.Y)) + insetBottom
 	end
 
 	-- The top-down camera, close in or farther out
