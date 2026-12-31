@@ -5,7 +5,8 @@
 --
 -- A reveal only shows a result; it never chooses one. Its steps are the same whatever the result is until the moment
 -- the result shows, so nothing suggests a near miss. Skip, or a click on the scrim, jumps to the final card; with
--- Reduced motion (the Shot camera setting) it starts there. When the card shows, the screens behind (the shop, the
+-- Reduced motion (the Shot camera setting) it starts there, fading in. The card springs in (Client/Motion) with a NEW!
+-- tag and, when given, the collection it fills counting up. When the card shows, the screens behind (the shop, the
 -- collection, the inventory) are let catch up (`onShown`). Every size, colour and timing is in Theme.Menu and
 -- Theme.Cosmetics.Opening, so the art pass can restyle it without touching reward selection or saving.
 
@@ -18,6 +19,8 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Panel = require(script.Parent.Panel)
 local PhoneHud = require(script.Parent.PhoneHud)
 local Settings = require(script.Parent.Settings)
+local Motion = require(script.Parent.Motion)
+local MotionMaths = require(script.Parent.MotionMaths)
 local Ui = require(script.Parent.Ui)
 
 local RewardReveal = {}
@@ -39,7 +42,12 @@ export type Card = {
 	line: string,
 	footer: string,
 	buttons: { Button },
+	-- The collection the reward belongs to, shown under its kind and counting up as the card shows: "Cues 4/9" (`from`
+	-- owned before, `to` after, of `total`)
+	progress: { label: string, from: number, to: number, total: number }?,
 }
+-- Everything a card shows that moves once it's up: the collection count and its bar (nil without `progress`)
+type Built = { card: CanvasGroup, setScale: (number) -> (), settle: () -> () }
 export type Reveal = {
 	screen: ScreenGui,
 	-- The stage: the steps draw on this, under the card
@@ -60,6 +68,12 @@ local current: {}? = nil
 -- Whether reveals start at their end (the Reduced motion shot camera setting)
 function RewardReveal.reduced(): boolean
 	return Settings.get().shotCamera == "reduced"
+end
+
+-- A rarity's colour (Theme.Menu.Rarity), or its opening tier's stand-in, or cream
+function RewardReveal.rarityColor(rarity: string): Color3
+	local tier = (Theme.Cosmetics.Opening.Tiers :: any)[rarity]
+	return (menu.Rarity :: any)[rarity] or (tier and tier.Color) or colors.Cream
 end
 
 function RewardReveal.sound(id: string, volume: number)
@@ -83,7 +97,7 @@ function RewardReveal.screen(playerGui: Instance, name: string): ScreenGui
 end
 
 -- `after` runs once a button's own action has: the reveal closes then, never before, so closing can't cut the action off
-local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, after: () -> ()): CanvasGroup
+local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, after: () -> ()): Built
 	local card = Instance.new("CanvasGroup")
 	card.Name = "Result"
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -127,28 +141,82 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 	picture.BackgroundTransparency = 1
 	picture.Parent = back
 	spec.picture(picture)
-	local function line(text: string, order: number, size: number, color: Color3, regular: boolean?)
+	local function line(text: string, order: number, size: number, color: Color3, regular: boolean?): TextLabel
 		local label = Panel.text(text, card, size, color, regular)
 		label.LayoutOrder = order
 		label.Size = UDim2.fromScale(1, 0)
 		label.AutomaticSize = Enum.AutomaticSize.Y
 		label.TextWrapped = true
+		return label
 	end
-	line(spec.status, 2, menu.RevealNewSize, if spec.duplicate then colors.Grey else rarityColor)
+	if spec.duplicate then
+		line(spec.status, 2, menu.RevealNewSize, colors.Grey)
+	else
+		-- Something new: a tag in the rarity's colour with ink words
+		local tag = Panel.text(spec.status, card, menu.RevealNewSize, colors.Ink)
+		tag.Name = "New"
+		tag.LayoutOrder = 2
+		tag.Size = UDim2.fromOffset(0, menu.RevealTagHeight)
+		tag.AutomaticSize = Enum.AutomaticSize.X
+		tag.BackgroundTransparency = 0
+		tag.BackgroundColor3 = rarityColor
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, menu.RevealTagPadding)
+		pad.PaddingRight = pad.PaddingLeft
+		pad.Parent = tag
+	end
 	line(spec.name, 3, menu.RevealNameSize, colors.Ink)
 	line(spec.kind, 4, menu.RevealRaritySize, rarityColor)
-	line(spec.line, 5, menu.RevealLineSize, colors.Grey, true)
-	line(spec.footer, 6, menu.RevealLineSize, colors.Ink, true)
+	-- The collection: its count and a bar, both starting where they were before this reward and filling to now
+	local settleProgress: () -> () = function() end
+	local progress = spec.progress
+	if progress then
+		local holder = Instance.new("Frame")
+		holder.Name = "Collection"
+		holder.LayoutOrder = 5
+		holder.Size = UDim2.new(1, 0, 0, menu.RevealProgressSize + menu.RevealProgressBar.Y + menu.Gap / 2)
+		holder.BackgroundTransparency = 1
+		holder.Parent = card
+		local count = Panel.text("", holder, menu.RevealProgressSize, colors.Ink)
+		count.Size = UDim2.new(1, 0, 0, menu.RevealProgressSize)
+		local function words(n: number): string
+			return `{progress.label} {n}/{progress.total}`
+		end
+		count.Text = words(progress.to)
+		local track = Instance.new("Frame")
+		track.AnchorPoint = Vector2.new(0.5, 1)
+		track.Position = UDim2.fromScale(0.5, 1)
+		track.Size = UDim2.fromOffset(menu.RevealProgressBar.X, menu.RevealProgressBar.Y)
+		track.BackgroundColor3 = colors.Dark
+		track.BorderSizePixel = 0
+		track.Parent = holder
+		local fill = Instance.new("Frame")
+		fill.Size = UDim2.fromScale(progress.to / math.max(progress.total, 1), 1)
+		fill.BackgroundColor3 = rarityColor
+		fill.BorderSizePixel = 0
+		fill.Parent = track
+		settleProgress = function()
+			local total = math.max(progress.total, 1)
+			Motion.fill(fill, progress.from / total, progress.to / total, nil, Theme.Motion.FillDelay)
+			Motion.count(count, function(share: number): string
+				return words(MotionMaths.count(progress.from, progress.to, share))
+			end, Theme.Motion.FillDelay)
+		end
+	end
+	line(spec.line, 6, menu.RevealLineSize, colors.Grey, true)
+	line(spec.footer, 7, menu.RevealLineSize, colors.Ink, true)
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
-	buttons.LayoutOrder = 7
+	buttons.LayoutOrder = 8
 	buttons.Size = UDim2.new(1, 0, 0, Panel.touch(menu.ButtonHeight))
 	buttons.BackgroundTransparency = 1
 	buttons.Parent = card
 	local row = Panel.stack(buttons, menu.Gap, true)
 	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	for i, button in spec.buttons do
-		local made = if button.main then Panel.mainButton(button.text, buttons) else Ui.kitButton(button.text, nil, buttons)
+		local made = if button.main
+			then Panel.mainButton(button.text, buttons)
+			else Ui.kitButton(button.text, nil, buttons)
 		made.holder.Name = button.text
 		made.holder.LayoutOrder = i
 		made.holder.Size = UDim2.fromOffset(menu.RowButton.X, Panel.touch(menu.ButtonHeight))
@@ -157,19 +225,32 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 			after()
 		end)
 	end
+	-- One scale: the phone's fit (1 on PC) times the card's opening spring (1 at rest)
+	local scale = Instance.new("UIScale")
+	scale.Parent = card
+	local fitted, spring = 1, 1
 	if phone then
 		-- Drawn smaller when it's taller than the screen allows, so its buttons are always on it
-		local scale = Instance.new("UIScale")
-		scale.Parent = card
 		local function fit()
-			local tall = stack.AbsoluteContentSize.Y / scale.Scale + 4 * menu.AbilitiesIntroPadding
-			scale.Scale = math.min(1, screen.AbsoluteSize.Y * menu.ScreenShare / math.max(tall, 1))
+			if spring ~= 1 then
+				return
+			end
+			local tall = stack.AbsoluteContentSize.Y / fitted + 4 * menu.AbilitiesIntroPadding
+			fitted = math.min(1, screen.AbsoluteSize.Y * menu.ScreenShare / math.max(tall, 1))
+			scale.Scale = fitted
 		end
 		card.Position = UDim2.fromScale(0.5, 0.5)
 		stack:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 		fit()
 	end
-	return card
+	return {
+		card = card,
+		setScale = function(factor: number)
+			spring = factor
+			scale.Scale = fitted * spring
+		end,
+		settle = settleProgress,
+	}
 end
 
 -- Starts a reveal on `screen` that ends on `spec`'s card. `onShown` runs once the card shows (the screens behind may
@@ -179,7 +260,7 @@ function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onCl
 	screen.Enabled = true
 	local token = {}
 	current = token
-	local rarityColor: Color3 = (menu.Rarity :: any)[spec.rarity] or colors.Cream
+	local rarityColor: Color3 = RewardReveal.rarityColor(spec.rarity)
 
 	local scrim = Instance.new("TextButton")
 	scrim.Name = "Scrim"
@@ -198,9 +279,10 @@ function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onCl
 
 	-- Close is defined below; the card's buttons reach it through this
 	local closeNow: () -> () = function() end
-	local card = buildCard(screen, spec, rarityColor, function()
+	local built = buildCard(screen, spec, rarityColor, function()
 		closeNow()
 	end)
+	local card = built.card
 
 	local skip = Ui.kitButton("Skip", nil, screen)
 	skip.holder.Name = "Skip"
@@ -208,7 +290,8 @@ function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onCl
 	-- This screen isn't scaled, so on a phone a thumb's 44 points are just that
 	local look = Theme.Phone
 	local phone = PhoneHud.get()
-	skip.holder.Position = UDim2.new(0.5, 0, 1, if phone then -look.RevealSkipFromBottom else -menu.RevealSkipFromBottom)
+	skip.holder.Position =
+		UDim2.new(0.5, 0, 1, if phone then -look.RevealSkipFromBottom else -menu.RevealSkipFromBottom)
 	skip.holder.Size = UDim2.fromOffset(menu.RowButton.X, if phone then look.Target else menu.RowButton.Y)
 
 	local finished = false
@@ -240,8 +323,14 @@ function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onCl
 		finished = true
 		stage.Visible = false
 		skip.holder.Visible = false
-		card.Visible = true
-		TweenService:Create(card, TweenInfo.new(menu.RevealOpenSeconds), { GroupTransparency = 0 }):Play()
+		-- The card springs in (a plain fade with Reduced motion), then its collection count fills
+		if RewardReveal.reduced() then
+			card.Visible = true
+			TweenService:Create(card, TweenInfo.new(menu.RevealOpenSeconds), { GroupTransparency = 0 }):Play()
+		else
+			Motion.open(card, built.setScale)
+		end
+		built.settle()
 		RewardReveal.sound(Config.Sounds.Pocket, 0.8)
 		onShown()
 	end

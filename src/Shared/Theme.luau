@@ -463,6 +463,10 @@ local Theme = {
 		RevealLineSize = 21,
 		RevealCardWidth = 520,
 		RevealNewSize = 22, -- "NEW!" or "Duplicate: +50 Coins back"
+		RevealTagPadding = 10, -- "NEW!" as a tag in the rarity's colour with ink words, this far in each side
+		RevealTagHeight = 30,
+		RevealProgressSize = 19, -- the collection after it: "Cues 4/9", counting up as the card shows
+		RevealProgressBar = Vector2.new(200, 8), -- its bar, dark filling in the rarity's colour
 		-- The mock shop. Nothing in it may look buyable: every price box says "Coming soon" at rest, flat, with no hover
 		ShopWidth = 860,
 		ShopCardGap = 10,
@@ -2342,27 +2346,53 @@ local Theme = {
 		},
 		-- The boxes (Shared/Progress/Boxes' `look`), built from parts by Client/BoxModel for the opening
 		Boxes = {
+			-- Base: the plinth and latch plate; Glow: the neon inside before the lid opens, the box's own colour (never
+			-- a rarity's, so nothing hints at what's inside)
 			cue = {
 				Body = Color3.fromRGB(70, 120, 200),
 				Trim = Color3.fromRGB(240, 196, 70),
 				Lid = Color3.fromRGB(90, 140, 220),
+				Base = Color3.fromRGB(40, 66, 118),
+				Glow = Color3.fromRGB(255, 236, 170),
 			},
 			balls = {
 				Body = Color3.fromRGB(46, 140, 90),
 				Trim = Color3.fromRGB(255, 254, 237),
 				Lid = Color3.fromRGB(60, 165, 110),
+				Base = Color3.fromRGB(28, 84, 54),
+				Glow = Color3.fromRGB(255, 254, 237),
 			},
 			style = {
 				Body = Color3.fromRGB(170, 80, 160),
 				Trim = Color3.fromRGB(255, 220, 90),
 				Lid = Color3.fromRGB(195, 105, 185),
+				Base = Color3.fromRGB(102, 46, 96),
+				Glow = Color3.fromRGB(255, 236, 170),
 			},
 		},
 		BoxSize = Vector3.new(4, 2.6, 3), -- the body; the lid sits on top, as wide and deep
 		BoxLidHeight = 0.7,
 		BoxTrim = 0.18, -- the bands round the body and lid
-		-- The opening, in a ViewportFrame: the camera eases in, the box rocks the same way whatever's inside, the lid
-		-- swings open, the item rises out of a glow in its rarity's color, then the result card
+		-- The box's pieces (Client/BoxModel), studs: the plinth under it, how far trim stands proud, the band's height
+		-- as a share of the body's, the corner posts, the lid's overhang, its strap, the latch and its plate, and the
+		-- glow slab inside
+		BoxShape = {
+			Plinth = { Height = 0.3, Out = 0.15 },
+			Proud = 0.06,
+			BandAt = 0.55,
+			Post = 0.3,
+			LidOut = 0.1,
+			Strap = 0.5,
+			Latch = Vector3.new(0.6, 0.55, 0.14),
+			LatchPlate = Vector3.new(0.9, 0.75, 0.06),
+			GlowHeight = 0.2,
+		},
+		-- The opening (Client/BoxReveal), in a ViewportFrame: the camera eases in while the box bobs and sways, then
+		-- the same anticipation for every box and every item (a squash, then shakes that grow), the lid flies open
+		-- past its angle and settles, a cream flash bursts, and only then does the item's real rarity show: the inside
+		-- glow, the halo and the tier's own effect (Tiers). The item rises out, then the result card. About 1.4 s to
+		-- the lid. Effects are 2D pieces over the view (particles don't show inside a ViewportFrame), at most
+		-- MaxPieces per opening, all destroyed with the reveal.
 		Opening = {
 			ViewSize = 360, -- px square at 1080p
 			CameraStart = Vector3.new(0, 6, 19), -- from the box's center, far enough for the open lid and the risen item
@@ -2370,16 +2400,65 @@ local Theme = {
 			Ambient = Color3.fromRGB(120, 112, 104), -- the view's own light: low ambient so the box's faces read apart...
 			Light = Color3.fromRGB(255, 240, 220), -- ...and a warm key light from the upper left front
 			LightDirection = Vector3.new(-0.6, -1, -0.8),
-			CameraSeconds = 0.8,
-			RockSeconds = 1.0,
-			RockDegrees = 6,
-			LidSeconds = 0.45,
+			CameraSeconds = 0.5,
+			-- The idle: a gentle bob and sway while the camera comes in
+			BobHeight = 0.12, -- studs
+			BobSeconds = 1.6, -- one bob up and down
+			SwayDegrees = 4,
+			-- The anticipation, the same whatever is inside: squashing down, then shakes growing
+			SquashSeconds = 0.18,
+			Squash = 0.12,
+			ShakeSeconds = 0.6,
+			ShakeCycles = 5,
+			ShakeFromDegrees = 1,
+			ShakeToDegrees = 7,
+			-- The lid flying open: past LidOpenDegrees and back (MotionMaths.back's strength), the box stretching up
+			-- out of its squash as it goes
+			LidSeconds = 0.4,
 			LidOpenDegrees = 110,
-			RiseSeconds = 0.6,
+			LidOvershoot = 2.2,
+			Stretch = 0.06,
+			FlashSeconds = 0.3, -- the cream burst as the lid opens
+			FlashSize = 0.8, -- of the view's size
+			HaloSize = 0.95, -- the soft glow behind the box in the rarity's colour: rings of this share of the view...
+			HaloRings = { 0.55, 0.7, 0.82, 0.9 }, -- ...each ring's transparency from the inside out
+			HaloSeconds = 0.3,
+			RiseSeconds = 0.5,
 			RiseHeight = 2.6, -- studs the item rises above the box
-			Sparkles = 14, -- 2D sparkles over the view as the lid opens (particles don't show inside a ViewportFrame)
-			SparkleSeconds = 0.9,
+			ShowcaseTurn = 1.2, -- radians a second the item turns while it's held up
+			MaxPieces = 60, -- every 2D effect piece in one opening, across all its bursts
+			SparkleSeconds = 0.8,
 			SparkleSize = 14,
+			SparkleReach = 0.55, -- of the view's size
+			RingSeconds = 0.6,
+			RingWidth = 5,
+			RingReach = 1.1, -- of the view's size, across
+			BeamLength = 0.75, -- of the view's size, from the middle
+			BeamWidth = 10,
+			RayLength = 1.1,
+			RayWidth = 22,
+			BeamTurn = 35, -- degrees a second
+			SecondBurstDelay = 0.35, -- a tier's second burst, this long after the first
+			-- Each rarity's own reveal, from a clean pop up to the biggest: how long the risen item is held before the
+			-- card, the sparkles in each burst, the rings, the beams and the rays (long soft spokes) turning behind the
+			-- box, how many bursts, and the halo's strength (lower is stronger). Legendary isn't used by any cosmetic
+			-- yet; its Color stands in until Theme.Menu.Rarity has one.
+			Tiers = {
+				Common = { Hold = 0.3, Sparkles = 6, Rings = 0, Beams = 0, Rays = 0, Bursts = 1, Halo = 0.2 },
+				Uncommon = { Hold = 0.4, Sparkles = 10, Rings = 1, Beams = 0, Rays = 0, Bursts = 1, Halo = 0.1 },
+				Rare = { Hold = 0.6, Sparkles = 14, Rings = 1, Beams = 6, Rays = 0, Bursts = 1, Halo = 0 },
+				Epic = { Hold = 1.0, Sparkles = 16, Rings = 2, Beams = 6, Rays = 10, Bursts = 2, Halo = 0 },
+				Legendary = {
+					Hold = 1.3,
+					Sparkles = 18,
+					Rings = 2,
+					Beams = 8,
+					Rays = 12,
+					Bursts = 2,
+					Halo = 0,
+					Color = Color3.fromRGB(255, 196, 106),
+				},
+			},
 		},
 	},
 	-- The build label, testers only (Shared/BuildCheck): which build this screen runs, top left under Roblox's bar
