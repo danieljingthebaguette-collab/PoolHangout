@@ -172,28 +172,32 @@ local COMBOS: { Combo } = {
 	},
 }
 
--- One shot, stepped one step at a time so the fastest any ball ever moved is known
-local function play(balls: { Simulate.Ball }, k: number, setup: Setup): (Simulate.Sim, number, number)
+local function shotFor(balls: { Simulate.Ball }, k: number, setup: Setup): Simulate.Shot
 	local cue, target = balls[1], balls[2 + k % 15]
 	local dx, dy = target.x - cue.x, target.y - cue.y
 	local len = math.sqrt(dx * dx + dy * dy)
-	local shot = {
+	return {
 		dirX = dx / len,
 		dirY = dy / len,
 		power = setup.power or (0.3 + (k % 7) / 10),
 		spinTop = setup.top,
 		spinSide = setup.side,
 	}
+end
+
+-- One shot, stepped one step at a time so the fastest any ball ever moved is known
+local function play(balls: { Simulate.Ball }, k: number, setup: Setup): (Simulate.Sim, number, number)
+	local shot = shotFor(balls, k, setup)
 	local sim = Simulate.start(balls, shot, nil, setup.effects)
 	local launch = Simulate.speed(shot)
-	local fastest = 0
+	local fastestSq = 0
 	while not sim.done and sim.steps < LAST_STEP do
 		Simulate.step(sim, 1)
 		for _, ball in sim.balls do
-			fastest = math.max(fastest, math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy))
+			fastestSq = math.max(fastestSq, ball.vx * ball.vx + ball.vy * ball.vy)
 		end
 	end
-	return sim, fastest, launch
+	return sim, math.sqrt(fastestSq), launch
 end
 
 local function fingerprint(sim: Simulate.Sim): string
@@ -219,7 +223,8 @@ return function(test, check)
 				local label = `{combo.name}, shot {k}`
 				check.truthy(sim.done and sim.steps < LAST_STEP, `{label}: ended by slowing ({sim.steps} steps)`)
 				check.truthy(fastest <= CAP + 1e-9, `{label}: never past the break's speed ({fastest})`)
-				if not setup.launches then
+				-- The plain shot is only played when the launch alone doesn't settle it: the bound is never under launch × 1.06
+				if not setup.launches and fastest > launch * 1.06 + 1e-9 then
 					-- No faster than the same shot with no abilities: spin already speeds a ball up (follow after the strike,
 					-- side spin off a cushion), so the bound is that shot's fastest, or the launch, plus a little
 					local _, plain =
@@ -244,11 +249,12 @@ return function(test, check)
 						check.truthy(ball.x == before.x and ball.y == before.y, `{label}: frozen ball {ball.id} still`)
 					end
 				end
-				-- The same shot again, from the same starting copy, lands every ball in the same place
-				local again = select(1, play(copy, k, combo.make(copy, k)))
-				-- make() draws random spin for some combos; re-seeding isn't possible mid-loop, so compare only those
-				-- without spin draws
+				-- The same shot again, from the same starting copy, lands every ball in the same place. In one go this time:
+				-- how it's stepped mustn't matter either. make() draws new random spin for some combos, so only those without
+				-- spin are played again (it's still called for them, to keep the later shots' draws)
+				local repeated = combo.make(copy, k)
 				if setup.top == nil then
+					local again = Simulate.run(copy, shotFor(copy, k, repeated), nil, repeated.effects)
 					check.equal(fingerprint(again), fingerprint(sim), `{label}: plays the same twice`)
 				end
 			end

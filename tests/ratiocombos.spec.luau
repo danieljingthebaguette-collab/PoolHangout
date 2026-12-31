@@ -116,37 +116,30 @@ local function fingerprint(sim: Simulate.Sim): string
 	return table.concat(parts, ";")
 end
 
-local function play(
-	balls: { Simulate.Ball },
-	k: number,
-	effects: Simulate.Effects,
-	power: number?,
-	top: number?,
-	side: number?
-)
+local function shotFor(balls: { Simulate.Ball }, k: number, power: number?, top: number?, side: number?): Simulate.Shot
 	local cue, target = balls[1], balls[2 + k % 15]
 	local dx, dy = target.x - cue.x, target.y - cue.y
 	local len = math.sqrt(dx * dx + dy * dy)
-	local shot = {
+	return {
 		dirX = dx / len,
 		dirY = dy / len,
 		power = power or (0.4 + (k % 6) / 10),
 		spinTop = top,
 		spinSide = side,
 	}
+end
+
+local function play(balls: { Simulate.Ball }, shot: Simulate.Shot, effects: Simulate.Effects)
 	local sim = Simulate.start(balls, shot, nil, effects)
-	local fastest, split, tempRail = 0, false, false
+	local fastestSq, split = 0, false
 	while not sim.done and sim.steps < LAST_STEP do
 		Simulate.step(sim, 1)
 		for _, ball in sim.balls do
-			fastest = math.max(fastest, math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy))
+			fastestSq = math.max(fastestSq, ball.vx * ball.vx + ball.vy * ball.vy)
 			split = split or ball.temp == true
 		end
 	end
-	for _, event in sim.events do
-		tempRail = tempRail or (event.kind == "rail" and event.id >= Simulate.SPLIT_BASE)
-	end
-	return sim, fastest, split, tempRail
+	return sim, math.sqrt(fastestSq), split
 end
 
 return function(test, check)
@@ -166,7 +159,7 @@ return function(test, check)
 					for i, ball in copy do
 						copy[i] = table.clone(ball)
 					end
-					local sim, fastest, split = play(balls, k, effects, power, top, side)
+					local sim, fastest, split = play(balls, shotFor(balls, k, power, top, side), effects)
 					local label = `{m.mode} {m.share or ""} with {partner.name}, shot {k}`
 					splits += if split then 1 else 0
 					check.truthy(sim.done and sim.steps < LAST_STEP, `{label}: ends on its own`)
@@ -184,7 +177,8 @@ return function(test, check)
 					local real = sim.firstHit == nil or sim.firstHit < Simulate.SPLIT_BASE
 					check.truthy(real, `{label}: first hit is real`)
 					if top == nil then
-						local again = play(copy, k, effects, power, top, side)
+						-- In one go this time: how it's stepped mustn't matter either
+						local again = Simulate.run(copy, shotFor(copy, k, power, top, side), nil, effects)
 						check.equal(fingerprint(again), fingerprint(sim), `{label}: plays the same twice`)
 					end
 				end
