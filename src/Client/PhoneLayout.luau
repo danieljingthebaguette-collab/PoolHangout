@@ -29,6 +29,7 @@ export type Look = {
 	LobbyScale: number,
 	LobbyWidth: number,
 	LevelScale: number,
+	MomentScale: number,
 }
 
 -- The HUD's own sizes this needs, from Theme.Ui, Theme.Abilities, Theme.Controls and Theme.Kit.Button
@@ -61,6 +62,7 @@ export type Layout = {
 	lobby: number,
 	lobbyWidth: number, -- one lobby button's width, before its scale
 	level: number,
+	moments: number, -- the banner, the big moments' card and the ability's name card
 }
 
 function PhoneLayout.compute(screen: Screen, look: Look, sizes: Sizes): Layout
@@ -102,6 +104,7 @@ function PhoneLayout.compute(screen: Screen, look: Look, sizes: Sizes): Layout
 		lobby = lobby,
 		lobbyWidth = look.LobbyWidth,
 		level = look.LevelScale,
+		moments = look.MomentScale,
 	}
 end
 
