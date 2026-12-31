@@ -64,6 +64,16 @@ local mySeat: number? = nil
 -- The seat whose Power Shot is on, from ItemUsed, until the turn passes from it
 local powerSeat: number? = nil
 
+-- The cards' own sizes, before their scale: a phone's are shorter, with smaller avatars
+type CardSizes = { height: number, top: number, avatarTop: number, avatar: number }
+local function cardSizes(): CardSizes
+	local ui, look = Theme.Ui, Theme.Phone
+	if PhoneHud.get() then
+		return { height = look.CardHeight, top = look.EdgePad, avatarTop = look.CardAvatarTop, avatar = look.CardAvatarScale }
+	end
+	return { height = ui.CardHeight, top = ui.Padding, avatarTop = ui.CardAvatarTop, avatar = 1 }
+end
+
 local function slotSize(): number
 	return (Theme.Ui.CardAvatar - Theme.Ui.ItemSlotGap) / 2
 end
@@ -347,7 +357,8 @@ local function showSide(
 		end
 	end
 	-- The text starts beside the last avatar shown
-	local used = Theme.Ui.Padding * 3 / 2 + math.max(#players, 1) * (Theme.Ui.CardAvatar + Theme.Ui.Padding / 2)
+	local avatarSize = Theme.Ui.CardAvatar * cardSizes().avatar
+	local used = Theme.Ui.Padding * 3 / 2 + math.max(#players, 1) * (avatarSize + Theme.Ui.Padding / 2)
 	side.text.Position = UDim2.new(if side.left then 1 else 0, (if side.left then -1 else 1) * used, 0.5, 0)
 	side.text.Size = UDim2.new(1, -used - Theme.Ui.Padding * 2, 1, 0)
 
@@ -407,7 +418,8 @@ local function showStrips(pops: { Items.Pop }?)
 			strip.frame.Visible = bar ~= nil and card.card.Visible and card.avatars[i].Visible and seat ~= mySeat
 			anyStrip = anyStrip or strip.frame.Visible
 		end
-		local top = if anyStrip then ui.CardAvatarTop else (ui.CardHeight - ui.CardAvatar) / 2
+		local sizes = cardSizes()
+		local top = if anyStrip then sizes.avatarTop else (sizes.height - ui.CardAvatar * sizes.avatar) / 2
 		for i, strip in card.strips do
 			local seat = if side == "A" then 2 * i - 1 elseif side == "B" then 2 * i else nil
 			local bar = if seat and shownBars then shownBars[seat] else nil
@@ -449,7 +461,29 @@ end
 -- How far down the screen the top bar reaches, for the top-down view's reserve and what sits under it
 function TopBar.height(): number
 	local phone = PhoneHud.get()
-	return Theme.Ui.Padding + Theme.Ui.CardHeight * (if phone then phone.topBar else 1)
+	if phone then
+		-- Its readers add the padding under it, which a phone's band already has
+		return phone.topBand / phone.uiScale - Theme.Ui.Padding
+	end
+	return Theme.Ui.Padding + Theme.Ui.CardHeight
+end
+
+-- A card's avatars and the item strips under them at a phone's size, or back at a PC's
+local function sizeAvatars(side: SideCard, sizes: CardSizes)
+	local ui = Theme.Ui
+	local inward = if side.left then -1 else 1
+	local size = ui.CardAvatar * sizes.avatar
+	for i, avatar in side.avatars do
+		local fromEdge = inward * (ui.Padding + (i - 1) * (size + ui.Padding / 2))
+		local strip = side.strips[i].frame
+		avatar.Position = UDim2.new(avatar.Position.X.Scale, fromEdge, 0, avatar.Position.Y.Offset)
+		strip.Position = UDim2.new(strip.Position.X.Scale, fromEdge, 0, sizes.avatarTop + size + ui.CardSlotGap)
+		for _, item in { avatar :: GuiObject, strip } do
+			local scale = item:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+			scale.Scale = sizes.avatar
+			scale.Parent = item
+		end
+	end
 end
 
 -- Places both cards either side of the gap and sizes them: as wide as Theme allows, but both narrower by the same
@@ -468,12 +502,13 @@ local function layout()
 	local room = (gui.AbsoluteSize.X / 2 - gapHalf - ui.Padding) / scale - ui.LeaveButtonWidth - ui.LeaveClear
 	cardWidth = if phone then phone.cardWidth else math.max(math.floor(math.min(ui.CardWidth, room)), 1)
 	local reach = ui.TurnHalo
+	local sizes = cardSizes()
 	for _, side in sideCards do
 		local inward = if side.left then -1 else 1
-		side.card.Position = UDim2.new(0.5, inward * gapHalf, 0, ui.Padding)
-		side.card.Size = UDim2.fromOffset(cardWidth, ui.CardHeight)
-		side.halo.Position = UDim2.new(0.5, inward * (gapHalf - reach * scale), 0, ui.Padding - reach * scale)
-		side.halo.Size = UDim2.fromOffset(cardWidth + 2 * reach, ui.CardHeight + 2 * reach)
+		side.card.Position = UDim2.new(0.5, inward * gapHalf, 0, sizes.top)
+		side.card.Size = UDim2.fromOffset(cardWidth, sizes.height)
+		side.halo.Position = UDim2.new(0.5, inward * (gapHalf - reach * scale), 0, sizes.top - reach * scale)
+		side.halo.Size = UDim2.fromOffset(cardWidth + 2 * reach, sizes.height + 2 * reach)
 	end
 	if redraw then
 		redraw()
@@ -489,6 +524,7 @@ function TopBar.build(gui: ScreenGui)
 	UiScale.onChanged(layout)
 	PhoneHud.follow(function(phone)
 		for _, side in sideCards do
+			sizeAvatars(side, cardSizes())
 			UiScale.setFactor(side.card, if phone then phone.topBar else nil)
 			UiScale.setFactor(side.halo, if phone then phone.topBar else nil)
 		end

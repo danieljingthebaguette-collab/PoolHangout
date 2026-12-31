@@ -9,6 +9,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 local CoinFlip = require(script.Parent.CoinFlip)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Ui = require(script.Parent.Ui)
 
 local LeaveButton = {}
@@ -85,6 +86,15 @@ function LeaveButton.build(playerGui: Instance, onAtTable: ((atTable: boolean) -
 	no.Position = UDim2.new(0.5, Theme.Ui.Padding / 2, 1, -Theme.Ui.Padding)
 	no.Size = yes.Size
 	gui.Parent = playerGui
+	-- On a phone it heads the right column, over the ability squares
+	PhoneHud.follow(function(phone)
+		local ui, look = Theme.Ui, Theme.Phone
+		local margin = (look.SideColumn - look.ColumnButton) / 2 * (if phone then phone.uiScale else 1)
+		button.Position = if phone
+			then UDim2.new(1, -margin, 0, look.ColumnTop)
+			else UDim2.new(1, -ui.Padding, 0, ui.Padding)
+		button.Size = UDim2.fromOffset(if phone then look.ColumnButton else ui.LeaveButtonWidth, ui.ButtonHeight)
+	end)
 	leave = { button = button, ask = ask }
 
 	button.Activated:Connect(function()

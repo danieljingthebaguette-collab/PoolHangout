@@ -22,6 +22,7 @@ local Card = require(script.Parent.Card)
 local Device = require(script.Parent.Device)
 local Intro = require(script.Parent.Intro)
 local Panel = require(script.Parent.Panel)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Settings = require(script.Parent.Settings)
 local Spin = require(script.Parent.Spin)
 local Ui = require(script.Parent.Ui)
@@ -116,7 +117,9 @@ local function fitTip()
 end
 
 -- Where the card sits and how wide: its right edge just left of the ability bar, its bottom level with the squares,
--- narrower if a small window would push it onto the gear and the Test button at the bottom left
+-- narrower if a small window would push it onto the gear and the Test button at the bottom left. On a phone, where
+-- the squares are in the right column, it's in the middle of the bottom instead, over the hints and the near rail, as
+-- wide as the jump button allows, with a Next button big enough for a thumb.
 local function place()
 	local made = screen
 	if not made then
@@ -124,12 +127,18 @@ local function place()
 	end
 	local size = made.gui.AbsoluteSize
 	-- Sized in pixels here rather than with a UIScale: wrapped text under a UIScale sizes itself wrong and is cut off
-	local scale = size.Y / look.DesignHeight * UiScale.get()
+	local phone = PhoneHud.get()
+	local sizes = Theme.Phone
+	local scale = if phone then sizes.TipScale * phone.uiScale else size.Y / look.DesignHeight * UiScale.get()
 	pixels = scale
 	local right = size.X / 2 - (Theme.Abilities.BarWidth / 2 + look.BarGap) * scale
 	local leftmost = (3 * Theme.Ui.Padding + Theme.Ui.ButtonHeight + Theme.Ui.TestButtonWidth) * UiScale.get()
 	local width = math.max(math.min(look.CardWidth * scale, right - leftmost), 1)
-	made.holder.Position = UDim2.new(0, right, 1, -look.BottomMargin * scale)
+	if phone then
+		width = math.max(size.X - 2 * sizes.TipSide, 1)
+		right = size.X - sizes.TipSide
+	end
+	made.holder.Position = UDim2.new(0, right, 1, if phone then -sizes.EdgePad else -look.BottomMargin * scale)
 	made.holder.Size = UDim2.fromOffset(width, 0)
 	local pad = UDim.new(0, math.round(look.Padding * scale))
 	tipWidth = math.max(width - 2 * pad.Offset, 1)
@@ -140,7 +149,9 @@ local function place()
 	made.row.Size = UDim2.new(1, 0, 0, math.round(look.StepTextSize * scale))
 	made.step.TextSize = math.round(look.StepTextSize * scale)
 	made.tip.TextSize = math.round(look.TipTextSize * scale)
-	made.next.Size = UDim2.fromOffset(math.round(look.NextWidth * scale), math.round(look.NextHeight * scale))
+	made.next.Size = if phone
+		then UDim2.fromOffset(look.NextWidth, sizes.Target)
+		else UDim2.fromOffset(math.round(look.NextWidth * scale), math.round(look.NextHeight * scale))
 	local side = math.max(math.round(look.StepSquare * scale), 2)
 	for _, square in made.squares:GetChildren() do
 		if square:IsA("Frame") then
@@ -153,7 +164,13 @@ local function place()
 	end
 	-- Skip where Leave sits at a table (Leave hides in the tutorial), so the top bar already keeps clear of it
 	local ui = Theme.Ui
-	made.skip.Position = UDim2.new(1, -ui.Padding, 0, ui.Padding)
+	if phone then
+		local margin = (sizes.SideColumn - sizes.ColumnButton) / 2 * phone.uiScale
+		made.skip.Position = UDim2.new(1, -margin, 0, sizes.ColumnTop)
+	else
+		made.skip.Position = UDim2.new(1, -ui.Padding, 0, ui.Padding)
+	end
+	made.skip.Size = UDim2.fromOffset(if phone then sizes.ColumnButton else ui.LeaveButtonWidth, ui.ButtonHeight)
 	fitTip()
 end
 
@@ -356,6 +373,7 @@ function Tutorial.start(playerGui: Instance)
 	local made = screen :: Screen
 	made.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	UiScale.onChanged(place)
+	PhoneHud.follow(place)
 	place()
 
 	Remotes.Tutorial.OnClientEvent:Connect(

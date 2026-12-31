@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Device = require(script.Parent.Device)
 local PhoneHud = require(script.Parent.PhoneHud)
 local SpinSelector = require(script.Parent.SpinSelector)
 local UiScale = require(script.Parent.UiScale)
@@ -50,11 +51,11 @@ local KEY_INPUTS: { [string]: Enum.KeyCode | Enum.UserInputType } = {
 
 -- Screen height, in pixels, kept clear along the bottom for the gear (left) and the controls column (right)
 function Hints.bottomBand(): number
-	local stack = Theme.Ui.HintRows * C.Height + (Theme.Ui.HintRows - 1) * C.Gap
-	local phone = PhoneHud.get()
-	if phone then
-		stack *= phone.hints
+	if PhoneHud.get() then
+		-- One line of them, side by side
+		return C.Height * Theme.Phone.HintScale + 2 * Theme.Phone.EdgePad
 	end
+	local stack = Theme.Ui.HintRows * C.Height + (Theme.Ui.HintRows - 1) * C.Gap
 	return math.max(Theme.Ui.ButtonHeight, stack) + 2 * Theme.Ui.Padding
 end
 
@@ -199,14 +200,21 @@ function Hints.buildWatch(playerGui: Instance)
 	gui.Parent = playerGui
 	watchGui = gui
 	watchRow = row
-	-- On a phone the bottom right is the jump button's, so the reminder goes under the Leave button instead, no wider
+	-- By touch it names the View button, since there's no F key
+	local function nameKey()
+		row.keyText.Text = if Device.isTouch() then "View" else "F"
+	end
+	nameKey()
+	Device.changed:Connect(nameKey)
+	-- On a phone the bottom right is the jump button's, so the reminder goes near the top instead, no wider
 	-- than its short words need
 	local place = list.Position
 	PhoneHud.follow(function(phone)
 		UiScale.setFactor(list, if phone then phone.hints else nil)
 		row.label.Size = UDim2.fromOffset(C.Width, C.Height)
 		list.AnchorPoint = Vector2.new(1, if phone then 0 else 1)
-		list.Position = if phone then UDim2.new(1, place.X.Offset, 0, Theme.Ui.Padding) else place
+		-- Left of the right column's ability squares
+		list.Position = if phone then UDim2.new(1, -phone.sideColumn - Theme.Ui.Padding, 0, Theme.Ui.Padding) else place
 	end)
 end
 
@@ -270,8 +278,14 @@ end
 function Hints.build(gui: ScreenGui)
 	local list = columnFrame(gui)
 	column = list
+	local place = list.Position
+	local layout = list:FindFirstChildOfClass("UIListLayout") :: UIListLayout
 	PhoneHud.follow(function(phone)
 		UiScale.setFactor(list, if phone then phone.hints else nil)
+		-- On a phone, side by side along the bottom, so the table gets the height
+		list.AnchorPoint = Vector2.new(if phone then 0.5 else 1, 1)
+		list.Position = if phone then UDim2.new(0.5, 0, 1, -Theme.Phone.EdgePad) else place
+		layout.FillDirection = if phone then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
 		for _, row in rows do
 			row.label.Size = UDim2.fromOffset(rowWidth(), C.Height)
 		end

@@ -83,6 +83,14 @@ function ShotClock.build(gui: ScreenGui)
 	box, seconds, pulse, turnLabel = frame, label, stroke, whose
 	PhoneHud.follow(function(phone)
 		UiScale.setFactor(frame, if phone then phone.topBar else nil)
+		-- As short as a phone's cards
+		local digits = if phone then Theme.Phone.ClockDigitsHeight else ui.ClockDigitsHeight
+		local tall = if phone then Theme.Phone.CardHeight else ui.CardHeight + ui.Padding
+		frame.Position = UDim2.new(0.5, 0, 0, if phone then Theme.Phone.EdgePad else ui.Padding)
+		frame.Size = UDim2.fromOffset(ui.TopBarGap - 2 * ui.ClockPlateGap, tall)
+		label.Size = UDim2.new(1, 0, 0, digits)
+		rule.Position = UDim2.new(0.5, 0, 0, digits)
+		whose.Size = UDim2.new(1, -2 * ui.Padding, 1, -digits - ui.ClockRule)
 	end)
 end
 
