@@ -19,3 +19,12 @@ TASK M3 | FILES src/Client/TouchControls.luau (new), src/Client/ShotController.l
   8. PC, simulator off: aim, Space, pull, right-click cancel, ball in hand and calling a pocket all as before, and no Lock button.
 - Request, lead: `TopDownView`'s `reserve.left` reads `UserInputService.TouchEnabled`; it should be `Device.isTouch()`, or a touch-screen laptop leaves room for a Lock button it doesn't show.
 - Request, UI: "Lock aim to pull from anywhere" is GAME_SPEC's hint, but `Theme.Controls.Width` (200) likely cuts it short; the phone layout needs a wider row. The F reminder's key box should say "View" when `Device.isTouch()`.
+
+TASK M4 | FILES src/Client/SpinSelector.luau (and two stray blank lines out of ShotController) | CHECKS tests 555 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS below | DECISIONS none
+- `Spin.set` keeps the dot inside `Config.Spin.MaxOffset`, as for the mouse. The mouse's drag code is the same; its snap to the centre moved into a function both use.
+- Studio checks (Device Simulator, phone landscape, your turn), not seen yet:
+  1. Tap the small ball: the card opens right of the Lock button, covering neither it nor the meter, and fits the screen.
+  2. Drag the dot with a finger past the ring: it stops at the ring. Lift near the centre: it snaps to it. A second finger does nothing.
+  3. With the card open, drag on the felt: nothing aims or pulls, and a tap off the card closes it. Then shoot: the spin applies and resets.
+  4. PC: the card opens where it always did and the mouse drags the dot as before.
+- Request, UI: the card's close button (22 px) and Reset (26 px) are under 44 px; tapping off the card also closes it, but both should grow in the phone layout.

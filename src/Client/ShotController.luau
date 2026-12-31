@@ -115,7 +115,6 @@ local function stillHeld(started: InputObject): boolean
 		or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 end
 
-
 -- The shot controls for one table, until `destroy`. `testMode` lets this player shoot while no game is on the table.
 -- `onView` hears when the top-down view turns on and off, for the HUD and anything else that only shows there.
 function ShotController.start(tableModel: Model, testMode: boolean, onView: (boolean) -> ()): Controller
@@ -325,7 +324,6 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		end
 		return math.atan2(dy, dx)
 	end
-
 
 	-- The pocket within PocketPickRadius of a point, if any
 	local function pocketAt(x: number, y: number): number?

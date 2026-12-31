@@ -5,13 +5,15 @@
 -- far). Reset puts the dot back in the centre. A clear backdrop behind the card takes the clicks, so nothing reaches
 -- the table while it's open, and clicking off the card, its close button or the small ball again closes it. It only
 -- chooses: it never fires a shot. It lives on the power meter's screen (PowerMeter), so it shows, hides and scales with
--- the meter. The point itself is in Spin. PC only until the Mobile phase. A first look until Daniel approves one.
+-- the meter. The point itself is in Spin. By touch a tap opens it and a finger drags the dot, on a card moved clear of
+-- the Lock button; the backdrop keeps touches off the table there too. A first look until Daniel approves one.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Device = require(script.Parent.Device)
 local Spin = require(script.Parent.Spin)
 
 local SpinSelector = {}
@@ -207,34 +209,62 @@ function SpinSelector.build(gui: ScreenGui, meterTop: number)
 		Spin.set(-(position.Y - centre.Y) / radius, (position.X - centre.X) / radius)
 	end
 
+	-- Dropped by the centre: no spin at all, the plain shot exactly
+	local function snap()
+		local top, side = Spin.get()
+		if math.sqrt(top * top + side * side) < ui.SpinSnap * Config.Spin.MaxOffset then
+			Spin.reset()
+		end
+	end
+
 	local dragging = false
+	-- The finger dragging the dot; any other is ignored
+	local finger: InputObject? = nil
 	large.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			dragging = true
 			pick(input.Position)
+		elseif input.UserInputType == Enum.UserInputType.Touch and Device.isTouch() then
+			-- A finger whose lift never arrived doesn't hold the dot for good
+			if
+				not finger
+				or finger.UserInputState == Enum.UserInputState.End
+				or finger.UserInputState == Enum.UserInputState.Cancel
+			then
+				finger = input
+				pick(input.Position)
+			end
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input: InputObject)
-		if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-			pick(input.Position)
+		if (dragging and input.UserInputType == Enum.UserInputType.MouseMovement) or input == finger then
+			-- The card can close under a finger still down (the turn ending); the dot stays put then
+			if input ~= finger or card.Visible then
+				pick(input.Position)
+			end
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)
 		if dragging and input.UserInputType == Enum.UserInputType.MouseButton1 then
 			dragging = false
-			-- Dropped by the centre: no spin at all, the plain shot exactly
-			local top, side = Spin.get()
-			if math.sqrt(top * top + side * side) < ui.SpinSnap * Config.Spin.MaxOffset then
-				Spin.reset()
-			end
+			snap()
+		elseif input == finger then
+			finger = nil
+			snap()
 		end
 	end)
 
+	local mouseLeft = card.Position.X.Offset
 	local function setOpen(open: boolean)
+		if open then
+			-- By touch, right of the Lock button rather than over it
+			local left = if Device.isTouch() then ui.MeterReserve + ui.LockButtonWidth + pad else mouseLeft
+			card.Position = UDim2.new(0, left, meterTop, iconTop)
+		end
 		backdrop.Visible = open
 		card.Visible = open
 		if not open then
-			dragging = false
+			dragging, finger = false, nil
 		end
 	end
 	icon.Activated:Connect(function()
