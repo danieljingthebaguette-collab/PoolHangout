@@ -56,6 +56,7 @@ end
 
 -- In points, held sideways
 Phone.PHONES = {
+	{ name = "Phone 568 x 320 (iPhone 5, the smallest)", width = 568, height = 320, touch = true, notch = 0, home = 0 },
 	{ name = "Phone 667 x 375 (iPhone SE)", width = 667, height = 375, touch = true, notch = 0, home = 0 },
 	{ name = "Phone 800 x 360 (2400 x 1080)", width = 800, height = 360, touch = true, notch = 44, home = 21 },
 	{ name = "Phone 844 x 390 (iPhone 14)", width = 844, height = 390, touch = true, notch = 47, home = 21 },

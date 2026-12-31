@@ -4,7 +4,9 @@ local TouchLayout = require("../src/Client/TouchLayout")
 local Phone = require("./touchphone")
 
 -- Theme.Ui's MeterReserve, LockButtonWidth, ButtonHeight and Padding (Lune can't load Theme)
-local SIZES: TouchLayout.Sizes = { meter = 72, width = 80, height = 44, gap = 8 }
+-- and Config.Touch.MinTarget, as Client/TouchControls passes them
+local Config = require("../src/Shared/Config")
+local SIZES: TouchLayout.Sizes = { meter = 72, width = 80, height = 44, gap = 8, least = Config.Touch.MinTarget }
 local TOP_BAR = 58
 local JUMP = 90 -- Roblox's jump button on a phone: its top is this far above the bottom, at the right
 local SCREENS = {
@@ -12,6 +14,9 @@ local SCREENS = {
 	{ name = "800 x 360", width = 800, height = 360, notch = 30, home = 0 },
 	{ name = "844 x 390", width = 844, height = 390, notch = 47, home = 21 },
 	{ name = "932 x 430", width = 932, height = 430, notch = 59, home = 21 },
+	-- Tablets: the column beside the meter, as on PC
+	{ name = "tablet 1024 x 768", width = 1024, height = 768, notch = 0, home = 0 },
+	{ name = "tablet 1366 x 1024", width = 1366, height = 1024, notch = 0, home = 20 },
 }
 
 type Box = { name: string, left: number, top: number, right: number, bottom: number }
@@ -34,6 +39,24 @@ return function(test, check)
 		check.equal(names(true, true, true, true), "view cancel turn", "a Barrier being placed")
 		check.equal(names(true, true, false, false), "view", "the use bar filling")
 		check.equal(names(false, true, true, true), "", "none by mouse")
+	end)
+
+	test("tablets are touch but not phones, so they get the column beside the meter", function()
+		local TouchDevice = require("../src/Client/TouchDevice")
+		for _, size in { { 1024, 768 }, { 768, 1024 }, { 1366, 1024 }, { 1024, 1366 } } do
+			check.equal(TouchDevice.isPhone(true, size[1], size[2], Config.Touch.PhoneShortSide), false)
+			check.equal(TouchDevice.isTouch("Touch", true, false), true)
+		end
+		check.equal(TouchDevice.isPhone(true, 568, 320, Config.Touch.PhoneShortSide), true, "the smallest phone")
+	end)
+
+	test("the touch buttons are never under a thumb's 44 px, even at the 80% UI scale", function()
+		local gui = { left = 0, top = 58, right = 1024, bottom = 768 }
+		local layout = TouchLayout.compute(gui, gui, SIZES, 0.8)
+		check.truthy(layout.width >= 44 and layout.height >= 44, `{layout.width} x {layout.height}`)
+		local without = table.clone(SIZES)
+		without.least = nil
+		check.truthy(TouchLayout.compute(gui, gui, without, 0.8).height < 44, "it was, without the floor")
 	end)
 
 	-- On a phone: the right column, with the phone HUD's real sizes
@@ -66,12 +89,18 @@ return function(test, check)
 						check.truthy(layout.width >= 44 and layout.height >= 44, "a thumb's size")
 						local squaresEnd = phone.touchTop - phone.touchGap
 						local before = squaresEnd
-						for _, spot in { layout.view, layout.lock, layout.turn } do
+						local beside = layout.turn.y == layout.lock.y
+						for _, spot in { layout.view, layout.lock, if beside then nil else layout.turn } do
 							local top = gui.top + spot.y
 							check.truthy(top >= before + phone.touchGap - 1e-6, "under what's above it")
 							before = top + layout.height
 						end
-						check.truthy(before <= safe.bottom, `Turn ends at {before}`)
+						check.truthy(before <= safe.bottom, `the column ends at {before}`)
+						if beside then
+							-- On the smallest phones Turn sits left of Lock, clear of it
+							check.truthy(layout.turn.x + layout.width <= layout.lock.x - phone.touchGap + 1e-6)
+							check.truthy(gui.top + layout.turn.y + layout.height <= safe.bottom)
+						end
 						for _, spot in { layout.view, layout.viewNormal } do
 							local left = gui.left + spot.x
 							check.truthy(left >= safe.right - phone.sideColumn, "inside the column, off the table")
@@ -88,7 +117,7 @@ return function(test, check)
 
 	for _, screen in SCREENS do
 		for _, side in { "left", "right", "both" } do
-			for _, scale in { 1, 1.25 } do
+			for _, scale in { 0.8, 1, 1.25 } do
 				-- Whether Roblox already keeps the ScreenGui off the notch, or it runs under it
 				for _, kept in { true, false } do
 					test(`{screen.name}, notch {side}, UI {scale}, {if kept then "inside" else "under"} it`, function()

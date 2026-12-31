@@ -126,7 +126,13 @@ function TouchControls.new(host: Host): Controls
 		local layout = TouchLayout.compute(
 			toArea(Rect.new(covers.Min - screen.Min, covers.Max - screen.Min)),
 			toArea(Device.safeArea()),
-			{ meter = ui.MeterReserve, width = ui.LockButtonWidth, height = ui.ButtonHeight, gap = ui.Padding },
+			{
+				meter = ui.MeterReserve,
+				width = ui.LockButtonWidth,
+				height = ui.ButtonHeight,
+				gap = ui.Padding,
+				least = Config.Touch.MinTarget,
+			},
 			scale,
 			if phone
 				then {
@@ -225,6 +231,9 @@ function TouchControls.new(host: Host): Controls
 			settings.cancel = math.max(cancelRadius, studs(Config.Touch.CancelReach), settings.tapSlop)
 			settings.grab = reach(Config.Aim.GrabRadius * radius)
 			settings.placeGrab = reach(Config.Aim.PlaceGrabRadius * radius)
+			-- The aim line ahead, where a first move straight back pulls (Shared/TouchGesture)
+			settings.line = studs(Config.Touch.LineReach)
+			settings.lineTurn = math.rad(Config.Touch.LineAngle)
 			local x, y = host.point(input)
 			act(input, TouchGesture.down(gesture, input, x, y, host.context()))
 		end,
