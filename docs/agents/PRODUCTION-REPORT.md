@@ -174,3 +174,37 @@ is ever added, boxes need the same check first.
 - **Checks:** 683 passed, 0 failed; selene 0; luau-lsp 0. **Studio check:** join, skip the tutorial the instant the room
   appears, several times: no Coach is left standing and Output shows no error. **Daniel:** nothing.
 - **Lead:** `Shared/BuildInfo` needs a restamp, since a script's source changed (no new script).
+
+## P8: read-only review of the merged UI and Mobile client code
+
+- **Read:** PhoneHud, Shake, FloorArrows, HandCues, TouchControls, Device, BigMoment, Panel's tooltip, ItemEffects, Tray, Hints,
+  Headshot and UiScale in the parts that connect or run each frame; the frame loops of AbilityInput, ShotController and
+  TopDownView. By reading only: nothing was profiled, so the costs below are counts, not milliseconds.
+- **No high-severity finding, and no connection that stacks up in normal play.**
+
+| Severity | Where | What | Suggested fix |
+|---|---|---|---|
+| Medium | FloorArrows:119-139 | While arrows show, every frame does up to 6 raycasts, builds up to 7 tables and writes 12 parts' CFrame, Color, Transparency and Parent. It runs for anyone idle in the lobby, phones included | Raycast on the 0.5 s pick and keep the floor height; set Color and Parent only when they change |
+| Medium | Tray:69-71 | `build` connects its three followers and shows its box, then waits for the balls with no limit. If that table goes first (a tutorial room closing), it never returns, so Hud never gets the function that removes it: an empty tray and 3 followers stay | Find the balls before making the box, with a timeout, and return an empty function if they never come |
+| Low | ItemEffects:656-657 | `drawn[tableModel]` gets a table even when clearing, and is never removed, so each tutorial room that closes leaves one entry on every screen | At the end of `show`: `if next(now) == nil then drawn[tableModel] = nil end` |
+| Low, older than the merge | TableView:59, 63 | `applied` (one per table) and `spins` (16 ball parts per table) aren't cleared when a tutorial room goes | Clear both on the model's `Destroying` |
+| Low | HandCues:129-131 | A turn message whose table is nil on this screen is dropped. If the message ending a game arrives that way, its players keep their cues here | In `refresh`, drop games whose model has no Parent |
+| Low | ShotController:614 | Picking a pocket builds the whole table layout every frame | `Geometry.cached`, as AimIndicator does; also lines 334 and 347 |
+| Low | TopDownView:271-287 | `framing` now works out the reserves every frame while the view is on, with two GetInsetArea calls (it was once per table) | Fine unless a phone profile shows it; then recompute on Device.changed, UiScale and viewport changes |
+| Low | AbilityInput:317-347 | Writes the use bar's text, size, scale and position every frame, even hidden | Return early when nothing shows and nothing did last frame |
+| Low | UiScale:15 | `scales` drops a destroyed item only when the scale changes, so each table switch leaves one dead UIScale (the tray's) | Remove it in `setFactor(item, nil)`, which Tray already calls |
+
+- **Clean:** Shake (bound only during a shake, and unbinds itself), TouchControls (`destroy` disconnects everything and removes its
+  placer; per-frame calls only write changes, apart from Lock's text), Device and PhoneHud (the one camera connection is
+  replaced; every follower but Tray's lives as long as the HUD, and Tray unfollows), BigMoment and the tooltip (their frame
+  loop ends with the card), the flames (stop on settle, turn change or when the ball goes), HandCues' loop (work every 0.5 s).
+- **Checks:** none needed, no code changed. **Studio check:** a MicroProfiler look at the lobby with arrows showing, on a phone.
+- **Requests:** the table above, for the owners. **Daniel:** nothing.
+
+## P9: the release-candidate run
+
+- **Files:** docs/ACCEPTANCE.md, "The release-candidate run": A before Play, B and C one PC session with Coach, D the Device
+  Simulator, E two players, F three or four, G a private published build. Each line names the task it came from.
+- **Changed from the reports:** U1's DeviceStub step is gone, since the real Device is wired in (55b7690). Long 2v2 names need real accounts.
+  Leaving and rejoining needs a published build, since Studio's test store lasts one session.
+- **Checks:** docs only. **Studio check:** the run itself; none of it has been done. **Requests:** none. **Daniel:** nothing.
