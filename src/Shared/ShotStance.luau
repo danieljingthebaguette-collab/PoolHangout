@@ -49,11 +49,11 @@ function ShotStance.inReach(x: number, y: number, halfX: number, halfY: number, 
 	-- Farther out than the reach itself (a shooter who stood well past an end rail): in to the reach first
 	if math.abs(y) > halfY then
 		-- Beside the long side once it slides: Clear from it, as offTable leaves it
-		y = math.sign(y) * math.clamp(math.abs(y), halfY + clear, reach)
+		y = math.sign(y) * math.clamp(math.abs(y), halfY + clear, math.max(reach, halfY + clear))
 		local along = math.sqrt(math.max(reach * reach - y * y, 0))
 		return { x = math.clamp(x, -along, along), y = y }
 	end
-	x = math.sign(x) * math.clamp(math.abs(x), halfX + clear, reach)
+	x = math.sign(x) * math.clamp(math.abs(x), halfX + clear, math.max(reach, halfX + clear))
 	local along = math.sqrt(math.max(reach * reach - x * x, 0))
 	return { x = x, y = math.clamp(y, -along, along) }
 end

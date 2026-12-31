@@ -60,16 +60,29 @@ function PhysicsTest.start()
 	-- One answer per Config.Join.ReadyCooldown per player, like TableService's, since each is a message (security
 	-- pass 2026-12-30)
 	local lastReady: { [Player]: number } = {}
+	local lateReady: { [Player]: boolean } = {}
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastReady[player] = nil
+		lateReady[player] = nil
 	end)
-	Remotes.ClientReady.OnServerEvent:Connect(function(player: Player)
-		local now = os.clock()
-		if now - (lastReady[player] or -math.huge) < Config.Join.ReadyCooldown then
-			return
-		end
-		lastReady[player] = now
+	local function answerReady(player: Player)
+		lastReady[player] = os.clock()
 		announce(player)
+	end
+	Remotes.ClientReady.OnServerEvent:Connect(function(player: Player)
+		local wait = Config.Join.ReadyCooldown - (os.clock() - (lastReady[player] or -math.huge))
+		if wait <= 0 then
+			answerReady(player)
+		elseif not lateReady[player] then
+			-- A request inside the limit gets one late answer, as TableService's does
+			lateReady[player] = true
+			task.delay(wait, function()
+				if lateReady[player] and player.Parent then
+					lateReady[player] = nil
+					answerReady(player)
+				end
+			end)
+		end
 	end)
 
 	local random = Random.new()

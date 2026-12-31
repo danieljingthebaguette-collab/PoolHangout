@@ -872,7 +872,8 @@ function shoot(
 	if match.ended then
 		return
 	elseif outcome.winner and outcome.reason then
-		finish(match, outcome.winner, `{seatName(match, shotSeat)} {REASON_TEXT[outcome.reason]}`)
+		-- Named by who really took the shot, not whoever holds the seat now (a 2v2 Leave or a taker mid-roll)
+		finish(match, outcome.winner, `{Seat.name(player)} {REASON_TEXT[outcome.reason]}`)
 		return
 	elseif outcome.foul then
 		local text = `Foul: {FOUL_TEXT[outcome.foul]}. {seatName(match, match.turnSeat)} has ball in hand.`
@@ -1550,7 +1551,7 @@ end
 function Match.destroy(match: Match)
 	match.ended = true
 	match.closed = true
-	-- Stops the shot clock's loop and Coach's aim with it
+	-- Stops Coach's aim loop, which runs while match.clock is set
 	match.clock = nil
 	match.tableModel:SetAttribute("BreakNext", false)
 	if match.connection then

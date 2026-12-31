@@ -259,7 +259,10 @@ local function startMatch(tableModel: Model, players: { Seat.Seat })
 			table.insert(people, seat)
 		end
 	end
-	Analytics.gameStarted(people)
+	-- Real games only: the owner's games against Coach aren't a new player's funnel
+	if #people == #players then
+		Analytics.gameStarted(people)
+	end
 end
 
 -- Every seat is taken: "Starting in 3", "2", "1" for everyone at the table, then the players go to their seats and the game
@@ -295,16 +298,18 @@ local function startGame(tableModel: Model, token: {})
 	end)
 end
 
--- When each player last pressed Leave: joining again waits Config.Join.PlayCooldown, so E then Leave over and over
--- can't call a table's start off without end (security pass 2026-12-30)
+-- Until when each player who pressed Leave waits to join again: Config.Join.PlayCooldown, or the longer
+-- CalledOffCooldown if their Leave called a table's start off, so E then Leave over and over can't hold a table's
+-- start off without end (security pass and code review 2026-12-30)
 local lastLeft: { [Player]: number } = {}
 local function justLeft(player: Player): boolean
-	return os.clock() - (lastLeft[player] or -math.huge) < Config.Join.PlayCooldown
+	return os.clock() < (lastLeft[player] or -math.huge)
 end
 
 -- Takes a player off the table they joined and are waiting at, if any. During the countdown that calls the start off
 -- at once, and the others stay joined, except Coach, who only came to play them.
-local function unjoin(player: Player)
+local function unjoin(player: Player): boolean
+	local any = false
 	for tableModel, lobby in lobbies do
 		local wasJoined, calledOff = TableFlow.unjoin(lobby, player)
 		if not wasJoined then
@@ -313,6 +318,7 @@ local function unjoin(player: Player)
 		player:SetAttribute("JoinedTable", nil)
 		showNameTag(player, true)
 		if calledOff then
+			any = true
 			Remotes.Banner:FireAllClients(
 				tableModel,
 				`Start called off: {player.DisplayName} left.`,
@@ -327,6 +333,7 @@ local function unjoin(player: Player)
 		end
 		updatePrompt(tableModel)
 	end
+	return any
 end
 
 -- The "Join table" prompt over the table's centre. Pressing it joins; pressing it again does nothing.
@@ -515,8 +522,12 @@ function TableService.start()
 			typeof(choice) ~= "string"
 			or #choice > 16
 			or now - (lastPlay[player] or -math.huge) < Config.Join.PlayCooldown
-			or justLeft(player)
 		then
+			return
+		end
+		if justLeft(player) then
+			lastPlay[player] = now
+			Remotes.PlayRequest:FireClient(player, "You just left a table. Try again in a moment.")
 			return
 		end
 		lastPlay[player] = now
@@ -576,8 +587,9 @@ function TableService.start()
 		for _, match in table.clone(matches) do
 			Match.leave(match, player)
 		end
-		unjoin(player)
+		local calledOff = unjoin(player)
 		lastLeft[player] = os.clock()
+			+ (if calledOff then Config.Join.CalledOffCooldown else Config.Join.PlayCooldown)
 	end)
 end
 
