@@ -43,6 +43,13 @@ function Ui.accentButton(text: string, color: Color3, parent: Instance): TextBut
 	return button
 end
 
+-- Whether a button lights up now: held, or under the mouse. A finger doesn't hover, and Roblox can leave a tapped
+-- button in Hover, which would keep it lit.
+function Ui.isLit(button: GuiButton): boolean
+	local state = button.GuiState
+	return state == Enum.GuiState.Press or (state == Enum.GuiState.Hover and not Device.isTouch())
+end
+
 export type KitButton = {
 	-- Size and place this; the button fills it, and the hover glow spreads outside it
 	holder: Frame,
@@ -124,8 +131,7 @@ function Ui.kitButton(text: string, pastel: ColorSequence?, parent: Instance): K
 	local function show()
 		local state = button.GuiState
 		local pressed = flashing or state == Enum.GuiState.Press
-		-- A finger doesn't hover: Roblox can leave a tapped button in Hover, which would keep the glow on
-		local hovered = pressed or (state == Enum.GuiState.Hover and not Device.isTouch())
+		local hovered = pressed or Ui.isLit(button)
 		for _, ring in rings do
 			ring.Visible = hovered
 		end

@@ -100,10 +100,9 @@ function Panel.closeButton(parent: Instance, size: number): TextButton
 		arm.Parent = button
 	end
 	button:GetPropertyChangedSignal("GuiState"):Connect(function()
-		local state = button.GuiState
-		button.BackgroundColor3 = if state == Enum.GuiState.Press
+		button.BackgroundColor3 = if button.GuiState == Enum.GuiState.Press
 			then menu.ClosePress
-			elseif state == Enum.GuiState.Hover then menu.CloseHover
+			elseif Ui.isLit(button) then menu.CloseHover
 			else kit.Colors.CreamWhite
 	end)
 	return button
@@ -494,10 +493,7 @@ function Panel.toggle(parent: Instance): (TextButton, (on: boolean) -> ())
 	end
 	-- Hover: the track's edge goes tan, so it reads as clickable
 	track:GetPropertyChangedSignal("GuiState"):Connect(function()
-		local state = track.GuiState
-		edge.Color = if state == Enum.GuiState.Idle or state == Enum.GuiState.NonInteractable
-			then kit.Colors.Cream
-			else kit.Colors.Tan
+		edge.Color = if Ui.isLit(track) then kit.Colors.Tan else kit.Colors.Cream
 	end)
 	if PhoneHud.get() then
 		-- The same toggle under a clear button big enough for a thumb
@@ -550,14 +546,11 @@ function Panel.tabs(
 	local selected = 1
 	local function paint(i: number)
 		local tab = tabs[i]
-		local state = tab.GuiState
 		if i == selected then
 			tab.BackgroundColor3 = kit.Colors.Cream
 			tab.TextColor3 = kit.Colors.Ink
 		else
-			tab.BackgroundColor3 = if state == Enum.GuiState.Hover or state == Enum.GuiState.Press
-				then menu.TabHover
-				else menu.TabIdle
+			tab.BackgroundColor3 = if Ui.isLit(tab) then menu.TabHover else menu.TabIdle
 			tab.TextColor3 = menu.TabText
 		end
 	end
@@ -611,9 +604,7 @@ function Panel.filterTab(
 	tab.Parent = parent
 	local chosen = false
 	local function paint()
-		local state = tab.GuiState
-		local lit = state == Enum.GuiState.Hover or state == Enum.GuiState.Press
-		tab.BackgroundColor3 = if chosen then kit.Colors.Cream elseif lit then menu.TabHover else menu.TabIdle
+		tab.BackgroundColor3 = if chosen then kit.Colors.Cream elseif Ui.isLit(tab) then menu.TabHover else menu.TabIdle
 		tab.TextColor3 = if chosen then kit.Colors.Ink else menu.TabText
 	end
 	tab:GetPropertyChangedSignal("GuiState"):Connect(paint)
