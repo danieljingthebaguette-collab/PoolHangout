@@ -137,6 +137,29 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	placeRingStroke.Thickness = Theme.Ui.AimLineThickness
 	placeRingStroke.Transparency = Theme.Ui.PlaceRingTransparency
 	placeRingStroke.Parent = placeRing
+	-- Four ticks on a ring, so each ring's job shows without its color: pointing out round a cue ball being placed (it
+	-- moves), pointing in on an item's target (it's aimed at)
+	local function ticks(ring: Frame, inward: boolean): { Frame }
+		local list = {}
+		for i = 0, 3 do
+			local angle = i * math.pi / 2
+			local x, y = math.round(math.cos(angle)), math.round(math.sin(angle))
+			local tick = Instance.new("Frame")
+			-- Starting on the ring's line and running out from it, or in
+			local side = if inward then 1 else -1
+			tick.AnchorPoint = Vector2.new(0.5 + side * x / 2, 0.5 + side * y / 2)
+			tick.Position = UDim2.fromScale(0.5 + x / 2, 0.5 + y / 2)
+			local long, wide = Theme.Ui.RingTick, Theme.Ui.RingTickWidth
+			tick.Size = if x ~= 0 then UDim2.fromOffset(long, wide) else UDim2.fromOffset(wide, long)
+			tick.BorderSizePixel = 0
+			tick.Parent = ring
+			table.insert(list, tick)
+		end
+		return list
+	end
+	for _, tick in ticks(placeRing, false) do
+		tick.BackgroundColor3 = Theme.Colors.AimLine
+	end
 	-- A gold ring round the pocket called for the 8
 	local pocketRing = Instance.new("Frame")
 	pocketRing.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -169,6 +192,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	local pickRingStroke = Instance.new("UIStroke")
 	pickRingStroke.Thickness = Theme.Ui.PickRingThickness
 	pickRingStroke.Parent = pickRing
+	local pickTicks = ticks(pickRing, true)
 	-- "Wrong ball" in words beside the circle, so the warning doesn't rest on color alone
 	local wrongTag = Instance.new("TextLabel")
 	wrongTag.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -350,7 +374,12 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 		local diameter = 2 * (toScreen(x + across * radius, y) - middle).Magnitude
 		pickRing.Position = UDim2.fromOffset(middle.X, middle.Y)
 		pickRing.Size = UDim2.fromOffset(diameter, diameter)
-		pickRingStroke.Color = color
+		if pickRingStroke.Color ~= color then
+			pickRingStroke.Color = color
+		end
+		for _, tick in pickTicks do
+			tick.BackgroundColor3 = color
+		end
 		pickRing.Visible = true
 	end
 

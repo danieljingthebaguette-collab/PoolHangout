@@ -203,6 +203,8 @@ local Theme = {
 		PocketRingThickness = 3, -- pixels, the ring round the pocket called for the 8
 		BlastRingThickness = 3, -- pixels, the ring showing Blast Ball's reach round the ball the cue ball will hit
 		PickRingThickness = 3, -- pixels, the ring showing what a click would pick while an item waits for its target
+		RingTick = 9, -- pixels, the four ticks on that ring, pointing in, and on the ball-in-hand ring, pointing out...
+		RingTickWidth = 3, -- ...and how wide they are
 		BannerWidth = 560, -- the banner under the top bar naming a foul or the winner
 		LeaveButtonWidth = 80, -- the Leave button top right, and the Yes and No under its question
 		AskWidth = 360, -- the card asking "Leave and lose this game?"
@@ -1801,6 +1803,21 @@ local Theme = {
 		PulseThickness = 0.5, -- its line, a quarter of a ball width
 		PulseHeight = 0.1, -- just over the felt and the balls' shadows, under the balls' middles
 		PulseTransparency = 0, -- at the start; it fades to nothing
+		-- Blast Ball going off: a ring out to the blast's reach, and the break's big sparks all round
+		BurstColor = ORANGE, -- like the aim indicator's ring that showed where it would reach
+		BurstLine = 1, -- its line at the start, in ball radii...
+		BurstLineEnd = 0.1, -- ...thinning to this
+		BurstHeight = 0.12,
+		BurstSeconds = 0.3,
+		BurstSparks = 8,
+		-- Power Shot's flames behind the cue ball: chunky blocks that shrink as they rise
+		FlameColors = { ORANGE, ACCENT },
+		FlameSize = 1.1,
+		FlameHeight = 0.7,
+		FlameRise = 0.9,
+		FlameSeconds = 0.25,
+		FlameGap = 2, -- one every this many ball radii it rolls...
+		FlameSpeed = 30, -- ...while it goes at least this many ball radii a second
 		-- The most effect parts alive at once, so a full-power break stays cheap on phones: 18 outlined sparks, the
 		-- break's first three bursts. Uncapped, a full-power break would reach about 100
 		MaxParts = 36,
@@ -1812,7 +1829,7 @@ local Theme = {
 		MinGap = { ballHit = 0.03, cushion = 0.03 } :: { [string]: number },
 	},
 
-	-- Item effects on the table (ItemEffects), on every screen. Placeholder looks until Phase 4. Sizes and heights are
+	-- Item effects on the table (ItemEffects), on every screen. Sizes and heights are
 	-- in ball radii, heights above the felt; the oil patch's size comes from Config and the lid's span from the pocket
 	ItemEffects = {
 		SplitHalfTransparency = 0.35, -- Ratio's split (development): the temporary half, a see-through copy of the marked ball
@@ -1821,19 +1838,50 @@ local Theme = {
 		FrozenThickness = 0.45, -- ...its line...
 		FrozenHeight = 0.1, -- ...just over the felt and the ball's shadow, like the turn-start ring
 		FrozenFill = 0.7, -- and an icy tint and outline on the ball itself, the tint this see-through so its color reads
-		Oil = OIL, -- a dark round patch on the felt...
-		OilTransparency = 0.3, -- ...see-through enough that the felt reads under it...
-		OilEdge = CREAM, -- ...edged in cream, like its icon...
-		OilEdgeThickness = 0.2,
-		OilEdgeTransparency = 0.5,
-		OilShine = CREAM, -- ...with a soft cream gloss near one edge
-		OilShineTransparency = 0.65,
+		Shard = Color3.fromRGB(214, 240, 255), -- pale ice shards standing out of the ring...
+		FrozenShards = 6, -- ...this many...
+		ShardLength = 0.9, -- ...every other one shorter...
+		ShardShort = 0.6,
+		ShardWidth = 0.35,
+		ShardHeight = 0.25,
+		Oil = Color3.fromRGB(28, 29, 38), -- a cool near-black puddle on the felt (brown read as a burn)...
+		OilTransparency = 0.12, -- ...nearly solid...
+		OilEdge = Color3.fromRGB(86, 90, 110), -- ...with a crisp, cooler edge...
+		OilEdgeThickness = 0.12,
+		OilEdgeTransparency = 0,
+		OilShine = CREAM, -- ...a cream light along its upper rim, and two glints
+		OilShineTransparency = 0.35,
+		OilRim = 0.86, -- the rim light's ring, as a share of the puddle
+		OilRimThickness = 0.16,
+		OilGlints = {
+			{ X = 0.33, Y = 0.3, Width = 0.2, Height = 0.07, Turn = -42 },
+			{ X = 0.7, Y = 0.72, Width = 0.07, Height = 0.04, Turn = -42 },
+		},
 		OilHeight = 0.01, -- just over the felt, under the balls' shadows
 		Lid = ACCENT, -- a gold slab across a blocked pocket's mouth, from jaw to jaw...
 		LidDepth = 1, -- ...reaching back into the pocket this many times its width, so it covers the hole...
 		LidTop = 1.2, -- ...up to under the cushions' tops, so the cushions and plates trim it to the pocket's opening...
 		LidEdgeColor = INK, -- ...with a thin ink edge where it meets the felt
 		LidEdge = 0.15,
+		-- ...under a round lid over the hole, with an ink edge (LidEdge) and an ink bar across it, like a closed sign
+		LidOver = 0.1, -- past the pocket's own radius
+		LidThickness = 0.2,
+		LidHeight = 1.85, -- its middle: just over the corner plates (1.68), under a ball's top
+		LidBarLength = 0.6, -- the bar, as a share of the lid's width...
+		LidBarWidth = 0.55, -- ...and across, in ball radii
+	},
+
+	-- Screen shake on big hits (Shake), behind the Screen shake setting, never with Reduced motion. Pixels on a
+	-- 1080-pixel-high screen; shares are of a normal full-power hit (docs/STYLE.md: Timings)
+	Shake = {
+		FromShare = 0.6, -- ball hits and rail bounces from this hard...
+		Least = 2, -- ...shake this much...
+		Hard = 4, -- ...up to this at full power...
+		Most = 10, -- ...and on up to this...
+		MostShare = 2.5, -- ...at the break's (Config.Physics.BreakPower)
+		Blast = 10, -- Blast Ball going off
+		Seconds = 0.2, -- fading out over this
+		Turns = 3, -- how many times it swings
 	},
 
 	-- The storyboard abilities in development (Config.Abilities): FUNCTIONAL looks only, so they can be tested. The final

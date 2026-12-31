@@ -1,10 +1,12 @@
 --!strict
--- Item effects on the table, on every screen and every table, from the server's ItemsChanged: an icy ring and tint on
--- each frozen ball, a dark glossy patch on the felt for each oil slick, and a gold lid across each blocked pocket's
--- mouth. Placeholder looks until Phase 4 (docs/STYLE.md), in Theme.ItemEffects. Each message lists everything on now:
--- new effects are built once, gone ones destroyed, the rest left as they are.
+-- Item effects on the table, on every screen and every table, from the server's ItemsChanged: an icy ring with ice
+-- shards and a tint on each frozen ball, a dark glossy patch on the felt for each oil slick, and a round gold lid over
+-- each blocked pocket. Looks in Theme.ItemEffects. Each message lists everything on now: new effects are built once,
+-- gone ones destroyed, the rest left as they are. And from GameEvents, as a shot plays: Blast Ball's burst at the cue
+-- ball's first hit, and flames behind the cue ball while Power Shot is on. Display only: no ball ever moves here.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -15,7 +17,9 @@ local Placement = require(ReplicatedStorage.Shared.Placement)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local EffectMaths = require(script.Parent.EffectMaths)
 local Effects = require(script.Parent.Effects)
+local GameEvents = require(script.Parent.GameEvents)
 
 -- What ItemsChanged says is on a table: nil when no game is on
 export type Shown = {
@@ -59,7 +63,8 @@ local function round(frame: GuiObject)
 	corner.Parent = frame
 end
 
--- An icy ring on the felt round ball `id`, following its part, and an icy tint and outline on the ball. Nil while the
+-- An icy ring on the felt round ball `id` with ice shards standing out of it, following its part, and an icy tint and
+-- outline on the ball. The shards tell it from the plain rings that only point things out. Nil while the
 -- part hasn't streamed in; the next message tries again.
 local function freeze(tableModel: Model, felt: BasePart, folder: Folder, id: number): Instance?
 	local balls = tableModel:FindFirstChild("Balls")
@@ -80,11 +85,24 @@ local function freeze(tableModel: Model, felt: BasePart, folder: Folder, id: num
 	glow.FillTransparency = look.FrozenFill
 	glow.OutlineColor = look.Frozen
 	glow.Parent = ring
+	local shards: { Part } = {}
+	for i = 1, look.FrozenShards do
+		-- Long and short in turn, turned on edge so each is a diamond from above
+		local long = look.ShardLength * r * (if i % 2 == 0 then look.ShardShort else 1)
+		local size = Vector3.new(long, look.ShardHeight * r, look.ShardWidth * r)
+		shards[i] = newPart(look.Shard, size, felt.CFrame, ring)
+	end
 	local function follow()
 		local x, y = TableSpace.toTable(felt, ball.Position)
 		ring.CFrame = TableSpace.toWorld(felt, x, y, look.FrozenHeight * r)
 		stroke.Enabled = ball.Transparency ~= 1
 		glow.Enabled = stroke.Enabled
+		for i, shard in shards do
+			local angle = 2 * math.pi * i / #shards
+			local out = look.FrozenDiameter / 2 * r
+			shard.CFrame = ring.CFrame * CFrame.Angles(0, angle, 0) * CFrame.new(out, shard.Size.Y / 2, 0)
+			shard.Transparency = if stroke.Enabled then 0 else 1
+		end
 	end
 	follow()
 	local moved = ball:GetPropertyChangedSignal("CFrame"):Connect(follow)
@@ -96,7 +114,8 @@ local function freeze(tableModel: Model, felt: BasePart, folder: Folder, id: num
 	return ring
 end
 
--- A dark, see-through round patch on the felt at (x, y), edged in cream with a soft gloss
+-- A dark puddle on the felt at (x, y): cool and nearly solid, with a crisp edge, a light along its upper rim and two
+-- glints, so it reads as wet oil and not a burnt hole
 local function oil(felt: BasePart, folder: Folder, r: number, x: number, y: number): Instance
 	local across = 2 * Config.Items.OilRadius * r
 	local patch = newPart(
@@ -126,23 +145,46 @@ local function oil(felt: BasePart, folder: Folder, r: number, x: number, y: numb
 	stroke.Thickness = edge
 	stroke.Transparency = look.OilEdgeTransparency
 	stroke.Parent = puddle
-	local shine = Instance.new("Frame")
-	shine.AnchorPoint = Vector2.new(0.5, 0.5)
-	shine.Position = UDim2.fromScale(0.34, 0.3)
-	shine.Size = UDim2.fromScale(0.36, 0.12)
-	shine.Rotation = -35
-	shine.BackgroundColor3 = look.OilShine
-	shine.BackgroundTransparency = look.OilShineTransparency
-	shine.BorderSizePixel = 0
-	round(shine)
-	shine.Parent = puddle
+	-- The rim light: a ring just inside the edge, fading out away from the light
+	local rim = Instance.new("Frame")
+	rim.AnchorPoint = Vector2.new(0.5, 0.5)
+	rim.Position = UDim2.fromScale(0.5, 0.5)
+	rim.Size = UDim2.fromScale(look.OilRim, look.OilRim)
+	rim.BackgroundTransparency = 1
+	round(rim)
+	local rimLine = Instance.new("UIStroke")
+	rimLine.Color = look.OilShine
+	rimLine.Thickness = look.OilRimThickness * PIXELS
+	rimLine.Parent = rim
+	local fadeAway = Instance.new("UIGradient")
+	fadeAway.Rotation = 55
+	fadeAway.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, look.OilShineTransparency),
+		NumberSequenceKeypoint.new(0.4, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fadeAway.Parent = rimLine
+	rim.Parent = puddle
+	for _, glint in look.OilGlints do
+		local shine = Instance.new("Frame")
+		shine.AnchorPoint = Vector2.new(0.5, 0.5)
+		shine.Position = UDim2.fromScale(glint.X, glint.Y)
+		shine.Size = UDim2.fromScale(glint.Width, glint.Height)
+		shine.Rotation = glint.Turn
+		shine.BackgroundColor3 = look.OilShine
+		shine.BackgroundTransparency = look.OilShineTransparency
+		shine.BorderSizePixel = 0
+		round(shine)
+		shine.Parent = puddle
+	end
 	puddle.Parent = gui
 	gui.Parent = patch
 	return patch
 end
 
--- A gold slab across pocket `index`'s mouth, from jaw to jaw and back into the pocket, under the cushions' tops so they
--- trim it to the opening, with a thin ink edge on the felt side
+-- A round gold lid over pocket `index`, edged in ink with an ink bar across it, like a closed sign, standing just over
+-- the corner plates. Under it a slab fills the mouth from jaw to jaw, where the balls bounce, below the cushions' tops
+-- so they trim it to the opening.
 local function lid(felt: BasePart, folder: Folder, tableParams: Geometry.TableParams, index: number): Instance
 	local jaws = Geometry.lid(tableParams, index)
 	local r = tableParams.BallRadius
@@ -163,6 +205,30 @@ local function lid(felt: BasePart, folder: Folder, tableParams: Geometry.TablePa
 	local slab = newPart(look.Lid, Vector3.new(width, height, depth), cframe, folder)
 	-- An edge lower and an edge wider each side, so from above it shows only as a line along the mouth
 	newPart(look.LidEdgeColor, Vector3.new(width, height, depth + 2 * edge), cframe * CFrame.new(0, -edge, 0), slab)
+	local pocket = Geometry.build(tableParams).pockets[index]
+	local radius = pocket.radius + look.LidOver * r
+	local out = EffectMaths.lidOut((pocket.x - midX) * nx + (pocket.y - midY) * ny, radius)
+	local thick = look.LidThickness * r
+	local over = TableSpace.toWorld(felt, midX + nx * out, midY + ny * out, look.LidHeight * r)
+	-- A cylinder's round faces are across its X axis, so it's stood on end
+	local function disc(color: Color3, across: number, lower: number)
+		local part = newPart(
+			color,
+			Vector3.new(thick, across, across),
+			over * CFrame.new(0, -lower, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			slab
+		)
+		part.Shape = Enum.PartType.Cylinder
+	end
+	-- The edge is a hair lower, so from above it shows only round the lid
+	disc(look.LidEdgeColor, 2 * radius, edge / 2)
+	disc(look.Lid, 2 * (radius - edge), 0)
+	newPart(
+		look.LidEdgeColor,
+		Vector3.new(look.LidBarLength * 2 * radius, thick, look.LidBarWidth * r),
+		over * CFrame.new(0, edge / 4, 0) * CFrame.Angles(0, math.atan2(-dy, dx), 0),
+		slab
+	)
 	return slab
 end
 
@@ -473,8 +539,120 @@ function ItemEffects.wallHit(tableModel: Model, index: number, broke: boolean)
 	fade(body, padLook.BreakSeconds)
 end
 
+-- Each table's Blast Ball, on from its ItemsChanged and set off by the next shot's first hit; whose Power Shot is on (the
+-- shooter it's on for); and the flames behind a cue ball now
+local blastOn: { [Model]: boolean? } = {}
+local blastArmed: { [Model]: boolean? } = {}
+local shooters: { [Model]: Instance? } = {}
+local powered: { [Model]: boolean? } = {}
+-- Told when a table's Blast Ball goes off (Shake, which can't be required from here: it needs Settings, which needs
+-- TableView, which needs this)
+local onBlast: ((Model) -> ())? = nil
+
+function ItemEffects.onBlast(listener: (Model) -> ())
+	onBlast = listener
+end
+local flames: { [Model]: RBXScriptConnection } = {}
+
+local function stopFlames(tableModel: Model)
+	local running = flames[tableModel]
+	if running then
+		running:Disconnect()
+		flames[tableModel] = nil
+	end
+end
+
+-- Flames behind a table's cue ball while it's quick, one every FlameGap ball radii it rolls
+local function startFlames(tableModel: Model)
+	stopFlames(tableModel)
+	local felt = tableModel:FindFirstChild("Felt")
+	local balls = tableModel:FindFirstChild("Balls")
+	local cue = balls and balls:FindFirstChild("Ball0")
+	if not (felt and felt:IsA("BasePart") and cue and cue:IsA("BasePart")) then
+		return
+	end
+	local r = cue.Size.X / 2
+	local lastX, lastY = TableSpace.toTable(felt, cue.Position)
+	local rolled = 0
+	flames[tableModel] = RunService.Heartbeat:Connect(function(dt: number)
+		if not cue.Parent or cue.Transparency == 1 then
+			stopFlames(tableModel)
+			return
+		end
+		local x, y = TableSpace.toTable(felt, cue.Position)
+		local moved = math.sqrt((x - lastX) ^ 2 + (y - lastY) ^ 2)
+		lastX, lastY = x, y
+		if moved < Theme.Effects.FlameSpeed * r * dt then
+			return
+		end
+		rolled += moved
+		if rolled >= Theme.Effects.FlameGap * r then
+			rolled = 0
+			Effects.flame(felt, r, x, y)
+		end
+	end)
+end
+
+-- The cue ball's first hit with Blast Ball on: the burst round the ball it hit, which is the one nearest it now
+local function setOff(tableModel: Model, cue: BasePart)
+	local felt = tableModel:FindFirstChild("Felt")
+	if not (felt and felt:IsA("BasePart") and cue.Parent) then
+		return
+	end
+	local r = cue.Size.X / 2
+	local x, y = TableSpace.toTable(felt, cue.Position)
+	local hitX, hitY, nearest = x, y, math.huge
+	for _, other in cue.Parent:GetChildren() do
+		if other ~= cue and other:IsA("BasePart") and other.Transparency ~= 1 then
+			local ox, oy = TableSpace.toTable(felt, other.Position)
+			local distSq = (ox - x) ^ 2 + (oy - y) ^ 2
+			if distSq < nearest then
+				hitX, hitY, nearest = ox, oy, distSq
+			end
+		end
+	end
+	Effects.burst(felt, r, hitX, hitY, Config.Items.BlastReach)
+	if onBlast then
+		onBlast(tableModel)
+	end
+end
+
+local function followShots()
+	GameEvents.on("abilityActivated", function(event)
+		if event.item == "powerShot" then
+			powered[event.table] = true
+		end
+	end)
+	-- Power Shot lasts its shooter's turn
+	GameEvents.on("turnChange", function(event)
+		if shooters[event.table] ~= event.shooter then
+			powered[event.table] = nil
+		end
+		shooters[event.table] = event.shooter
+		blastArmed[event.table] = nil
+		stopFlames(event.table)
+	end)
+	GameEvents.on("cueStrike", function(event)
+		blastArmed[event.table] = blastOn[event.table]
+		if powered[event.table] then
+			startFlames(event.table)
+		end
+	end)
+	GameEvents.on("ballHit", function(event)
+		if blastArmed[event.table] and event.id == 0 then
+			blastArmed[event.table] = nil
+			setOff(event.table, event.part)
+		end
+	end)
+	GameEvents.on("shotSettled", function(event)
+		blastArmed[event.table] = nil
+		stopFlames(event.table)
+	end)
+end
+
 -- Draws a table's item effects from an ItemsChanged message: `shown` nil clears them all
 function ItemEffects.show(tableModel: Model, shown: Shown?)
+	blastOn[tableModel] = if shown and shown.blast then true else nil
 	local now: { [string]: Instance } = drawn[tableModel] or {}
 	drawn[tableModel] = now
 	local builds: { [string]: () -> Instance? } = {}
@@ -599,6 +777,7 @@ function ItemEffects.start()
 			ItemEffects.show(tableModel, shown)
 		end
 	end)
+	followShots()
 end
 
 return ItemEffects
