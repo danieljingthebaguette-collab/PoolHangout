@@ -60,6 +60,7 @@ local Stance = require(script.Parent.Stance)
 local TableView = require(script.Parent.TableView)
 local TopDownView = require(script.Parent.TopDownView)
 local TouchControls = require(script.Parent.TouchControls)
+local Tutorial = require(script.Parent.Tutorial)
 
 local VIEW_ACTION = "TopDownView"
 local LOCK_ACTION = "LockAim"
@@ -438,6 +439,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	-- By touch: what a finger going down meets, and what the touch came to (Shared/TouchGesture), done with the same
 	-- state the mouse sets
 	local touch: TouchControls.Controls
+	local toggleView: () -> ()
 	-- What a finger at (x, y) picks for an item: like pickTarget, but the nearest within a fingertip's reach
 	local function touchTarget(kind: string, x: number, y: number): Items.Target?
 		if kind == "ball" then
@@ -469,6 +471,11 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		gui = controlsGui,
 		cueBack = tipBack + cueLength,
 		lock = toggleLock,
+		view = function()
+			toggleView()
+			-- The tutorial's view step listens for the F key, which a tap doesn't press
+			Tutorial.report("viewToggled")
+		end,
 		back = function()
 			if not abilities.cancel() then
 				picking, refusal = nil, nil
@@ -856,6 +863,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		Hud.setPower(nil)
 		indicator.hide()
 		view.leave(instant)
+		touch.setView(false)
 		characterInput.Enabled = true
 		controls:Enable()
 		onView(false)
@@ -874,6 +882,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 			-- Esc opens Roblox's menu, which the game can't bind, so opening the menu is what cancels
 			GuiService.MenuOpened:Connect(cancelPull),
 		}
+		touch.setView(true)
 		characterInput.Enabled = false
 		controls:Disable()
 		onView(true)
@@ -891,17 +900,20 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		end, false, Enum.KeyCode.One, Enum.KeyCode.Two)
 	end
 
+	-- F, and the phones' View button (Client/TouchControls)
+	function toggleView()
+		if view.isOn() then
+			leaveView()
+		else
+			enterView()
+		end
+	end
 	ContextActionService:BindAction(VIEW_ACTION, function(_, state: Enum.UserInputState)
 		if state == Enum.UserInputState.Begin then
-			if view.isOn() then
-				leaveView()
-			else
-				enterView()
-			end
+			toggleView()
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.F)
-	ContextActionService:SetTitle(VIEW_ACTION, "View")
+	end, false, Enum.KeyCode.F)
 
 	lasting[#lasting + 1] = Remotes.TurnStarted.OnClientEvent:Connect(
 		function(
