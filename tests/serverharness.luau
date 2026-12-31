@@ -30,6 +30,8 @@ function Harness.new(options)
 		errors = {},
 		inGame = {},
 		finished = nil,
+		finishedListeners = {},
+		analytics = {},
 		loadoutOf = nil,
 	}
 	local start = options.now or 1_800_000_000
@@ -104,7 +106,14 @@ function Harness.new(options)
 			task.spawn(fn, player, ...)
 		end
 	end
-	-- How many messages were sent on `name`, and the last one's values
+	-- A game decided: everything listening to Match.onFinished hears it
+	function h.finished(result)
+		for _, fn in h.finishedListeners do
+			task.spawn(fn, result)
+		end
+	end
+	-- How many messages were sent on
+	-- `name`, and the last one's values
 	function h.got(name)
 		local count, last = 0, nil
 		for _, message in h.sent do
@@ -155,6 +164,17 @@ function Harness.new(options)
 			end,
 		},
 		ReplicatedStorage = { Shared = {} },
+		-- What was logged, by call name, or an error while options.analyticsDown
+		AnalyticsService = setmetatable({}, {
+			__index = function(_, name)
+				return function(_, player, ...)
+					if options.analyticsDown then
+						error("analytics is down")
+					end
+					table.insert(h.analytics, { call = name, player = player, args = { ... } })
+				end
+			end,
+		}),
 	}
 	local game = { JobId = options.job or "job" }
 	function game:GetService(name)
@@ -214,9 +234,7 @@ function Harness.new(options)
 		},
 		["Server/Match"] = {
 			onFinished = function(fn)
-				h.finished = function(result)
-					task.spawn(fn, result)
-				end
+				table.insert(h.finishedListeners, fn)
 			end,
 			setLoadouts = function(fn)
 				h.loadoutOf = fn
@@ -244,6 +262,12 @@ function Harness.new(options)
 							return h.require(target.path)
 						end,
 						warn = function() end,
+						Enum = {
+							AnalyticsCustomFieldKeys = {
+								CustomField01 = { Name = "CustomField01" },
+								CustomField02 = { Name = "CustomField02" },
+							},
+						},
 						Random = {
 							new = function()
 								return {
