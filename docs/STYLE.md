@@ -208,6 +208,13 @@ Keep them short so the game stays readable, and keep particle counts low for pho
 
 **Big effects only for big moments:** the break, a winning 8, an item, a foul. A normal pot gets a small pop and its sound, nothing more.
 
+**Game feel (U19, 2026-12-31; a first look, waiting on Daniel's OK; every number in `Theme.Feel`, the maths in `Client/FeelMaths`):**
+- Normal shots stay clean: a few cream puffs back along the cue as it strikes (more the harder), the existing sparks only on hard hits, and the pocket's cream ring.
+- Power Shot past 100%: a flat orange shockwave out from the cue ball and closer, bigger flames. The break: a wide cream ring and extra sparks out of the rack at the first hit. The legal 8: gold rays and a ring out of its pocket, over the rails, never across the felt. A parry: the rails flash shield blue, with a small shake.
+- A foul or a scratch: a soft side-red band at the screen's edges for 0.5 s, only for the players at that table, never a full flash. The match's end: confetti in gold, cream and mint falling on the winners' screens (1.6 s), a few slow cream motes rising for the others; with Reduced motion only a soft glow at the edges.
+- Each ability in its icon's colour: Power Shot embers off the rails, Blast Ball a rail flash and a cream echo behind its ring, 200% Shot two rail flashes, Bomb Ball embers, Infinite Spin a comet once round the rails, Ratio flashes from both ends, Parry a shield-blue flash. Placed: Freeze and Freeze Space icy crystals, Oil Slick a glossy ripple, Pocket Block a lid slamming down with dust, Spring Pad gold sparkles, Barriers dust, Vortex a swirl closing in. Gone: shards, the oil drying in, the lid lifting, the vortex unwinding, dust. A ball off a pad or barrier: a ring in its colour.
+- Rules: everything is gone within 0.7 s and goes with the table's rack or reset; it starts clear of the cue ball, sits under the balls or outside the felt, and never covers the aim line. `Client/EffectLevel`'s caps set pieces per burst, effects at once, glow (Neon only with light accents), flashes (at most its rate a second) and shakes (camera emphasis). With Reduced motion nothing flies: rings only fade. No new lights.
+
 ## Never
 
 Things that make a game look generic or AI-made:

@@ -5,12 +5,16 @@
 -- it never adds up, and aiming (which reads the camera in between) never sees it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local ActiveTable = require(script.Parent.ActiveTable)
 local Banner = require(script.Parent.Banner)
+local EffectLevel = require(script.Parent.EffectLevel)
 local EffectMaths = require(script.Parent.EffectMaths)
+local FeelBudget = require(script.Parent.FeelBudget)
+local GameFeel = require(script.Parent.GameFeel)
 local GameEvents = require(script.Parent.GameEvents)
 local ItemEffects = require(script.Parent.ItemEffects)
 local Settings = require(script.Parent.Settings)
@@ -61,7 +65,7 @@ end
 -- Shakes the picture by up to `size` pixels, unless a bigger shake still has more left in it
 local function shake(size: number)
 	local settings = Settings.get()
-	if size <= 0 or not settings.screenShake or settings.shotCamera == "reduced" then
+	if size <= 0 or not settings.screenShake or settings.shotCamera == "reduced" or not EffectLevel.caps().camera then
 		return
 	end
 	local left = if running then 1 - (os.clock() - started) / look.Seconds else 0
@@ -82,6 +86,21 @@ local function here(tableModel: Model?): boolean
 end
 
 function Shake.start()
+	-- The game-feel moments (Client/GameFeel): this screen's effect caps, this shake for their accents, and the same
+	-- "is this player at that table" as the shakes here
+	FeelBudget.setup(
+		EffectLevel.caps,
+		function(tableModel: Model, size: number)
+			if here(tableModel) then
+				shake(size)
+			end
+		end,
+		here,
+		function(): boolean
+			return Settings.get().shotCamera == "reduced"
+		end
+	)
+	GameFeel.start(Players.LocalPlayer:WaitForChild("PlayerGui"))
 	ItemEffects.onBlast(function(tableModel: Model)
 		if here(tableModel) then
 			shake(look.Blast)
