@@ -81,10 +81,10 @@ function LeaveButton.build(playerGui: Instance, onAtTable: ((atTable: boolean) -
 	yes.AnchorPoint = Vector2.new(1, 1)
 	yes.Position = UDim2.new(0.5, -Theme.Ui.Padding / 2, 1, -Theme.Ui.Padding)
 	yes.Size = UDim2.fromOffset(Theme.Ui.LeaveButtonWidth, Theme.Ui.ButtonHeight)
-	local no = Ui.accentButton("No", Theme.Colors.Button, ask)
-	no.AnchorPoint = Vector2.new(0, 1)
-	no.Position = UDim2.new(0.5, Theme.Ui.Padding / 2, 1, -Theme.Ui.Padding)
-	no.Size = yes.Size
+	local no = Ui.kitButton("No", nil, ask)
+	no.holder.AnchorPoint = Vector2.new(0, 1)
+	no.holder.Position = UDim2.new(0.5, Theme.Ui.Padding / 2, 1, -Theme.Ui.Padding)
+	no.holder.Size = yes.Size
 	gui.Parent = playerGui
 	-- On a phone it heads the right column, over the ability squares
 	PhoneHud.follow(function(phone)
@@ -112,7 +112,7 @@ function LeaveButton.build(playerGui: Instance, onAtTable: ((atTable: boolean) -
 		CoinFlip.stop()
 		Remotes.LeaveTable:FireServer()
 	end)
-	no.Activated:Connect(function()
+	no.button.Activated:Connect(function()
 		ask.Visible = false
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("JoinedTable"):Connect(showLeave)
