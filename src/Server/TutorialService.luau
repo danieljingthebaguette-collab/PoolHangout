@@ -419,7 +419,7 @@ local function feed(room: Room, event: string): { Simulate.Ball }?
 				-- The pool course is done and paid; the ability course follows in the same room
 				Progression.tutorialDone(room.player, true)
 				Analytics.tutorialEnded(room.player, "pool", true)
-				-- The pool game ends here, so the 8 opens no end screen (whose buttons would close the room) before
+				-- The pool game ends here, so the 8 opens no stray end screen (its buttons did nothing here) before
 				-- the ability course takes the table (code review 2026-12-30)
 				if room.match then
 					Match.destroy(room.match)

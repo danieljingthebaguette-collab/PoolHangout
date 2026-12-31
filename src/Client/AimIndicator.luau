@@ -353,7 +353,7 @@ function AimIndicator.new(playerGui: Instance, felt: BasePart, ballParts: { [num
 	end
 
 	local function showPocketRing(index: number)
-		local pocket = Geometry.build(PhysicsTestAccess.params().Table).pockets[index]
+		local pocket = Geometry.cached(PhysicsTestAccess.params().Table).pockets[index]
 		local middle = toScreen(pocket.x, pocket.y)
 		local diameter = 2 * (toScreen(pocket.x + Config.Aim.PocketPickRadius * radius, pocket.y) - middle).Magnitude
 		pocketRing.Position = UDim2.fromOffset(middle.X, middle.Y)

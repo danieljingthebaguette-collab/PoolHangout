@@ -48,7 +48,7 @@ return function(test, check)
 			{
 				"Starting in 3",
 				"Start called off: Player1 left.",
-				"Player2 left. Anyone can take their seat: press E at the table.",
+				"Player2 left. Anyone can take their seat at the table.",
 				"Player1 plays on alone.",
 				"Player3 took Player2's seat.",
 				"Parried! Player1's ability was blocked.",

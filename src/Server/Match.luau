@@ -1372,7 +1372,7 @@ function Match.disconnect(match: Match, player: Player)
 	local seat = table.find(match.seats, player)
 	if seat and match.states[seat] == "in" then
 		log(match, `{player.Name} left the server; seat {TableFlow.SEAT_NAMES[seat]} is open`)
-		vacate(match, seat, "open", `{Seat.name(player)} left. Anyone can take their seat: press E at the table.`)
+		vacate(match, seat, "open", `{Seat.name(player)} left. Anyone can take their seat at the table.`)
 	end
 end
 

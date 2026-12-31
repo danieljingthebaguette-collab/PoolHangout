@@ -331,7 +331,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	-- The pocket within PocketPickRadius of a point, if any
 	local function pocketAt(x: number, y: number): number?
 		local reach = Config.Aim.PocketPickRadius * radius
-		for index, pocket in Geometry.build(PhysicsTestAccess.params().Table).pockets do
+		for index, pocket in Geometry.cached(PhysicsTestAccess.params().Table).pockets do
 			if (x - pocket.x) ^ 2 + (y - pocket.y) ^ 2 <= reach * reach then
 				return index
 			end
@@ -344,7 +344,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 	local function pocketNearEight(): number
 		local x, y = TableSpace.toTable(felt, ballParts[8].Position)
 		local best, bestSq = 1, math.huge
-		for index, pocket in Geometry.build(PhysicsTestAccess.params().Table).pockets do
+		for index, pocket in Geometry.cached(PhysicsTestAccess.params().Table).pockets do
 			local distSq = (x - pocket.x) ^ 2 + (y - pocket.y) ^ 2
 			if distSq < bestSq and not isBlocked(index) then
 				best, bestSq = index, distSq
@@ -615,7 +615,7 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 		if kind == "spot" and type(target) == "table" then
 			indicator.showPickRing(target.x, target.y, Config.Items.OilRadius, Theme.ItemEffects.OilEdge)
 		elseif kind == "pocket" and type(target) == "number" then
-			local pocket = Geometry.build(PhysicsTestAccess.params().Table).pockets[target]
+			local pocket = Geometry.cached(PhysicsTestAccess.params().Table).pockets[target]
 			indicator.showPickRing(pocket.x, pocket.y, Config.Aim.PocketPickRadius, Theme.ItemEffects.Lid)
 		elseif type(target) == "number" then
 			for _, ball in shownBalls() do
