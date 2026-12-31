@@ -66,3 +66,77 @@ Read in full on 2026-12-30. "Harness" means tests/serverremotes.spec sends it no
 
 Boxes don't check PolicyService as rolls do. Neither is paid for with Robux, so nothing is wrong today; if a paid path
 is ever added, boxes need the same check first.
+
+## P3: save and economy correctness (1a1a836)
+
+- **Files:** tests/economy.spec.luau (new, 13 tests), docs/PROGRESSION.md.
+- **Covered now:** boxes never give an owned item at any roll; the daily shop changes exactly at midnight UTC and refuses
+  yesterday's offer; a game pays once and is saved; a failed payment save is written by the next autosave; a second live
+  server never overwrites; the half share for early forfeits, 3 a day, the leaver nothing; `PersistForfeits` off and on
+  across servers; the repeat rule either side of `QualitySeconds`; the daily cap across servers; the free box; Coach pays
+  nothing. No bug found. Session lock and rollback were already covered by savestore.spec.
+- **EconomySim** rerun on today's rules, all 12 profiles and 13 presets (PROGRESSION.md "Every profile, rerun
+  2026-12-30"). The full run is too slow for one go, so it ran one profile at a time in a scratch copy of the tool that
+  takes a profile number; the rules and numbers were the repo's.
+- **Finding:** arranged forfeits while hopping servers earn 450 Coins an hour and every cosmetic in 5.4 h, about three
+  times faster than real play. `PersistForfeits` cuts that to 36 and changes no honest profile.
+- **Corrected in the doc:** the ability-unlock times were from before the 26 extra cosmetics (casual's first unlock is
+  4.8 h, not 3.1 h).
+- **Checks:** 560 passed, 0 failed with P4 in the tree; selene 0; luau-lsp 0.
+- **Studio check:** none. **Requests:** none.
+- **Daniel:** turn on `PersistForfeits` before launch? It saves one optional field. Recommended.
+
+## P4: analytics funnel, off (8c5e17f)
+
+- **Files:** src/Server/Analytics.luau (new), Config.Data.Analytics = false, tests/analytics.spec.luau (new, 8 tests),
+  tests/serverharness.luau, tests/release.spec.luau (prints the flag as an open choice). What it counts: RELEASE.md
+  "Analytics".
+- **Nothing calls it yet.** Until request 1 below, it does nothing even with the flag on.
+- **Checks:** 560 passed, 0 failed; selene 0; luau-lsp 0. Tested with a fake AnalyticsService: Roblox takes events only
+  from published games, so the real service is untested.
+- **Studio check:** after the requests, a normal join, tutorial and game show no new errors (nothing is sent from Studio).
+- **Requests (lead's files).** All are server-side; no client hook is needed. In TableService and TutorialService add
+  `local Analytics = require(script.Parent.Analytics)`.
+  1. `Main.server.luau`, after `require(script.Parent.Cosmetics).start()`: `require(script.Parent.Analytics).start()`
+  2. `TableService.startMatch`, after `matches[tableModel] = match` (rematches come through here too):
+     ```lua
+     local people: { Player } = {}
+     for _, seat in players do
+     	if seat:IsA("Player") then
+     		table.insert(people, seat)
+     	end
+     end
+     Analytics.gameStarted(people)
+     ```
+  3. `TutorialService.feed`, right after `Tutorial.advance`:
+     `if not room.replay then Analytics.tutorialStep(room.player, "pool", room.state.index - 1) end`
+  4. `TutorialService.feed`, in the "finish" action beside `Progression.tutorialDone(room.player, true)` (`close` isn't
+     called there): `Analytics.tutorialEnded(room.player, "pool", true)`
+  5. `TutorialService.feedAbility`, right after `AbilityTutorial.advance`:
+     `if not room.replay then Analytics.tutorialStep(room.player, "abilities", room.ability.index - 1) end`
+  6. `TutorialService.close`, first line inside `if finished ~= nil and not room.replay then`:
+     `Analytics.tutorialEnded(player, room.course, finished)`
+  7. `Shared/BuildInfo`: restamp (one new script). ARCHITECTURE "Saving and analytics" and BUILD_PLAN's Analytics task
+     can point to RELEASE.md "Analytics".
+- **Bug found, not fixed (needs a decision):** games against Coach count in the saved `stats.games` and `stats.wins`
+  (`Server/Progression`, `paid`). A new player who wins the first tutorial would open their Profile to "1 game finished",
+  1 win, 100%. Coins, XP and achievements aren't affected. The fix is `if not finished.bot then` around those two
+  counts. I left it because it changes what's saved. The funnel avoids it by using `stats.realGames`.
+- **Daniel:** turn analytics on for launch? And should a tutorial win count as a win on the Profile (recommended: no)?
+
+## P5: release runbook
+
+- **Files:** docs/RELEASE.md: every CLAUDE.md "Before launch" and BUILD_PLAN Phase 6 item with who and when it's done, the
+  acceptance run, launch day, rollback, analytics. Roblox's release, restart and analytics rules were read from its docs
+  on 2026-12-30. None of the steps has been rehearsed.
+- **Checks:** docs only since P4's run. **Studio check:** none.
+- **Proposed RELEASE_BLOCKERS.md changes (the lead merges):**
+  - #3: add "Reaching under-16s also needs a 48-hour Roblox review, so apply well before opening to all ages".
+  - #8: "four so far" is now six (COLLABORATION.md); the Rojo tools are built, the switch isn't made.
+  - #10: add "`lune run tests/run release RELEASE` must pass; one flag does it (RELEASE.md)".
+  - New row under "Must fix or decide": "`Tutorial.TestersOnly` is on: with `PhysicsTestLive` off, no new player gets the
+    tutorial | GAME_SPEC gives it to every new player | Daniel OKs the flow | RELEASE.md".
+  - `PersistForfeits` row: add "rerun 2026-12-30: 450 → 36, no honest profile changes".
+  - New rows under "Should settle": "Analytics funnel: built and off, waits on Daniel and the hooks (P4 above)"; "Tutorial
+    win counts on the Profile (P4 above)"; "A rehearsed rollback on the private build (RELEASE.md)".
+- **Daniel:** the choices in RELEASE.md; publishing stays Daniel's.
