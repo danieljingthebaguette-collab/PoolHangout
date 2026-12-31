@@ -10,7 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 local Hints = require(script.Parent.Hints)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Ui = require(script.Parent.Ui)
+local UiScale = require(script.Parent.UiScale)
 
 local Tray = {}
 
@@ -26,6 +28,14 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	Card.style(box, true, true)
 	box.BackgroundColor3 = Theme.Colors.Tray
 	box.Parent = gui
+	-- On a phone the tray fills exactly the height Leave and the hints leave it, so it takes no UI scale of its own
+	local unfollow = PhoneHud.follow(function(phone)
+		local s = if phone then phone.uiScale else 1
+		UiScale.setFactor(box, if phone then 1 / s else nil)
+		local from = Theme.Ui.ButtonHeight * s + 2 * Theme.Ui.Padding
+		box.Position = UDim2.new(1, -Theme.Ui.TrayReserve / 2, 0, from)
+		box.Size = UDim2.new(0, Theme.Ui.TrayWidth, 1, -from - Hints.bottomBand() * s)
+	end)
 	-- The stack sits in its own frame, so its layout leaves the brackets alone
 	local stack = Instance.new("Frame")
 	stack.Size = UDim2.fromScale(1, 1)
@@ -78,6 +88,8 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 		for _, connection in connections do
 			connection:Disconnect()
 		end
+		unfollow()
+		UiScale.setFactor(box, nil)
 		box:Destroy()
 	end
 end

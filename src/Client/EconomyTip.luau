@@ -13,6 +13,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Card = require(script.Parent.Card)
 local LobbyButtons = require(script.Parent.LobbyButtons)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Panel = require(script.Parent.Panel)
 local Progress = require(script.Parent.Progress)
 local Ui = require(script.Parent.Ui)
@@ -128,10 +129,16 @@ function EconomyTip.build(playerGui: Instance)
 	button.button.TextSize = tip.ButtonTextSize
 
 	local function fit()
-		scale.Scale = screen.AbsoluteSize.Y / kit.DesignHeight * UiScale.get()
+		local phone = PhoneHud.get()
+		scale.Scale = if phone then phone.lobby else screen.AbsoluteSize.Y / kit.DesignHeight * UiScale.get()
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	UiScale.onChanged(fit)
+	-- On a phone above both of the lobby's rows, at their scale
+	PhoneHud.follow(function()
+		below.PaddingBottom = UDim.new(0, LobbyButtons.height() + tip.Above)
+		fit()
+	end)
 
 	local showing = false
 	local fade: Tween? = nil

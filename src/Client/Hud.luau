@@ -37,6 +37,7 @@ local PlayPanel = require(script.Parent.PlayPanel)
 local LeaveButton = require(script.Parent.LeaveButton)
 local NiceShot = require(script.Parent.NiceShot)
 local OwnBalls = require(script.Parent.OwnBalls)
+local PhoneHud = require(script.Parent.PhoneHud)
 local PowerMeter = require(script.Parent.PowerMeter)
 local Settings = require(script.Parent.Settings)
 local SettingsPanel = require(script.Parent.SettingsPanel)
@@ -274,6 +275,8 @@ function Hud.start(tableModel: Model)
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	-- The saved settings first, so every part starts with them
 	Settings.start(playerGui)
+	-- Then whether this is a phone, so every part is built knowing it
+	PhoneHud.start()
 	current = tableModel
 
 	local gui = Instance.new("ScreenGui")

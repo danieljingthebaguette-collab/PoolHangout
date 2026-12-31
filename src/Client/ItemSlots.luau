@@ -15,12 +15,13 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local ItemIcons = require(script.Parent.ItemIcons)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
 local ItemSlots = {}
 
-type Square = { button: TextButton, outline: UIStroke, ink: Frame, icon: Frame, veil: Frame }
+type Square = { button: TextButton, outline: UIStroke, ink: Frame, icon: Frame, veil: Frame, tab: TextLabel }
 
 -- Everything, once it's built
 local gui: ScreenGui? = nil
@@ -39,6 +40,10 @@ local look = Theme.Abilities
 -- How tall the squares and bar stand above the screen's bottom edge, in real pixels, for the top-down view to keep
 -- clear
 function ItemSlots.reserve(screenHeight: number): number
+	local phone = PhoneHud.get()
+	if phone then
+		return phone.bottomBand
+	end
 	local scale = screenHeight / look.DesignHeight * UiScale.get()
 	return (look.BottomMargin + look.SlotSize + look.BarGap + look.BarBoxHeight) * scale + Theme.Ui.Padding
 end
@@ -93,7 +98,7 @@ local function square(parent: Frame, slot: number, x: number): Square
 	local tab = Ui.keyTab(tostring(slot), button, look.KeyTab, look.KeyTabTextSize)
 	tab.AnchorPoint = Vector2.new(0.5, look.KeyTabInside)
 	tab.Position = UDim2.fromScale(0.5, 1)
-	return { button = button, outline = outline, ink = ink, icon = icon, veil = veil }
+	return { button = button, outline = outline, ink = ink, icon = icon, veil = veil, tab = tab }
 end
 
 -- Builds the squares, the bar and the refusal badge on their own screen, hidden until you're at a table
@@ -112,7 +117,14 @@ function ItemSlots.build(playerGui: Instance)
 	local scale = Instance.new("UIScale")
 	scale.Parent = box
 	local function fit()
+		local phone = PhoneHud.get()
+		if phone then
+			scale.Scale = phone.slots * phone.uiScale
+			box.Position = UDim2.new(0.5, 0, 1, -look.BottomMargin * scale.Scale)
+			return
+		end
 		scale.Scale = screen.AbsoluteSize.Y / look.DesignHeight * UiScale.get()
+		box.Position = UDim2.new(0.5, 0, 1, -look.BottomMargin)
 	end
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	UiScale.onChanged(fit)
@@ -161,6 +173,17 @@ function ItemSlots.build(playerGui: Instance)
 	note.TextSize = look.BadgeTextSize
 	note.TextColor3 = Theme.Colors.RefusalText
 	refusalBox, refusalLabel = badge, note
+	-- On a phone: squares big enough for a thumb whatever the screen's height, no key tabs (there are no keys), and the
+	-- badge a size bigger than the squares' scale would make it
+	local badgeScale = Instance.new("UIScale")
+	badgeScale.Parent = badge
+	PhoneHud.follow(function(phone)
+		fit()
+		badgeScale.Scale = if phone then phone.badge else 1
+		for _, sq in squares do
+			sq.tab.Visible = phone == nil
+		end
+	end)
 
 	screen.Parent = playerGui
 	fit()
@@ -192,9 +215,12 @@ local function pop(points: number)
 	local label = Ui.label(`+{points}`, bar.frame)
 	label.AnchorPoint = Vector2.new(0, 0.5)
 	label.Position = UDim2.new(1, Theme.Ui.Padding / 2, 0.5, 0)
-	label.Size = UDim2.fromOffset(0, Theme.Ui.ItemPopTextSize)
+	-- As readable as the refusal badge on a phone, where the squares' scale is small
+	local phone = PhoneHud.get()
+	local textSize = Theme.Ui.ItemPopTextSize * (if phone then phone.badge else 1)
+	label.Size = UDim2.fromOffset(0, textSize)
 	label.AutomaticSize = Enum.AutomaticSize.X
-	label.TextSize = Theme.Ui.ItemPopTextSize
+	label.TextSize = textSize
 	label.TextColor3 = Theme.Colors.AbilityFill
 	local edge = Instance.new("UIStroke")
 	edge.Color = Theme.Colors.Text

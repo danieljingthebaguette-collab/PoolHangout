@@ -9,7 +9,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local PhoneHud = require(script.Parent.PhoneHud)
 local SpinSelector = require(script.Parent.SpinSelector)
+local UiScale = require(script.Parent.UiScale)
 
 local Hints = {}
 
@@ -49,7 +51,17 @@ local KEY_INPUTS: { [string]: Enum.KeyCode | Enum.UserInputType } = {
 -- Screen height, in pixels, kept clear along the bottom for the gear (left) and the controls column (right)
 function Hints.bottomBand(): number
 	local stack = Theme.Ui.HintRows * C.Height + (Theme.Ui.HintRows - 1) * C.Gap
+	local phone = PhoneHud.get()
+	if phone then
+		stack *= phone.hints
+	end
 	return math.max(Theme.Ui.ButtonHeight, stack) + 2 * Theme.Ui.Padding
+end
+
+-- How wide each row is: on a phone wider, for the touch hints' longer words (its scale makes it smaller again)
+local function rowWidth(): number
+	local phone = PhoneHud.get()
+	return if phone then phone.hintWidth else C.Width
 end
 
 local function paintKey(row: Row)
@@ -79,7 +91,7 @@ local function hintRow(name: string, key: string, order: number): Row
 	label.BackgroundColor3 = C.Label
 	label.BackgroundTransparency = if dimmed then C.DimTransparency else 0
 	label.BorderSizePixel = 0
-	label.Size = UDim2.fromOffset(C.Width, C.Height)
+	label.Size = UDim2.fromOffset(rowWidth(), C.Height)
 	label.LayoutOrder = order
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -182,10 +194,20 @@ function Hints.buildWatch(playerGui: Instance)
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
 	local row = hintRow("Watch from above", "F", 1)
-	row.label.Parent = columnFrame(gui)
+	local list = columnFrame(gui)
+	row.label.Parent = list
 	gui.Parent = playerGui
 	watchGui = gui
 	watchRow = row
+	-- On a phone the bottom right is the jump button's, so the reminder goes under the Leave button instead, no wider
+	-- than its short words need
+	local place = list.Position
+	PhoneHud.follow(function(phone)
+		UiScale.setFactor(list, if phone then phone.hints else nil)
+		row.label.Size = UDim2.fromOffset(C.Width, C.Height)
+		list.AnchorPoint = Vector2.new(1, if phone then 0 else 1)
+		list.Position = if phone then UDim2.new(1, place.X.Offset, 0, Theme.Ui.Padding) else place
+	end)
 end
 
 -- Shows or hides the F reminder; ShotController asks every frame, so it only writes a change
@@ -246,7 +268,14 @@ end
 -- Builds the empty column, bottom right of `gui`. The HUD is built once and never reset, so the input connections
 -- last as long as it does.
 function Hints.build(gui: ScreenGui)
-	column = columnFrame(gui)
+	local list = columnFrame(gui)
+	column = list
+	PhoneHud.follow(function(phone)
+		UiScale.setFactor(list, if phone then phone.hints else nil)
+		for _, row in rows do
+			row.label.Size = UDim2.fromOffset(rowWidth(), C.Height)
+		end
+	end)
 	UserInputService.InputBegan:Connect(function(input: InputObject)
 		onInput(input, true)
 	end)
