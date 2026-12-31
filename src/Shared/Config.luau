@@ -1100,6 +1100,50 @@ local Config = {
 		-- Pixels: the touch buttons (View, Lock, Cancel, Turn) are never smaller than this, at any UI scale
 		MinTarget = 44,
 	},
+	-- Effects levels (Mobile): how much of the effects each screen gets (Shared/EffectBudget, Client/EffectLevel). No
+	-- gameplay reads these; colours and timings stay in Theme.
+	Effects = {
+		-- Roblox's graphics levels: up to Minimal is "minimal", up to Reduced "reduced", above "full"; 0 (automatic) is
+		-- "full", since Roblox already thins its own particles as it drops quality
+		QualityBands = { Minimal = 3, Reduced = 6 },
+		-- A phone gets this many levels less than its graphics level alone
+		PhoneStepsDown = 1,
+		-- Photosensitivity: nothing flashes more often than this a second at any level (WCAG's three-flash limit), and
+		-- with reduced flashing or Reduced motion no more than ReducedFlashRate, with no full-screen flashes
+		MaxFlashRate = 3,
+		ReducedFlashRate = 1,
+		Levels = {
+			full = {
+				Particles = 40,
+				Effects = 12,
+				TrailSegments = 20,
+				Lights = true,
+				ScreenFlashes = true,
+				FlashRate = 3,
+				Camera = true,
+			},
+			reduced = {
+				Particles = 20,
+				Effects = 8,
+				TrailSegments = 10,
+				Lights = true,
+				ScreenFlashes = true,
+				FlashRate = 2,
+				Camera = true,
+			},
+			minimal = {
+				Particles = 8,
+				Effects = 4,
+				TrailSegments = 4,
+				Lights = false,
+				ScreenFlashes = false,
+				FlashRate = 1,
+				Camera = false,
+			},
+		},
+		-- Released instances a pool keeps for reuse; more are destroyed
+		PoolKeep = 16,
+	},
 }
 
 return Config
