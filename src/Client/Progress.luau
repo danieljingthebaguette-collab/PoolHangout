@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Goals = require(ReplicatedStorage.Shared.Progress.Goals)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 
@@ -18,7 +19,7 @@ export type State = {
 	achievements: { { id: string, value: number, goal: number, done: boolean } }?,
 	mastery: { [string]: number }?,
 	-- Lifetime counts the record keeps (Server/Progression view), for the Profile
-	stats: { games: number, wins: number, realGames: number, realWins: number, pots: number }?,
+	stats: { games: number, wins: number, realGames: number, realWins: number, pots: number, paidGames: number? }?,
 	economyTip: boolean?,
 	abilities: { string },
 	loadout: { string },
@@ -49,11 +50,57 @@ local coinListeners: { (number, { string }, number, Summary?) -> () } = {}
 local holding: {}? = nil
 local heldState: State? = nil
 
+-- "Next up" goals (Shared/Progress/Goals), worked out again whenever this state or the owned cosmetics change
+-- (CosmeticStore tells us through Progress.noteCosmetics, since it requires this module)
+local cosmeticsOwned: { string }? = nil
+local goals: { Goals.Goal } = {}
+local goalListeners: { ({ Goals.Goal }) -> () } = {}
+
+local function updateGoals()
+	local current = state
+	if not current or not cosmeticsOwned then
+		return
+	end
+	goals = Goals.compute({
+		coins = current.coins,
+		xp = current.xp or 0,
+		paidGames = if current.stats then current.stats.paidGames or 0 else 0,
+		achievements = current.achievements or {},
+		mastery = current.mastery or {},
+		abilities = current.abilities,
+		cosmetics = cosmeticsOwned,
+	})
+	for _, listener in goalListeners do
+		task.spawn(listener, goals)
+	end
+end
+
 local function apply(next: State)
 	state = next
 	for _, listener in changedListeners do
 		task.spawn(listener, next)
 	end
+	updateGoals()
+end
+
+-- The player's "Next up" goals (Shared/Progress/Goals: kinds, fields and order), empty until both the progress and
+-- the cosmetic state have arrived. Goals.top(Progress.goals(), n) picks the nearest
+function Progress.goals(): { Goals.Goal }
+	return goals
+end
+
+-- Called with the new goals whenever they're worked out again, and at once if there are some already
+function Progress.onGoals(listener: ({ Goals.Goal }) -> ())
+	table.insert(goalListeners, listener)
+	if #goals > 0 then
+		task.spawn(listener, goals)
+	end
+end
+
+-- CosmeticStore's owned list changed (its state arrived): the collection and afford goals depend on it
+function Progress.noteCosmetics(owned: { string })
+	cosmeticsOwned = owned
+	updateGoals()
 end
 
 -- The reveal is done (or skipped, or closed): show the state the server sent meanwhile

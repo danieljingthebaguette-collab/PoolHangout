@@ -49,6 +49,8 @@ local function apply(next: State)
 	for _, listener in changedListeners do
 		task.spawn(listener, next)
 	end
+	-- "Next up" goals count owned cosmetics; applied only once an opening's hold ends, so no goal spoils it
+	Progress.noteCosmetics(next.owned)
 end
 
 local function requestId(): string
