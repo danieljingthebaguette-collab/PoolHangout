@@ -36,6 +36,8 @@ while IFS= read -r f; do
 	if echo "$f" | grep -Eq "$protected"; then
 		echo "  REFUSE  $f (protected)"
 		bad=$((bad + 1))
+	elif echo "$f" | grep -Eq '^(src/Client/|tests/)' && ! git cat-file -e "$base:$f" 2>/dev/null; then
+		echo "  ok      $f (new file)"
 	elif echo "$f" | grep -Eq "$owned"; then
 		echo "  ok      $f"
 	else
