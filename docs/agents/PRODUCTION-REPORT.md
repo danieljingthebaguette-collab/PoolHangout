@@ -140,3 +140,37 @@ is ever added, boxes need the same check first.
   - New rows under "Should settle": "Analytics funnel: built and off, waits on Daniel and the hooks (P4 above)"; "Tutorial
     win counts on the Profile (P4 above)"; "A rehearsed rollback on the private build (RELEASE.md)".
 - **Daniel:** the choices in RELEASE.md; publishing stays Daniel's.
+
+## P6: RELEASE_BLOCKERS.md updated
+
+- **Files:** docs/RELEASE_BLOCKERS.md. Every P5 proposal is in: #3, #8, #10, a new #13 (`Tutorial.TestersOnly`), the
+  `PersistForfeits` rerun, and rows for analytics, Coach games in the saved stats, and a rehearsed rollback. Also #9: the touch and
+  phone code is merged, but nobody has seen it in Studio or on a phone. Each row keeps who unblocks it.
+- **Checks:** docs only. **Studio check:** none. **Requests:** none. **Daniel:** the rows naming Daniel.
+
+## P7: server leak and cleanup audit
+
+- **Read:** all of src/Server, for every per-player and per-table table, connection and timer.
+- **Fixed, in Server/Progression,** with tests/servercleanup.spec.luau (3 tests; with the fixes switched off, two fail):
+  1. The repeat list and daily counters kept an entry for every player the server ever paid. They're now dropped once the
+     player has gone, their games are out of the 30-minute window and the day is over. Not sooner, so rejoining still can't
+     reset the repeat rule (the third test).
+  2. A player who left while Roblox was answering the policy question was kept for the server's life.
+- **Requests for the lead's files,** worst first. All found by reading; none reproduced:
+  1. `TutorialService.luau:566` and `:646`: `spawnCoach` calls `CreateHumanoidModelFromDescription`, which can yield. If
+     the player leaves or skips meanwhile, `tidy` has already run with no Coach to remove, so Coach is left standing and
+     a game starts on a removed table. After line 566: `if room.ending then coach:Destroy() return end`, before
+     `room.coach = coach`. The same after line 646. (`TableService:399` already guards its own call.)
+  2. `Balls.luau`, `Balls.rack`: no guard for a removed table, so it writes `resting` for it, then errors on
+     `parts[tableModel]`. Add the first lines of `Balls.place`: `if not parts[tableModel] then return end`.
+  3. `Match.luau`, `Match.destroy`: `match.clock` isn't cleared, so Coach's aim loop (the `while match.clock == clock` in
+     `botTurn`) keeps sending aim for up to a few seconds after the game is gone. Add `match.clock = nil` after
+     `match.closed = true`. The clock's own timer is harmless: `timeOut` returns once a game has ended.
+  4. `Main.server.luau:28`: the CharacterRemoving clean-up is connected only through PlayerAdded, so it misses anyone
+     already in when Main starts. Loop over `Players:GetPlayers()` as well.
+  5. `TableService.luau:298`: `unjoin`'s comment now sits above `lastLeft`. Wording only.
+- **Clean:** PlayerData, Cosmetics, Analytics, TestStore, PhysicsTest, RooftopGuard, TableBuilder's cut cache (at most 64),
+  Match's connections, TableService's per-player tables, and the tutorial room's `tidy` apart from request 1.
+- **Checks:** 683 passed, 0 failed; selene 0; luau-lsp 0. **Studio check:** join, skip the tutorial the instant the room
+  appears, several times: no Coach is left standing and Output shows no error. **Daniel:** nothing.
+- **Lead:** `Shared/BuildInfo` needs a restamp, since a script's source changed (no new script).
