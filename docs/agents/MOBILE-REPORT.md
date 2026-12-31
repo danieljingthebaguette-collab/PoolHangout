@@ -39,3 +39,10 @@ TASK M5 | FILES src/Client/AbilityInput.luau, src/Client/TouchControls.luau, src
   4. While choosing, no touch aims or shoots. Afterwards Lock is back.
   5. PC: 1 and 2, the previews under the mouse, right-click, wheel and R all as before, with no Cancel or Turn button.
 - Request, UI: the ability squares are about 35 px on a 375 px high phone (100 at 1080), under the 44 px target.
+
+TASK M6 | FILES tests/touchpull.spec.luau, docs/MOBILE.md, Config.Touch, src/Client/TouchControls.luau, tests/touch.spec.luau | CHECKS tests 561 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS Device Simulator, small phone: a tap that wobbles a little still taps, and a touch about a fingertip from the cue ball pulls | REQUESTS below | DECISIONS none
+- A 150% pull fits on all six screens with the aim locked: 118 px to spare at worst on the smallest iPhone, 180 px at 1920 × 1080. No Config.Aim or Config.Shot change.
+- Unlocked, against the near rail, phones reach 102-137% and a 1024 × 768 tablet 96%.
+- Fixed from M3: the tap's wobble was in ball radii, only 6 px on a small phone. It's 10 px now, and grabbing the cue ball reaches at least a fingertip (24 px).
+- The spec copies Theme's HUD sizes, since Lune can't load Theme. Request, UI: when the phone layout changes the reserves, tell Mobile so the spec and the table in MOBILE.md are redone.
+- Proposal, lead: the cancel zone is about 10 px on small phones, where GAME_SPEC says fingertip size. Look again once the phone layout has enlarged the table.
