@@ -18,9 +18,10 @@ local ShopPanel = {}
 
 local TABS = { "Abilities", "Daily Shop", "Boxes", "Cosmetics", "Passes", "Gifts" }
 local SOON = {
-	[5] = "Passes aren't decided yet. Nothing here costs real money.",
-	[6] = "Gifting isn't decided yet.",
+	[5] = "Passes aren't decided yet, so there's nothing to buy here.",
+	[6] = "Gifting isn't decided yet, so there's nothing to buy here.",
 }
+local NOTE = "Nothing is for sale for Robux. Coins come only from playing."
 
 local menu = Theme.Menu
 local colors = Theme.Kit.Colors
@@ -61,15 +62,34 @@ function ShopPanel.build(playerGui: Instance)
 			tab.Size = UDim2.new(1 / #TABS, -menu.TabStripPadding - menu.TabStripPadding / #TABS, 0, menu.TabHeight)
 		end
 	end
+	-- On every tab: nothing is for sale for real money
+	local note = Instance.new("Frame")
+	note.Name = "Note"
+	note.LayoutOrder = 2
+	note.Size = UDim2.new(1, 0, 0, menu.ShopNoteHeight)
+	note.BackgroundColor3 = colors.Band
+	note.BorderSizePixel = 0
+	note.Parent = made.content
+	local tag = Panel.text("COINS ONLY", note, menu.ShopNoteTagSize, colors.Cream)
+	tag.AnchorPoint = Vector2.new(0, 0.5)
+	tag.Position = UDim2.new(0, menu.BandInset, 0.5, 0)
+	tag.Size = UDim2.fromOffset(menu.ShopNoteTag, menu.ShopNoteTagHeight)
+	tag.BackgroundTransparency = 0
+	tag.BackgroundColor3 = colors.Dark
+	local words = Panel.text(NOTE, note, menu.ShopNoteSize, colors.Ink)
+	words.Position = UDim2.fromOffset(menu.BandInset + menu.ShopNoteTag + menu.Gap, 0)
+	words.Size = UDim2.new(1, -2 * menu.BandInset - menu.ShopNoteTag - menu.Gap, 1, 0)
+	words.TextXAlignment = Enum.TextXAlignment.Left
+	words.TextTruncate = Enum.TextTruncate.AtEnd
 	AbilityShop.build(body(1))
 	local tick = CosmeticShop.build(body(2), body(3), body(4))
 	for order, line in SOON do
 		local frame = body(order)
 		Panel.band(TABS[order], frame, 1)
-		local note = Panel.text(`Coming soon. {line}`, frame, menu.ShopNoteSize, colors.Grey, true)
-		note.LayoutOrder = 2
-		note.Size = UDim2.new(1, 0, 0, menu.ShopNoteHeight)
-		note.TextXAlignment = Enum.TextXAlignment.Left
+		local soon = Panel.text(`Coming soon. {line}`, frame, menu.ShopNoteSize, colors.Grey, true)
+		soon.LayoutOrder = 2
+		soon.Size = UDim2.new(1, 0, 0, menu.ShopNoteHeight)
+		soon.TextXAlignment = Enum.TextXAlignment.Left
 	end
 	-- The daily countdown ticks while the shop is open
 	local ticking: thread? = nil

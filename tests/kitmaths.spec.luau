@@ -1,0 +1,32 @@
+--!strict
+-- The kit's tooltip placement (Client/KitMaths): over its target, inside the screen, its pointer at the target.
+local KitMaths = require("../src/Client/KitMaths")
+
+return function(test, check)
+	test("tooltip: centred over its target, pointing at its middle", function()
+		local x, y, pointer, under =
+			KitMaths.tip({ x = 400, y = 300, width = 80, height = 40 }, 200, 28, 9, 8, 12, 1000)
+		check.equal(x, 340)
+		check.equal(y, 300 - 9 - 28)
+		check.equal(pointer, 100)
+		check.equal(under, false)
+	end)
+
+	test("tooltip: goes under a target at the top of the screen", function()
+		local _, y, _, under = KitMaths.tip({ x = 400, y = 20, width = 80, height = 40 }, 200, 28, 9, 8, 12, 1000)
+		check.equal(under, true)
+		check.equal(y, 20 + 40 + 9)
+	end)
+
+	test("tooltip: stays on screen at either side, still pointing at its target", function()
+		for _, targetX in { 0, 30, 500, 900, 960 } do
+			local target = { x = targetX, y = 300, width = 40, height = 40 }
+			local x, _, pointer = KitMaths.tip(target, 260, 28, 9, 8, 12, 1000)
+			check.truthy(x >= 8 and x + 260 <= 992, `on screen at {targetX}`)
+			check.truthy(pointer >= 12 and pointer <= 248, `pointer on the card at {targetX}`)
+			if targetX > 0 and targetX < 960 then
+				check.near(x + pointer, targetX + 20, 1e-9)
+			end
+		end
+	end)
+end

@@ -142,6 +142,7 @@ local function masteryTag(id: string, parent: Instance, order: number)
 	tag.Size = UDim2.fromOffset(if tier == 0 then look.NoneWidth else look.Tag.X, menu.RarityTag.Y)
 	tag.BackgroundTransparency = 0
 	tag.BackgroundColor3 = if tier == 0 then look.NoneFill else colors.Dark
+	Panel.tooltip(tag, `Used {uses} {if uses == 1 then "time" else "times"} in real games`)
 end
 
 -- Sends a new loadout, after the checks a player can see coming
@@ -177,33 +178,18 @@ local function toggleEquip(id: string)
 	equip(ids)
 end
 
--- A small dark filter tab that turns cream when chosen
+-- A row of kit filter tabs, one chosen at a time
 local function filterRow(parent: Instance, order: number, names: { string }, chosen: () -> string, set: (string) -> ())
-	local strip = Instance.new("Frame")
-	strip.LayoutOrder = order
-	strip.Size = UDim2.new(1, 0, 0, menu.FilterHeight)
-	strip.BackgroundTransparency = 1
-	strip.Parent = parent
-	Panel.stack(strip, menu.TabStripPadding, true)
-	local tabs: { [string]: TextButton } = {}
+	local strip = Panel.filterRow(parent, order)
+	local shows: { [string]: (on: boolean) -> () } = {}
 	local function paint()
-		for name, tab in tabs do
-			local on = chosen() == name
-			tab.BackgroundColor3 = if on then colors.Cream else menu.TabIdle
-			tab.TextColor3 = if on then colors.Ink else menu.TabText
+		for name, show in shows do
+			show(chosen() == name)
 		end
 	end
 	for i, name in names do
-		local tab = Instance.new("TextButton")
-		tab.LayoutOrder = i
-		tab.Size = UDim2.fromOffset(menu.FilterWidth, menu.FilterHeight)
-		tab.BorderSizePixel = 0
-		tab.AutoButtonColor = false
-		tab.FontFace = Theme.Font
-		tab.TextSize = menu.FilterTextSize
-		tab.Text = name
-		tab.Parent = strip
-		tabs[name] = tab
+		local tab, show = Panel.filterTab(name, strip, i, menu.FilterWidth)
+		shows[name] = show
 		tab.Activated:Connect(function()
 			set(name)
 			paint()
@@ -238,6 +224,11 @@ local function buildLoadout(parent: Frame, state: Progress.State)
 		icon.Size = UDim2.new(1, -2 * menu.AbilitiesIconInset, 1, -2 * menu.AbilitiesIconInset)
 		icon.BackgroundTransparency = 1
 		icon.Parent = square
+		local ability = if id then Abilities.get(id) else nil
+		Panel.tooltip(
+			square,
+			if ability then `{ability.name}: click to take it off` else "Empty: equip an ability below"
+		)
 		if id then
 			ItemIcons.draw(id, icon)
 			square.Activated:Connect(function()

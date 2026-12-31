@@ -101,7 +101,7 @@ function AbilityShop.build(parent: Frame)
 			label(refusal, parent, 2, menu.NoticeSize, colors.Red, true)
 		end
 		label(
-			"Coins come from playing: finishing games, winning and sinking your balls. Nothing here costs Robux.",
+			"You earn Coins by finishing games, winning and sinking your balls.",
 			parent,
 			2,
 			menu.NoticeSize,

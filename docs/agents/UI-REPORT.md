@@ -48,3 +48,31 @@
 - **Requests:** none. (Shake can't be required by ItemEffects, TableView or Settings: that's a require cycle.)
 - **Decisions, Daniel:** the looks. The art director suggests a cream lid, since gold also means the called pocket; kept gold
   (GAME_SPEC), and it's one line to change (`Theme.ItemEffects.Lid`).
+
+## U4 The kit's panel pieces (3b) and the panels on them: 72017cf
+- **Already there** (2026-12-10): the panel, tab row, toggle and slider look; Abilities, Settings and Shop on the shell.
+- **Added:** Panel gains the tooltip, the ribbon (U5 uses it) and one shared filter tab (it was built by hand in 3 places);
+  new pure `Client/KitMaths`; Abilities (tooltips on loadout squares and mastery tags), Inventory filters; the Shop says on
+  every tab "Nothing is for sale for Robux. Coins come only from playing."; `Theme.Menu`; STYLE.md. Slider.luau untouched.
+- **Checks:** 542 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Abilities (Z): hover a full and an empty loadout square, and a mastery tag: the tooltip sits over it,
+  points at it, stays on screen, and goes on leaving, scrolling it out of view and closing the panel. Filters in Abilities
+  and Inventory (B) lighten on hover and mark the chosen one. Shop (C): the note shows on all 6 tabs, uncut, at UI
+  scale 80% and 125%. Then an art-director review.
+- **Requests:** none. **Not built:** the owner-only kit sheet from BUILD_PLAN 3b, since the brief leaves it out.
+- **Decisions, Daniel:** the looks.
+
+## U5 End screen: rematch score and award ribbons (6d): b28e70c
+- **Changed:** EndScreen, new pure `Client/EndLines`, `Theme.Awards` (words by Rules/Awards' ids), `Theme.Menu.EndScore` and
+  `EndRibbons`, STYLE.md, `tests/endlines.spec.luau`.
+- **The score:** nothing defines "rematch score", so it's the running score between the same players, RED 2 – 1 BLUE, from the first
+  rematch on, the winner's number counting up. Each screen counts it from GameOver; it goes on only when everyone said yes to
+  Rematch, and starts again for new players.
+- **Ribbons:** only awards in the rows, with the rows' own numbers; tied players share one; none earned, none shown.
+- **Checks:** 546 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** finish a game with 1 or more awards: ribbons two to a row, an odd one centred, V-cut tails, long names
+  shrink. Rematch and finish again: the score shows and the winner's number pops once (at once with Reduced motion).
+  Back to lobby, rejoin with the same player: no score. The whole card fits at 1080p with rewards showing. Then an
+  art-director review. The rematch needs 2 players or Coach.
+- **Requests:** lead: a GAME_SPEC "End of a game" line for the score and the awards.
+- **Decisions, Daniel:** the award names, and whether that's the rematch score they meant.
