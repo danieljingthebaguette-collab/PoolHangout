@@ -159,6 +159,8 @@ local function view(player: Player, record: SaveData.Record, saving: boolean): {
 			realGames = record.stats.realGames,
 			realWins = record.stats.realWins,
 			pots = record.stats.pots,
+			-- Real games that paid, for the "Next up" box goal (Progress/Goals)
+			paidGames = record.stats.paidGames,
 		},
 		-- Show the one-time pointer to Coins, the shop and the loadout (docs/TUTORIAL.md "The economy pointer")
 		economyTip = Tutorial.economyTip(record.tutorial, record.stats.paidGames, Config.Tutorial.EconomyTip),

@@ -222,6 +222,20 @@ Each is a `Config.Progress` value, off by default, reversible by setting it back
 
 Not proposed: anything with streaks, timers, daily logins or reminders, and no change to prices, rarities or odds.
 
+## "Next up" goals, P17 (2026-12-31)
+
+`Shared/Progress/Goals` works out a player's nearest goals from what their record really counts, and the client keeps
+them current (`Progress.goals()`, `Progress.onGoals`, the API at the top of Goals.luau) for the lobby's and the end
+screen's "Next up" card. One goal per kind, each `current` of `target`: the next level (XP), the next free box (real paid
+games; the progress state now carries `stats.paidGames`), the unearned achievement closest to done, the owned ability
+closest to its next mastery tier, the cosmetic kind with the fewest missing, and the cheapest unowned direct buy against
+the Coins held. A kind with nothing left is left out, so a record that owns everything shows none. Nothing in it is an
+estimate or a time: no "in N minutes", no streaks, no "come back tomorrow". The goals update only once a reveal's hold
+ends, so they never spoil a box or a roll. No saved field changed.
+
+Rewards' reasons gain `"welcome"` when the (off) `NewPlayerBonus` applies, so the end screen can say where the extra
+Coins came from once Daniel turns it on (tests/balance.spec).
+
 ## Security and persistence, P16 (2026-12-31)
 
 A read of every handler a client can reach (Remotes.luau's client-to-server remotes), with the malformed cases run

@@ -120,6 +120,11 @@ return function(test, check)
 						3,
 						"the daily cap still holds"
 					)
+					-- P17: the "welcome" tag says why, only while the bonus applies
+					local welcomed = Rewards.forGame(team, { [1] = { earnedToday = 0, repeats = 0, paidGames = 3 } })[1]
+					check.truthy(table.find(welcomed.why, "welcome") ~= nil)
+					local later = Rewards.forGame(team, { [1] = { earnedToday = 0, repeats = 0, paidGames = 10 } })[1]
+					check.equal(table.find(later.why, "welcome"), nil)
 				end)
 			end)
 		end

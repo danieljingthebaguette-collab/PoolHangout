@@ -131,6 +131,8 @@ function Rewards.forGame(game: Game, history: { [number]: History }): { [number]
 			-- by games played, never by time, so nothing runs out while they're away
 			if c.NewPlayerGames > 0 and (past.paidGames or 0) < c.NewPlayerGames then
 				coins += c.NewPlayerBonus
+				-- "welcome": the end screen can say where the extra Coins came from (P17)
+				table.insert(why, "welcome")
 			end
 			if past.repeats >= c.RepeatLimit then
 				-- "repeatReal": a real game against the same people (Levels and the end screen read it)
