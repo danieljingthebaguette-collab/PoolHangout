@@ -89,16 +89,27 @@ function GameEvents.start()
 			GameEvents.emit(kind, { table = model, foul = foul, text = text })
 		end
 	end)
-	Remotes.GameOver.OnClientEvent:Connect(function(model: Model?, headline: string, winner: string?, rows: any)
-		-- `won` for this player: true or false when they were in the game (their row's side), nil for anyone else
-		local won: boolean? = nil
-		for _, row in (if type(rows) == "table" then rows else {}) do
-			if type(row) == "table" and row.player == Players.LocalPlayer then
-				won = row.side == winner
+	Remotes.GameOver.OnClientEvent:Connect(
+		function(model: Model?, headline: string, winner: string?, rows: any, _: any, _: any, reason: string?)
+			-- `won` for this player: true or false when they were in the game (their row's side), nil for anyone else
+			local won: boolean? = nil
+			for _, row in (if type(rows) == "table" then rows else {}) do
+				if type(row) == "table" and row.player == Players.LocalPlayer then
+					won = row.side == winner
+				end
 			end
+			GameEvents.emit(
+				"matchResult",
+				{
+					table = model,
+					headline = headline,
+					winner = winner,
+					won = won,
+					reason = if type(reason) == "string" then reason else nil,
+				}
+			)
 		end
-		GameEvents.emit("matchResult", { table = model, headline = headline, winner = winner, won = won })
-	end)
+	)
 	-- The server's answers to this player's shop and collection requests: it already decided and saved each one
 	local function relayResult(result: any)
 		if type(result) ~= "table" then

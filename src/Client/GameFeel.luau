@@ -228,8 +228,8 @@ function GameFeel.start(playerGui: Instance)
 	end)
 	GameEvents.on("matchResult", function(event)
 		local tableModel = event.table :: Model
-		-- Match.luau's reason for a legal 8: "sank the 8 in the called pocket"
-		if type(event.headline) == "string" and string.find(event.headline, "in the called pocket", 1, true) then
+		-- A legal 8: Match sends EightBall's reason id with GameOver
+		if event.reason == "eightPotted" then
 			legalAt[tableModel] = os.clock()
 			goldIfLegal(tableModel)
 		end

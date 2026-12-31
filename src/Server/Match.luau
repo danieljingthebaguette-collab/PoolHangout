@@ -620,7 +620,7 @@ local function close(match: Match, rematch: boolean)
 end
 
 -- The game is decided, and nobody's turn is on. Its players see the end screen; anyone else gets a banner.
-local function finish(match: Match, winner: EightBall.Side, why: string)
+local function finish(match: Match, winner: EightBall.Side, why: string, reason: string?)
 	match.ended = true
 	-- The winners still in the game
 	local names = {}
@@ -667,7 +667,8 @@ local function finish(match: Match, winner: EightBall.Side, why: string)
 	local closesAt = workspace:GetServerTimeNow() + Config.Timers.EndScreenSeconds
 	for _, player in Players:GetPlayers() do
 		if playing(match, player) then
-			Remotes.GameOver:FireClient(player, match.tableModel, text, winner, rows, canRematch, closesAt)
+			-- `reason`: the 8's rule that decided it (EightBall's reason id), nil for a leave or a forfeit
+			Remotes.GameOver:FireClient(player, match.tableModel, text, winner, rows, canRematch, closesAt, reason)
 		else
 			Remotes.Banner:FireClient(player, match.tableModel, text, Config.Timers.ResultSeconds)
 		end
@@ -873,7 +874,7 @@ function shoot(
 		return
 	elseif outcome.winner and outcome.reason then
 		-- Named by who really took the shot, not whoever holds the seat now (a 2v2 Leave or a taker mid-roll)
-		finish(match, outcome.winner, `{Seat.name(player)} {REASON_TEXT[outcome.reason]}`)
+		finish(match, outcome.winner, `{Seat.name(player)} {REASON_TEXT[outcome.reason]}`, outcome.reason)
 		return
 	elseif outcome.foul then
 		local text = `Foul: {FOUL_TEXT[outcome.foul]}. {seatName(match, match.turnSeat)} has ball in hand.`
