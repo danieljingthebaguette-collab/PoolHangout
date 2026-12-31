@@ -260,3 +260,29 @@ is ever added, boxes need the same check first.
 - **Not covered:** what the screens draw, real character movement, and Roblox's own prompt range.
 - **Checks:** 758 passed, 0 failed; selene and luau-lsp clean. **Studio check:** the closing tip still shows after the
   tutorial's 8. **Requests:** none. **Daniel:** nothing.
+
+## P13: review of the client code merged 2026-12-30, and RELEASE_BLOCKERS refreshed
+
+- **Read** at dev-shubhan 75ba549: Swap, Hud, Tray, FloorArrows, PhoneHud, TouchControls, TouchLayout, AbilityInput,
+  TopDownView's reserves, ShotController's touch branches, and what they call (TouchGesture, OpenTable, UiScale, Device,
+  PhoneLayout, ActiveTable, Main.local). Everything below was found by reading; none of it was run or seen.
+- **No high-severity finding, no leak and no stacked connection.**
+
+| # | Severity | Where | What | Fix | Owner |
+|---|---|---|---|---|---|
+| 1 | Medium: unlikely, but it breaks the controls. Older, and U12's wait widens it | Main.local:70-84 | `ActiveTable.get()` is read, then `ShotController.start` and `Hud.start` can wait (PlayerModule, PlayerGui, and by touch PhoneHud's wait of up to 5 s), and only then is `ActiveTable.onChanged` connected. If the followed table changes in between, nobody hears it. The controls stay on the old table, and joining the new one changes nothing, since ActiveTable already follows it | Name the handler, connect it, then call it once if `ActiveTable.get() ~= tableModel` | Lead |
+| 2 | Low | TopDownView:286-290 | Away from phones, the notch is added at the sides but not at the bottom. On a tablet with a home bar the hints sit above the bar, so the table can come closer to them than intended | Add `math.max(viewport.Y - safe.Max.Y, 0)` to the last value. It's 0 on a PC. A phone's band already has it | Lead |
+| 3 | Low | PhoneHud:91-100 | If the screen's size takes over 5 s, the HUD corrects itself later, but panels built once keep PC-sized buttons | Accept it: a rare case with a mild result | UI |
+| 4 | Low, development only | AbilityInput:391 | Ratio's marker runs on the player's screen and the client sends where it stopped, so an altered client always hits the sweet spot. It's the one thing here a client decides | Before Ratio leaves `DevOnly`, have the server time the marker, with an allowance for lag | Lead |
+| 5 | Nit | AbilityInput:342-356 | The use bar's size and place are worked out every frame at a table, even with nothing showing | Do it only while `holder.Visible` | Mobile |
+| 6 | Nit | TopDownView:274, Device:43 | `safeArea()` asks Roblox for two insets on each call, at least once a frame in the top-down view | Keep the last answer in Device and refresh it in `check` | Mobile |
+| 7 | Nit | TouchControls:114 | Cancel shows while an ability's use bar fills, when it does nothing | Hide or dim it until placing starts | Mobile |
+
+- **Checked and fine:** Swap takes down a late build at once, and Tray disconnects everything it made. FloorArrows reuses its
+  parts, remembers the floor and does almost nothing while hidden. TouchControls' `destroy` undoes its two listeners, three
+  connections and four buttons. View is hidden during the opening like every other screen. A finger is dropped when the
+  turn, view, menu, table or device changes. Shots, targets and placements are still only requests to the server.
+- **Doc:** MOBILE.md's audit still says two draws rebuild the table layout; c952d08 fixed both (Mobile).
+- **RELEASE_BLOCKERS.md:** refreshed against this build. New: the Christmas look on Jan 15, the client start-up gap (#1), the
+  shared place not being safe to deploy to, Daniel's uncommitted edits, and the step-off flag. Mobile is now "built, needs a person".
+- **Checks:** read-only and docs. **Studio check:** none new. **Daniel:** nothing beyond the blockers list.
