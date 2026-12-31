@@ -2671,11 +2671,11 @@ local Theme = {
 		-- How every touch button looks, on phones and tablets (Ui.touchButton): the kit's dark button, since gold is only
 		-- the turn's and the called pocket's. Held, it turns cream with ink text, like a held key's box
 		TouchButton = {
-			Back = KIT_DARK,
+			Fill = KIT_DARK,
 			Text = Color3.fromRGB(255, 254, 237), -- the kit's cream-white
 			Border = Color3.fromRGB(254, 250, 234), -- the kit's cream...
-			BorderWidth = 2, -- ...in pixels
-			HeldBack = Color3.fromRGB(254, 250, 234),
+			BorderThickness = 2, -- ...in pixels
+			HeldFill = Color3.fromRGB(254, 250, 234),
 			HeldText = Color3.fromRGB(21, 19, 15), -- the kit's ink
 		},
 		RobloxButtons = 112, -- kept clear at the top left for Roblox's own buttons

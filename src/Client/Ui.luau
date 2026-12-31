@@ -55,11 +55,11 @@ function Ui.touchButton(text: string, parent: Instance): TextButton
 	local border = Instance.new("UIStroke")
 	border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	border.Color = look.Border
-	border.Thickness = look.BorderWidth
+	border.Thickness = look.BorderThickness
 	border.Parent = button
 	local function show()
 		local held = button.GuiState == Enum.GuiState.Press
-		button.BackgroundColor3 = if held then look.HeldBack else look.Back
+		button.BackgroundColor3 = if held then look.HeldFill else look.Fill
 		button.TextColor3 = if held then look.HeldText else look.Text
 	end
 	show()
