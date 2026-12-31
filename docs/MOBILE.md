@@ -17,7 +17,7 @@ How Pool! plays by touch. The rules are GAME_SPEC's ("Taking a shot", "Using ite
 | To | Do this |
 |---|---|
 | Aim | Drag anywhere away from the cue ball and the cue; the aim turns as far as the finger sweeps round the cue ball |
-| Shoot | Drag back from the cue ball or the cue and let go. With the aim locked, drag back from anywhere |
+| Shoot | Drag back from the cue ball or the cue and let go. Or put a finger on the aim line ahead of the cue ball and drag straight back along it (within 35°): that pulls too, from where it pressed, so a shot off the near rail has room for full power without Lock. With the aim locked, drag back from anywhere |
 | Cancel a pull | Push back into the cancel zone and let go, or tap the Lock button |
 | Lock, unlock | The Lock button: on a phone in the right column, under the ability squares; on a tablet beside the meter |
 | Change view | The View button, over Lock |
@@ -35,14 +35,16 @@ It fits on every screen measured, with the aim locked. The worst shot is the cue
 | Screen | Pixels a stud | The felt's share of the height | A 150% pull | To spare, up | To spare, down |
 |---|---|---|---|---|---|
 | PC, 1920 × 1080 | 78.1 | 58% | 746 px | 244 px | 180 px |
+| Phone, 568 × 320 | 22.8 | 57% | 229 px | 47 px | 64 px |
 | Phone, 667 × 375 | 28.1 | 60% | 277 px | 54 px | 71 px |
 | Phone, 800 × 360, notch | 25.4 | 56% | 252 px | 43 px | 60 px |
 | Phone, 844 × 390, notch | 28.2 | 58% | 278 px | 48 px | 65 px |
 | Phone, 932 × 430, notch | 32.0 | 59% | 312 px | 54 px | 71 px |
 | Tablet, 1024 × 768 | 42.6 | 44% | 407 px | 271 px | 249 px |
+| Tablet, 1366 × 1024, home bar | 61.0 | 48% | 582 px | 332 px | 295 px |
 
 - **The phones' numbers count on TopDownView's side reserves** being `phone.sideColumn` plus the notch at each side, which the lead is changing together with this. Before that the table is a little smaller.
-- **On a phone, a strong shot off the near rail needs the aim locked.** Unlocked, a pull has to start near the cue ball, and there it runs out of screen at 41–43% power on the phones (it was 78–98% while the table was smaller), 64% on PC, where a pull can start anywhere anyway, and 95% on the tablet. Locked, it can start anywhere, so nothing is out of reach.
+- **Unlocked, a pull from the cue ball itself off the near rail runs out of screen** at 41–48% power on the phones, 84–95% on the tablets (64% on PC, where a pull can start anywhere anyway). **Fixed 2026-12-31 (M17), touch only:** an unlocked touch on the aim line ahead of the cue ball (`Config.Touch.LineReach`, 32 px either side) whose first move runs straight back along it (within `LineAngle`, 35°) pulls from where it pressed, like the mouse's best pull "in front of the cue ball". Any other first move, sideways or at a slant, still aims, and a tap there is still a tap. So the near-rail shot reaches 100%, and 150% with Power Shot, unlocked or locked, on every screen above at 80%, 100% and 125% UI scale, shooting up or down the screen (`tests/touchpull.spec`, which failed for every touch screen unlocked before the change). The pull's power per finger travel, `Shared/Pull`, the physics and the server's accepted power are all unchanged, and nothing changes on PC. `LineReach = 0` puts back the old behaviour.
 
 ## The cancel zone by touch
 
@@ -81,6 +83,41 @@ Every action that has a key, and how it's done by touch. Read from the code, not
 
 Words that still name a key on a phone: the banner "Anyone can take their seat: press E at the table" (Server/Match.luau).
 
+## Tablets (2026-12-31)
+
+A tablet (shorter side 500 px or more, `Config.Touch.PhoneShortSide`) is touch but not a phone, at 1024 × 768 and 1366 × 1024 either way round: it gets the PC HUD with the touch buttons in a column beside the meter (`tests/touchlayout.spec`). Fixed: at the 80% UI scale the View, Lock, Cancel and Turn buttons were 35 px tall; they're never under `Config.Touch.MinTarget` (44 px) now. The open spin card used the PC layout on a tablet, with a 22 px close button and a 26 px Reset; by touch it now always uses the phone's card, the two 44 px buttons beside the ball. Left: the small spin ball is 44 px at 100% but 35 px at 80% UI scale (it's drawn by the HUD's UIScale), for UI to decide.
+
+On the smallest phone (568 × 320) the right column's third button, Turn (only for the Barrier), ran 6 px off the bottom; there it now sits left of Lock.
+
+## Accidental input (audit, 2026-12-31)
+
+| What | What happens | Proof |
+|---|---|---|
+| A second finger taps an ability square mid-pull | Nothing: no ability can start while a pull is on (`canUseItem`), and the pulling finger is untouched | read through; `touch.spec` "a second finger on the aim line" |
+| A second finger taps Lock mid-pull | The pull is cancelled and the aim unlocked, as Space does; lifting the first finger fires nothing | `touch.spec` "Lock tapped mid-pull" |
+| A second finger anywhere on the table | Ignored, down, moving and lifting | `touch.spec` |
+| A second finger opens the spin card mid-pull | The pull is dropped (the card holds the aim), lifting fires nothing | `touch.spec` "the turn ending mid-drag" (same rule) |
+| A tap on a panel's card over the table | Never reaches the table: the card is Active, so the touch is the game's | read through (`Panel.shell`) |
+| A tap on a label over the table (banner, ability name card) | Reaches the table as a tap: it can call the 8's pocket or put the cue ball down, never shoot (a shot needs a drag past the cancel zone) | `touch.spec` |
+| A pull released over a button (an ability square, Lock) | The shot goes as pulled; the button doesn't fire, since Roblox only activates a button the touch began on | Studio check 4 below |
+| A finger on the aim line meaning to aim | Its first move decides: straight back pulls, anything else aims; a pull only shoots past the cancel zone, with the cue and meter showing it | `touch.spec` "a first move sideways or at a slant still aims" |
+
+## Real-device acceptance
+
+Run on a real phone (Daniel's), held sideways, and again in Studio's Device Simulator (Test → Device: iPhone SE, then iPad) by touch with the mouse emulating a finger. Each passes only as written.
+
+1. **Join and view:** tap a table's Join prompt; at your turn the top-down view opens; the View button switches views. Pass: no key or mouse word in any tip.
+2. **Aim:** drag away from the cue ball; the cue turns as far as the finger sweeps. Pass: a pinch with two fingers changes nothing.
+3. **Pull from the ball:** drag back from the cue ball and let go; push back to the ball and let go. Pass: the first shoots at the meter's %, the second fires nothing and the hint said Cancel.
+4. **Near the rail, unlocked:** with the cue ball against the long rail nearest you (ball in hand), aim straight across, put a finger on the aim line near the far rail and drag straight back to the screen's edge. Pass: the meter reaches 100% before the edge, and with a Power Shot on, 150%. Lift over an ability square: the shot goes, no ability starts.
+5. **Locked:** tap Lock, drag back from anywhere. Pass: full power anywhere; tapping Lock mid-pull cancels with no shot.
+6. **Ball in hand:** drag the cue ball, tap to put it down, tap it to pick it up. Pass: it never overlaps a ball or a pocket's mouth.
+7. **The 8:** tap a pocket. Pass: the gold ring moves there and the aim doesn't.
+8. **Abilities:** tap a square, hold a finger on the table to preview, lift to pick; Cancel backs out. Pass: mid-pull, a tap on a square does nothing.
+9. **Spin:** tap the small ball, drag the dot, tap off the card. Pass: no shot, the dot kept; on the iPad the card has the two 44 px buttons beside the ball.
+10. **Targets:** every button you tap is at least a fingertip (44 px); nothing sits under the notch or the home bar.
+11. **A full game** with abilities, then 30 shots in a row without a wrong shot. Pass: no stuck pull, no stray shot, 30 fps or more (show stats in Settings).
+
 ## Phase 5's list against the code (audit, 2026-12-30)
 
 "Spec" is the test that proves the rule in Lune. Specs can't see Roblox's own input, so everything still needs its Studio check.
@@ -96,7 +133,7 @@ Words that still name a key on a phone: the banner "Anyone can take their seat: 
 | The spin dot by finger | Done, one finger, the card clear of the pull | `phonelayout.spec` (the card fits); the drag has none, read through only |
 | Tutorial tips name the touch controls | Done | `touchtips.spec`, new: no touch tip names a key or the mouse, and none is missing |
 | Phone HUD layout, targets of 44 px | Done | `phonelayout.spec`, `touchlayout.spec`, `menutouch.spec` |
-| Power Shot's 150% pull, PC rechecked | Done, fits | `touchpull.spec` |
+| Power Shot's 150% pull, PC rechecked | Done, fits, locked or unlocked from the aim line, on every screen from 568 × 320 to 1366 × 1024 | `touchpull.spec` |
 | Table layout built once and reused | Done: every lookup made each frame uses `Geometry.cached` (the last two in c952d08) | None |
 | 30 fps on a mid-range phone, readable text | **Not measured.** Needs a real phone | None |
 | My real phone | **Not done.** Daniel's | None |

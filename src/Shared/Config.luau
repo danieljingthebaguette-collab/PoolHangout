@@ -1080,6 +1080,13 @@ local Config = {
 		-- fingertip. Shot.CancelRadius counts instead where it's more. 0 leaves it to CancelRadius, as on PC (but never
 		-- shorter than TapSlop).
 		CancelReach = 24,
+		-- Pixels either side of the aim line ahead of the cue ball where an unlocked touch whose first move runs straight
+		-- back along the line (within LineAngle degrees) pulls instead of aiming, so a shot off the near rail reaches
+		-- full power, Power Shot's 150% included, without locking first (docs/MOBILE.md). 0 leaves the line to aiming.
+		LineReach = 32,
+		LineAngle = 35,
+		-- Pixels: the touch buttons (View, Lock, Cancel, Turn) are never smaller than this, at any UI scale
+		MinTarget = 44,
 	},
 }
 

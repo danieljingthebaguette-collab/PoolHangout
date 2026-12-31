@@ -15,6 +15,10 @@ local SETTINGS: TouchGesture.Settings = {
 	full = Config.Shot.FullPullDistance,
 }
 local CANCEL, FULL = SETTINGS.cancel, SETTINGS.full
+-- With the aim line ahead of the cue ball able to pull, as Client/TouchControls sets it up
+local LINE: TouchGesture.Settings = table.clone(SETTINGS)
+LINE.line = 0.4
+LINE.lineTurn = math.rad(Config.Touch.LineAngle)
 
 -- The cue ball at the middle, aiming along +x, unlocked, your turn, unless `changes` says otherwise
 local function context(changes: { [string]: any }?): TouchGesture.Context
@@ -309,6 +313,91 @@ return function(test, check)
 		check.equal(y, 4)
 		check.equal(TouchGesture.onFelt(8.9, 4.9, 8, 4, 1), nil, "past the corner by more than a fingertip")
 		check.equal(TouchGesture.onFelt(0, -5.1, 8, 4, 1), nil)
+	end)
+
+	-- Aiming along +x from the middle: the aim line ahead runs along y = 0 at x > 0
+	local function onLine(x: number, y: number, changes: { [string]: any }?): (TouchGesture.Gesture, { any })
+		local gesture = TouchGesture.new(LINE)
+		return gesture, TouchGesture.down(gesture, "one", x, y, context(changes))
+	end
+
+	test("unlocked, on the aim line ahead, a first move straight back pulls with the mouse's power", function()
+		local gesture, actions = onLine(6, 0.2)
+		check.equal(find(actions, "pull"), nil, "nothing is decided as it goes down")
+		check.equal(#TouchGesture.move(gesture, "one", 5.9, 0.2), 0, "nor in a tap's wobble")
+		actions = TouchGesture.move(gesture, "one", 6 - CANCEL - FULL / 2, 0.3)
+		check.equal(actions[1].kind, "release", "the aim drag it began as goes first")
+		check.near(find(actions, "pull").power, 0.5, 1e-9)
+		check.equal(find(actions, "turn"), nil, "the aim holds")
+		check.near(find(TouchGesture.up(gesture, "one", 6 - CANCEL - FULL, 0.3), "shoot").power, 1, 1e-9)
+	end)
+
+	test("on the aim line, Power Shot's 150% is reached the same way", function()
+		local max = Config.Items.PowerShotMax
+		local gesture = onLine(7, 0, { maxPower = max })
+		local actions = TouchGesture.up(gesture, "one", 7 - CANCEL - FULL * max - 1, 0)
+		check.equal(find(actions, "shoot").power, max)
+	end)
+
+	test("on the aim line, a first move sideways or at a slant still aims", function()
+		for _, to in { { 6, 1.5 }, { 6, -1.5 }, { 5, 1 }, { 7, 0 } } do
+			local gesture = onLine(6, 0)
+			local actions = TouchGesture.move(gesture, "one", to[1], to[2])
+			check.equal(find(actions, "pull"), nil, `to {to[1]}, {to[2]}`)
+			if to[2] ~= 0 then
+				check.truthy(find(actions, "turn"), "turning from where it pressed")
+				check.truthy(math.abs(find(actions, "turn").aim) > 0.1)
+			end
+			check.equal(find(TouchGesture.up(gesture, "one", to[1] - 5, to[2]), "shoot"), nil, "and never shoots")
+		end
+	end)
+
+	test("off the aim line, or behind the cue ball, a move straight back aims as before", function()
+		-- Behind: past the cue's butt, 10 back
+		for _, at in { { 6, 0.6 }, { -12, 0 } } do
+			local gesture = onLine(at[1], at[2])
+			check.equal(find(TouchGesture.move(gesture, "one", at[1] - 3, at[2]), "pull"), nil)
+			check.equal(find(TouchGesture.up(gesture, "one", at[1] - 6, at[2]), "shoot"), nil)
+		end
+	end)
+
+	test("on the aim line, a tap is still a tap: on the 8 it calls the pocket and never shoots", function()
+		local changes = {
+			pocketAt = function(): number?
+				return 2
+			end,
+		}
+		local actions = TouchGesture.up(onLine(7, 0, changes), "one", 7.05, 0)
+		check.equal(find(actions, "call").pocket, 2)
+		check.equal(find(actions, "shoot"), nil)
+	end)
+
+	-- Accidental input (docs/MOBILE.md "Accidental input")
+	test("a second finger on the aim line while one pulls changes nothing", function()
+		local gesture = onLine(6, 0)
+		TouchGesture.move(gesture, "one", 6 - CANCEL - FULL / 2, 0)
+		check.equal(#TouchGesture.down(gesture, "two", 7, 0, context()), 0)
+		check.equal(#TouchGesture.move(gesture, "two", 0, 0), 0)
+		check.equal(#TouchGesture.up(gesture, "two", 0, 0), 0)
+		check.near(find(TouchGesture.up(gesture, "one", 6 - CANCEL - FULL / 2, 0), "shoot").power, 0.5, 1e-9)
+	end)
+
+	test("Lock tapped mid-pull, or an ability starting, drops the pull: lifting fires nothing", function()
+		local gesture = onLine(6, 0)
+		TouchGesture.move(gesture, "one", 6 - CANCEL - FULL, 0)
+		check.truthy(find(TouchGesture.cancel(gesture), "release"), "Lock")
+		check.equal(#TouchGesture.up(gesture, "one", 6 - CANCEL - FULL, 0), 0)
+		gesture = onLine(6, 0)
+		TouchGesture.move(gesture, "one", 6 - CANCEL - FULL, 0)
+		check.truthy(find(TouchGesture.keep(gesture, context({ targeting = true })), "release"), "an ability")
+		check.equal(#TouchGesture.up(gesture, "one", 6 - CANCEL - FULL, 0), 0)
+	end)
+
+	test("a finger still deciding on the aim line is dropped when the turn ends, and never pulls after", function()
+		local gesture = onLine(6, 0)
+		check.truthy(find(TouchGesture.keep(gesture, context({ canShoot = false })), "release"))
+		check.equal(#TouchGesture.move(gesture, "one", 6 - CANCEL - FULL, 0), 0)
+		check.equal(#TouchGesture.up(gesture, "one", 6 - CANCEL - FULL, 0), 0)
 	end)
 
 	test("a tap picks the nearest point within a finger's reach, or nothing", function()

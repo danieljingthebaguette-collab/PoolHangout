@@ -12,6 +12,7 @@ export type Sizes = {
 	width: number,
 	height: number,
 	gap: number,
+	least: number?, -- the smallest a button may be either way, at any UI scale (Config.Touch.MinTarget)
 }
 -- A phone's right column, from the safe area's top, with the UI scale already in it
 export type Column = {
@@ -29,7 +30,8 @@ local TouchLayout = {}
 -- `gui` is what the buttons' ScreenGui covers, `safe` the screen clear of notches (Device.safeArea), `scale` the UI
 -- scale. A ScreenGui that already keeps clear of the notch isn't moved a second time.
 function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number, phone: Column?): Layout
-	local width, height = sizes.width * scale, sizes.height * scale
+	local least = sizes.least or 0
+	local width, height = math.max(sizes.width * scale, least), math.max(sizes.height * scale, least)
 	local pitch = height + sizes.gap
 	local left = math.max(safe.left - gui.left, 0)
 	local right = math.min(safe.right, gui.right) - gui.left
@@ -43,12 +45,18 @@ function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number,
 		local columnX = right - (phone.column + phone.width) / 2
 		-- Not `top`: the column starts at the safe area's top, which is above a screen that starts under Roblox's bar
 		local first, step = safe.top - gui.top + phone.top, height + phone.gap
+		local buttonWidth = math.max(phone.width, least)
+		-- Turn goes under Lock, or on the smallest phones, where that runs off the bottom, beside it
+		local turn = { x = columnX, y = first + 2 * step }
+		if turn.y + height > bottom then
+			turn = { x = columnX - buttonWidth - phone.gap, y = first + step }
+		end
 		return {
-			width = phone.width,
+			width = buttonWidth,
 			height = height,
 			view = { x = columnX, y = first },
 			lock = { x = columnX, y = first + step },
-			turn = { x = columnX, y = first + 2 * step },
+			turn = turn,
 			-- The squares are there in the normal view too
 			viewNormal = { x = columnX, y = math.max(lockY, first) },
 		}

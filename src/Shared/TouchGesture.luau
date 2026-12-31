@@ -3,8 +3,10 @@
 -- moving and lifting, in table space, and answers with what that does; Client/TouchControls feeds it and
 -- ShotController does what it says, so a touch ends in the same aim, power and spot a mouse gives.
 --
---   A touch near the cue ball or the cue pulls for power, and with the aim locked a touch anywhere does. Any other
---   touch turns the aim round the cue ball. Power is Shared/Pull's, the mouse's own rule, cancel zone included.
+--   A touch near the cue ball or the cue pulls for power, and with the aim locked a touch anywhere does. So does a
+--   touch on the aim line ahead of the cue ball whose first move runs straight back along it, as the mouse's best pull
+--   starts "in front of the cue ball", so a shot off the near rail reaches full power without locking. Any other touch
+--   turns the aim round the cue ball. Power is Shared/Pull's, the mouse's own rule, cancel zone included.
 --   With ball in hand the cue ball is held: a drag moves it, and a tap puts it down, where it is or, tapped away from
 --   it, at the tap. Once it's down, a tap on it picks it up again, while a drag from it still pulls.
 --   On the 8, a tap on a pocket calls it. Choosing an ability's target, the finger shows what lifting it would pick.
@@ -21,6 +23,10 @@ export type Settings = {
 	tapSlop: number, -- how far a finger may stray and still be a tap
 	cancel: number,
 	full: number,
+	-- How far either side of the aim line ahead of the cue ball a touch is on it, and how far from straight back (in
+	-- radians) its first move may run and still pull. nil or 0 leaves the line to aiming.
+	line: number?,
+	lineTurn: number?,
 }
 
 -- What's going on as a finger goes down
@@ -61,6 +67,8 @@ export type Gesture = {
 	tap: boolean, -- it hasn't strayed past tapSlop
 	aim: number,
 	angle: number?, -- the finger's last angle round the cue ball
+	-- On the aim line ahead, still in a tap's wobble: its first move decides between pulling and aiming
+	pending: boolean,
 	pull: Pull.Pull,
 	power: number,
 	-- From the finger to the cue ball it's dragging
@@ -91,6 +99,7 @@ function TouchGesture.new(settings: Settings): Gesture
 		tap = false,
 		aim = 0,
 		angle = nil,
+		pending = false,
 		pull = Pull.new(0, 0, settings.cancel, settings.full),
 		power = 0,
 		offsetX = 0,
@@ -110,6 +119,17 @@ local function nearCue(settings: Settings, context: Context, x: number, y: numbe
 	return within(x - (context.cueX - dirX * back), y - (context.cueY - dirY * back), settings.grab)
 end
 
+-- Whether a point is on the aim line ahead of the cue ball
+local function onLine(settings: Settings, context: Context, x: number, y: number): boolean
+	local reach = settings.line or 0
+	if reach <= 0 then
+		return false
+	end
+	local dirX, dirY = math.cos(context.aim), math.sin(context.aim)
+	local dx, dy = x - context.cueX, y - context.cueY
+	return dx * dirX + dy * dirY > 0 and math.abs(dy * dirX - dx * dirY) <= reach
+end
+
 -- The finger's angle round the cue ball, or nil too close to it to be steady
 local function angleOf(gesture: Gesture, x: number, y: number): number?
 	local dx, dy = x - gesture.context.cueX, y - gesture.context.cueY
@@ -123,6 +143,7 @@ function TouchGesture.down(gesture: Gesture, finger: any, x: number, y: number, 
 	end
 	gesture.finger, gesture.context = finger, context
 	gesture.pressX, gesture.pressY, gesture.tap = x, y, true
+	gesture.pending = false
 	if context.targeting then
 		gesture.mode = "target"
 		return { { kind = "hover", x = x, y = y } }
@@ -135,6 +156,7 @@ function TouchGesture.down(gesture: Gesture, finger: any, x: number, y: number, 
 		return { { kind = "pull", pull = gesture.pull, power = 0 } }
 	end
 	gesture.mode, gesture.aim, gesture.angle = "aim", context.aim, angleOf(gesture, x, y)
+	gesture.pending = onLine(gesture.settings, context, x, y)
 	return { { kind = "turn", aim = context.aim } }
 end
 
@@ -157,6 +179,27 @@ function TouchGesture.move(gesture: Gesture, finger: any, x: number, y: number):
 		Pull.moveTo(gesture.pull, x, y, math.cos(context.aim), math.sin(context.aim))
 		gesture.power = Pull.power(gesture.pull, context.maxPower)
 		return { { kind = "pull", pull = gesture.pull, power = gesture.power } }
+	elseif gesture.pending then
+		if gesture.tap then
+			-- Still a tap's wobble: nothing turns until the first move says which it is
+			return {}
+		end
+		gesture.pending = false
+		local dx, dy = x - gesture.pressX, y - gesture.pressY
+		local back = -(dx * math.cos(context.aim) + dy * math.sin(context.aim))
+		if back > 0 and back >= math.sqrt(dx * dx + dy * dy) * math.cos(gesture.settings.lineTurn or 0) then
+			-- Straight back along the line: a pull from where it pressed, the aim where it was. The aim drag it began
+			-- as is released first.
+			gesture.mode, gesture.power = "pull", 0
+			gesture.pull = Pull.new(gesture.pressX, gesture.pressY, gesture.settings.cancel, gesture.settings.full)
+			local actions: { Action } = { { kind = "release" } }
+			for _, action in TouchGesture.move(gesture, finger, x, y) do
+				table.insert(actions, action)
+			end
+			return actions
+		end
+		-- Anything else aims, turning from where it pressed
+		gesture.angle = angleOf(gesture, gesture.pressX, gesture.pressY)
 	end
 	local angle, before = angleOf(gesture, x, y), gesture.angle
 	gesture.angle = angle
