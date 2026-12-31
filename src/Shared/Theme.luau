@@ -524,6 +524,12 @@ local Theme = {
 		ShopDailyColumns = 4, -- the cosmetic grids (Daily Shop, Cosmetics): this many cards to a row
 		InventoryWidth = 900, -- the Inventory panel (B)
 		ConfirmSeconds = 4, -- how long a shop button's "Unlock for …?" waits for its second click
+		-- The same words for the same states in every panel (Panel.note, Panel.confirm): loading, nothing to show, a refusal
+		LoadingText = "Loading…",
+		NoMatchText = "Nothing here with these filters.",
+		RefusedText = "Can't do that now",
+		SendingText = "…", -- a confirmed button while the server answers
+		NoteFadeSeconds = 0.15, -- a note's new words fade in (instant with Reduced motion)
 		InventoryPreview = 260, -- its turning 3D preview of the chosen item, this big
 		InventoryTile = 112, -- each item in its grid, a square this big...
 		InventoryColumns = 5, -- ...this many to a row
@@ -2730,6 +2736,8 @@ local Theme = {
 		EndRepeatRealNote = " (a bit less: same players again)",
 		EndAbandonedNote = " (part: the other side left early)",
 		EndNoWinBonusNote = " (no win bonus: the other side barely played)", -- Progress/Rewards "noWinBonus"
+		-- Progress/Rewards "welcome" (Config.Progress.Coins.NewPlayerBonus, off by default), its own line under the Coins
+		EndWelcomeNote = "Welcome bonus: +%d Coins for your first games",
 		-- Under the end screen's Coins line, what else the game gave (Client/EndScreen showRewards): "LEVEL UP!" on a mint tag,
 		-- the level with its XP bar, then a line for each achievement, mastery tier and box
 		EndRewards = {
@@ -2791,6 +2799,21 @@ local Theme = {
 			CoinTextSize = 26, -- ...then "1,240" in ink...
 			CoinWordSize = 20, -- ..."Coins" in warm grey after it
 			MaxText = "Top level",
+		},
+		-- "Next up" (Client/NextUp, Phase 10): under the level card in the lobby, and on the end screen's rewards band, the
+		-- player's nearest goals (Shared/Progress/Goals), each a plain line over a slim bar. Words in Client/GoalText
+		NextUp = {
+			Count = 2, -- the nearest goals shown (plus an affordable buy)
+			Gap = 8, -- under the level card
+			Width = 300, -- the level card's
+			Padding = 10,
+			Title = "NEXT UP",
+			TitleSize = 13, -- warm grey capitals
+			TextSize = 17, -- each goal's line, ink
+			Bar = 6, -- its bar under it: a dark track filling mint (gold when ready)
+			RowGap = 6,
+			FillSeconds = 0.5, -- a bar rising eases; a new list starts at its value
+			EndBarWidth = 260, -- on the end screen, centred like the XP bar
 		},
 		-- The economy pointer: a cream kit card just above the lobby row, the Shop and Abilities buttons pulsing once
 		Tip = {
@@ -3179,8 +3202,18 @@ local Theme = {
 			victoryFireworks = { Pattern = "fireworks", Shells = 3, Gap = 0.5, Climb = 0.45, Speed = 7 },
 			victoryStars = { Pattern = "fall", Spread = 5, Fall = 3.5, Sway = 0.8, Size = 0.32 },
 			victorySnow = { Pattern = "fall", Spread = 5, Fall = 2, Sway = 1.2, Size = 0.2 },
-			victoryTrophy = { Pattern = "fountain", Halo = Color3.fromRGB(255, 210, 80), HaloPieces = 10, HaloRadius = 1.4 },
-			victorySpotlight = { Pattern = "fountain", Light = Color3.fromRGB(255, 236, 196), Brightness = 4, Angle = 35 },
+			victoryTrophy = {
+				Pattern = "fountain",
+				Halo = Color3.fromRGB(255, 210, 80),
+				HaloPieces = 10,
+				HaloRadius = 1.4,
+			},
+			victorySpotlight = {
+				Pattern = "fountain",
+				Light = Color3.fromRGB(255, 236, 196),
+				Brightness = 4,
+				Angle = 35,
+			},
 		},
 		BurstSeconds = 2.5, -- how long a burst's pieces live
 		HaloSpin = 1.2, -- radians a second the Trophy's halo turns

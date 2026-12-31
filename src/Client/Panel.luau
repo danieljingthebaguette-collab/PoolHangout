@@ -373,6 +373,57 @@ function Panel.new(playerGui: Instance, name: string, title: string, width: numb
 end
 
 -- A section band across the body: the kit's band colour with its name in warm grey capitals
+-- A panel's status line (loading, nothing to show, a refusal): sets `label`'s words, fading new words in where it sits
+-- (Motion; instant with Reduced motion). Refusals are red, the rest warm grey; the size is Menu.NoticeSize.
+function Panel.note(label: TextLabel, text: string, refused: boolean?)
+	label.TextSize = menu.NoticeSize
+	label.TextColor3 = if refused then kit.Colors.Red else kit.Colors.Grey
+	if label.Text == text then
+		return
+	end
+	label.Text = text
+	if text ~= "" then
+		Motion.run(label, menu.NoteFadeSeconds, function(t: number)
+			label.TextTransparency = 1 - t
+		end, function()
+			label.TextTransparency = 0
+		end)
+	end
+end
+
+-- A button that asks before it spends (GAME_SPEC "The shop"): the first press turns `idle` into `ask`, a second within
+-- Menu.ConfirmSeconds shows Menu.SendingText and calls `send`, otherwise it goes back. `before` may refuse the first
+-- press with words of its own (like "Need 220 more"), shown for the same time.
+function Panel.confirm(made: Ui.KitButton, idle: string, ask: string, send: () -> (), before: (() -> string?)?)
+	local asking: { ready: boolean? }? = nil
+	local function back(token: {})
+		task.delay(menu.ConfirmSeconds, function()
+			if asking == token and made.button.Parent then
+				asking = nil
+				made.button.Text = idle
+			end
+		end)
+	end
+	made.button.Activated:Connect(function()
+		if asking and asking.ready then
+			asking = nil
+			made.button.Text = menu.SendingText
+			send()
+			return
+		end
+		local token: { ready: boolean? } = {}
+		asking = token
+		local why = before and before()
+		if why then
+			made.button.Text = why
+		else
+			token.ready = true
+			made.button.Text = ask
+		end
+		back(token)
+	end)
+end
+
 function Panel.band(text: string, parent: Instance, order: number): Frame
 	local band = Instance.new("Frame")
 	band.Name = "Band"

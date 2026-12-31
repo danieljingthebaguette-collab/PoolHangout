@@ -119,3 +119,20 @@ None of these are uploaded. Each needs Daniel's OK first (CLAUDE.md: ask before 
 3. **Walnut rail MaterialVariant:** a fine straight grain in a dark walnut, low gloss, for the table rails and body; Roblox's Wood is coarse at the top-down view's scale.
 4. **City facade atlases:** two or three 512 px window-grid textures (office glass, brick with sashes, stone) with a few lit rooms baked in, for the mid and far city's boxes, which are SmoothPlastic or Glass with neon bars today.
 5. **Foliage cards (optional):** a leaf-cluster texture with alpha for planter trees, if the part clusters ever cost too much on phones.
+
+## Launch polish looks for the art director (U17-U20, M20; 2026-12-31)
+
+All built in code, nothing uploaded, none rendered or reviewed yet. Each is a first look waiting on Daniel's OK. For each one, take the screenshot named below at 1920 × 1080, and on a phone in the Device Simulator where it says so. Repeat with the Reduced motion shot camera wherever something moves: it should be instant or fade only.
+
+| Look | Where (numbers) | What to screenshot |
+| --- | --- | --- |
+| UI motion (U17) | `Client/Motion`, `Theme.Motion` | A panel mid-spring opening (record it), a kit button held down, the end screen's Coins/XP counting, LEVEL UP! popping, the ability bar's "+4" |
+| Box opening (U18) | `Client/BoxModel`, `Client/BoxReveal`, `Theme.Opening`, `Theme.BoxShape` | A Common and an Epic box: idle, the shake, the lid flying open, the item rising, the final card with NEW! and the collection bar |
+| Game feel on the table (U19) | `Client/FeelDraw`, `Theme.Feel` | The cue-strike puff; a break's ring; Power Shot at 130% (shockwave and bigger flames); a legal 8's gold burst; a parry's rail flash |
+| Abilities' identities (U19) | `Theme.Feel.Items` | One frame each, as it's used/placed and as it goes: Freeze and Freeze Space crystals, Oil ripple, Pocket Block slam, Spring Pad sparkle, Barrier dust, Vortex swirl, Power Shot embers, 200% Shot twin flash, Bomb Ball embers, Infinite Spin comet, Ratio split, Parry flash, Blast echo |
+| Foul and match end (U19) | `Client/GameFeel`, `Theme.Feel` | A foul's red edge pulse at its peak; the winner's confetti and the loser's motes behind the end card; Reduced motion's edge glow |
+| Animated cosmetics (M20) | `Client/CosmeticLooks`, `Client/CosmeticPreview`, `Theme.CosmeticMotion` | The Aurora, Celestial, Ember, Frost and Gilded Ebony cues in play and in the Inventory preview; the Neon and Celestial ball sets' breathing cue ball; the Spark, Comet, Frost, Stars, Electric, Rainbow and Confetti trails behind a fast shot; the Fireworks, Starfall, Snowfall, Trophy and Spotlight victories |
+| Animated items' icons (U20) | `Client/CosmeticIcons` (`hintMotion`) | The Inventory's cue, shot effect and victory grids: the animated items get a soft diagonal wash of their colours, and the cues a painted shaft. Check they read as "special" next to the still ones and that no icon gets lost against the wash |
+| Next up (U20) | `Client/NextUp`, `Client/GoalText`, `Theme.ProgressUi.NextUp` | The lobby with the card under the level card (player list on and off, a phone), with 2 goals and with an affordable buy (3 rows); the end screen's rewards band with the goals under it |
+| Welcome bonus line (U20) | `Theme.ProgressUi.EndWelcomeNote` | The end screen with `Config.Progress.Coins.NewPlayerGames` above 0 in Studio (it's off by default) |
+| Panel states (U20) | `Panel.note`, `Panel.confirm`, `Theme.Menu` Loading/NoMatch/Refused texts | The Inventory with a filter that matches nothing; any shop button's "Buy for …?" and "Need … more"; a refusal note (red) in the ability shop, the cosmetic shop and the Inventory |

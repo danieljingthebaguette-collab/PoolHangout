@@ -15,6 +15,7 @@ local Theme = require(ReplicatedStorage.Shared.Theme)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Card = require(script.Parent.Card)
 local LobbyButtons = require(script.Parent.LobbyButtons)
+local NextUp = require(script.Parent.NextUp)
 local PhoneHud = require(script.Parent.PhoneHud)
 local Panel = require(script.Parent.Panel)
 local Progress = require(script.Parent.Progress)
@@ -230,6 +231,8 @@ function LevelCard.build(playerGui: Instance)
 	LobbyButtons.onShown(function(shown: boolean)
 		card.Visible = shown
 	end)
+	-- "Next up" under it, shown with it
+	NextUp.build(screen, card, scale, LobbyButtons.isShown, LobbyButtons.onShown)
 
 	screen.Parent = playerGui
 	fit()
