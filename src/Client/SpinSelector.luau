@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Device = require(script.Parent.Device)
+local PhoneHud = require(script.Parent.PhoneHud)
 local Spin = require(script.Parent.Spin)
 local UiScale = require(script.Parent.UiScale)
 
@@ -166,6 +167,31 @@ function SpinSelector.build(gui: ScreenGui, meterTop: number)
 	text(reset, "Reset", Theme.TextSize, Theme.Colors.SpinHeaderText)
 	reset.Parent = card
 
+	-- On a phone a thumb-sized close button and Reset stand beside the ball, with no header, so the card stays short
+	PhoneHud.follow(function(phone)
+		local look = Theme.Phone
+		local beside = 2 * pad + ui.SpinLarge
+		header.Visible = phone == nil
+		large.Position = UDim2.fromOffset(pad, if phone then pad else ui.SpinHeader + pad)
+		if phone then
+			card.Size = UDim2.fromOffset(beside + look.SpinButtonWidth + pad, ui.SpinLarge + 2 * pad)
+			close.Parent = card
+			close.AnchorPoint = Vector2.zero
+			close.Position = UDim2.fromOffset(beside, pad)
+			close.Size = UDim2.fromOffset(look.SpinButtonWidth, look.SpinButton)
+			reset.Position = UDim2.fromOffset(beside, pad + ui.SpinLarge - look.SpinButton)
+			reset.Size = close.Size
+		else
+			card.Size = UDim2.fromOffset(width, ui.SpinHeader + ui.SpinLarge + ui.SpinButton + 4 * pad)
+			close.Parent = header
+			close.AnchorPoint = Vector2.new(1, 0.5)
+			close.Position = UDim2.new(1, -4, 0.5, 0)
+			close.Size = UDim2.fromOffset(ui.SpinHeader - 8, ui.SpinHeader - 8)
+			reset.Position = UDim2.fromOffset(pad, ui.SpinHeader + ui.SpinLarge + 2 * pad)
+			reset.Size = UDim2.fromOffset(ui.SpinLarge, ui.SpinButton)
+		end
+	end)
+
 	-- Both dots show the chosen point: a ball's radius is half its size, so `top` radii up is top / 2 of it
 	local function show(top: number, side: number)
 		local at = UDim2.fromScale(0.5 + side / 2, 0.5 - top / 2)
@@ -258,9 +284,11 @@ function SpinSelector.build(gui: ScreenGui, meterTop: number)
 	local mouseLeft = card.Position.X.Offset
 	local function setOpen(open: boolean)
 		if open then
-			-- By touch, right of the Lock button rather than over it
-			local left = if Device.isTouch()
-				then (ui.MeterReserve + ui.LockButtonWidth) * UiScale.get() + pad
+			-- By touch, right of the Lock button rather than over it; on a phone that's in the right column
+			local phone = PhoneHud.get()
+			local left = if phone
+				then phone.sideColumn
+				elseif Device.isTouch() then (ui.MeterReserve + ui.LockButtonWidth) * UiScale.get() + pad
 				else mouseLeft
 			card.Position = UDim2.new(0, left, meterTop, iconTop)
 		end

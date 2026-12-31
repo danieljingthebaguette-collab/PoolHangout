@@ -17,8 +17,32 @@ local UiScale = require(script.Parent.UiScale)
 
 local Tray = {}
 
--- Builds the tray in `gui` for a table's balls, waiting for them. Returns a function that takes it down again.
+-- A table's 15 object balls by number, waiting for them, or nil if any hasn't come in time (the table may have gone:
+-- a tutorial room closing)
+local function findBalls(tableModel: Model): { BasePart }?
+	local giveUp = os.clock() + Theme.Ui.TrayWaitSeconds
+	local balls = tableModel:WaitForChild("Balls", Theme.Ui.TrayWaitSeconds)
+	if not balls then
+		return nil
+	end
+	local parts: { BasePart } = {}
+	for id = 1, 15 do
+		local part = balls:WaitForChild(`Ball{id}`, math.max(giveUp - os.clock(), 0))
+		if not (part and part:IsA("BasePart")) then
+			return nil
+		end
+		parts[id] = part
+	end
+	return parts
+end
+
+-- Builds the tray in `gui` for a table's balls, waiting for them first; without them, there's no tray. Returns a
+-- function that takes it down again.
 function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
+	local balls = findBalls(tableModel)
+	if not balls then
+		return function() end
+	end
 	local ui = Theme.Ui
 	local box = Instance.new("Frame")
 	box.AnchorPoint = Vector2.new(0.5, 0)
@@ -30,8 +54,7 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	-- scale. So it takes no scale of its own: that would stretch it past the hints and off the screen (HudMaths.tray).
 	local function place()
 		local s = UiScale.get()
-		-- On a phone the scale only makes touch targets bigger, and nobody touches the tray
-		local width = if PhoneHud.get() then ui.TrayWidth else ui.TrayWidth * s
+		local width = ui.TrayWidth * s
 		local fit = HudMaths.tray(gui.AbsoluteSize.Y, s, {
 			padding = ui.Padding,
 			leaveHeight = ui.ButtonHeight,
@@ -44,7 +67,7 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 		box.Size = UDim2.fromOffset(width, fit.height)
 	end
 	place()
-	local unfollow = PhoneHud.follow(place)
+
 	local sized = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	local unscaled = UiScale.onChanged(place)
 	-- The stack sits in its own frame, so its layout leaves the brackets alone
@@ -66,9 +89,7 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	local icons: { [number]: Frame } = {}
 	local sunk = 0
 	local connections: { RBXScriptConnection } = {}
-	local balls = tableModel:WaitForChild("Balls")
-	for id = 1, 15 do
-		local part = balls:WaitForChild(`Ball{id}`) :: BasePart
+	for id, part in balls do
 		local function update()
 			local down = part.Transparency == 1
 			if down and not icons[id] then
@@ -90,10 +111,13 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	end
 	-- The ability course sets most balls aside before it starts: none of them was sunk, so the tray has nothing to say
 	local player = Players.LocalPlayer
+	-- Nor is there one on a phone: its column holds the ability squares and the touch buttons, and each side's card
+	-- already greys out its sunk balls
 	local function course()
-		box.Visible = player:GetAttribute("TutorialCourse") ~= "abilities"
+		box.Visible = player:GetAttribute("TutorialCourse") ~= "abilities" and PhoneHud.get() == nil
 	end
 	course()
+	local unfollow = PhoneHud.follow(course)
 	table.insert(connections, player:GetAttributeChangedSignal("TutorialCourse"):Connect(course))
 	return function()
 		for _, connection in connections do

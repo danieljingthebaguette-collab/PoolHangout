@@ -144,12 +144,12 @@ local function tableRow(parent: Instance, model: Model, number: number)
 	group.Name = "Join"
 	group.AnchorPoint = Vector2.new(1, 0.5)
 	group.Position = UDim2.new(1, glow, 0.5, 0)
-	group.Size = UDim2.fromOffset(menu.PlayJoin.X + 2 * glow, menu.PlayJoin.Y + 2 * glow)
+	group.Size = UDim2.fromOffset(menu.PlayJoin.X + 2 * glow, Panel.touch(menu.PlayJoin.Y) + 2 * glow)
 	group.BackgroundTransparency = 1
 	group.Parent = row.control
 	local join = Ui.kitButton("Join", nil, group)
 	join.holder.Position = UDim2.fromOffset(glow, glow)
-	join.holder.Size = UDim2.fromOffset(menu.PlayJoin.X, menu.PlayJoin.Y)
+	join.holder.Size = UDim2.fromOffset(menu.PlayJoin.X, Panel.touch(menu.PlayJoin.Y))
 	join.button.TextSize = menu.PlayJoinTextSize
 	join.button.Activated:Connect(function()
 		request(model.Name)
@@ -245,7 +245,7 @@ function PlayPanel.build(playerGui: Instance)
 	local quick = Instance.new("Frame")
 	quick.Name = "QuickPlay"
 	quick.LayoutOrder = 1
-	quick.Size = UDim2.new(1, 0, 0, menu.PlayQuickHeight)
+	quick.Size = UDim2.new(1, 0, 0, Panel.touch(menu.PlayQuickHeight))
 	quick.BackgroundTransparency = 1
 	quick.Parent = content
 	Panel.stack(quick, menu.Gap, true).VerticalAlignment = Enum.VerticalAlignment.Center
@@ -257,14 +257,14 @@ function PlayPanel.build(playerGui: Instance)
 		edge.Color = menu.MintEdge
 	end
 	one.holder.LayoutOrder = 1
-	one.holder.Size = UDim2.new(share, -menu.Gap * share, 0, menu.PlayQuickHeight)
+	one.holder.Size = UDim2.new(share, -menu.Gap * share, 0, Panel.touch(menu.PlayQuickHeight))
 	one.button.TextSize = menu.PlayQuickTextSize
 	one.button.Activated:Connect(function()
 		request("1v1")
 	end)
 	local two = Ui.kitButton("Quick Play 2v2", kit.Colors.PastelBlue, quick)
 	two.holder.LayoutOrder = 2
-	two.holder.Size = UDim2.new(1 - share, -menu.Gap * (1 - share), 0, menu.PlayQuickSecondHeight)
+	two.holder.Size = UDim2.new(1 - share, -menu.Gap * (1 - share), 0, Panel.touch(menu.PlayQuickSecondHeight))
 	two.button.TextSize = menu.PlayQuickSecondTextSize
 	two.button.Activated:Connect(function()
 		request("2v2")
@@ -298,7 +298,7 @@ function PlayPanel.build(playerGui: Instance)
 		local training = Instance.new("Frame")
 		training.Name = "Training"
 		training.LayoutOrder = menu.PlayTrainingOrder + 1
-		training.Size = UDim2.new(1, 0, 0, menu.PlayQuickSecondHeight)
+		training.Size = UDim2.new(1, 0, 0, Panel.touch(menu.PlayQuickSecondHeight))
 		training.BackgroundTransparency = 1
 		training.Parent = content
 		Panel.stack(training, menu.Gap, true).VerticalAlignment = Enum.VerticalAlignment.Center
@@ -307,8 +307,12 @@ function PlayPanel.build(playerGui: Instance)
 			local button = Ui.kitButton(entry[1], kit.Colors.PastelBlue, training)
 			button.holder.Name = entry[2]
 			button.holder.LayoutOrder = i
-			button.holder.Size =
-				UDim2.new(1 / #courses, -menu.Gap * (#courses - 1) / #courses, 0, menu.PlayQuickSecondHeight)
+			button.holder.Size = UDim2.new(
+				1 / #courses,
+				-menu.Gap * (#courses - 1) / #courses,
+				0,
+				Panel.touch(menu.PlayQuickSecondHeight)
+			)
 			button.button.TextSize = menu.PlayQuickSecondTextSize
 			button.button.Activated:Connect(function()
 				made.close()

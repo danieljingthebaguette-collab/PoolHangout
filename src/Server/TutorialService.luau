@@ -419,6 +419,12 @@ local function feed(room: Room, event: string): { Simulate.Ball }?
 				-- The pool course is done and paid; the ability course follows in the same room
 				Progression.tutorialDone(room.player, true)
 				Analytics.tutorialEnded(room.player, "pool", true)
+				-- The pool game ends here, so the 8 opens no end screen (whose buttons would close the room) before
+				-- the ability course takes the table (code review 2026-12-30)
+				if room.match then
+					Match.destroy(room.match)
+					room.match = nil
+				end
 				task.delay(Config.Tutorial.EndSeconds, function()
 					if not room.ending then
 						startAbilities(room)
@@ -563,8 +569,14 @@ startAbilities = function(room: Room)
 	)
 	local coach = room.coach
 	if not coach then
-		coach = TableService.spawnCoach(tableModel, 2, 1)
-		room.coach = coach
+		local spawned = TableService.spawnCoach(tableModel, 2, 1)
+		-- Spawning can yield: a room closed meanwhile keeps no Coach and starts no game
+		if room.ending then
+			spawned:Destroy()
+			return
+		end
+		coach = spawned
+		room.coach = spawned
 	end
 	local hooks: Match.Hooks = {
 		changed = function() end,
@@ -644,6 +656,10 @@ local function begin(room: Room)
 	local tableModel = room.tableModel
 	local felt = tableModel:FindFirstChild("Felt") :: BasePart
 	local coach = TableService.spawnCoach(tableModel, 2, 1)
+	if room.ending then
+		coach:Destroy()
+		return
+	end
 	room.coach = coach
 	if marker then
 		TableService.moveToSeat(room.player, marker, felt)

@@ -400,6 +400,8 @@ local Config = {
 		-- Quick Play and the Play panel (P): a player asks to be joined to a table of a mode, or to one table; the server
 		-- picks (Shared/Rules/QuickPlay) and walks them to their seat. One request per this many seconds
 		PlayCooldown = 1,
+		-- After a Leave that called a table's 3-second start off, that player waits this long to join any table
+		CalledOffCooldown = 10,
 		-- A player's scripts asking to hear every game on (ClientReady): answered at most once per this many seconds (one late answer covers a request inside it)
 		ReadyCooldown = 2,
 	},
@@ -1074,6 +1076,10 @@ local Config = {
 		-- Pixels round a touch within which it means the nearest ball or pocket, or the cue ball and the cue: a
 		-- 48-pixel-wide fingertip. Where the mouse's own distance is more, that counts instead.
 		FingerReach = 24,
+		-- Pixels: by touch, the first stretch of a pull, where letting go cancels, is at least this long, about a
+		-- fingertip. Shot.CancelRadius counts instead where it's more. 0 leaves it to CancelRadius, as on PC (but never
+		-- shorter than TapSlop).
+		CancelReach = 24,
 	},
 }
 

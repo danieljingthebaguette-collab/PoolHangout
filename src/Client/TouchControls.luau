@@ -16,6 +16,7 @@ local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local TouchGesture = require(ReplicatedStorage.Shared.TouchGesture)
 local Device = require(script.Parent.Device)
+local PhoneHud = require(script.Parent.PhoneHud)
 local TouchLayout = require(script.Parent.TouchLayout)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
@@ -77,13 +78,14 @@ end
 
 function TouchControls.new(host: Host): Controls
 	local radius = Config.Table.BallRadius
+	local cancelRadius = Config.Shot.CancelRadius * radius
 	local gesture = TouchGesture.new({
 		grab = Config.Aim.GrabRadius * radius,
 		cueBack = host.cueBack,
 		placeGrab = Config.Aim.PlaceGrabRadius * radius,
 		deadZone = Config.Aim.DragDeadZone * radius,
 		tapSlop = 0, -- in pixels, so worked out for each touch, like the others' fingertip reach
-		cancel = Config.Shot.CancelRadius * radius,
+		cancel = cancelRadius,
 		full = Config.Shot.FullPullDistance,
 	})
 
@@ -117,11 +119,20 @@ function TouchControls.new(host: Host): Controls
 		local covers = GuiService:GetInsetArea(viewGui.ScreenInsets)
 		local ui = Theme.Ui
 		local scale = UiScale.get()
+		local phone = PhoneHud.get()
 		local layout = TouchLayout.compute(
 			toArea(Rect.new(covers.Min - screen.Min, covers.Max - screen.Min)),
 			toArea(Device.safeArea()),
 			{ meter = ui.MeterReserve, width = ui.LockButtonWidth, height = ui.ButtonHeight, gap = ui.Padding },
-			scale
+			scale,
+			if phone
+				then {
+					top = phone.touchTop,
+					width = phone.touchWidth,
+					gap = phone.touchGap,
+					column = phone.sideColumn,
+				}
+				else nil
 		)
 		for item, spot in
 			{
@@ -137,6 +148,9 @@ function TouchControls.new(host: Host): Controls
 		end
 	end
 	placers[place] = true
+	local stopFollowing = PhoneHud.follow(function()
+		place()
+	end)
 	showButtons()
 	place()
 	local watching = {
@@ -158,17 +172,15 @@ function TouchControls.new(host: Host): Controls
 		end
 	end
 
-	-- Forgets a touch that's over without this having heard: ShotController dropped it, or its lift never arrived
-	local function forgetStale()
+	-- Forgets a touch that can't go on: ShotController dropped its pull or aim, or what it was doing is over
+	local function dropStale()
 		local finger = gesture.finger :: InputObject?
 		if not finger then
 			return
-		end
-		local lifted = finger.UserInputState == Enum.UserInputState.End
-			or finger.UserInputState == Enum.UserInputState.Cancel
-		local dropped = (gesture.mode == "pull" or gesture.mode == "aim") and not host.holds(finger)
-		if lifted or dropped then
+		elseif (gesture.mode == "pull" or gesture.mode == "aim") and not host.holds(finger) then
 			act(finger, TouchGesture.cancel(gesture))
+		else
+			act(finger, TouchGesture.keep(gesture, host.context()))
 		end
 	end
 
@@ -190,11 +202,24 @@ function TouchControls.new(host: Host): Controls
 			if gameProcessed or not Device.isTouch() then
 				return
 			end
-			forgetStale()
+			dropStale()
+			-- A touch whose lift never arrived mustn't lock out this one
+			local before = gesture.finger :: InputObject?
+			if
+				before
+				and (
+					before.UserInputState == Enum.UserInputState.End
+					or before.UserInputState == Enum.UserInputState.Cancel
+				)
+			then
+				controls.cancel()
+			end
 			-- The full pull comes from the test panel's slider when there is one, read fresh for each touch
 			local settings = gesture.settings
 			settings.full = PhysicsTestAccess.shot().FullPullDistance
 			settings.tapSlop = studs(Config.Touch.TapSlop)
+			-- Never smaller than a tap's wobble, or a tap on the cue ball could shoot
+			settings.cancel = math.max(cancelRadius, studs(Config.Touch.CancelReach), settings.tapSlop)
 			settings.grab = reach(Config.Aim.GrabRadius * radius)
 			settings.placeGrab = reach(Config.Aim.PlaceGrabRadius * radius)
 			local x, y = host.point(input)
@@ -204,17 +229,15 @@ function TouchControls.new(host: Host): Controls
 			if input ~= gesture.finger then
 				return
 			end
-			forgetStale()
+			dropStale()
 			local x, y = host.point(input)
 			act(input, TouchGesture.move(gesture, input, x, y))
 		end,
 		ended = function(input: InputObject)
 			if input ~= gesture.finger then
 				return
-			elseif (gesture.mode == "pull" or gesture.mode == "aim") and not host.holds(input) then
-				controls.cancel()
-				return
 			end
+			dropStale()
 			local x, y = host.point(input)
 			local cancelled = input.UserInputState == Enum.UserInputState.Cancel
 			act(input, TouchGesture.up(gesture, input, x, y, cancelled))
@@ -240,6 +263,7 @@ function TouchControls.new(host: Host): Controls
 			if not targeting then
 				targetX, targetY = nil, nil
 			end
+			dropStale()
 		end,
 		target = function(): (number?, number?)
 			return targetX, targetY
@@ -247,6 +271,7 @@ function TouchControls.new(host: Host): Controls
 		reach = reach,
 		destroy = function()
 			placers[place] = nil
+			stopFollowing()
 			for _, connection in watching do
 				connection:Disconnect()
 			end
@@ -256,6 +281,15 @@ function TouchControls.new(host: Host): Controls
 			end
 		end,
 	}
+	-- On to a mouse (one plugged in mid-drag): the lift won't be listened to, and a kept drag would hold the aim
+	table.insert(
+		watching,
+		Device.changed:Connect(function()
+			if not Device.isTouch() then
+				controls.cancel()
+			end
+		end)
+	)
 	return controls
 end
 

@@ -25,11 +25,16 @@ require(ReplicatedStorage.Shared.Remotes)
 -- Roblox keeps a leaver's Player and each replaced character in memory, with everything connected to them, unless
 -- they're destroyed. Workspace.PlayerCharacterDestroyBehavior would do it, but this Studio doesn't have it yet, so
 -- this is Roblox's manual way (performance-optimization/improve.md), after every other handler has run.
-Players.PlayerAdded:Connect(function(player: Player)
+local function destroyRemovedCharacters(player: Player)
 	player.CharacterRemoving:Connect(function(character: Model)
 		task.defer(character.Destroy, character)
 	end)
-end)
+end
+Players.PlayerAdded:Connect(destroyRemovedCharacters)
+-- Anyone who joined before this ran (a Studio playtest's first player can)
+for _, player in Players:GetPlayers() do
+	destroyRemovedCharacters(player)
+end
 Players.PlayerRemoving:Connect(function(player: Player)
 	task.defer(player.Destroy, player)
 end)

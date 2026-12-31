@@ -105,3 +105,69 @@
   Coach's square on the top bar. Then an art-director review.
 - **Requests:** lead: remove three BUILD_PLAN known issues once seen (Coach's square, two long names, the 15th ball).
 - **Decisions, Daniel:** none.
+
+## U8 Phone sizes: 254cb6c
+- **Changed (phone only):** PhoneLayout, PhoneHud, TopBar, ShotClock, ItemSlots, Hints, LeaveButton, Tray, SpinSelector (sizes
+  only), Theme.Phone, STYLE.md, `tests/phonelayout.spec.luau`.
+- **Layout:** shorter cards and clock (43.6 px kept at the top); the two hints side by side in one line at the bottom (26.4 px plus
+  any home bar); Leave, the two 48 px squares and their bar in a 72 px right column. The tray is hidden: the cards grey out
+  sunk balls. The spin card's close and Reset are 64 x 44, beside its ball.
+- **Ball, worked out not seen:** 800 x 360: 12.0 px. 667 x 375: 10.3 px now, 12.4 px once the left side keeps 72 px instead
+  of 160 (needs the two requests). With a 21 px home bar: 11.2 px at 360 high, 12.3 at 390.
+- **Checks:** 684 tests pass, selene 0, luau-lsp 0. PC paths are gated on PhoneHud; not compared on a screen.
+- **Needs a Studio check:** Device Simulator at 667 x 375 and 800 x 360: a game in both views, a refused target's badge, the
+  "+4", 2v2 cards, the spin card, the View reminder. Then a PC game at 1080p: nothing moved.
+- **Requests:** Mobile: move View, Lock/Cancel and Turn under the squares (`PhoneHud.get()`: touchTop, touchWidth, touchGap,
+  sideColumn). Lead, only after that: TopDownView keeps `phone.sideColumn` at each side.
+- **Decisions, Daniel:** is hiding the sunk-ball tray on phones OK?
+
+## U9 Touch wording and targets: ca76ebb
+- **Changed (by touch only):** Panel (close button at least 44 px, in a header that holds it), Hints ("View" for F),
+  AbilitiesPanel ("Tap its square to use it."), CosmeticLooks (an Emote button left of View in the normal view, for the
+  equipped emote), CosmeticPreview (one finger turns it), KitMaths and its spec, STYLE.md.
+- **All of it follows Device.changed,** so plugging in a mouse puts the PC words and sizes back.
+- **Note:** everyone has a default emote (Wave), so the button shows for every touch player once their cosmetics load.
+- **Checks:** 685 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Device Simulator: open and close every panel; the Emote button plays, hides in the top-down view
+  and clears View and the jump button; turn a cue in the Inventory with a finger; the page behind doesn't scroll. PC: a
+  panel's header is unchanged and G still emotes.
+- **Known gap, not in this task:** other panel buttons and tiles are drawn at about half size on a phone, so some are likely
+  under 44 px too. Suggest a measured pass next.
+- **Requests, decisions:** none.
+
+## U10 The tutorial's card on phones, and U11 BUILD_PLAN lines: d6a0a65
+- **Changed (phone only):** `Client/Tutorial.luau`'s `place()` and one `PhoneHud.follow(place)`; Theme.Phone `TipScale` and
+  `TipSide`; STYLE.md; `tests/phonelayout.spec.luau`. No step logic or remote handler touched; the PC branch keeps its sums.
+- **Card:** along the bottom in the middle, 13-point words (about 7.5 before), over the hint line and the near rail. Two lines of
+  tip stay off the playing surface on every phone tested. Next is 110 x 44; Skip stands where Leave does, 64 x 44.
+- **A step with Next** makes the card taller, so it covers some felt until it's tapped.
+- **Checks:** 686 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Device Simulator at 667 x 375 and 800 x 360: both tutorial courses; no tip over two lines; the card
+  clear of the jump button and the thumbstick usable in the normal view; Next and Skip. PC: the card where it was.
+- **U11:** three replacement lines for BUILD_PLAN's known issues sent to the lead, to use after the Studio look.
+- **Decisions:** none.
+
+## U12 Thumb-sized buttons in every panel, on phones: 1350780
+- **Changed (phone only):** `Panel.touch(size)` grows a button to `Theme.Phone.MenuTarget` 65 units (44 points at the smallest scale a
+  phone draws a panel, 0.68), used by Play, Shop, Inventory, Abilities, Settings, the end screen, reveals and the economy tip.
+  Rows, strips and shop cards grow with their buttons. `KitMaths.menuScale` holds the panel's scale sum. STYLE.md.
+- **End screen:** its three buttons come first on the card, since Rematch lasts 10 seconds and the card scrolls on a phone.
+- **Reveals:** the card shrinks to fit the height, with a smaller picture; the opening box is at most 75% of the height.
+- **Startup:** by touch, `PhoneHud.start` waits (at most 5 s) for the camera's size, since panels size themselves once, when built.
+- **Limit:** a window that turns into a phone after joining (the Device Simulator switched mid-play) keeps the PC button sizes.
+- **Checks:** 691 tests pass (new `tests/menutouch.spec.luau`), selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Device Simulator set BEFORE Play, 667 x 375 and 800 x 360: every panel and Shop tab, a setting's toggle
+  and slider, a box opened to its card, the end screen's three buttons. PC: panels, end screen and reveals unchanged.
+- **Decisions:** the end screen's buttons on top, phones only (Daniel).
+
+## U13 Production's review P8, the UI's five: da56a40
+- **FloorArrows:** the floor's height is looked for once per 1-stud square and remembered for 5 s (`OpenTable.floors`, pure), not up to
+  6 raycasts a frame; colour, fade and parent are set only when they change. Not on the 0.5 s pick as suggested: the arrows march,
+  so heights from one pick would be wrong between picks. Standing still that's at most 20 looks in 5 s, from up to 1,800.
+- **Tray:** finds the 15 balls first, within `Theme.Ui.TrayWaitSeconds` (30); without them it makes no box and no connections.
+- **ItemEffects, HandCues, UiScale:** nothing is kept for a table with no effects, for a table that's gone, or for destroyed elements.
+  UiScale prunes when an element is added, not in `setFactor(item, nil)`, which living elements (the banner, the hints) call too.
+- **Checks:** 693 tests pass (2 new in `tests/opentable.spec.luau`), selene 0, luau-lsp 0. Not run in Studio.
+- **Needs a Studio check:** 30 s idle in the lobby: arrows march, skip tables and sofas, follow a step up; switch tables and see the
+  tray; leave a tutorial room and see one tray at the next table.
+- **Decisions:** none.

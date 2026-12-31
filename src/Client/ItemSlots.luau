@@ -27,6 +27,8 @@ type Square = { button: TextButton, outline: UIStroke, ink: Frame, icon: Frame, 
 local gui: ScreenGui? = nil
 local squares: { Square } = {}
 local abilityBar: Ui.AbilityBar? = nil
+-- A phone's bar, as wide as the one column its squares stand in
+local phoneBar: Ui.AbilityBar? = nil
 local refusalBox: Frame? = nil
 local refusalLabel: TextLabel? = nil
 -- What a click on a square does, given its slot: the same as pressing its key
@@ -120,7 +122,7 @@ function ItemSlots.build(playerGui: Instance)
 		local phone = PhoneHud.get()
 		if phone then
 			scale.Scale = phone.slots * phone.uiScale
-			box.Position = UDim2.new(0.5, 0, 1, -look.BottomMargin * scale.Scale)
+			box.Position = UDim2.new(1, -phone.sideColumn / 2, 0, phone.slotsTop)
 			return
 		end
 		scale.Scale = screen.AbsoluteSize.Y / look.DesignHeight * UiScale.get()
@@ -140,6 +142,13 @@ function ItemSlots.build(playerGui: Instance)
 	local bar = Ui.abilityBar(box, look.BarWidth, look.BarBoxHeight, look.BarPadding, look.BarTrackGap)
 	bar.frame.Position = UDim2.fromOffset(0, look.SlotSize + look.BarGap)
 	abilityBar = bar
+	-- In the box's units, which a phone's squares are drawn at Slot / SlotSize of
+	local units = look.SlotSize / Theme.Phone.Slot
+	local gapUnits = Theme.Phone.SlotGap * units
+	local narrow = Ui.abilityBar(box, look.SlotSize, Theme.Phone.SlotBar * units, look.BarPadding, look.BarTrackGap)
+	narrow.frame.Position = UDim2.fromOffset(0, 2 * (look.SlotSize + gapUnits))
+	narrow.frame.Visible = false
+	phoneBar = narrow
 
 	-- Why a target was refused, just above the squares: a kit badge, a dark box with a red-pink square and the reason
 	local badge = Instance.new("Frame")
@@ -173,15 +182,27 @@ function ItemSlots.build(playerGui: Instance)
 	note.TextSize = look.BadgeTextSize
 	note.TextColor3 = Theme.Colors.RefusalText
 	refusalBox, refusalLabel = badge, note
-	-- On a phone: squares big enough for a thumb whatever the screen's height, no key tabs (there are no keys), and the
-	-- badge a size bigger than the squares' scale would make it
+	-- On a phone: squares big enough for a thumb whatever the screen's height, one over the other in the right column so
+	-- the table gets the height, no key tabs (there are no keys), and the badge beside them, a size bigger than the
+	-- squares' scale would make it
 	local badgeScale = Instance.new("UIScale")
 	badgeScale.Parent = badge
 	PhoneHud.follow(function(phone)
+		box.AnchorPoint = Vector2.new(0.5, if phone then 0 else 1)
+		box.Size = if phone
+			then UDim2.fromOffset(look.SlotSize, 2 * (look.SlotSize + gapUnits) + Theme.Phone.SlotBar * units)
+			else UDim2.fromOffset(look.BarWidth, look.SlotSize + look.BarGap + look.BarBoxHeight)
 		fit()
+		badge.AnchorPoint = if phone then Vector2.new(1, 0) else Vector2.new(0.5, 1)
+		badge.Position = if phone then UDim2.fromOffset(-gapUnits, 0) else UDim2.new(0.5, 0, 0, -look.RefusalGap)
 		badgeScale.Scale = if phone then phone.badge else 1
-		for _, sq in squares do
+		bar.frame.Visible = phone == nil
+		narrow.frame.Visible = phone ~= nil
+		for slot, sq in squares do
 			sq.tab.Visible = phone == nil
+			sq.button.Position = if phone
+				then UDim2.fromOffset(0, (slot - 1) * (look.SlotSize + gapUnits))
+				else UDim2.fromOffset(left + (slot - 1) * (look.SlotSize + look.SlotGap), 0)
 		end
 	end)
 
@@ -208,15 +229,17 @@ end
 
 -- A "+4" that rises from the bar's end and fades, so you learn what fills it
 local function pop(points: number)
-	local bar = abilityBar
+	local phone = PhoneHud.get()
+	local bar = if phone then phoneBar else abilityBar
 	if not bar then
 		return
 	end
+	-- Off the bar's right end, or its left on a phone, where the screen's edge is at the right
+	local from, away = if phone then 0 else 1, if phone then -Theme.Ui.Padding / 2 else Theme.Ui.Padding / 2
 	local label = Ui.label(`+{points}`, bar.frame)
-	label.AnchorPoint = Vector2.new(0, 0.5)
-	label.Position = UDim2.new(1, Theme.Ui.Padding / 2, 0.5, 0)
+	label.AnchorPoint = Vector2.new(1 - from, 0.5)
+	label.Position = UDim2.new(from, away, 0.5, 0)
 	-- As readable as the refusal badge on a phone, where the squares' scale is small
-	local phone = PhoneHud.get()
 	local textSize = Theme.Ui.ItemPopTextSize * (if phone then phone.badge else 1)
 	label.Size = UDim2.fromOffset(0, textSize)
 	label.AutomaticSize = Enum.AutomaticSize.X
@@ -226,7 +249,7 @@ local function pop(points: number)
 	edge.Color = Theme.Colors.Text
 	edge.Parent = label
 	local info = TweenInfo.new(Theme.Ui.ItemPopSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local rise = UDim2.new(1, Theme.Ui.Padding / 2, 0.5, -Theme.Ui.ItemPopRise)
+	local rise = UDim2.new(from, away, 0.5, -Theme.Ui.ItemPopRise)
 	TweenService:Create(label, info, { Position = rise, TextTransparency = 1 }):Play()
 	TweenService:Create(edge, info, { Transparency = 1 }):Play()
 	task.delay(Theme.Ui.ItemPopSeconds, label.Destroy, label)
@@ -240,9 +263,13 @@ function ItemSlots.showItems(slots: { string | false }?, points: number?, pops: 
 		held[slot] = item or false
 		ItemIcons.draw(item or "", sq.icon)
 	end
+	-- Full only while both slots are taken: otherwise the item would have arrived
+	local full = (points or 0) >= Config.Items.BarPoints
 	if abilityBar then
-		-- Full only while both slots are taken: otherwise the item would have arrived
-		abilityBar.set(points or 0, (points or 0) >= Config.Items.BarPoints)
+		abilityBar.set(points or 0, full)
+	end
+	if phoneBar then
+		phoneBar.set(points or 0, full)
 	end
 	for _, earned in (pops or {}) :: { number } do
 		pop(earned)

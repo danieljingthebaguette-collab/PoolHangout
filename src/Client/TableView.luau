@@ -538,6 +538,7 @@ local function addShadow(felt: BasePart, ball: BasePart, folder: Folder, edge: E
 	ball:GetPropertyChangedSignal("Transparency"):Connect(follow)
 	ball.Destroying:Connect(function()
 		shadowUpdates[shadow] = nil
+		spins[ball] = nil
 		shadow:Destroy()
 	end)
 	shadow.Parent = folder
@@ -568,6 +569,11 @@ local function watchShadows(tableModel: Instance)
 		watchBalls(child)
 	end
 	tableModel.ChildAdded:Connect(watchBalls)
+	-- A tutorial room table that goes keeps nothing here (cleanup review 2026-12-30)
+	tableModel.Destroying:Connect(function()
+		local model = tableModel :: Model
+		applied[model], replays[model], busy[model] = nil, nil, nil
+	end)
 end
 
 function TableView.start()

@@ -89,3 +89,34 @@ TASK M7 | COMMITS 05a51ef (fixes), 52846fd (the audit, in docs/MOBILE.md "Everyt
 - Request, UI: `Client/Hints.luau:196`, "View" for "F"; `Client/AbilitiesPanel.luau:27`, "Tap its square to use it." for "Press 1 or 2 to use it."; both when `Device.isTouch()`.
 - Request, UI, low: `Client/CosmeticPreview.luau:214-229`, take `UserInputType.Touch` as well as the mouse.
 - Request, UI and lead: once the phone layout is on, tests/touchpull.spec and its table in docs/MOBILE.md need redoing with the new sizes. I'll do it when told.
+
+The checks for M10-M13 ran once, on all four together (0311e72's code): tests 713 passed, selene, luau-lsp, NativeCheck same. The commits before it weren't checked on their own.
+
+TASK M10 (first pass) | COMMIT 81e357e | FILES tests/touchpull.spec.luau, docs/MOBILE.md | CHECKS above | STUDIO-CHECKS none | REQUESTS none | DECISIONS none
+- The spec reads its sizes from Theme and PhoneLayout, so it follows UI's U8 by itself; the table in MOBILE.md needs new numbers then.
+- A 150% pull fits everywhere with the aim locked, at UI scale 80%, 100% and 125%: at least 75 px to spare at 100%. The felt takes 40-46% of a phone's height.
+
+TASK M11 | COMMIT 55801ef | FILES src/Client/AbilityInput.luau | CHECKS above | STUDIO-CHECKS Device Simulator, phone: use a storyboard ability; its bar and name sit over the squares and are readable, and so is the red note when a spot is refused | REQUESTS none | DECISIONS none
+- The use bar and its notes are drawn at 0.75 of their PC size, like the squares' badge (they were at about 0.35). Nothing else of Mobile's scales by height / 1080.
+
+TASK M12 | COMMIT 81e357e | FILES src/Shared/Config.luau (Touch.CancelReach), src/Client/TouchControls.luau, docs/MOBILE.md | CHECKS above | STUDIO-CHECKS phone: push back near where you pressed and let go: no shot. Tap the cue ball with ball in hand: never a shot | REQUESTS none | DECISIONS Daniel: 24 px by touch, about a fingertip
+- Before: 10-13.5 px on phones. After: 24 px. 0 turns it off. Pulls are up to 14 px longer; how power fills is unchanged. PC doesn't read it.
+
+TASK M13 | COMMIT 0311e72 | FILES src/Shared/TouchGesture.luau, src/Client/TouchControls.luau, src/Client/ShotController.luau, tests/touch.spec.luau | CHECKS above | STUDIO-CHECKS phone, two fingers: hold one on the table while the other taps Lock, View, a square, Cancel or the spin ball, then lift the first: nothing fires | REQUESTS none | DECISIONS none
+- Already right: a lifted or cancelled touch is let go; a second finger is ignored; View mid-pull cancels it; a turn ending mid-pull or mid-aim drops it.
+- Fixed: a finger placing the cue ball or choosing a target outlived its turn, so lifting it later could put the next turn's ball down or use an ability just selected. The same after a second finger cancelled or started an ability.
+- Fixed: with Roblox's menu open, lifting could still pick a target. A mouse plugged in mid-drag could leave the aim stuck. The spin card opened by a second finger didn't hold the aim.
+- Fixed with M12: on small phones a wobbly tap on the cue ball could shoot, since the tap's wobble (10 px) reached the cancel zone's edge.
+- The rule for dropping a touch (TouchGesture.keep) has specs. The menu, mouse and spin card wiring is only read through: it needs Roblox.
+- ShotController lines outside its touch functions: MenuOpened also calls touch.cancel, and so does TurnStarted. By mouse both do nothing.
+- In others' files: nothing found.
+
+TASK M10 (second pass, with the move to the right column) | COMMIT 95bd719 | FILES src/Client/TouchLayout.luau, src/Client/TouchControls.luau, src/Client/SpinSelector.luau, src/Client/AbilityInput.luau, tests/touchphone.luau (new, sizes shared by the touch specs), tests/touchpull.spec.luau, tests/touchlayout.spec.luau, docs/MOBILE.md | CHECKS tests 743 passed, selene, luau-lsp, NativeCheck same | STUDIO-CHECKS below | REQUESTS lead: TopDownView's side reserves on phones | DECISIONS Daniel: Config.Touch.CancelReach, with the new numbers
+- On phones View, Lock or Cancel, and Turn go down the right column under the ability squares, from PhoneHud's touchTop. In the normal view View is in the same column, never over the squares. Tablets and PC keep their places.
+- 24 new cases: four phones, three UI scales, the screen inside or under the notch: on the screen, off the notch, inside the column, clear of the squares and the jump button.
+- The spin card opens right beside the left column on phones, since Lock isn't there any more.
+- The use bar sits right over the hint line on phones, on the rail. It would have floated over the felt, and a home bar was counted twice.
+- A 150% pull fits everywhere with the aim locked, at least 43 px to spare at UI scale 100%. The felt takes 56-60% of a phone's height (was 40-46%). These count on the lead's side reserves.
+- Unlocked, against the near rail, phones now reach 41-43% power (was 78-98%): the bigger table leaves less room under it. Locked, everything is in reach. CancelReach costs 4-6 points of that.
+- Request, lead: in TopDownView's reserves, on a phone, left and right are each phone.sideColumn (UI scale already in it) plus the notch inset.
+- Studio checks (Device Simulator, a phone with a notch, then turned round): the three buttons under the squares in the top-down view, View under them in the normal view; "Unlock" and "Cancel" fit their 64 px buttons; the spin card and the use bar are clear of the buttons.

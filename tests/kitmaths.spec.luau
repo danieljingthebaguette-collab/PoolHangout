@@ -12,6 +12,18 @@ return function(test, check)
 		check.equal(under, false)
 	end)
 
+	test("panel header by touch: a thumb-sized close button inside it at every scale", function()
+		-- Theme.Menu's Close and Header
+		for scale = 0.3, 1.5, 0.1 do
+			local close, header = KitMaths.touchHeader(36, 60, 44, scale)
+			check.truthy(close * scale >= 44 - 1e-9, `close {close * scale} px at {scale}`)
+			check.truthy(header >= close and header >= 60, `header {header} at {scale}`)
+		end
+		local close, header = KitMaths.touchHeader(36, 60, 44, 1.5)
+		check.equal(close, 36)
+		check.equal(header, 60)
+	end)
+
 	test("tooltip: goes under a target at the top of the screen", function()
 		local _, y, _, under = KitMaths.tip({ x = 400, y = 20, width = 80, height = 40 }, 200, 28, 9, 8, 12, 1000)
 		check.equal(under, true)

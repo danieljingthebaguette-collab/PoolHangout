@@ -138,6 +138,10 @@ end
 -- straight up, spun at random around the vertical, so the rack shows its numbers before the break. Only the parts
 -- turn: the physics never sees a ball's turn. The screens get each ball's spin, so they show the same rack.
 function Balls.rack(tableModel: Model, balls: { Simulate.Ball })
+	-- A table that went away meanwhile (a tutorial room closed) keeps nothing, as in place
+	if not parts[tableModel] then
+		return
+	end
 	setResting(tableModel, balls)
 	-- Each numbered ball's spin round the vertical, by id + 1 (the cue ball's, first, stays unturned)
 	local spins: { number } = { 0 }

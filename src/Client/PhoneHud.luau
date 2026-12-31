@@ -7,7 +7,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
--- Mobile's Client/Device once it's merged; same interface
+
 local Device = require(script.Parent.Device)
 local PhoneLayout = require(script.Parent.PhoneLayout)
 local UiScale = require(script.Parent.UiScale)
@@ -17,20 +17,18 @@ local PhoneHud = {}
 local current: PhoneLayout.Layout? = nil
 local listeners: { (PhoneLayout.Layout?) -> () } = {}
 
-local ui, abilities = Theme.Ui, Theme.Abilities
+local ui = Theme.Ui
 local SIZES: PhoneLayout.Sizes = {
 	padding = ui.Padding,
 	cardWidth = ui.CardWidth,
-	cardHeight = ui.CardHeight,
 	topBarGap = ui.TopBarGap,
-	leaveWidth = ui.LeaveButtonWidth,
 	leaveClear = ui.LeaveClear,
 	meterHeight = ui.MeterHeight,
 	spinIcon = ui.SpinIcon,
 	spinTag = ui.SpinTag,
-	slotSize = abilities.SlotSize,
-	slotStack = abilities.BottomMargin + abilities.SlotSize + abilities.BarGap + abilities.BarBoxHeight,
-	barWidth = abilities.BarWidth,
+	slotSize = Theme.Abilities.SlotSize,
+	hintHeight = Theme.Controls.Height,
+	touchHeight = ui.ButtonHeight,
 	buttonHeight = Theme.Kit.Button.Height,
 }
 
@@ -92,6 +90,18 @@ end
 -- Starts following the device, before the HUD's parts are built. The HUD is built once and never reset, so these
 -- connections last as long as it does.
 function PhoneHud.start()
+	-- By touch, wait for the camera to know the screen's size: the panels are built just after this, once, and size
+	-- their buttons by whether it's a phone
+	if Device.isTouch() then
+		local giveUp = os.clock() + 5
+		while os.clock() < giveUp do
+			local camera = workspace.CurrentCamera
+			if camera and camera.ViewportSize.X > 1 then
+				break
+			end
+			task.wait()
+		end
+	end
 	Device.changed:Connect(refresh)
 	UiScale.onSetting(refresh)
 	local size: RBXScriptConnection? = nil

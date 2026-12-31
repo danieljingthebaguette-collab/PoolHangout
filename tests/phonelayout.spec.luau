@@ -3,6 +3,7 @@
 -- everything you touch is at least 44 points. Theme needs Roblox's Color3, so the sizes are read from its source.
 local fs = require("@lune/fs")
 local PhoneLayout = require("../src/Client/PhoneLayout")
+local Config = require("../src/Shared/Config")
 
 local source = string.gsub(fs.readFile("src/Shared/Theme.luau"), "\r\n", "\n")
 
@@ -30,19 +31,14 @@ local buttonHeight, buttonGap = string.match(source, "\n\t\tButton = { Height = 
 local sizes = {
 	padding = ui.Padding,
 	cardWidth = ui.CardWidth,
-	cardHeight = ui.CardHeight,
 	topBarGap = ui.TopBarGap,
-	leaveWidth = ui.LeaveButtonWidth,
 	leaveClear = ui.LeaveClear,
 	meterHeight = ui.MeterHeight,
 	spinIcon = ui.SpinIcon,
 	spinTag = ui.SpinTag,
 	slotSize = abilities.SlotSize,
-	slotStack = abilities.BottomMargin + abilities.SlotSize + abilities.BarGap + abilities.BarBoxHeight,
-	barWidth = abilities.BarWidth,
 	hintHeight = controls.Height,
-	hintGap = controls.Gap,
-	hintRows = ui.HintRows,
+	touchHeight = ui.ButtonHeight,
 	buttonHeight = tonumber(buttonHeight) :: number,
 	buttonGap = tonumber(buttonGap) :: number,
 }
@@ -51,6 +47,7 @@ local sizes = {
 local PHONES = {
 	{ name = "1334x750", width = 667, height = 375, insetBottom = 0, topInset = 58 },
 	{ name = "2400x1080", width = 960, height = 432, insetBottom = 0, topInset = 58 },
+	{ name = "2400x1080 at 3x", width = 800, height = 360, insetBottom = 0, topInset = 58 },
 	{
 		name = "2400x1080 at 3x, notch and home bar",
 		width = 800 - 88,
@@ -60,6 +57,14 @@ local PHONES = {
 	},
 	{ name = "2532x1170, notch and home bar", width = 844 - 94, height = 390 - 21, insetBottom = 21, topInset = 58 },
 }
+
+-- How wide a ball is drawn in the top-down view, by TopDownView's framing
+local function ballSize(layout: PhoneLayout.Layout, screen: any, left: number, right: number): number
+	local t, margin = Config.Table, Config.Camera.TopDownMargin
+	local across = (screen.width - left - right) / (t.Length + 2 * margin)
+	local up = (screen.height + screen.insetBottom - layout.topBand - layout.bottomBand) / (t.Width + 2 * margin)
+	return 2 * t.BallRadius * math.min(across, up)
+end
 
 return function(test, check)
 	-- Runs a check on every phone at the setting's ends and middle
@@ -84,6 +89,8 @@ return function(test, check)
 			-- The level card opens the Profile
 			local level = 76 + 1 + 52
 			check.truthy(level * layout.level >= 44, `{name}: level card`)
+			check.truthy(layout.touchWidth >= 44, `{name}: Leave and the touch buttons' width`)
+			check.truthy(math.min(phone.SpinButton, phone.SpinButtonWidth) * layout.uiScale >= 44, `{name}: spin card`)
 		end)
 		check.truthy(ui.ButtonHeight >= 44 and ui.LockButtonWidth >= 44, "the Lock button (ShotController, unscaled)")
 	end)
@@ -93,25 +100,85 @@ return function(test, check)
 			local scale = layout.topBar * layout.uiScale
 			local reach = screen.width / 2 - (sizes.topBarGap / 2 + layout.cardWidth) * scale
 			check.truthy(reach >= phone.RobloxButtons, `{name}: left card starts at {reach}`)
-			check.truthy(reach >= sizes.leaveWidth * layout.uiScale + sizes.leaveClear + sizes.padding, `{name}: Leave`)
+			check.truthy(reach >= layout.sideColumn + sizes.leaveClear, `{name}: Leave`)
 			-- Two avatars and a readable name still fit
 			check.truthy(layout.cardWidth >= 200, `{name}: card {layout.cardWidth} wide`)
 		end)
 	end)
 
-	test("phone: the squares, the hints and the gear share the bottom without overlapping", function()
+	test("phone: two hints side by side fit between the gear's column and the right one, inside their band", function()
 		each(function(layout, screen, name)
-			local half = sizes.barWidth / 2 * layout.slots * layout.uiScale
-			local hintLeft = screen.width
-				- (ui.TrayReserve - ui.TrayWidth) / 2
-				- layout.hintWidth * layout.hints * layout.uiScale
-			check.truthy(hintLeft >= screen.width / 2 + half, `{name}: hints start at {hintLeft}`)
+			local scale = layout.hints * layout.uiScale
+			local half = (2 * layout.hintWidth + controls.Gap) * scale / 2
+			local hintLeft = screen.width / 2 - half
+			check.truthy(hintLeft >= layout.sideColumn - 1e-6, `{name}: hints start at {hintLeft}`)
 			local gear = ui.Padding + ui.ButtonHeight * layout.uiScale
-			check.truthy(gear <= screen.width / 2 - half, `{name}: gear`)
+			check.truthy(gear <= layout.sideColumn, `{name}: gear`)
 			-- The longest touch hint, about 300 wide before the scale
 			check.truthy(layout.hintWidth >= 300, `{name}: hint row {layout.hintWidth} wide`)
-			local rows = (sizes.hintRows * sizes.hintHeight + (sizes.hintRows - 1) * sizes.hintGap) * layout.hints
-			check.truthy(rows * layout.uiScale + sizes.padding <= layout.bottomBand, `{name}: hint rows' height`)
+			local row = sizes.hintHeight * scale + phone.EdgePad
+			check.truthy(row <= layout.bottomBand - screen.insetBottom, `{name}: hint row's height`)
+		end)
+	end)
+
+	test("phone: Leave, the squares and the touch buttons stack down the right column without overlapping", function()
+		each(function(layout, screen, name)
+			local s = layout.uiScale
+			local leaveEnd = phone.ColumnTop + ui.ButtonHeight * s
+			check.truthy(leaveEnd < layout.slotsTop, `{name}: Leave`)
+			local slots = (2 * (phone.Slot + phone.SlotGap) + phone.SlotBar) * s
+			check.truthy(layout.slotsTop + slots < layout.touchTop, `{name}: squares`)
+			local buttons = phone.TouchButtons * (ui.ButtonHeight * s + layout.touchGap) - layout.touchGap
+			check.truthy(layout.touchTop + buttons <= screen.height, `{name}: touch buttons end on the screen`)
+			check.truthy(math.max(phone.Slot * s, layout.touchWidth) <= layout.sideColumn, `{name}: column width`)
+			-- In the normal view the View button is halfway down the right edge (TouchLayout), under the squares
+			local view = screen.topInset + (screen.height - screen.topInset - ui.ButtonHeight * s) / 2
+			check.truthy(layout.slotsTop + slots <= view, `{name}: squares end over View at {view}`)
+		end)
+	end)
+
+	test("phone: the cards' avatars, item strips and clock fit inside the shorter cards", function()
+		local strip = (ui.CardAvatar - ui.ItemSlotGap) / 2 + ui.ItemSlotGap + ui.CardBarHeight
+		local avatar = phone.CardAvatarTop + (ui.CardAvatar + strip) * phone.CardAvatarScale + ui.CardSlotGap
+		check.truthy(avatar <= phone.CardHeight, `avatar and strip {avatar}`)
+		check.truthy(phone.ClockDigitsHeight >= ui.ClockWarningTextSize, "the clock's biggest digits")
+		check.truthy(phone.CardHeight - phone.ClockDigitsHeight >= ui.ClockTurnTextSize, "whose turn it is")
+	end)
+
+	test("phone: a ball is at least 12 points across once each side keeps only its column", function()
+		each(function(layout, screen, name)
+			-- The UI scale setting trades some of it away, and so does a home bar on the shortest phone
+			local least = if layout.uiScale > 1 or screen.insetBottom > 0 then 11 else 12
+			local ball = ballSize(layout, screen, layout.sideColumn, layout.sideColumn)
+			check.truthy(ball >= least, `{name}: ball {ball}`)
+		end)
+	end)
+
+	test("phone: the tutorial's card, two lines of tip, stays off the playing surface and the jump button", function()
+		local tip = section("Tutorial")
+		check.truthy(tip.TipTextSize * phone.TipScale >= 12, "readable")
+		each(function(layout, screen, name)
+			local s = phone.TipScale * layout.uiScale
+			local lines = 2 * 1.2 * tip.TipTextSize -- the font's lines are under 1.2 of its size
+			local card = (2 * tip.Padding + tip.StepTextSize + tip.LineGap + lines) * s + phone.EdgePad
+			-- From the safe area's bottom up to the playing surface's near edge
+			local perStud = ballSize(layout, screen, layout.sideColumn, layout.sideColumn)
+				/ (2 * Config.Table.BallRadius)
+			local free = screen.height + screen.insetBottom - layout.topBand - layout.bottomBand
+			local felt = layout.bottomBand - screen.insetBottom + (free - Config.Table.Width * perStud) / 2
+			check.truthy(card <= felt, `{name}: card {card} px, the felt starts {felt} up`)
+			-- The jump button reaches 95 points in from the right on a small phone
+			check.truthy(phone.TipSide >= 95 and screen.width - 2 * phone.TipSide >= 400, `{name}: card's width`)
+		end)
+	end)
+
+	test("phone: the spin card opens short enough to stay on the screen", function()
+		each(function(layout, screen, name)
+			local meterTop = (0.5 - sizes.meterHeight / 2) * (screen.height - screen.topInset)
+			local top = screen.topInset + meterTop - (ui.Padding + ui.SpinIcon) * layout.uiScale
+			local bottom = top + (ui.SpinLarge + 2 * ui.Padding) * layout.uiScale
+			check.truthy(bottom <= screen.height, `{name}: spin card ends at {bottom}`)
+			check.truthy(2 * phone.SpinButton <= ui.SpinLarge, "close and Reset apart")
 		end)
 	end)
 
@@ -132,8 +199,7 @@ return function(test, check)
 
 	test("phone: the table keeps its share of the height, and the setting never shrinks below 1", function()
 		each(function(layout, screen, name)
-			local top = sizes.padding * 2 + sizes.cardHeight * layout.topBar * layout.uiScale
-			local left = screen.height + screen.insetBottom - top - layout.bottomBand
+			local left = screen.height + screen.insetBottom - layout.topBand - layout.bottomBand
 			check.truthy(left >= phone.TableShare * screen.height - 1e-6, `{name}: {left} left for the table`)
 			check.truthy(layout.uiScale >= 1 and layout.uiScale <= 1.25, name)
 		end)

@@ -17,6 +17,8 @@ local UserInputService = game:GetService("UserInputService")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 local KitMaths = require(script.Parent.KitMaths)
+local PhoneHud = require(script.Parent.PhoneHud)
+local Device = require(script.Parent.Device)
 local Settings = require(script.Parent.Settings)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
@@ -56,6 +58,12 @@ export type Shell = {
 -- Whether motion is cut down: the Reduced motion shot camera also stops the menus' fades
 local function reduced(): boolean
 	return Settings.get().shotCamera == "reduced"
+end
+
+-- A button's height, or a row of them: `size`, or on a phone, where a panel is drawn at about 0.7 of its size, at least
+-- enough for a thumb. Read as each piece is built.
+function Panel.touch(size: number): number
+	return if PhoneHud.get() then math.max(size, Theme.Phone.MenuTarget) else size
 end
 
 -- Text in the kit's font (bold) or its second-line font (regular)
@@ -194,6 +202,27 @@ function Panel.shell(parent: Instance, title: string, width: number, options: Sh
 	padding.Parent = content
 	local layout = Panel.stack(content, menu.Gap)
 
+	-- By touch the close button is big enough for a thumb however small the card is drawn, in a header that holds it.
+	-- Returns the header's height at scale `s`.
+	local grown = false
+	local function sizeHeader(s: number): number
+		if not shut or (not grown and not Device.isTouch()) then
+			return headerHeight
+		end
+		grown = Device.isTouch()
+		local close, tall = menu.Close, headerHeight
+		if grown then
+			close, tall = KitMaths.touchHeader(menu.Close, headerHeight, Theme.Phone.Target, s)
+		end
+		shut.Size = UDim2.fromOffset(close, close)
+		header.Size = UDim2.new(1, 0, 0, tall)
+		local room = math.max(close + 2 * menu.CloseMargin, menu.TitleInset)
+		heading.Size = UDim2.new(1, -menu.TitleInset - room, 1, 0)
+		body.Position = UDim2.fromOffset(0, tall)
+		body.Size = UDim2.new(1, 0, 1, -tall)
+		return tall
+	end
+
 	-- Its size: as tall as the header and the body's contents, shrunk only by scrolling. Its scale: the UI scale
 	-- setting times the screen's height over 1080 (at least MinScale), and never wider than the screen allows.
 	local function fit()
@@ -205,16 +234,20 @@ function Panel.shell(parent: Instance, title: string, width: number, options: Sh
 		if room.Y <= 0 then
 			return
 		end
-		local s = UiScale.get() * math.max(room.Y / menu.DesignHeight, menu.MinScale)
-		s = math.min(s, room.X * menu.ScreenShare / width)
+		local s = KitMaths.menuScale(room.X, room.Y, UiScale.get(), width, menu)
 		-- The contents' size is measured after the card's own scale, so take it back out
 		local contentHeight = layout.AbsoluteContentSize.Y / scale.Scale + menu.Padding * 2 - menu.Gap / 2
 		local tallest = room.Y * menu.ScreenShare / s
-		local height = math.min(headerHeight + contentHeight, tallest)
+		local top = sizeHeader(s)
+		local height = math.min(top + contentHeight, tallest)
 		card.Size = UDim2.fromOffset(width, height)
 		scale.Scale = s
-		body.ScrollingEnabled = headerHeight + contentHeight > tallest
+		body.ScrollingEnabled = top + contentHeight > tallest
 	end
+	local touched = Device.changed:Connect(fit)
+	card.Destroying:Connect(function()
+		touched:Disconnect()
+	end)
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 	card:GetPropertyChangedSignal("Parent"):Connect(fit)
 	return {
@@ -371,7 +404,7 @@ function Panel.row(title: string, line: string, parent: Instance, order: number,
 	local row = Instance.new("Frame")
 	row.Name = "Row"
 	row.LayoutOrder = order
-	row.Size = UDim2.new(1, 0, 0, menu.Row)
+	row.Size = UDim2.new(1, 0, 0, Panel.touch(menu.Row))
 	row.BackgroundTransparency = 1
 	row.Parent = parent
 	local words = UDim2.new(1, -menu.RowInset - controlWidth - menu.Gap, 0, 0)
@@ -466,6 +499,19 @@ function Panel.toggle(parent: Instance): (TextButton, (on: boolean) -> ())
 			then kit.Colors.Cream
 			else kit.Colors.Tan
 	end)
+	if PhoneHud.get() then
+		-- The same toggle under a clear button big enough for a thumb
+		local hit = Instance.new("TextButton")
+		hit.Name = "ToggleHit"
+		hit.AnchorPoint = track.AnchorPoint
+		hit.Position = track.Position
+		hit.Size = UDim2.fromOffset(Panel.touch(menu.ToggleWidth), Panel.touch(menu.ToggleHeight))
+		hit.BackgroundTransparency = 1
+		hit.Text = ""
+		hit.ZIndex = track.ZIndex + 2
+		hit.Parent = parent
+		return hit, show
+	end
 	return track, show
 end
 
@@ -491,7 +537,7 @@ function Panel.tabs(
 	local strip = Instance.new("Frame")
 	strip.Name = "Tabs"
 	strip.LayoutOrder = order
-	strip.Size = UDim2.new(1, 0, 0, menu.TabHeight + 2 * menu.TabStripPadding)
+	strip.Size = UDim2.new(1, 0, 0, Panel.touch(menu.TabHeight) + 2 * menu.TabStripPadding)
 	strip.BackgroundColor3 = menu.TabStrip
 	strip.BorderSizePixel = 0
 	strip.Parent = parent
@@ -526,7 +572,7 @@ function Panel.tabs(
 		local tab = Instance.new("TextButton")
 		tab.Name = name
 		tab.LayoutOrder = i
-		tab.Size = UDim2.fromOffset(menu.TabWidth, menu.TabHeight)
+		tab.Size = UDim2.fromOffset(menu.TabWidth, Panel.touch(menu.TabHeight))
 		tab.BorderSizePixel = 0
 		tab.AutoButtonColor = false
 		tab.FontFace = Theme.Font
@@ -556,7 +602,7 @@ function Panel.filterTab(
 	local tab = Instance.new("TextButton")
 	tab.Name = text
 	tab.LayoutOrder = order
-	tab.Size = UDim2.fromOffset(width, menu.FilterHeight)
+	tab.Size = UDim2.fromOffset(width, Panel.touch(menu.FilterHeight))
 	tab.BorderSizePixel = 0
 	tab.AutoButtonColor = false
 	tab.FontFace = Theme.Font
@@ -583,7 +629,7 @@ function Panel.filterRow(parent: Instance, order: number): Frame
 	local strip = Instance.new("Frame")
 	strip.Name = "Filters"
 	strip.LayoutOrder = order
-	strip.Size = UDim2.new(1, 0, 0, menu.FilterHeight)
+	strip.Size = UDim2.new(1, 0, 0, Panel.touch(menu.FilterHeight))
 	strip.BackgroundTransparency = 1
 	strip.Parent = parent
 	Panel.stack(strip, menu.TabStripPadding, true)

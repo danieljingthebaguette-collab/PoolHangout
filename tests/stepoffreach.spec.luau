@@ -47,6 +47,14 @@ return function(test, check)
 		check.equal(q.y, halfY + clear)
 	end)
 
+	test("a reach shorter than a rail plus Clear keeps Clear and never throws", function()
+		local short = halfY + clear - 0.5
+		local q = ShotStance.inReach(0, halfY + 3, halfX, halfY, clear, short)
+		check.equal(q.y, halfY + clear)
+		local r = ShotStance.inReach(halfX + 3, 0, halfX, halfY, clear, halfX + clear - 0.5)
+		check.equal(r.x, halfX + clear)
+	end)
+
 	test("the flag is off until Daniel OKs the feel", function()
 		check.equal(Config.Stance.StepOffInReach, false)
 	end)
