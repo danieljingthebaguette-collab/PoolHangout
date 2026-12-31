@@ -90,6 +90,18 @@ end
 -- Starts following the device, before the HUD's parts are built. The HUD is built once and never reset, so these
 -- connections last as long as it does.
 function PhoneHud.start()
+	-- By touch, wait for the camera to know the screen's size: the panels are built just after this, once, and size
+	-- their buttons by whether it's a phone
+	if Device.isTouch() then
+		local giveUp = os.clock() + 5
+		while os.clock() < giveUp do
+			local camera = workspace.CurrentCamera
+			if camera and camera.ViewportSize.X > 1 then
+				break
+			end
+			task.wait()
+		end
+	end
 	Device.changed:Connect(refresh)
 	UiScale.onSetting(refresh)
 	local size: RBXScriptConnection? = nil

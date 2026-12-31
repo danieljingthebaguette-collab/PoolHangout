@@ -280,7 +280,7 @@ local function abilityRow(ability: Abilities.Ability, parent: Instance, order: n
 	-- The button: what the player can do with it now
 	local action = Instance.new("Frame")
 	action.LayoutOrder = 3
-	action.Size = UDim2.fromOffset(menu.RowButton.X, menu.RowButton.Y)
+	action.Size = UDim2.fromOffset(menu.RowButton.X, Panel.touch(menu.RowButton.Y))
 	action.BackgroundTransparency = 1
 	action.Parent = row
 	if not ability.live then

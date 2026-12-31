@@ -20,6 +20,7 @@ local BoxModel = require(script.Parent.BoxModel)
 local CosmeticIcons = require(script.Parent.CosmeticIcons)
 local CosmeticPreview = require(script.Parent.CosmeticPreview)
 local CosmeticStore = require(script.Parent.CosmeticStore)
+local PhoneHud = require(script.Parent.PhoneHud)
 local RewardReveal = require(script.Parent.RewardReveal)
 local UiScale = require(script.Parent.UiScale)
 
@@ -89,6 +90,9 @@ function BoxReveal.show(result: CosmeticStore.Result)
 
 	-- The stage: the box in its own little world
 	local size = opening.ViewSize * UiScale.get()
+	if PhoneHud.get() then
+		size = math.min(size, screen.AbsoluteSize.Y * Theme.Phone.RevealView)
+	end
 	local view = Instance.new("ViewportFrame")
 	view.Name = "BoxView"
 	view.AnchorPoint = Vector2.new(0.5, 0.5)
