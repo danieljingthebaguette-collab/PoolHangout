@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
 local Hints = require(script.Parent.Hints)
+local HudMaths = require(script.Parent.HudMaths)
 local PhoneHud = require(script.Parent.PhoneHud)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
@@ -18,24 +19,34 @@ local Tray = {}
 
 -- Builds the tray in `gui` for a table's balls, waiting for them. Returns a function that takes it down again.
 function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
-	-- Under the Leave button, which shares the top bar's row at the right
-	local top = Theme.Ui.ButtonHeight + 2 * Theme.Ui.Padding
+	local ui = Theme.Ui
 	local box = Instance.new("Frame")
 	box.AnchorPoint = Vector2.new(0.5, 0)
-	box.Position = UDim2.new(1, -Theme.Ui.TrayReserve / 2, 0, top)
-	box.Size = UDim2.new(0, Theme.Ui.TrayWidth, 1, -top - Hints.bottomBand())
 	box.Active = true -- pressing it doesn't start a shot
 	Card.style(box, true, true)
 	box.BackgroundColor3 = Theme.Colors.Tray
 	box.Parent = gui
-	-- On a phone the tray fills exactly the height Leave and the hints leave it, so it takes no UI scale of its own
-	local unfollow = PhoneHud.follow(function(phone)
-		local s = if phone then phone.uiScale else 1
-		UiScale.setFactor(box, if phone then 1 / s else nil)
-		local from = Theme.Ui.ButtonHeight * s + 2 * Theme.Ui.Padding
-		box.Position = UDim2.new(1, -Theme.Ui.TrayReserve / 2, 0, from)
-		box.Size = UDim2.new(0, Theme.Ui.TrayWidth, 1, -from - Hints.bottomBand() * s)
-	end)
+	-- It fills exactly the height the Leave button over it and the hints under it leave, both of which grow with the UI
+	-- scale. So it takes no scale of its own: that would stretch it past the hints and off the screen (HudMaths.tray).
+	local function place()
+		local s = UiScale.get()
+		-- On a phone the scale only makes touch targets bigger, and nobody touches the tray
+		local width = if PhoneHud.get() then ui.TrayWidth else ui.TrayWidth * s
+		local fit = HudMaths.tray(gui.AbsoluteSize.Y, s, {
+			padding = ui.Padding,
+			leaveHeight = ui.ButtonHeight,
+			bottomBand = Hints.bottomBand(),
+			width = width,
+			gap = ui.TrayGap,
+		})
+		UiScale.setFactor(box, 1 / s)
+		box.Position = UDim2.new(1, -ui.TrayReserve / 2, 0, fit.top)
+		box.Size = UDim2.fromOffset(width, fit.height)
+	end
+	place()
+	local unfollow = PhoneHud.follow(place)
+	local sized = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	local unscaled = UiScale.onChanged(place)
 	-- The stack sits in its own frame, so its layout leaves the brackets alone
 	local stack = Instance.new("Frame")
 	stack.Size = UDim2.fromScale(1, 1)
@@ -64,7 +75,7 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 				sunk += 1
 				local icon = Ui.ballIcon(id, true)
 				-- A fifteenth of the stack, less its share of the gaps, so all 15 fit however short the window
-				icon.Size = UDim2.new(0.8, 0, 1 / 15, -Theme.Ui.TrayGap)
+				icon.Size = UDim2.new(HudMaths.TRAY_BALL, 0, 1 / HudMaths.TRAY_BALLS, -Theme.Ui.TrayGap)
 				-- Later balls sort above earlier ones, so the stack grows up from the bottom
 				icon.LayoutOrder = -sunk
 				icon.Parent = stack
@@ -89,6 +100,8 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 			connection:Disconnect()
 		end
 		unfollow()
+		sized:Disconnect()
+		unscaled()
 		UiScale.setFactor(box, nil)
 		box:Destroy()
 	end

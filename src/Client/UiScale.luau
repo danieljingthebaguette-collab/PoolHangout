@@ -29,9 +29,15 @@ function UiScale.setting(): number
 	return setting
 end
 
--- Calls `listener` with the new scale whenever it changes
-function UiScale.onChanged(listener: (number) -> ())
+-- Calls `listener` with the new scale whenever it changes. Returns a function that stops it.
+function UiScale.onChanged(listener: (number) -> ()): () -> ()
 	table.insert(listeners, listener)
+	return function()
+		local at = table.find(listeners, listener)
+		if at then
+			table.remove(listeners, at)
+		end
+	end
 end
 
 -- Calls `listener` whenever the player's setting changes, before the bounds are applied
@@ -54,7 +60,7 @@ local function refresh()
 			table.remove(scales, i)
 		end
 	end
-	for _, listener in listeners do
+	for _, listener in table.clone(listeners) do
 		task.spawn(listener, value)
 	end
 end

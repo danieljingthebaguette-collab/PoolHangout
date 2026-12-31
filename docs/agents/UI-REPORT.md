@@ -76,3 +76,32 @@
   art-director review. The rematch needs 2 players or Coach.
 - **Requests:** lead: a GAME_SPEC "End of a game" line for the score and the awards.
 - **Decisions, Daniel:** the award names, and whether that's the rematch score they meant.
+
+## U6 Floor arrows (7c) and a cue in players' hands (7d): 1fe89b6
+- **Changed:** new `Client/FloorArrows`, `Client/HandCues` and pure `Client/OpenTable`, started from Hud; `Theme.FloorArrows`,
+  `Theme.HandCue`; STYLE.md; `tests/opentable.spec.luau`. Cue.luau untouched.
+- **Arrows:** after 30 s away from every table (counted from Play, and again after each game), up to 6 chevrons march to the
+  nearest open table, or to a free seat if none is open; the choice is a tested pure function. A straight line, so any
+  that would lie over a table or furniture are left out rather than led round it.
+- **Hand cues:** every player and Coach during a game, in their equipped cue's colours; away for the shooter (the table's
+  cue is out then) and in the top-down view.
+- **Checks:** 551 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** wait 30 s in the lobby: chevrons point the right way, lie flat with no flicker, march smoothly, and go
+  on joining, on F and near the table. In a game against Coach, press F after your turn passes: Coach shoots without a
+  hand cue, yours is in your right hand, its butt just off the floor, not through your body when walking; reset your
+  character mid-game: it comes back. Equip another cue: it repaints within half a second. Then an art-director review.
+- **Requests:** none. **Decisions, Daniel:** the looks; whether 3D watchers should also see a cue on the shooter.
+
+## U7 Coach's avatar, two long 2v2 names, the tray in a small window: 7665b00
+- **Changed:** TopBar (each 2v2 name on its own line, shrinking, then cut by itself), Tray and new pure `Client/HudMaths`, UiScale
+  (`onChanged` returns a stop function), Theme.Ui, STYLE.md, `tests/hudmaths.spec.luau`.
+- **Tray:** 15 balls already fitted 1100 x 580 at 100% (25 px each). At UI scale 125% the tray was stretched 15 px off the
+  screen's bottom, over the hints: fixed, and tested from 80% to 125% (24 px or more each at 100% and up).
+- **Coach's avatar:** no change needed. The top bar, coin flip, Play panel and ability card already draw a head and
+  shoulders for Coach; the known issue in BUILD_PLAN is out of date.
+- **Checks:** 554 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** a 2v2 card with two 20-letter names: both readable, clear of the ball icons and item strips. The tray
+  with 15 balls at 1100 x 580, at UI scale 80%, 100% and 125%: clear of Leave and the hints, live as the slider is let go.
+  Coach's square on the top bar. Then an art-director review.
+- **Requests:** lead: remove three BUILD_PLAN known issues once seen (Coach's square, two long names, the 15th ball).
+- **Decisions, Daniel:** none.

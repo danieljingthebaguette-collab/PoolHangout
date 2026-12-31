@@ -40,7 +40,8 @@ type SideCard = {
 	flames: { Frame },
 	text: Frame,
 	square: Frame,
-	names: TextLabel,
+	nameRow: Frame,
+	names: { TextLabel },
 	row: Frame,
 	group: TextLabel,
 }
@@ -215,16 +216,20 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 	square.BorderSizePixel = 0
 	square.Visible = false
 	square.Parent = nameRow
-	-- Shrinking to fit a narrow card, then cut short with "…"
-	local names = Ui.label("", nameRow)
-	names.Size = UDim2.fromScale(1, 1)
-	names.TextXAlignment = align
-	names.TextTruncate = Enum.TextTruncate.AtEnd
-	names.TextScaled = true
-	local fit = Instance.new("UITextSizeConstraint")
-	fit.MaxTextSize = Theme.Ui.LargeTextSize
-	fit.MinTextSize = Theme.Ui.CardNameMinTextSize
-	fit.Parent = names
+	-- A line for each player, so in 2v2 a long name never pushes the other off the card. Each shrinks to fit a narrow
+	-- card, then is cut short with "…".
+	local names = {}
+	for i = 1, 2 do
+		local name = Ui.label("", nameRow)
+		name.TextXAlignment = align
+		name.TextTruncate = Enum.TextTruncate.AtEnd
+		name.TextScaled = true
+		local fit = Instance.new("UITextSizeConstraint")
+		fit.MaxTextSize = Theme.Ui.LargeTextSize
+		fit.MinTextSize = Theme.Ui.CardNameMinTextSize
+		fit.Parent = name
+		names[i] = name
+	end
 	local row = Instance.new("Frame")
 	row.LayoutOrder = 1
 	row.Size = UDim2.new(1, 0, 0, Theme.TextSize)
@@ -256,6 +261,7 @@ local function sideCard(gui: ScreenGui, left: boolean): SideCard
 		flames = flames,
 		text = text,
 		square = square,
+		nameRow = nameRow,
 		names = names,
 		row = row,
 		group = group,
@@ -320,22 +326,26 @@ local function showSide(
 	end
 	-- The names make room for the square
 	local room = if sideColor then Theme.Ui.SideSquare + Theme.Ui.Padding / 2 else 0
-	side.names.Position = UDim2.fromOffset(if side.left then 0 else room, 0)
-	side.names.Size = UDim2.new(1, -room, 1, 0)
+	local lines = math.max(#players, 1)
+	side.nameRow.Size = UDim2.new(1, 0, 0, if lines > 1 then lines * Theme.Ui.CardNameTwoHeight else Theme.Ui.LargeTextSize)
+	for i, name in side.names do
+		local player: Seat.Seat? = players[i]
+		name.Visible = player ~= nil
+		name.Text = if player then Seat.name(player) else ""
+		name.Position = UDim2.new(0, if side.left then 0 else room, (i - 1) / lines, 0)
+		name.Size = UDim2.new(1, -room, 1 / lines, 0)
+	end
 	local turn = shooter ~= nil and table.find(players, shooter) ~= nil
 	side.halo.Visible = side.card.Visible and turn
 	side.outline.Enabled = turn
-	local names = {}
 	for i, avatar in side.avatars do
 		local player: Seat.Seat? = players[i]
 		avatar.Visible = player ~= nil
 		side.rings[i].Enabled = player ~= nil and shooter ~= nil and player == shooter
 		if player then
-			table.insert(names, Seat.name(player))
 			showAvatar(avatar, side.figures[i], Seat.userId(player))
 		end
 	end
-	side.names.Text = table.concat(names, " · ")
 	-- The text starts beside the last avatar shown
 	local used = Theme.Ui.Padding * 3 / 2 + math.max(#players, 1) * (Theme.Ui.CardAvatar + Theme.Ui.Padding / 2)
 	side.text.Position = UDim2.new(if side.left then 1 else 0, (if side.left then -1 else 1) * used, 0.5, 0)
