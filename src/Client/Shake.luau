@@ -86,20 +86,31 @@ local function here(tableModel: Model?): boolean
 end
 
 function Shake.start()
-	-- The game-feel moments (Client/GameFeel): this screen's effect caps, this shake for their accents, and the same
-	-- "is this player at that table" as the shakes here
-	FeelBudget.setup(
-		EffectLevel.caps,
-		function(tableModel: Model, size: number)
+	-- The game-feel moments (Client/GameFeel): this screen's effect caps and its one count of effects and flashes
+	-- (EffectLevel), this shake for their accents, the same "is this player at that table" as the shakes here, and how
+	-- far a table is from the camera, so far tables play nothing here (REVIEW-U19 #1, #3)
+	FeelBudget.setup({
+		caps = EffectLevel.caps,
+		begin = EffectLevel.begin,
+		flash = EffectLevel.flash,
+		shake = function(tableModel: Model, size: number)
 			if here(tableModel) then
 				shake(size)
 			end
 		end,
-		here,
-		function(): boolean
+		here = here,
+		distance = function(tableModel: Model): number?
+			local camera = workspace.CurrentCamera
+			local felt = tableModel:FindFirstChild("Felt")
+			if not (camera and felt and felt:IsA("BasePart")) then
+				return nil
+			end
+			return (camera.CFrame.Position - felt.Position).Magnitude
+		end,
+		reduced = function(): boolean
 			return Settings.get().shotCamera == "reduced"
-		end
-	)
+		end,
+	}, Theme.Feel.NearDistance)
 	GameFeel.start(Players.LocalPlayer:WaitForChild("PlayerGui"))
 	ItemEffects.onBlast(function(tableModel: Model)
 		if here(tableModel) then

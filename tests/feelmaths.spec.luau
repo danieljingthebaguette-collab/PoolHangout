@@ -66,6 +66,33 @@ return function(test, check)
 		check.truthy(FeelMaths.flash(calm, 1.0, 1))
 	end)
 
+	test("only the player's table or ones near the camera play effects", function()
+		check.truthy(FeelMaths.near(true, nil, 40))
+		check.truthy(FeelMaths.near(true, 500, 40))
+		check.truthy(FeelMaths.near(false, 39, 40))
+		check.equal(FeelMaths.near(false, 41, 40), false)
+		check.equal(FeelMaths.near(false, nil, 40), false)
+		check.equal(FeelMaths.near(false, 0 / 0, 40), false)
+	end)
+
+	test("a delayed piece sees its table was cleared since", function()
+		local gens = {}
+		local tableA, tableB = {}, {}
+		local captured = FeelMaths.generation(gens, tableA)
+		FeelMaths.bump(gens, tableB)
+		check.equal(FeelMaths.generation(gens, tableA), captured)
+		FeelMaths.bump(gens, tableA)
+		check.truthy(FeelMaths.generation(gens, tableA) ~= captured)
+	end)
+
+	test("a watcher's legal-8 banner is read from its last words only", function()
+		local words = "sank the 8 in the called pocket"
+		check.truthy(FeelMaths.endsWith("Player1 wins: Player1 sank the 8 in the called pocket", words))
+		check.equal(FeelMaths.endsWith("Player2 wins: Player1 sank the 8 in the wrong pocket", words), false)
+		check.equal(FeelMaths.endsWith("sank the 8 in the called pocket wins: Player2 left", words), false)
+		check.equal(FeelMaths.endsWith("anything", ""), false)
+	end)
+
 	test("a ring's pieces spread evenly", function()
 		check.near(FeelMaths.around(1, 4, 0), 0, 1e-12)
 		check.near(FeelMaths.around(3, 4, 0), math.pi, 1e-12)
