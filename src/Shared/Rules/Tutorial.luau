@@ -11,7 +11,8 @@
 local Tutorial = {}
 
 export type StepId = "join" | "breakShot" | "spin" | "groups" | "keepShooting" | "ballInHand" | "view" | "eight"
-export type Step = { id: StepId, waitsFor: string, tip: string }
+-- touchTip: the same tip naming the touch controls, for phones (Mobile phase); nil where no control is named
+export type Step = { id: StepId, waitsFor: string, tip: string, touchTip: string? }
 export type Course = "essential" | "full"
 export type State = {
 	-- The course's steps: ESSENTIAL_STEPS for a first join (no spin), STEPS (the full course) from Training
@@ -30,16 +31,23 @@ export type Action = "snapshot" | "restore" | "finish"
 export type Result = { actions: { Action }, message: string? }
 
 Tutorial.STEPS = {
-	{ id = "join", waitsFor = "joined", tip = "Walk to Coach's table and press E." },
+	{
+		id = "join",
+		waitsFor = "joined",
+		tip = "Walk to Coach's table and press E.",
+		touchTip = "Walk to Coach's table and tap Join table.",
+	},
 	{
 		id = "breakShot",
 		waitsFor = "shotTaken",
 		tip = "Aim with the mouse. Hold, drag back for power, let go.",
+		touchTip = "Drag to aim. Drag back from the cue ball for power, let go.",
 	},
 	{
 		id = "spin",
 		waitsFor = "spinSet",
 		tip = "Click the white ball over the power. Drag the dot: high rolls on, low pulls back.",
+		touchTip = "Tap the white ball over the power. Drag the dot: high rolls on, low pulls back.",
 	},
 	{
 		id = "groups",
@@ -55,16 +63,19 @@ Tutorial.STEPS = {
 		id = "ballInHand",
 		waitsFor = "placedCue",
 		tip = "End your turn. Coach fouls: move the cue ball, click to place it, shoot.",
+		touchTip = "End your turn. Coach fouls: drag the cue ball, tap to place it, shoot.",
 	},
 	{
 		id = "view",
 		waitsFor = "viewToggled",
 		tip = "Press F to switch views.",
+		touchTip = "Tap View to switch views.",
 	},
 	{
 		id = "eight",
 		waitsFor = "eightLegal",
 		tip = "Click a pocket to call it, then sink the 8 there to win.",
+		touchTip = "Tap a pocket to call it, then sink the 8 there to win.",
 	},
 } :: { Step }
 

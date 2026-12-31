@@ -114,8 +114,9 @@ return {
 	-- client → server: (), the Leave button. Off the table this player joined, calling off its start, or out of
 	-- their game: the server decides which.
 	LeaveTable = remote("LeaveTable"),
-	-- server → one client: (step, of, tip, note?), the tutorial's current step number, how many there are, its tip, and a
-	-- note to show once (the 8's retry, the end); (nil) when the tutorial is over. client → server: (event), "spinSet",
+	-- server → one client: (step, of, tip, note?, ack?, touchTip?), the tutorial's current step number, how many there are, its tip, a
+	-- note to show once (the 8's retry, the end), whether it needs an OK, and its tip naming the touch controls for
+	-- phones; (nil) when the tutorial is over. client → server: (event), "spinSet",
 	-- "viewToggled" or "skip" (display progress only: they can't earn anything), and "ready" once the opening's Play is
 	-- pressed. "economySeen" closes the one-time economy pointer for good (it pays nothing). "replayPool" and "replayAbilities" (Training,
 	-- in the Play panel) open that course again once the tutorial is done, paying and recording nothing, at most one per

@@ -80,7 +80,7 @@ local function sendStep(room: Room, note: string?)
 	if room.course == "abilities" then
 		-- Not at the table yet (a returning player starting here, or a replay): press E to start
 		if not room.match then
-			Remotes.Tutorial:FireClient(room.player, 1, #room.ability.steps, AbilityTutorial.JOIN_TIP, note, false)
+			Remotes.Tutorial:FireClient(room.player, 1, #room.ability.steps, AbilityTutorial.JOIN_TIP, note, false, AbilityTutorial.JOIN_TOUCH_TIP)
 			return
 		end
 		local step = AbilityTutorial.current(room.ability)
@@ -91,14 +91,15 @@ local function sendStep(room: Room, note: string?)
 				#room.ability.steps,
 				step.tip,
 				note,
-				step.ack == true
+				step.ack == true,
+				step.touchTip
 			)
 		end
 		return
 	end
 	local step = Tutorial.current(room.state)
 	if step and not room.state.finished and not room.state.skipped then
-		Remotes.Tutorial:FireClient(room.player, room.state.index, #room.state.steps, step.tip, note)
+		Remotes.Tutorial:FireClient(room.player, room.state.index, #room.state.steps, step.tip, note, nil, step.touchTip)
 	end
 end
 
@@ -659,7 +660,9 @@ local function begin(room: Room)
 					room.state.index,
 					#room.state.steps,
 					(Tutorial.current(room.state) :: Tutorial.Step).tip,
-					Tutorial.EIGHT_RETRY
+					Tutorial.EIGHT_RETRY,
+					nil,
+					(Tutorial.current(room.state) :: Tutorial.Step).touchTip
 				)
 			end
 			return restore

@@ -34,6 +34,8 @@ export type Step = {
 	id: StepId,
 	waitsFor: string,
 	tip: string,
+	-- The same tip naming the touch controls, for phones; nil where no control is named
+	touchTip: string?,
 	-- Shows a Next button: the step only needs reading
 	ack: boolean?,
 	-- Charges lent as the step starts (and again when a lost turn comes back to it)
@@ -69,6 +71,7 @@ export type Result = { actions: { Action }, message: string? }
 
 -- Shown before the player has joined Coach's table (a returning player starting on this course, or a replay)
 AbilityTutorial.JOIN_TIP = "Abilities lesson: walk to Coach's table and press E to start."
+AbilityTutorial.JOIN_TOUCH_TIP = "Abilities lesson: walk to Coach's table and tap Join table to start."
 
 AbilityTutorial.STEPS = {
 	{
@@ -89,25 +92,29 @@ AbilityTutorial.STEPS = {
 		needs = { "springPad" },
 		waitsFor = "abilitySelected",
 		tip = "Press 1 to pick the Spring Pad. Nothing is used yet.",
+		touchTip = "Tap the Spring Pad's square to pick it. Nothing is used yet.",
 	},
-	{ id = "deselect", waitsFor = "abilityDeselected", needs = { "springPad" }, tip = "Press 1 again to put it back." },
+	{ id = "deselect", waitsFor = "abilityDeselected", needs = { "springPad" }, tip = "Press 1 again to put it back.", touchTip = "Tap its square again to put it back." },
 	{
 		id = "activate",
 		needs = { "springPad" },
 		waitsFor = "abilityActivated",
 		tip = "Press 1, then click to use it.",
+		touchTip = "Tap its square, then tap the table to use it.",
 	},
 	{
 		id = "cancel",
 		needs = { "springPad" },
 		waitsFor = "abilityCancelled",
 		tip = "The pad snaps to a cushion. Red means no. Right-click backs out.",
+		touchTip = "The pad snaps to a cushion. Red means no. Tap Cancel to back out.",
 	},
 	{
 		id = "place",
 		needs = { "springPad" },
 		waitsFor = "abilityPlaced",
 		tip = "Press 1, click, then click a cushion where the pad isn't red.",
+		touchTip = "Use the pad again, drag to a cushion where it isn't red, let go.",
 	},
 	{
 		id = "padHit",
@@ -122,6 +129,7 @@ AbilityTutorial.STEPS = {
 		lend = { "shot200" },
 		back = "enhancer",
 		tip = "Press 1 and click for 200% Shot, then pull past 100%.",
+		touchTip = "Tap 200% Shot's square, tap the table, then pull past 100%.",
 	},
 	{
 		id = "counterWait",
@@ -135,6 +143,7 @@ AbilityTutorial.STEPS = {
 		lend = { "bombBall" },
 		back = "counterWait",
 		tip = "Coach's Parry stops your next ability. Press 1 and click to try Bomb Ball.",
+		touchTip = "Coach's Parry stops your next ability. Tap Bomb Ball's square, then the table.",
 	},
 	{
 		id = "afterParry",
@@ -147,6 +156,7 @@ AbilityTutorial.STEPS = {
 		lend = { "springPad", "shot200" },
 		back = "comboPad",
 		tip = "Now two abilities in one turn. Press 1 and place a Spring Pad.",
+		touchTip = "Now two abilities in one turn. Use the Spring Pad and place it.",
 	},
 	{
 		id = "comboPot",
@@ -161,6 +171,7 @@ AbilityTutorial.STEPS = {
 		setup = "padShot",
 		back = "comboPad",
 		tip = "Press 1 for 200% Shot and drive the cue ball into the pad.",
+		touchTip = "Use 200% Shot and drive the cue ball into the pad.",
 	},
 } :: { Step }
 
@@ -180,6 +191,7 @@ AbilityTutorial.BASIC_STEPS = {
 		needs = { "shot200" },
 		waitsFor = "abilitySelected",
 		tip = "Press 1 to pick it. Press 1 again to put it back.",
+		touchTip = "Tap its square to pick it. Tap it again to put it back.",
 	},
 	{
 		id = "enhancer",
@@ -187,6 +199,7 @@ AbilityTutorial.BASIC_STEPS = {
 		needs = { "shot200" },
 		back = "enhancer",
 		tip = "Click to use it, then pull past 100% and shoot.",
+		touchTip = "Tap the table to use it, then pull past 100% and shoot.",
 	},
 } :: { Step }
 

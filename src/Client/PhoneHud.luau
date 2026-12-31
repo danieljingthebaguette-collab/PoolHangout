@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 -- Mobile's Client/Device once it's merged; same interface
-local Device = require(script.Parent.DeviceStub)
+local Device = require(script.Parent.Device)
 local PhoneLayout = require(script.Parent.PhoneLayout)
 local UiScale = require(script.Parent.UiScale)
 
