@@ -71,6 +71,15 @@ function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number,
 	}
 end
 
+-- The size to give a button drawn `drawn` wide that shows `shown` pixels wide on the screen (a UIScale shrinks it), so
+-- it's never under `least` pixels there: a touch area round something small
+function TouchLayout.hitSize(drawn: number, shown: number, least: number): number
+	if shown <= 0 then
+		return math.max(drawn, least)
+	end
+	return math.max(drawn, least * drawn / shown)
+end
+
 -- Which buttons show. While an ability has the table (`targeting`) Lock is gone; Cancel takes its place once there's
 -- something to back out of, so not while the ability's use bar fills, and Turn shows for one that turns.
 function TouchLayout.shown(

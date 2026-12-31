@@ -102,6 +102,32 @@ On the smallest phone (568 × 320) the right column's third button, Turn (only f
 | A pull released over a button (an ability square, Lock) | The shot goes as pulled; the button doesn't fire, since Roblox only activates a button the touch began on | Studio check 4 below |
 | A finger on the aim line meaning to aim | Its first move decides: straight back pulls, anything else aims; a pull only shoots past the cancel zone, with the cue and meter showing it | `touch.spec` "a first move sideways or at a slant still aims" |
 
+## Double taps and the HUD (2026-12-31, M18)
+
+`tests/touchtaps.spec` checks, on the real Match, Balls and TableService (serverharness), that two taps in a row can't use anything twice: an ability square (UseItem twice, or the other square straight after: one is used), a development ability (ActivateAbility twice: one), its placement (PlaceAbility twice: one), an enhancer (one), a shot (RequestShot twice: one ShotStarted). By gesture: two quick taps on the cue ball, the cue, the aim line or the felt never shoot, locked or not or with Power Shot on; on the 8's pocket they call it and shoot nothing; with ball in hand they put the ball down and pick it up again, as GAME_SPEC says. A tap that lands on the HUD: the spec checks that ShotController hands touch input on with `gameProcessed`, that TouchControls drops processed touches and follows only the finger that went down on the table, and that everything a tap opens or confirms in a game (ability squares, kit buttons, spin balls, the spin card and its backdrop, panel cards, the meter, the top bar's cards, the clock, the tray) is a button or Active. Nothing failed, so nothing in other owners' files needed changing. Only the small spin ball was too small: by touch it now has a clear touch area (`SpinHit`) of at least `Config.Touch.MinTarget` on the screen at any UI scale (`TouchLayout.hitSize`, `touchlayout.spec`), hidden with a mouse, so PC is unchanged.
+
+## Every action by touch
+
+| Action | By touch | Proof |
+|---|---|---|
+| Aim | Drag round the cue ball | `touch.spec` "a drag elsewhere turns the aim" |
+| Full power, 150% | Drag back from the ball, the cue or the aim line ahead; Lock to pull from anywhere | `touchpull.spec` "near rail"; `touch.spec` "on the aim line" |
+| Spin | Tap the small ball (a 44 px area), drag the dot, tap off the card | `touchlayout.spec` "spin ball's touch area"; `phonelayout.spec` "spin card"; the drag needs device |
+| Place the cue ball | Drag it, tap to put down, tap to pick up | `touch.spec` "ball in hand"; `touchtaps.spec` "ball in hand" |
+| Call the 8's pocket | Tap the pocket | `touch.spec` "on the 8"; `touchtaps.spec` "the 8's pocket" |
+| Power Shot, Blast Ball | Tap the square | `touchtaps.spec` "an ability square tapped twice" |
+| Freeze, Oil Slick, Pocket Block | Tap the square, hold on the table to preview, lift to pick | `touch.spec` "choosing a target", "a spot on the felt", "a tap picks" |
+| Spring Pad, Barriers, Vortex, Freeze Space, Ratio (placed) | Tap the square, then the table to place; Turn turns a Barrier | `touchtaps.spec` "its placement tapped twice"; `touchlayout.spec` (Turn's place) |
+| 200% Shot, Bomb Ball, Infinite Spin (enhancers), Parry | Tap the square | `touchtaps.spec` "an enhancer tapped twice"; Parry needs device |
+| Cancel | Cancel button, the same square, or push a pull back into the cancel zone | `touch.spec` "letting go back inside the cancel zone", "Lock tapped mid-pull" |
+| Lock, View | Their buttons | `touchlayout.spec` |
+| Menus (Play, Abilities, Shop, Inventory, Settings, Profile) | Their buttons; Close | `menutouch.spec`, `phonelayout.spec` "lobby's rows" |
+| Crates (boxes): buy, open, Skip | Buttons | `menutouch.spec` "a reveal's card"; needs device |
+| Equip | The Equip button | `menutouch.spec`; needs device |
+| Join, leave a table | Tap the prompt; Leave | needs device |
+| Tutorial | Tips name the touch controls; Skip, Next | `touchtips.spec`; needs device |
+| Results (end screen): Rematch, Back to lobby, Find a match | Buttons | `menutouch.spec`; needs device |
+
 ## Real-device acceptance
 
 Run on a real phone (Daniel's), held sideways, and again in Studio's Device Simulator (Test → Device: iPhone SE, then iPad) by touch with the mouse emulating a finger. Each passes only as written.
