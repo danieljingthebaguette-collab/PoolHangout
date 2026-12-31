@@ -63,4 +63,20 @@ function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number,
 	}
 end
 
+-- Which buttons show. While an ability has the table (`targeting`) Lock is gone; Cancel takes its place once there's
+-- something to back out of, so not while the ability's use bar fills, and Turn shows for one that turns.
+function TouchLayout.shown(
+	touch: boolean,
+	targeting: boolean,
+	cancels: boolean,
+	turns: boolean
+): { view: boolean, lock: boolean, cancel: boolean, turn: boolean }
+	return {
+		view = touch,
+		lock = touch and not targeting,
+		cancel = touch and targeting and cancels,
+		turn = touch and targeting and turns,
+	}
+end
+
 return TouchLayout

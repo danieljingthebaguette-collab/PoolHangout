@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Device = require(script.Parent.Device)
 
 local Slider = {}
 
@@ -157,7 +158,9 @@ function Slider.kit(options: Options): (Frame, (number) -> ())
 	edge.Enabled = false
 	edge.Parent = bar
 	bar:GetPropertyChangedSignal("GuiState"):Connect(function()
-		edge.Enabled = bar.GuiState == Enum.GuiState.Hover or bar.GuiState == Enum.GuiState.Press
+		-- A finger doesn't hover: Roblox can leave a tapped button in Hover, which would keep the edge on
+		edge.Enabled = bar.GuiState == Enum.GuiState.Press
+			or (bar.GuiState == Enum.GuiState.Hover and not Device.isTouch())
 	end)
 
 	local value = options.value

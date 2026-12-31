@@ -701,7 +701,11 @@ function ShotController.start(tableModel: Model, testMode: boolean, onView: (boo
 				else hints.aiming
 		)
 		touch.setLocked(held)
-		touch.setTargeting(abilities.busy() or picking ~= nil, abilities.turns())
+		touch.setTargeting(
+			abilities.busy() or picking ~= nil,
+			picking ~= nil or abilities.canCancel(),
+			abilities.turns()
+		)
 		-- Your slots show while you play here, dimmed when you can't use an item
 		Hud.setSlots(if picking then picking.slot else abilities.selected(), canUseItem(), refusal)
 		indicator.hide()
