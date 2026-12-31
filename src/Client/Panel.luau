@@ -1,5 +1,5 @@
 --!strict
--- The menus' shell and their kit pieces (docs/STYLE.md: Panel, Toggle, Tab row), so the Shop, Settings and
+-- The menus' shell and their kit pieces (docs/STYLE.md: Panel, Toggle, Tab row, Tooltip, Ribbon), so the Shop, Settings and
 -- Abilities panels and the end screen look like one game. `Panel.new` makes a panel in the middle of the screen, on its
 -- own screen over the rest of the HUD: a cream kit card with tan brackets and dots, a dark header bar with the title
 -- in cream and a square cream-white close button, and a body under it that the caller fills, scrolling when it's taller
@@ -10,11 +10,13 @@
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Card = require(script.Parent.Card)
+local KitMaths = require(script.Parent.KitMaths)
 local Settings = require(script.Parent.Settings)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
@@ -541,6 +543,212 @@ function Panel.tabs(
 	end
 	choose(1)
 	return strip, choose
+end
+
+-- A filter's small tab, for a row of them (Panel.filterRow): dark, lighter while hovered, cream with ink words when
+-- `show(true)` marks it chosen
+function Panel.filterTab(
+	text: string,
+	parent: Instance,
+	order: number,
+	width: number
+): (TextButton, (on: boolean) -> ())
+	local tab = Instance.new("TextButton")
+	tab.Name = text
+	tab.LayoutOrder = order
+	tab.Size = UDim2.fromOffset(width, menu.FilterHeight)
+	tab.BorderSizePixel = 0
+	tab.AutoButtonColor = false
+	tab.FontFace = Theme.Font
+	tab.TextSize = menu.FilterTextSize
+	tab.Text = text
+	tab.Parent = parent
+	local chosen = false
+	local function paint()
+		local state = tab.GuiState
+		local lit = state == Enum.GuiState.Hover or state == Enum.GuiState.Press
+		tab.BackgroundColor3 = if chosen then kit.Colors.Cream elseif lit then menu.TabHover else menu.TabIdle
+		tab.TextColor3 = if chosen then kit.Colors.Ink else menu.TabText
+	end
+	tab:GetPropertyChangedSignal("GuiState"):Connect(paint)
+	paint()
+	return tab, function(on: boolean)
+		chosen = on
+		paint()
+	end
+end
+
+-- The row filter tabs sit in, side by side
+function Panel.filterRow(parent: Instance, order: number): Frame
+	local strip = Instance.new("Frame")
+	strip.Name = "Filters"
+	strip.LayoutOrder = order
+	strip.Size = UDim2.new(1, 0, 0, menu.FilterHeight)
+	strip.BackgroundTransparency = 1
+	strip.Parent = parent
+	Panel.stack(strip, menu.TabStripPadding, true)
+	return strip
+end
+
+-- The tooltip showing now, if any, and what it explains
+local tip: { target: GuiObject, card: TextLabel, following: RBXScriptConnection }? = nil
+
+local function hideTip()
+	if tip then
+		tip.following:Disconnect()
+		tip.card:Destroy()
+		tip = nil
+	end
+end
+
+-- Whether all of `target`'s middle can be seen: every parent up to the screen shows, and a scrolling body isn't hiding it
+local function inSight(target: GuiObject): boolean
+	local middle = target.AbsolutePosition + target.AbsoluteSize / 2
+	local at: Instance? = target
+	while at and at:IsA("GuiObject") do
+		if not at.Visible then
+			return false
+		elseif at:IsA("ScrollingFrame") then
+			local top = at.AbsolutePosition.Y
+			if middle.Y < top or middle.Y > top + at.AbsoluteSize.Y then
+				return false
+			end
+		end
+		at = at.Parent
+	end
+	return at ~= nil and at:IsA("ScreenGui") and at.Enabled
+end
+
+-- The kit tooltip (docs/STYLE.md: Tooltip): while the mouse is over `target`, `text` on a small cream card over it with
+-- a pointer toward it. It goes with the mouse, and when its target does. Mouse only: a finger would cover it.
+function Panel.tooltip(target: GuiObject, text: string)
+	target.MouseEnter:Connect(function()
+		local screen = target:FindFirstAncestorWhichIsA("ScreenGui")
+		if not screen or not UserInputService.MouseEnabled then
+			return
+		end
+		hideTip()
+		local look = kit.Tooltip
+		local s = UiScale.get() * math.max(screen.AbsoluteSize.Y / menu.DesignHeight, menu.MinScale)
+		local card = Instance.new("TextLabel")
+		card.Name = "Tooltip"
+		card.AutomaticSize = Enum.AutomaticSize.X
+		card.Size = UDim2.fromOffset(0, look.Height * s)
+		card.BackgroundColor3 = kit.Colors.Cream
+		card.BorderSizePixel = 0
+		card.FontFace = kit.LineFont
+		card.TextSize = look.TextSize * s
+		card.TextColor3 = kit.Colors.Ink
+		card.Text = text
+		card.ZIndex = menu.TipZ + 1
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, menu.TipPadding * s)
+		padding.PaddingRight = padding.PaddingLeft
+		padding.Parent = card
+		-- An ink edge and pointer, so a cream tooltip shows on a cream panel
+		local edge = Instance.new("UIStroke")
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Color = kit.Colors.Ink
+		edge.Thickness = menu.TipEdge
+		edge.Parent = card
+		-- A square turned on its corner, half behind the card
+		local pointer = Instance.new("Frame")
+		pointer.AnchorPoint = Vector2.new(0.5, 0.5)
+		pointer.Rotation = 45
+		pointer.Size = UDim2.fromOffset(look.Pointer * s * math.sqrt(2), look.Pointer * s * math.sqrt(2))
+		pointer.BackgroundColor3 = kit.Colors.Ink
+		pointer.BorderSizePixel = 0
+		pointer.ZIndex = menu.TipZ
+		pointer.Parent = card
+		card.Parent = screen
+		local function follow()
+			if not inSight(target) then
+				hideTip()
+				return
+			end
+			local from = target.AbsolutePosition - screen.AbsolutePosition
+			local size = card.AbsoluteSize
+			local x, y, point, under = KitMaths.tip(
+				{ x = from.X, y = from.Y, width = target.AbsoluteSize.X, height = target.AbsoluteSize.Y },
+				size.X,
+				size.Y,
+				(look.Pointer + menu.TipGap) * s,
+				menu.TipMargin,
+				2 * look.Pointer * s,
+				screen.AbsoluteSize.X
+			)
+			card.Position = UDim2.fromOffset(x, y)
+			-- The card's own padding shifts what's inside it
+			pointer.Position = UDim2.new(0, point - menu.TipPadding * s, if under then 0 else 1, 0)
+		end
+		tip = { target = target, card = card, following = RunService.RenderStepped:Connect(follow) }
+		follow()
+	end)
+	target.MouseLeave:Connect(function()
+		if tip and tip.target == target then
+			hideTip()
+		end
+	end)
+end
+
+-- The kit ribbon (docs/STYLE.md: Ribbon): a cream card with a cut ribbon tail each side, `title` in bold over a grey
+-- one-line `reason`, `width` wide with its tails and `height` tall. Words too long shrink to fit.
+function Panel.ribbon(parent: Instance, title: string, reason: string, width: number, height: number): Frame
+	local look = menu.Ribbon
+	local holder = Instance.new("Frame")
+	holder.Name = "Ribbon"
+	holder.Size = UDim2.fromOffset(width, height)
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+	-- Each tail is two squares, each with its outer corner nearest the middle cut away corner to corner, so together
+	-- they end in a V. Turn is the way that corner lies.
+	for _, side in { { x = 0, top = 135, foot = 225 }, { x = 1, top = 45, foot = 315 } } do
+		for half, turn in { side.top, side.foot } do
+			local tail = Instance.new("Frame")
+			tail.Name = "Tail"
+			tail.AnchorPoint = Vector2.new(side.x, if half == 1 then 1 else 0)
+			tail.Position = UDim2.fromScale(side.x, 0.5)
+			tail.Size = UDim2.fromOffset(look.Tail, look.Tail)
+			tail.BackgroundColor3 = look.TailColor
+			tail.BorderSizePixel = 0
+			tail.ZIndex = 3
+			tail.Parent = holder
+			local cut = Instance.new("UIGradient")
+			cut.Rotation = turn
+			cut.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.499, 0),
+				NumberSequenceKeypoint.new(0.501, 1),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			cut.Parent = tail
+		end
+	end
+	local card = Instance.new("Frame")
+	card.Name = "Card"
+	card.Position = UDim2.fromOffset(look.Tail, 0)
+	card.Size = UDim2.new(1, -2 * look.Tail, 1, 0)
+	card.BackgroundColor3 = kit.Colors.CreamWhite
+	card.BorderSizePixel = 0
+	card.ZIndex = 4
+	card.Parent = holder
+	local edge = Instance.new("UIStroke")
+	edge.Color = kit.Colors.Tan
+	edge.Thickness = look.Edge
+	edge.Parent = card
+	local function words(text: string, size: number, color: Color3, regular: boolean, top: number)
+		local label = Panel.text(text, card, size, color, regular)
+		label.Position = UDim2.new(0, look.Inset, 0.5, top)
+		label.Size = UDim2.new(1, -2 * look.Inset, 0, size + 2)
+		label.TextScaled = true
+		label.ZIndex = 5
+		local most = Instance.new("UITextSizeConstraint")
+		most.MaxTextSize = size
+		most.Parent = label
+	end
+	words(title, look.TitleSize, kit.Colors.Ink, false, -look.TitleSize)
+	words(reason, look.ReasonSize, kit.Colors.Grey, true, look.ReasonDrop)
+	return holder
 end
 
 return Panel

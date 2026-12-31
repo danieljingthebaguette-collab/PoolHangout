@@ -1,0 +1,28 @@
+--!strict
+-- Where the kit's floating pieces go, with no Roblox services, so Lune tests it (tests/kitmaths.spec.luau).
+
+local KitMaths = {}
+
+export type Box = { x: number, y: number, width: number, height: number }
+
+-- A tooltip of `width` by `height` for `target`, `gap` away (its pointer's room): over it, or under it when there's no
+-- room above, and slid sideways to stay `margin` inside the screen. Returns its top left, the pointer's middle measured
+-- from the tooltip's left (still at the target when it can be, never past `corner` from an end), and whether it's under.
+function KitMaths.tip(
+	target: Box,
+	width: number,
+	height: number,
+	gap: number,
+	margin: number,
+	corner: number,
+	screenWidth: number
+): (number, number, number, boolean)
+	local middle = target.x + target.width / 2
+	local x = math.max(math.min(middle - width / 2, screenWidth - margin - width), margin)
+	local under = target.y - gap - height < margin
+	local y = if under then target.y + target.height + gap else target.y - gap - height
+	local pointer = math.max(math.min(middle - x, width - corner), corner)
+	return x, y, pointer, under
+end
+
+return KitMaths

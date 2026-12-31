@@ -490,8 +490,23 @@ local Theme = {
 		ShopCueTilt = -18, -- ...and tilted this many degrees
 		ShopFeltRail = 10, -- the felt preview's wooden rail, both sides together
 		ShopGlowTransparency = 0.55, -- the pocket effect's cream glow
-		ShopNoteHeight = 38, -- the preview note: a band...
-		ShopNoteTag = 84, -- ...a dark "PREVIEW" tag...
+		-- The kit's tooltip and ribbon (Panel.tooltip, Panel.ribbon); the tooltip's height and words are Kit.Tooltip's
+		TipPadding = 10,
+		TipGap = 3, -- between the pointer and what it points at
+		TipMargin = 8, -- from the screen's sides
+		TipEdge = 1,
+		TipZ = 50, -- over everything on its screen
+		Ribbon = {
+			Tail = 15, -- each cut tail's length, and half its height
+			TailColor = Color3.fromRGB(194, 146, 123), -- kit tan
+			Edge = 1,
+			Inset = 8,
+			TitleSize = 21,
+			ReasonSize = 15,
+			ReasonDrop = 2, -- the reason's top this far under the middle
+		},
+		ShopNoteHeight = 38, -- the money note on every tab: a band...
+		ShopNoteTag = 100, -- ...a dark "COINS ONLY" tag...
 		ShopNoteTagHeight = 26,
 		ShopNoteTagSize = 15,
 		ShopNoteSize = 20, -- ...and its line in ink, bold

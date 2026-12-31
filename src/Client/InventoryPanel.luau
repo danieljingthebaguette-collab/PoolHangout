@@ -206,30 +206,16 @@ function InventoryPanel.build(playerGui: Instance)
 		end
 	end
 	-- The rarity filter
-	local filters = Instance.new("Frame")
+	local filters = Panel.filterRow(made.content, 2)
 	filters.Name = "Rarity"
-	filters.LayoutOrder = 2
-	filters.Size = UDim2.new(1, 0, 0, menu.FilterHeight)
-	filters.BackgroundTransparency = 1
-	filters.Parent = made.content
-	Panel.stack(filters, menu.TabStripPadding, true)
-	local filterTabs: { [string]: TextButton } = {}
+	local rarityShows: { [string]: (on: boolean) -> () } = {}
 	local rarities = { "All" }
 	for _, rarity in Abilities.RARITIES do
 		table.insert(rarities, rarity)
 	end
 	for i, name in rarities do
-		local tab = Instance.new("TextButton")
-		tab.Name = name
-		tab.LayoutOrder = i
-		tab.Size = UDim2.fromOffset(menu.FilterWidth, menu.FilterHeight)
-		tab.BorderSizePixel = 0
-		tab.AutoButtonColor = false
-		tab.FontFace = Theme.Font
-		tab.TextSize = menu.FilterTextSize
-		tab.Text = name
-		tab.Parent = filters
-		filterTabs[name] = tab
+		local tab, show = Panel.filterTab(name, filters, i, menu.FilterWidth)
+		rarityShows[name] = show
 		tab.Activated:Connect(function()
 			rarityFilter = name
 			refresh()
@@ -243,29 +229,16 @@ function InventoryPanel.build(playerGui: Instance)
 	second.BackgroundTransparency = 1
 	second.Parent = made.content
 	Panel.stack(second, menu.TabStripPadding, true)
-	local function filterTab(name: string, order: number, width: number): TextButton
-		local tab = Instance.new("TextButton")
-		tab.Name = name
-		tab.LayoutOrder = order
-		tab.Size = UDim2.fromOffset(width, menu.FilterHeight)
-		tab.BorderSizePixel = 0
-		tab.AutoButtonColor = false
-		tab.FontFace = Theme.Font
-		tab.TextSize = menu.FilterTextSize
-		tab.Text = name
-		tab.Parent = second
-		return tab
-	end
-	local ownTabs: { [string]: TextButton } = {}
+	local ownShows: { [string]: (on: boolean) -> () } = {}
 	for i, name in { "All", "Owned", "Locked" } do
-		local tab = filterTab(name, i, menu.FilterWidth)
-		ownTabs[name] = tab
+		local tab, show = Panel.filterTab(name, second, i, menu.FilterWidth)
+		ownShows[name] = show
 		tab.Activated:Connect(function()
 			ownFilter = name
 			refresh()
 		end)
 	end
-	local setTab = filterTab("Set", 4, menu.FilterWidth * 2)
+	local setTab, showSet = Panel.filterTab("Set", second, 4, menu.FilterWidth * 2)
 	setTab.Activated:Connect(function()
 		local at = if setFilter then table.find(Cosmetics.COLLECTIONS, setFilter) else 0
 		setFilter = Cosmetics.COLLECTIONS[(at or 0) + 1]
@@ -296,19 +269,14 @@ function InventoryPanel.build(playerGui: Instance)
 
 	refresh = function()
 		notice.Text = ""
-		for name, tab in filterTabs do
-			local on = rarityFilter == name
-			tab.BackgroundColor3 = if on then colors.Cream else menu.TabIdle
-			tab.TextColor3 = if on then colors.Ink else menu.TabText
+		for name, show in rarityShows do
+			show(rarityFilter == name)
 		end
-		for name, tab in ownTabs do
-			local on = ownFilter == name
-			tab.BackgroundColor3 = if on then colors.Cream else menu.TabIdle
-			tab.TextColor3 = if on then colors.Ink else menu.TabText
+		for name, show in ownShows do
+			show(ownFilter == name)
 		end
 		setTab.Text = if setFilter then `Set: {setFilter}` else "Set: all"
-		setTab.BackgroundColor3 = if setFilter then colors.Cream else menu.TabIdle
-		setTab.TextColor3 = if setFilter then colors.Ink else menu.TabText
+		showSet(setFilter ~= nil)
 		gridFrame:ClearAllChildren()
 		local grid = Instance.new("UIGridLayout")
 		grid.CellSize = UDim2.fromOffset(menu.InventoryTile, menu.InventoryTile)
