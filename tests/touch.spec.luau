@@ -1,0 +1,260 @@
+--!strict
+-- The shot by touch: every phone rule in GAME_SPEC "Taking a shot"
+local Config = require("../src/Shared/Config")
+local Pull = require("../src/Shared/Pull")
+local TouchGesture = require("../src/Shared/TouchGesture")
+
+local R = Config.Table.BallRadius
+local SETTINGS: TouchGesture.Settings = {
+	grab = Config.Aim.GrabRadius * R,
+	cueBack = 10,
+	placeGrab = Config.Aim.PlaceGrabRadius * R,
+	deadZone = Config.Aim.DragDeadZone * R,
+	tapSlop = Config.Touch.TapSlop * R,
+	cancel = Config.Shot.CancelRadius * R,
+	full = Config.Shot.FullPullDistance,
+}
+local CANCEL, FULL = SETTINGS.cancel, SETTINGS.full
+
+-- The cue ball at the middle, aiming along +x, unlocked, your turn, unless `changes` says otherwise
+local function context(changes: { [string]: any }?): TouchGesture.Context
+	local result: any = {
+		aim = 0,
+		locked = false,
+		cueX = 0,
+		cueY = 0,
+		canShoot = true,
+		canPlace = false,
+		holding = false,
+		targeting = false,
+		maxPower = 1,
+	}
+	for key, value in changes or {} do
+		result[key] = value
+	end
+	return result
+end
+
+local function find(actions: { any }, kind: string): any
+	for _, action in actions do
+		if action.kind == kind then
+			return action
+		end
+	end
+	return nil
+end
+
+return function(test, check)
+	-- A finger down at (x, y), and the gesture it started
+	local function press(x: number, y: number, changes: { [string]: any }?): (TouchGesture.Gesture, { any })
+		local gesture = TouchGesture.new(SETTINGS)
+		return gesture, TouchGesture.down(gesture, "one", x, y, context(changes))
+	end
+
+	test("unlocked, a touch near the cue ball pulls", function()
+		local _, actions = press(0, R)
+		check.truthy(find(actions, "pull"))
+	end)
+
+	test("unlocked, a touch near the cue pulls, but the same distance past the ball aims", function()
+		local _, behind = press(-8, SETTINGS.grab * 0.9)
+		check.truthy(find(behind, "pull"), "on the cue")
+		local _, ahead = press(8, 0)
+		check.truthy(find(ahead, "turn"), "in front")
+		check.equal(find(ahead, "pull"), nil)
+	end)
+
+	test("unlocked, a drag elsewhere turns the aim as far as it sweeps round the cue ball", function()
+		local gesture = press(3, 0, { aim = 0.5 })
+		local actions = TouchGesture.move(gesture, "one", 0, 3)
+		check.near(find(actions, "turn").aim, 0.5 + math.pi / 2, 1e-9)
+		actions = TouchGesture.up(gesture, "one", 0, 3)
+		check.equal(find(actions, "shoot"), nil, "aiming never shoots")
+		check.truthy(find(actions, "release"))
+	end)
+
+	test("the aim turns the short way across the angle's seam", function()
+		local gesture = press(-3, 0.1, { aim = 1 })
+		local actions = TouchGesture.move(gesture, "one", -3, -0.1)
+		check.near(find(actions, "turn").aim, 1 + 2 * math.atan2(0.1, 3), 1e-9)
+	end)
+
+	test("a finger crossing the cue ball doesn't jump the aim", function()
+		local gesture = press(3, 0)
+		check.equal(#TouchGesture.move(gesture, "one", 0.01, 0), 0)
+		check.equal(#TouchGesture.move(gesture, "one", -3, 0), 0, "the angle starts over on the far side")
+		check.near(find(TouchGesture.move(gesture, "one", 0, -3), "turn").aim, math.pi / 2, 1e-9)
+	end)
+
+	test("locked, a pull starts anywhere and the aim holds still", function()
+		local gesture, actions = press(5, 3, { locked = true, aim = 0.3 })
+		check.truthy(find(actions, "pull"))
+		actions = TouchGesture.move(gesture, "one", 2, 1)
+		check.equal(find(actions, "turn"), nil)
+	end)
+
+	test("a pull's power is the mouse's for the same movement, at any angle", function()
+		for _, aim in { 0, 1, 2.5, -2 } do
+			for _, back in { 0.2, CANCEL + 0.5, CANCEL + 3, CANCEL + FULL, 20 } do
+				local dirX, dirY = math.cos(aim), math.sin(aim)
+				local mouse = Pull.new(4, 1, CANCEL, FULL)
+				Pull.moveTo(mouse, 4 - dirX * back, 1 - dirY * back, dirX, dirY)
+				local gesture = press(4, 1, { locked = true, aim = aim })
+				local actions = TouchGesture.move(gesture, "one", 4 - dirX * back, 1 - dirY * back)
+				check.equal(find(actions, "pull").power, Pull.power(mouse), `aim {aim}, back {back}`)
+			end
+		end
+	end)
+
+	test("sideways movement adds no power, and pushing at the ball lowers it to 0", function()
+		local gesture = press(5, 0, { locked = true })
+		local half = CANCEL + FULL / 2
+		check.near(find(TouchGesture.move(gesture, "one", 5 - half, 2), "pull").power, 0.5, 1e-9)
+		check.equal(find(TouchGesture.move(gesture, "one", 7, 0), "pull").power, 0)
+	end)
+
+	test("Power Shot fills past 100%, and nothing does without it", function()
+		local max = Config.Items.PowerShotMax
+		local gesture = press(5, 0, { locked = true, maxPower = max })
+		check.equal(find(TouchGesture.move(gesture, "one", 5 - CANCEL - FULL * max, 0), "pull").power, max)
+		gesture = press(5, 0, { locked = true })
+		check.equal(find(TouchGesture.move(gesture, "one", 5 - CANCEL - FULL * max, 0), "pull").power, 1)
+	end)
+
+	test("letting go shoots with the power where the finger lifted", function()
+		local gesture = press(5, 0, { locked = true })
+		-- No move reported before the lift
+		local actions = TouchGesture.up(gesture, "one", 5 - CANCEL - FULL / 4, 0)
+		check.near(find(actions, "shoot").power, 0.25, 1e-9)
+	end)
+
+	test("letting go back inside the cancel zone fires nothing", function()
+		local gesture = press(5, 0, { locked = true })
+		local actions = TouchGesture.move(gesture, "one", 0, 0)
+		check.truthy(find(actions, "pull").power > 0)
+		actions = TouchGesture.move(gesture, "one", 5 - CANCEL / 2, 0)
+		check.equal(find(actions, "pull").power, 0)
+		check.equal(find(actions, "pull").pull.left, true, "the hint reads this to say Cancel")
+		actions = TouchGesture.up(gesture, "one", 5 - CANCEL / 2, 0)
+		check.equal(find(actions, "shoot"), nil)
+		check.truthy(find(actions, "release"))
+	end)
+
+	test("a cancelled pull fires nothing, even when its finger lifts later", function()
+		local gesture = press(5, 0, { locked = true })
+		TouchGesture.move(gesture, "one", 0, 0)
+		check.truthy(find(TouchGesture.cancel(gesture), "release"))
+		check.equal(#TouchGesture.move(gesture, "one", -2, 0), 0)
+		check.equal(#TouchGesture.up(gesture, "one", -2, 0), 0)
+	end)
+
+	test("a touch the phone takes away fires nothing", function()
+		local gesture = press(5, 0, { locked = true })
+		TouchGesture.move(gesture, "one", 0, 0)
+		check.equal(find(TouchGesture.up(gesture, "one", 0, 0, true), "shoot"), nil)
+	end)
+
+	test("a second finger is ignored, so a pinch does nothing", function()
+		local gesture = press(3, 0)
+		check.equal(#TouchGesture.down(gesture, "two", 0, 0, context()), 0)
+		check.equal(#TouchGesture.move(gesture, "two", -5, 0), 0)
+		check.equal(#TouchGesture.up(gesture, "two", -5, 0), 0)
+		check.truthy(find(TouchGesture.move(gesture, "one", 0, 3), "turn"), "the first finger carries on")
+		TouchGesture.up(gesture, "one", 0, 3)
+		check.equal(#TouchGesture.move(gesture, "two", 4, 4), 0, "still ignored once the first lifts")
+	end)
+
+	test("a touch does nothing when it isn't your shot", function()
+		local gesture, actions = press(0, 0, { canShoot = false })
+		check.equal(#actions, 0)
+		check.equal(#TouchGesture.up(gesture, "one", -5, 0), 0)
+	end)
+
+	test("ball in hand: a drag moves the held cue ball with the finger and leaves it held", function()
+		local gesture = press(4, 2, { canPlace = true, holding = true })
+		TouchGesture.move(gesture, "one", 3, 2)
+		local actions = TouchGesture.move(gesture, "one", 1, 3)
+		check.near(find(actions, "place").x, -2, 1e-9, "as far as the finger went since the drag began")
+		check.near(find(actions, "place").y, 1, 1e-9)
+		actions = TouchGesture.up(gesture, "one", 1, 3)
+		check.equal(find(actions, "putDown"), nil)
+		check.equal(find(actions, "shoot"), nil)
+	end)
+
+	test("ball in hand: a tap puts it down, there or where it is", function()
+		local held = { canPlace = true, holding = true, cueX = 1, cueY = 1 }
+		local actions = TouchGesture.up(press(1, 1.1, held), "one", 1, 1.1)
+		check.equal(find(actions, "place"), nil, "tapped on the ball, it stays")
+		check.truthy(find(actions, "putDown"))
+		actions = TouchGesture.up(press(5, -2, held), "one", 5, -2)
+		check.equal(find(actions, "place").x, 5)
+		check.truthy(find(actions, "putDown"))
+	end)
+
+	test("ball in hand, put down: a tap on it picks it up, a drag from it still shoots", function()
+		local down = { canPlace = true }
+		check.truthy(find(TouchGesture.up(press(0, R, down), "one", 0, R), "pickUp"))
+		local actions = TouchGesture.up(press(0, 0, down), "one", -CANCEL - 1, 0)
+		check.equal(find(actions, "pickUp"), nil)
+		check.truthy(find(actions, "shoot"))
+	end)
+
+	test("without ball in hand a tap on the cue ball does nothing", function()
+		local actions = TouchGesture.up(press(0, 0), "one", 0, 0)
+		check.equal(#actions, 2)
+		check.equal(find(actions, "pull").power, 0)
+		check.truthy(find(actions, "release"))
+	end)
+
+	test("on the 8, a tap on a pocket calls it and leaves the aim alone", function()
+		local function pocketAt(x: number, _y: number): number?
+			return if x > 6 then 3 else nil
+		end
+		local changes = { pocketAt = pocketAt, aim = 0.7 }
+		local gesture = press(8, 4, changes)
+		local actions = TouchGesture.up(gesture, "one", 8.1, 3.9)
+		check.equal(find(actions, "call").pocket, 3)
+		local aim
+		for _, action in actions do
+			aim = if action.kind == "turn" then (action :: any).aim else aim
+		end
+		check.equal(aim, 0.7, "the last word on the aim")
+		check.equal(find(TouchGesture.up(press(3, 3, changes), "one", 3, 3), "call"), nil, "not on a pocket")
+	end)
+
+	test("on the 8, a drag from a pocket aims or pulls instead of calling", function()
+		local changes = {
+			pocketAt = function(): number?
+				return 1
+			end,
+		}
+		check.equal(find(TouchGesture.up(press(8, 4, changes), "one", 4, 4), "call"), nil)
+		changes = { pocketAt = changes.pocketAt, locked = true } :: any
+		local actions = TouchGesture.up(press(8, 4, changes), "one", 4, 4)
+		check.equal(find(actions, "call"), nil)
+		check.truthy(find(actions, "shoot"))
+		check.equal(find(TouchGesture.up(press(8, 4, changes), "one", 8, 4), "call").pocket, 1, "locked, a tap calls")
+	end)
+
+	test("choosing a target: the finger previews, lifting picks, and it never shoots", function()
+		local gesture, actions = press(1, 1, { targeting = true, locked = true, canShoot = false })
+		check.equal(find(actions, "hover").x, 1)
+		check.equal(find(TouchGesture.move(gesture, "one", 4, 2), "hover").x, 4)
+		actions = TouchGesture.up(gesture, "one", 5, 2)
+		check.equal(find(actions, "pick").x, 5)
+		check.equal(find(actions, "shoot"), nil)
+	end)
+
+	test("choosing a target: a touch the phone takes away picks nothing", function()
+		local gesture = press(1, 1, { targeting = true })
+		check.equal(find(TouchGesture.up(gesture, "one", 1, 1, true), "pick"), nil)
+	end)
+
+	test("a tap picks the nearest point within a finger's reach, or nothing", function()
+		local points = { { id = 4, x = 0, y = 0 }, { id = 9, x = 1, y = 0 }, { id = 2, x = 5, y = 5 } }
+		check.equal(TouchGesture.nearest(points, 0.6, 0, 1), 9)
+		check.equal(TouchGesture.nearest(points, 0.4, 0, 1), 4)
+		check.equal(TouchGesture.nearest(points, 1, 0, 0), 9, "right on it")
+		check.equal(TouchGesture.nearest(points, 3, 3, 1), nil)
+	end)
+end
