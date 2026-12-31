@@ -95,6 +95,13 @@ function TouchLayout.covered(x: number, y: number, cards: { Box }, grow: number)
 	return false
 end
 
+-- Whether a card is mid-spring, by its fade alone (Motion.open fades it in over OpenFadeShare of the spring, and it's
+-- drawn under its full size only inside that share; tests/touchcards.spec proves it from Theme.Motion). A card at rest
+-- is opaque, so an open panel never blocks the table round its edge, only Roblox's own Active check on it does.
+function TouchLayout.springing(groupTransparency: number): boolean
+	return groupTransparency > 0
+end
+
 -- Which buttons show. While an ability has the table (`targeting`) Lock is gone; Cancel takes its place once there's
 -- something to back out of, so not while the ability's use bar fills, and Turn shows for one that turns.
 function TouchLayout.shown(
