@@ -47,6 +47,36 @@ return function(test, check)
 		check.equal(MotionMaths.count(5, 5, 0.3), 5)
 	end)
 
+	test("a box's shake starts and ends still and grows", function()
+		check.near(MotionMaths.shake(0, 5, 1, 7), 0, 1e-9)
+		check.near(MotionMaths.shake(1, 5, 1, 7), 0, 1e-9)
+		-- Each back-and-forth's peak is bigger than the one before
+		local last = 0
+		for cycle = 0, 4 do
+			local peak = math.abs(MotionMaths.shake((cycle + 0.25) / 5, 5, 1, 7))
+			check.truthy(peak > last, `peak {cycle}`)
+			last = peak
+		end
+		check.truthy(last <= 7, "never past its largest")
+	end)
+
+	test("a pulse goes up once and back to 0", function()
+		check.equal(MotionMaths.pulse(0), 0)
+		check.near(MotionMaths.pulse(0.5), 1, 1e-12)
+		check.near(MotionMaths.pulse(1), 0, 1e-9)
+	end)
+
+	test("effect counts are cut down to the budget, never over it", function()
+		local kept = MotionMaths.budget({ 10, 20, 30 }, 60)
+		check.equal(kept[1] + kept[2] + kept[3], 60)
+		local cut = MotionMaths.budget({ 40, 40, 40 }, 60)
+		check.truthy(cut[1] + cut[2] + cut[3] <= 60, "within the cap")
+		check.equal(cut[1], 20)
+		local none = MotionMaths.budget({ 0, -3 }, 10)
+		check.equal(none[1], 0)
+		check.equal(none[2], 0)
+	end)
+
 	test("a stagger is evenly spaced and squeezed so the last starts by the longest wait", function()
 		check.equal(MotionMaths.stagger(1, 1, 0.06, 0.5), 0)
 		check.near(MotionMaths.stagger(3, 4, 0.06, 0.5), 0.12, 1e-12)

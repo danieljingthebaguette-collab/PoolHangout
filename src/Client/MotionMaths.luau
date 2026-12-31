@@ -38,6 +38,32 @@ function MotionMaths.stagger(index: number, count: number, step: number, longest
 	return (index - 1) * math.min(step, longest / (count - 1))
 end
 
+-- A shake at share `t`: `cycles` back-and-forths whose size grows from `from` to `to`, starting and ending at 0
+function MotionMaths.shake(t: number, cycles: number, from: number, to: number): number
+	t = MotionMaths.clamp01(t)
+	return math.sin(t * cycles * 2 * math.pi) * (from + (to - from) * t)
+end
+
+-- Up and back down once: 0 at both ends, 1 halfway
+function MotionMaths.pulse(t: number): number
+	return math.sin(MotionMaths.clamp01(t) * math.pi)
+end
+
+-- `counts` cut down in proportion so they add up to no more than `max` (each rounded down, none below 0), for a
+-- bounded number of effect pieces
+function MotionMaths.budget(counts: { number }, max: number): { number }
+	local total = 0
+	for _, count in counts do
+		total += math.max(0, count)
+	end
+	local share = if total > max then max / total else 1
+	local cut = {}
+	for i, count in counts do
+		cut[i] = math.floor(math.max(0, count) * share)
+	end
+	return cut
+end
+
 -- A value from `from` to `to` at eased share `e`
 function MotionMaths.lerp(from: number, to: number, e: number): number
 	return from + (to - from) * e
