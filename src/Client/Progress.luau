@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Goals = require(ReplicatedStorage.Shared.Progress.Goals)
+local Holds = require(ReplicatedStorage.Shared.Progress.Holds)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 
@@ -46,8 +47,11 @@ local changedListeners: { (State) -> () } = {}
 local resultListeners: { (Result) -> () } = {}
 local coinListeners: { (number, { string }, number, Summary?) -> () } = {}
 
--- While a reveal plays, the state that arrived after its result, shown once it's done
-local holding: {}? = nil
+-- While any reveal's hold is on (Shared/Progress/Holds), the state that arrived after its result, shown once every
+-- hold is off. `ownHold` is the hold this module puts on for an ability roll or unlock (Client/AbilityReveal ends it
+-- with Progress.release()); a box opening puts on its own (Client/CosmeticStore), so ending one never ends the other.
+local holds = Holds.new()
+local ownHold: Holds.Token? = nil
 local heldState: State? = nil
 
 -- "Next up" goals (Shared/Progress/Goals), worked out again whenever this state or the owned cosmetics change
@@ -103,9 +107,17 @@ function Progress.noteCosmetics(owned: { string })
 	updateGoals()
 end
 
--- The reveal is done (or skipped, or closed): show the state the server sent meanwhile
-function Progress.release()
-	holding = nil
+-- A reveal is done (or skipped, or closed): takes its hold off (`token`, or with none this module's own roll or
+-- unlock hold), and once no hold is left shows the state the server sent meanwhile. Calling it again does nothing.
+function Progress.release(token: Holds.Token?)
+	local ending = token
+	if ending == nil then
+		ending = ownHold
+		ownHold = nil
+	end
+	if not Holds.release(holds, ending) then
+		return
+	end
 	local next = heldState
 	heldState = nil
 	if next then
@@ -114,16 +126,14 @@ function Progress.release()
 end
 
 -- A reveal is about to play: the server sends its result before the state that follows it, so hold that state until
--- Progress.release, never longer than Theme.Menu.RevealHoldSeconds (also used by a box opening, whose refund changes
--- the Coins)
-function Progress.hold()
-	local token = {}
-	holding = token
+-- Progress.release(token), never longer than Theme.Menu.RevealHoldSeconds (also used by a box opening, whose refund
+-- changes the Coins). Returns the hold's token.
+function Progress.hold(): Holds.Token
+	local token = Holds.hold(holds)
 	task.delay(Theme.Menu.RevealHoldSeconds, function()
-		if holding == token then
-			Progress.release()
-		end
+		Progress.release(token)
 	end)
+	return token
 end
 
 function Progress.get(): State?
@@ -169,7 +179,7 @@ end
 
 function Progress.start()
 	Remotes.ProgressState.OnClientEvent:Connect(function(next: State)
-		if holding then
+		if Holds.held(holds) then
 			-- A reveal is playing: the shop and collection keep showing the state before it, so they can't give the
 			-- result away early
 			heldState = next
@@ -179,7 +189,12 @@ function Progress.start()
 	end)
 	Remotes.ProgressResult.OnClientEvent:Connect(function(result: Result)
 		if result.kind == "roll" or result.kind == "unlock" then
-			Progress.hold()
+			-- One ability reveal shows at a time (Client/RewardReveal replaces the last), so a new one ends the last's hold
+			local last = ownHold
+			ownHold = Progress.hold()
+			if last then
+				Progress.release(last)
+			end
 		end
 		for _, listener in resultListeners do
 			task.spawn(listener, result)
