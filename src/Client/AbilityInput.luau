@@ -387,6 +387,10 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 		cancel = function(): boolean
 			if state == "selected" then
 				setState("idle")
+				-- The phones' Cancel button puts an ability back as well as its square does, so the lesson counts it
+				if Device.isTouch() then
+					Tutorial.report("abilityDeselected")
+				end
 				return true
 			elseif state == "placing" then
 				Remotes.CancelAbility:FireServer()

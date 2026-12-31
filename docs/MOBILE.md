@@ -8,7 +8,7 @@ How Pool! plays by touch. The rules are GAME_SPEC's ("Taking a shot", "Using ite
 |---|---|
 | `Client/Device` | `isTouch()`, `isPhone()`, `safeArea()` and `changed`. Its rules are in `Client/TouchDevice` (pure). A touch-screen laptop with a mouse is PC; a tablet with no mouse is touch, whatever else is plugged in |
 | `Shared/TouchGesture` | What a finger going down, moving and lifting does, as a pure state machine. Power is `Shared/Pull`'s, the mouse's own rule |
-| `Client/TouchControls` | Feeds it the fingers, and has the Lock, Cancel and Turn buttons. ShotController does what comes out, with the same state and remotes as the mouse |
+| `Client/TouchControls` | Feeds it the fingers, and has the View, Lock, Cancel and Turn buttons, placed by `Client/TouchLayout` (pure) clear of a notch on either side. ShotController does what comes out, with the same state and remotes as the mouse |
 | `Client/SpinSelector`, `Client/AbilityInput` | The spin card's finger drag, and the abilities' touch hints |
 | `Config.Touch` | The phone limit, the tap's wobble and a fingertip's reach, in pixels |
 
@@ -20,7 +20,7 @@ How Pool! plays by touch. The rules are GAME_SPEC's ("Taking a shot", "Using ite
 | Shoot | Drag back from the cue ball or the cue and let go. With the aim locked, drag back from anywhere |
 | Cancel a pull | Push back into the cancel zone and let go, or tap the Lock button |
 | Lock, unlock | The button beside the meter |
-| Change view | Roblox's own touch button for the F action, "View" |
+| Change view | The View button |
 | Ball in hand | Drag to move the ball, tap to put it down (a tap away from it moves it there first). Tap it to pick it up; a drag from it shoots |
 | Call the 8's pocket | Tap the pocket |
 | Spin | Tap the small ball, drag the dot, tap off the card |
@@ -45,9 +45,31 @@ It fits on every screen measured, so nothing needs to change. The worst shot is 
 - **The table is small on phones today.** The HUD's top and bottom bands are fixed pixels, about half of a 375 px screen, so a ball is about 8 px across. If the phone layout makes the table bigger, the pull grows with it: rerun the spec with the new sizes. The limit is about 90% of the screen's height, if the table filled it.
 - **The cancel zone is about 10 px on the smallest phones,** where GAME_SPEC says about fingertip size. It's `Config.Shot.CancelRadius`, the same distance as on PC. Proposal for the lead: leave it until the phone layout is in, then look again.
 
+## Everything outside the shot (audit, 2026-12-30)
+
+Every action that has a key, and how it's done by touch. Read from the code, not yet tried on a device.
+
+| Action | Where | By touch |
+|---|---|---|
+| F, switch views | Client/ShotController.luau:911 | Our own View button (Client/TouchControls), beside the meter in the top-down view and at the right edge in the normal one. It replaces Roblox's touch button |
+| Space, lock | Client/ShotController.luau:889 | The Lock button |
+| 1 and 2, abilities | Client/ShotController.luau:895 | Tap the square (Client/ItemSlots.luau:60) |
+| Right-click, back out | Client/ShotController.luau:752 | The Cancel button; a pull cancels with Lock or by pushing back |
+| Wheel or R, turn a Barrier | Client/AbilityInput.luau:296 | The Turn button |
+| P, Z, B, X, C, V, the lobby | Client/LobbyButtons.luau:89 | The buttons themselves |
+| E, join a table | Server/TableService.luau:324, Server/TutorialService.luau:805 | Tap the prompt: no hold, no line of sight needed, and Roblox's own prompt style, which takes taps |
+| Esc, close a panel | Client/Panel.luau:323 | Every panel has a close button (Client/Panel.luau:318), but it's about 27 px on a phone |
+| Enter, Play after the opening | Client/Intro.luau:547 | The Play button, and Skip |
+| Leave, the end screen, reveals, Skip and Next | LeaveButton, EndScreen, RewardReveal, Tutorial | All buttons |
+| **G, emote** | Client/CosmeticLooks.luau:344 | **Nothing: no way to emote by touch** |
+| Turning a cosmetic preview | Client/CosmeticPreview.luau:214 | Mouse only. It turns by itself, so nothing is hidden |
+| R and K, testers' rack and camera | Client/PhysicsTestPanel.luau:218 | Keys only; testers' tools, left alone |
+
+Words that still name keys on a phone: "Watch from above, F" (Client/Hints.luau:196) and "Press 1 or 2 to use it" (Client/AbilitiesPanel.luau:27).
+
 ## Tested in Lune
 
-`tests/touchdevice.spec` (the device rules), `tests/touch.spec` (every phone rule above, and the power matching the mouse's) and `tests/touchpull.spec` (the table above).
+`tests/touchdevice.spec` (the device rules), `tests/touchlayout.spec` (the buttons clear of a notch, the meter, the jump button and each other), `tests/touch.spec` (every phone rule above, and the power matching the mouse's) and `tests/touchpull.spec` (the table above).
 
 ## To check in Studio
 

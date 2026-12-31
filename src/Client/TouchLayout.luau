@@ -1,0 +1,44 @@
+--!strict
+-- Where the touch buttons go (Client/TouchControls), in plain Luau so Lune can test them against a notch on either side
+-- (tests/touchlayout.spec). In the top-down view a column beside the power meter: View, Lock (or Cancel in its place)
+-- and Turn. In the normal view only View, at the right edge halfway down, between the level card and the jump button
+-- and away from the thumbstick's side.
+
+-- Rectangles in pixels from the screen's real top left
+export type Area = { left: number, top: number, right: number, bottom: number }
+export type Sizes = {
+	meter: number, -- the width kept for the power meter, left of the column
+	width: number,
+	height: number,
+	gap: number,
+}
+-- A button's top left corner, from the corner of the screen it's drawn on
+export type Spot = { x: number, y: number }
+export type Layout = { width: number, height: number, view: Spot, lock: Spot, turn: Spot, viewNormal: Spot }
+
+local TouchLayout = {}
+
+-- `gui` is what the buttons' ScreenGui covers, `safe` the screen clear of notches (Device.safeArea), `scale` the UI
+-- scale. A ScreenGui that already keeps clear of the notch isn't moved a second time.
+function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number): Layout
+	local width, height = sizes.width * scale, sizes.height * scale
+	local pitch = height + sizes.gap
+	local left = math.max(safe.left - gui.left, 0)
+	local right = math.min(safe.right, gui.right) - gui.left
+	local top = math.max(safe.top - gui.top, 0)
+	local bottom = math.min(safe.bottom, gui.bottom) - gui.top
+	local x = left + sizes.meter * scale
+	-- Lock level with the meter's middle, unless that pushes the column's ends off a short screen
+	local lockY = (gui.bottom - gui.top) / 2 - height / 2
+	lockY = math.max(math.min(lockY, bottom - height - pitch), top + pitch)
+	return {
+		width = width,
+		height = height,
+		view = { x = x, y = lockY - pitch },
+		lock = { x = x, y = lockY },
+		turn = { x = x, y = lockY + pitch },
+		viewNormal = { x = right - sizes.gap - width, y = lockY },
+	}
+end
+
+return TouchLayout

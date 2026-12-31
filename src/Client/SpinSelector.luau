@@ -15,6 +15,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local Device = require(script.Parent.Device)
 local Spin = require(script.Parent.Spin)
+local UiScale = require(script.Parent.UiScale)
 
 local SpinSelector = {}
 
@@ -258,7 +259,9 @@ function SpinSelector.build(gui: ScreenGui, meterTop: number)
 	local function setOpen(open: boolean)
 		if open then
 			-- By touch, right of the Lock button rather than over it
-			local left = if Device.isTouch() then ui.MeterReserve + ui.LockButtonWidth + pad else mouseLeft
+			local left = if Device.isTouch()
+				then (ui.MeterReserve + ui.LockButtonWidth) * UiScale.get() + pad
+				else mouseLeft
 			card.Position = UDim2.new(0, left, meterTop, iconTop)
 		end
 		backdrop.Visible = open

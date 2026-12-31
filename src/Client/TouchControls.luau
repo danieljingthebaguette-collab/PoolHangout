@@ -2,9 +2,12 @@
 -- The touch side of a shot (docs/MOBILE.md): it follows the fingers on the table, works out what they do with
 -- Shared/TouchGesture and hands that to ShotController, which aims, pulls, shoots and places exactly as it does for
 -- the mouse. It has the Lock button too, which gives way to Cancel (and Turn, for a Barrier) while an ability waits for
--- its target: the finger shows what it would pick, and lifting it picks. The View button is ShotController's F action, which Roblox gives a button on
--- touch screens. Nothing here asks the server for anything, and nothing here runs unless Client/Device says touch.
+-- its target: the finger shows what it would pick, and lifting it picks. And it has the View button, which does what F
+-- does. TouchLayout places them all, clear of a notch. Nothing here asks the server for anything, and nothing here runs
+-- unless Client/Device says touch.
 
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -13,7 +16,9 @@ local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local TouchGesture = require(ReplicatedStorage.Shared.TouchGesture)
 local Device = require(script.Parent.Device)
+local TouchLayout = require(script.Parent.TouchLayout)
 local Ui = require(script.Parent.Ui)
+local UiScale = require(script.Parent.UiScale)
 
 -- What ShotController lends it
 export type Host = {
@@ -30,6 +35,8 @@ export type Host = {
 	holds: (input: InputObject) -> boolean,
 	act: (input: InputObject, action: TouchGesture.Action) -> (),
 	lock: () -> (),
+	-- Switches between the top-down view and the normal one, like F
+	view: () -> (),
 	-- Backs out of choosing an ability's target, and turns a Barrier a step
 	back: () -> (),
 	turn: () -> (),
@@ -43,6 +50,8 @@ export type Controls = {
 	cancel: () -> (),
 	-- The Lock button says what a tap on it does next
 	setLocked: (locked: boolean) -> (),
+	-- Whether the top-down view is on, where the View button joins the others beside the meter
+	setView: (on: boolean) -> (),
 	-- Each frame: whether an ability is waiting for its target, and whether it can be turned
 	setTargeting: (targeting: boolean, turns: boolean) -> (),
 	-- Where the finger choosing a target is, or was when it lifted; nil before the first
@@ -53,6 +62,18 @@ export type Controls = {
 }
 
 local TouchControls = {}
+
+-- Each table's controls place their buttons again when the UI scale changes
+local placers: { [() -> ()]: boolean } = {}
+UiScale.onChanged(function()
+	for place in placers do
+		place()
+	end
+end)
+
+local function toArea(rect: Rect): TouchLayout.Area
+	return { left = rect.Min.X, top = rect.Min.Y, right = rect.Max.X, bottom = rect.Max.Y }
+end
 
 function TouchControls.new(host: Host): Controls
 	local radius = Config.Table.BallRadius
@@ -66,28 +87,65 @@ function TouchControls.new(host: Host): Controls
 		full = Config.Shot.FullPullDistance,
 	})
 
-	-- Beside the meter, where a thumb resting near it reaches, `row` buttons down from the middle
-	local function button(text: string, row: number, action: () -> ()): TextButton
-		local item = Ui.accentButton(text, Theme.Colors.Button, host.gui)
+	-- View is on its own screen, since the others' shows only while you can shoot
+	local viewGui = Instance.new("ScreenGui")
+	viewGui.Name = "TouchView"
+	viewGui.ResetOnSpawn = false
+	viewGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	local function button(text: string, parent: ScreenGui, action: () -> ()): TextButton
+		local item = Ui.accentButton(text, Theme.Colors.Button, parent)
 		item.Name = text
-		item.AnchorPoint = Vector2.new(0, 0.5)
-		item.Position = UDim2.new(0, Theme.Ui.MeterReserve, 0.5, row * (Theme.Ui.ButtonHeight + Theme.Ui.Padding))
-		item.Size = UDim2.fromOffset(Theme.Ui.LockButtonWidth, Theme.Ui.ButtonHeight)
 		item.Activated:Connect(action)
 		return item
 	end
-	local lockButton = button("Lock", 0, host.lock)
-	local cancelButton = button("Cancel", 0, host.back)
-	local turnButton = button("Turn", 1, host.turn)
-	local targeting, turns = false, false
+	local viewButton = button("View", viewGui, host.view)
+	local lockButton = button("Lock", host.gui, host.lock)
+	local cancelButton = button("Cancel", host.gui, host.back)
+	local turnButton = button("Turn", host.gui, host.turn)
+	local targeting, turns, viewOn = false, false, false
 	local function showButtons()
 		local touch = Device.isTouch()
+		viewButton.Visible = touch
 		lockButton.Visible = touch and not targeting
 		cancelButton.Visible = touch and targeting
 		turnButton.Visible = touch and targeting and turns
 	end
+	local function place()
+		-- Both screens cover the same part of the real one; GetInsetArea counts from below Roblox's top bar
+		local screen = GuiService:GetInsetArea(Enum.ScreenInsets.None)
+		local covers = GuiService:GetInsetArea(viewGui.ScreenInsets)
+		local ui = Theme.Ui
+		local scale = UiScale.get()
+		local layout = TouchLayout.compute(
+			toArea(Rect.new(covers.Min - screen.Min, covers.Max - screen.Min)),
+			toArea(Device.safeArea()),
+			{ meter = ui.MeterReserve, width = ui.LockButtonWidth, height = ui.ButtonHeight, gap = ui.Padding },
+			scale
+		)
+		for item, spot in
+			{
+				[viewButton] = if viewOn then layout.view else layout.viewNormal,
+				[lockButton] = layout.lock,
+				[cancelButton] = layout.lock,
+				[turnButton] = layout.turn,
+			}
+		do
+			item.Position = UDim2.fromOffset(spot.x, spot.y)
+			item.Size = UDim2.fromOffset(layout.width, layout.height)
+			item.TextSize = Theme.TextSize * scale
+		end
+	end
+	placers[place] = true
 	showButtons()
-	local deviceChanged = Device.changed:Connect(showButtons)
+	place()
+	local watching = {
+		Device.changed:Connect(function()
+			showButtons()
+			place()
+		end),
+		viewGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place),
+	}
 
 	local targetX: number?, targetY: number? = nil, nil
 
@@ -170,6 +228,10 @@ function TouchControls.new(host: Host): Controls
 		setLocked = function(locked: boolean)
 			lockButton.Text = if locked then "Unlock" else "Lock"
 		end,
+		setView = function(on: boolean)
+			viewOn = on
+			place()
+		end,
 		setTargeting = function(newTargeting: boolean, newTurns: boolean)
 			if newTargeting ~= targeting or newTurns ~= turns then
 				targeting, turns = newTargeting, newTurns
@@ -184,7 +246,11 @@ function TouchControls.new(host: Host): Controls
 		end,
 		reach = reach,
 		destroy = function()
-			deviceChanged:Disconnect()
+			placers[place] = nil
+			for _, connection in watching do
+				connection:Disconnect()
+			end
+			viewGui:Destroy()
 			for _, item in { lockButton, cancelButton, turnButton } do
 				item:Destroy()
 			end
