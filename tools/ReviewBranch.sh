@@ -15,13 +15,13 @@ base=$(git merge-base dev-shubhan "$branch")
 protected='^(src/Client/(Cue|Intro)\.luau|src/Shared/(Physics/|Rules/|Pull\.luau|Remotes\.luau|BuildInfo\.luau|BuildCheck\.luau)|tests/run\.luau|default\.project\.json|tools/|\.claude/|CLAUDE\.md|docs/(GAME_SPEC|BUILD_PLAN|ARCHITECTURE|COLLABORATION|SYNC_MIGRATION|PARALLEL_DEVELOPMENT)\.md|docs/agents/(queue\.json|DASHBOARD\.md|UI\.md|MOBILE\.md|PRODUCTION\.md))'
 case "$agent" in
 ui)
-	owned='^(src/Shared/Theme\.luau|src/Client/(Ui|Panel|Hud|TopBar|ShotClock|Tray|PowerMeter|Banner|Card|Hints|ItemSlots|ItemIcons|ItemName|LeaveButton|LobbyButtons|LevelCard|AbilitiesPanel|AbilityShop|AbilityReveal|ShopPanel|CosmeticShop|CosmeticIcons|CosmeticLooks|CosmeticPreview|InventoryPanel|ProfilePanel|PlayPanel|EndScreen|EconomyTip|RewardReveal|BoxReveal|BoxModel|CoinFlip|NiceShot|OwnBalls|TurnArrow|FeetRings|TableSigns|Effects|ItemEffects|AimIndicator|SettingsPanel|UiScale|DeviceStub|FloorChevrons|SeatedCue|[A-Z][A-Za-z]*Ui)\.luau|tests/(ui|layout|phone|hud|tray|chevron|endscreen)[a-z]*\.spec\.luau|docs/(STYLE|VISUAL_HANDOFF|MODELS)\.md|docs/agents/UI-REPORT\.md)$'
+	owned='^(src/Shared/Theme\.luau|src/Client/(Ui|Panel|Hud|TopBar|ShotClock|Tray|PowerMeter|Banner|Card|Hints|ItemSlots|ItemIcons|ItemName|LeaveButton|LobbyButtons|LevelCard|AbilitiesPanel|AbilityShop|AbilityReveal|ShopPanel|CosmeticShop|CosmeticIcons|CosmeticLooks|CosmeticPreview|InventoryPanel|ProfilePanel|PlayPanel|EndScreen|EconomyTip|RewardReveal|BoxReveal|BoxModel|CoinFlip|NiceShot|OwnBalls|TurnArrow|FeetRings|TableSigns|Effects|ItemEffects|AimIndicator|SettingsPanel|UiScale|DeviceStub|Phone[A-Za-z]*|FloorChevrons|SeatedCue|[A-Z][A-Za-z]*Ui)\.luau|tests/(ui|layout|phone|hud|tray|chevron|endscreen)[a-z]*\.spec\.luau|docs/(STYLE|VISUAL_HANDOFF|MODELS)\.md|docs/agents/UI-REPORT\.md)$'
 	;;
 mobile)
 	owned='^(src/Client/(Touch[A-Za-z]*|Device|SpinSelector|Slider|AbilityInput|ShotController)\.luau|src/Shared/Touch[A-Za-z]*\.luau|src/Shared/Config\.luau|tests/(touch|device)[a-z]*\.spec\.luau|docs/MOBILE\.md|docs/agents/MOBILE-REPORT\.md)$'
 	;;
 production)
-	owned='^(src/Server/(PlayerData|Progression|Cosmetics|TestStore|Analytics[A-Za-z]*)\.luau|src/Shared/(SaveData|PhysicsTestAccess|Release[A-Za-z]*)\.luau|src/Shared/Progress/.*\.luau|src/Client/(Progress|CosmeticStore|Settings)\.luau|src/Shared/Config\.luau|tests/(savedata|savestore|progress|cosmetics|achievements|levels|mastery|loadoutitems|release|security|economy|analytics)[a-z]*\.spec\.luau|docs/(PROGRESSION|ACCEPTANCE|RELEASE_BLOCKERS|RELEASE)\.md|docs/agents/PRODUCTION-REPORT\.md)$'
+	owned='^(src/Server/(PlayerData|Progression|Cosmetics|TestStore|Analytics[A-Za-z]*)\.luau|src/Shared/(SaveData|PhysicsTestAccess|Release[A-Za-z]*)\.luau|src/Shared/Progress/.*\.luau|src/Client/(Progress|CosmeticStore|Settings)\.luau|src/Shared/Config\.luau|tests/(server[a-z]*|savedata|savestore|progress|cosmetics|achievements|levels|mastery|loadoutitems|release|security|economy|analytics)[a-z]*\.spec\.luau|tests/serverharness\.luau|docs/(PROGRESSION|ACCEPTANCE|RELEASE_BLOCKERS|RELEASE)\.md|docs/agents/PRODUCTION-REPORT\.md)$'
 	;;
 *)
 	echo "agent must be ui, mobile or production"
