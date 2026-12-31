@@ -184,3 +184,18 @@
 - **Checks:** 757 tests pass, selene 0, luau-lsp 0. Not run in Studio.
 - **Needs a Studio check:** switch between two tables quickly, one tray; a phone's right column in both views.
 - **Decisions:** none.
+
+## U15 The art director's four points: 76864ad
+- **Touch buttons:** Emote is a dark kit button (#171513, 2 px cream border, cream-white text), cream with ink text while held. The
+  look is `Theme.Phone.TouchButton`; `Ui.touchButton(text, parent)` builds one, for Mobile's View, Lock, Cancel and Turn too.
+- **Coin flip, not changed:** the RED header already is side red #ED105D with cream-white text. The maroon in the screenshot is
+  the losing side's header partway through its 0.15 s fade to the dark box (`LoserSeconds`): #ED105D 60% of the way to #171513 is
+  #6D1331. Blue does the same when it loses.
+- **Coach:** its own ink figure, a cap with a peak and a whistle on a cord (`Ui.figure`, `Theme.Coin.CoachPieces`), on the top bar, the
+  coin flip and the ability's name card. Not the "CO" monogram, which looks like an app's placeholder for a missing photo.
+  Players whose picture is loading keep the plain figure. In the Play panel Coach isn't listed by the server, so it's unchanged.
+- **Level card:** the XP line 16 to 20 px and "Coins" 17 to 20 px at 1080p, about 11.5 px in a 623 px tall window.
+- **Checks:** 764 tests pass, selene 0, luau-lsp 0. Not seen on a screen yet.
+- **Needs a Studio check:** Emote on a phone, idle and held; Coach on the top bar (PC and phone, where it's about 20 px) and in
+  the coin flip, both sides winning; the level card's words inside the card.
+- **Decisions:** Coach's look (Daniel).
