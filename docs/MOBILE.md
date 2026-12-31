@@ -10,6 +10,7 @@ How Pool! plays by touch. The rules are GAME_SPEC's ("Taking a shot", "Using ite
 | `Shared/TouchGesture` | What a finger going down, moving and lifting does, as a pure state machine. Power is `Shared/Pull`'s, the mouse's own rule |
 | `Client/TouchControls` | Feeds it the fingers, and has the View, Lock, Cancel and Turn buttons, placed by `Client/TouchLayout` (pure) clear of a notch on either side: on a phone in the right column under the ability squares, on a tablet beside the meter. ShotController does what comes out, with the same state and remotes as the mouse |
 | `Client/SpinSelector`, `Client/AbilityInput` | The spin card's finger drag, and the abilities' touch hints |
+| `Client/EffectLevel`, `Shared/EffectBudget` | How much of the effects a screen gets: "full", "reduced" or "minimal" from the graphics level (a phone one level less), with caps for particles, effects at once, trails, lights, flashes and camera emphasis, and a pool for reused instances. Photosensitive rule: never more than 3 flashes a second, and none full-screen with Reduced motion or reduced flashing (session only for now). The API is at the top of EffectLevel; numbers in `Config.Effects`; specs in `effectbudget.spec` |
 | `Config.Touch` | The phone limit, the tap's wobble, a fingertip's reach and the shortest cancel zone, in pixels |
 
 ## The controls
