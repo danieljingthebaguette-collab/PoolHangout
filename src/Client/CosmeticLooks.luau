@@ -67,16 +67,16 @@ local function buildEmoteButton()
 	gui.Name = "TouchEmote"
 	gui.ResetOnSpawn = false
 	gui.Enabled = false
-	local button = Ui.touchButton("Emote", gui)
-	button.AnchorPoint = Vector2.new(1, 0.5)
-	button.Size = UDim2.fromOffset(ui.LockButtonWidth, ui.ButtonHeight)
-	button.Activated:Connect(function()
+	local made = Ui.kitButton("Emote", nil, gui)
+	made.holder.AnchorPoint = Vector2.new(1, 0.5)
+	made.holder.Size = UDim2.fromOffset(ui.LockButtonWidth, ui.ButtonHeight)
+	made.button.Activated:Connect(function()
 		if not topDown then
 			CosmeticStore.emote()
 		end
 	end)
 	local function place()
-		button.Position = UDim2.new(1, -2 * ui.Padding - ui.LockButtonWidth * UiScale.get(), 0.5, 0)
+		made.holder.Position = UDim2.new(1, -2 * ui.Padding - ui.LockButtonWidth * UiScale.get(), 0.5, 0)
 	end
 	place()
 	UiScale.onChanged(place)
