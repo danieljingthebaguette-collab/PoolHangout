@@ -250,6 +250,56 @@ return function(test, check)
 		check.equal(find(TouchGesture.up(gesture, "one", 1, 1, true), "pick"), nil)
 	end)
 
+	-- The touch is dropped, and its lift then does nothing
+	local function dropped(gesture: TouchGesture.Gesture, now: { [string]: any }, why: string)
+		check.truthy(find(TouchGesture.keep(gesture, context(now)), "release"), why)
+		check.equal(gesture.finger, nil, why)
+		check.equal(#TouchGesture.up(gesture, "one", 3, 3), 0, `{why}: its lift`)
+	end
+
+	test("the turn ending mid-drag drops every kind of touch, and lifting later does nothing", function()
+		dropped(press(0, 0), { canShoot = false }, "pull")
+		dropped(press(5, 5), { canShoot = false }, "aim")
+		local inHand = { canPlace = true, holding = true }
+		dropped(press(5, 5, inHand), { canShoot = false }, "place")
+		dropped(press(5, 5, { targeting = true }), {}, "target")
+	end)
+
+	test("a second finger starting or backing out of an ability drops the first finger's touch", function()
+		dropped(press(5, 5), { targeting = true }, "aiming, then an ability")
+		dropped(
+			press(5, 5, { canPlace = true, holding = true }),
+			{ canPlace = true, holding = true, targeting = true },
+			"placing, then an ability"
+		)
+		dropped(press(5, 5, { targeting = true }), { canPlace = true, holding = true }, "Cancel while choosing")
+	end)
+
+	test("a touch that still fits what's going on is kept, and no touch is nothing to drop", function()
+		for _, now in { {}, { locked = true }, { canPlace = true, holding = true }, { targeting = true } } do
+			local gesture = press(5, 5, now)
+			check.equal(#TouchGesture.keep(gesture, context(now)), 0)
+			check.equal(gesture.finger, "one")
+		end
+		check.equal(#TouchGesture.keep(TouchGesture.new(SETTINGS), context({ canShoot = false })), 0)
+	end)
+
+	test("two fingers: the second changes nothing, down, moving or lifting, and the first still shoots", function()
+		local gesture = press(0, 0, { locked = true })
+		check.equal(#TouchGesture.down(gesture, "two", 4, 4, context()), 0)
+		check.equal(#TouchGesture.move(gesture, "two", -5, 0), 0)
+		check.equal(#TouchGesture.up(gesture, "two", -5, 0), 0)
+		local shot = find(TouchGesture.up(gesture, "one", -(CANCEL + FULL / 2), 0), "shoot")
+		check.near(shot.power, 0.5, 1e-9)
+	end)
+
+	test("the phone taking a touch away leaves the next finger free to play", function()
+		local gesture = press(0, 0)
+		TouchGesture.up(gesture, "one", -3, 0, true)
+		check.equal(gesture.finger, nil)
+		check.truthy(find(TouchGesture.down(gesture, "two", 0, 0, context()), "pull"))
+	end)
+
 	test("a tap picks the nearest point within a finger's reach, or nothing", function()
 		local points = { { id = 4, x = 0, y = 0 }, { id = 9, x = 1, y = 0 }, { id = 2, x = 5, y = 5 } }
 		check.equal(TouchGesture.nearest(points, 0.6, 0, 1), 9)
