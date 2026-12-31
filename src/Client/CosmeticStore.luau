@@ -43,6 +43,8 @@ local changedListeners: { (State) -> () } = {}
 local resultListeners: { (Result) -> () } = {}
 local holding: {}? = nil
 local heldState: State? = nil
+-- The hold this opening put on Client/Progress (its refund changes the Coins), ended with this opening's and no other
+local progressHold: {}? = nil
 
 local function apply(next: State)
 	state = next
@@ -65,7 +67,12 @@ function CosmeticStore.release()
 	if next then
 		apply(next)
 	end
-	Progress.release()
+	-- Only this opening's hold: a second call (the card showing, then closing) must not end an ability reveal's
+	local token = progressHold
+	progressHold = nil
+	if token then
+		Progress.release(token)
+	end
 end
 
 function CosmeticStore.get(): State?
@@ -153,7 +160,11 @@ function CosmeticStore.start()
 			-- Hold what follows (the item owned, the box gone, any refund) until the opening has shown it
 			local token = {}
 			holding = token
-			Progress.hold()
+			local last = progressHold
+			progressHold = Progress.hold()
+			if last then
+				Progress.release(last)
+			end
 			task.delay(Theme.Menu.RevealHoldSeconds, function()
 				if holding == token then
 					CosmeticStore.release()

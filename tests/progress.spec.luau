@@ -6,6 +6,7 @@ local Ledger = require("../src/Shared/Progress/Ledger")
 local Loadout = require("../src/Shared/Progress/Loadout")
 local Rewards = require("../src/Shared/Progress/Rewards")
 local Unlock = require("../src/Shared/Progress/Unlock")
+local Holds = require("../src/Shared/Progress/Holds")
 
 local NOW = 1_800_000_000
 
@@ -435,5 +436,23 @@ return function(test, check)
 		check.equal(kept.daily.xp, 12)
 		check.equal(kept.daily.abandoned, 0)
 		check.equal(SaveData.new().daily.xp, nil, "a new record writes no counters")
+	end)
+
+	-- P18 (review of U17/U18): a box opening and an ability reveal each hold the screens behind them; ending one
+	-- must not end the other, or the shop, collection and goals show the other's result before its card
+	test("reveal holds: each ends only its own, and the state waits for the last", function()
+		local holds = Holds.new()
+		check.equal(Holds.held(holds), false, "nothing held at first")
+		check.equal(Holds.release(holds, nil), true, "releasing nothing leaves nothing held")
+		local ability = Holds.hold(holds)
+		local box = Holds.hold(holds)
+		check.truthy(ability ~= box, "each hold has its own token")
+		check.equal(Holds.release(holds, box), false, "the box's release leaves the ability's hold on")
+		check.equal(Holds.release(holds, box), false, "a second release of the same hold changes nothing")
+		check.equal(Holds.release(holds, nil), false, "a release with no token ends no hold")
+		check.equal(Holds.held(holds), true)
+		check.equal(Holds.release(holds, ability), true, "the last hold off: the held state can show")
+		check.equal(Holds.held(holds), false)
+		check.equal(Holds.release(holds, ability), true, "releasing an ended hold again is harmless")
 	end)
 end
