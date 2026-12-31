@@ -1,0 +1,187 @@
+--!strict
+-- The touch side of a shot (docs/MOBILE.md): it follows the fingers on the table, works out what they do with
+-- Shared/TouchGesture and hands that to ShotController, which aims, pulls, shoots and places exactly as it does for
+-- the mouse. It has the Lock button too, which gives way to Cancel (and Turn, for a Barrier) while an ability waits for
+-- its target: the finger shows what it would pick, and lifting it picks. The View button is ShotController's F action, which Roblox gives a button on
+-- touch screens. Nothing here asks the server for anything, and nothing here runs unless Client/Device says touch.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
+local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
+local Theme = require(ReplicatedStorage.Shared.Theme)
+local TouchGesture = require(ReplicatedStorage.Shared.TouchGesture)
+local Device = require(script.Parent.Device)
+local Ui = require(script.Parent.Ui)
+
+-- What ShotController lends it
+export type Host = {
+	felt: BasePart,
+	-- The screen the Lock button goes on, which shows only while you can shoot
+	gui: ScreenGui,
+	-- From the cue ball's center back to the cue's butt, at rest
+	cueBack: number,
+	-- Where a finger is on the table, in table space
+	point: (input: InputObject) -> (number, number),
+	-- What's going on now, for a finger going down
+	context: () -> TouchGesture.Context,
+	-- Whether this finger's pull or aim drag is still on: the Lock button, the menu or the turn ending drops it
+	holds: (input: InputObject) -> boolean,
+	act: (input: InputObject, action: TouchGesture.Action) -> (),
+	lock: () -> (),
+	-- Backs out of choosing an ability's target, and turns a Barrier a step
+	back: () -> (),
+	turn: () -> (),
+}
+
+export type Controls = {
+	began: (input: InputObject, gameProcessed: boolean) -> (),
+	moved: (input: InputObject) -> (),
+	ended: (input: InputObject) -> (),
+	-- Drops the touch under way, with nothing fired
+	cancel: () -> (),
+	-- The Lock button says what a tap on it does next
+	setLocked: (locked: boolean) -> (),
+	-- Each frame: whether an ability is waiting for its target, and whether it can be turned
+	setTargeting: (targeting: boolean, turns: boolean) -> (),
+	-- Where the finger choosing a target is, or was when it lifted; nil before the first
+	target: () -> (number?, number?),
+	-- `studs`, or how far a fingertip reaches on the table if that's more
+	reach: (studs: number) -> number,
+	destroy: () -> (),
+}
+
+local TouchControls = {}
+
+function TouchControls.new(host: Host): Controls
+	local radius = Config.Table.BallRadius
+	local gesture = TouchGesture.new({
+		grab = Config.Aim.GrabRadius * radius,
+		cueBack = host.cueBack,
+		placeGrab = Config.Aim.PlaceGrabRadius * radius,
+		deadZone = Config.Aim.DragDeadZone * radius,
+		tapSlop = Config.Touch.TapSlop * radius,
+		cancel = Config.Shot.CancelRadius * radius,
+		full = Config.Shot.FullPullDistance,
+	})
+
+	-- Beside the meter, where a thumb resting near it reaches, `row` buttons down from the middle
+	local function button(text: string, row: number, action: () -> ()): TextButton
+		local item = Ui.accentButton(text, Theme.Colors.Button, host.gui)
+		item.Name = text
+		item.AnchorPoint = Vector2.new(0, 0.5)
+		item.Position = UDim2.new(0, Theme.Ui.MeterReserve, 0.5, row * (Theme.Ui.ButtonHeight + Theme.Ui.Padding))
+		item.Size = UDim2.fromOffset(Theme.Ui.LockButtonWidth, Theme.Ui.ButtonHeight)
+		item.Activated:Connect(action)
+		return item
+	end
+	local lockButton = button("Lock", 0, host.lock)
+	local cancelButton = button("Cancel", 0, host.back)
+	local turnButton = button("Turn", 1, host.turn)
+	local targeting, turns = false, false
+	local function showButtons()
+		local touch = Device.isTouch()
+		lockButton.Visible = touch and not targeting
+		cancelButton.Visible = touch and targeting
+		turnButton.Visible = touch and targeting and turns
+	end
+	showButtons()
+	local deviceChanged = Device.changed:Connect(showButtons)
+
+	local targetX: number?, targetY: number? = nil, nil
+
+	local function act(input: InputObject, actions: { TouchGesture.Action })
+		for _, action in actions do
+			if action.kind == "hover" then
+				targetX, targetY = action.x, action.y
+			end
+			host.act(input, action)
+		end
+	end
+
+	-- Forgets a touch that's over without this having heard: ShotController dropped it, or its lift never arrived
+	local function forgetStale()
+		local finger = gesture.finger :: InputObject?
+		if not finger then
+			return
+		end
+		local lifted = finger.UserInputState == Enum.UserInputState.End
+			or finger.UserInputState == Enum.UserInputState.Cancel
+		local dropped = (gesture.mode == "pull" or gesture.mode == "aim") and not host.holds(finger)
+		if lifted or dropped then
+			act(finger, TouchGesture.cancel(gesture))
+		end
+	end
+
+	local controls: Controls
+	controls = {
+		began = function(input: InputObject, gameProcessed: boolean)
+			if gameProcessed or not Device.isTouch() then
+				return
+			end
+			forgetStale()
+			-- The full pull comes from the test panel's slider when there is one, read fresh for each touch
+			gesture.settings.full = PhysicsTestAccess.shot().FullPullDistance
+			local x, y = host.point(input)
+			act(input, TouchGesture.down(gesture, input, x, y, host.context()))
+		end,
+		moved = function(input: InputObject)
+			if input ~= gesture.finger then
+				return
+			end
+			forgetStale()
+			local x, y = host.point(input)
+			act(input, TouchGesture.move(gesture, input, x, y))
+		end,
+		ended = function(input: InputObject)
+			if input ~= gesture.finger then
+				return
+			elseif (gesture.mode == "pull" or gesture.mode == "aim") and not host.holds(input) then
+				controls.cancel()
+				return
+			end
+			local x, y = host.point(input)
+			local cancelled = input.UserInputState == Enum.UserInputState.Cancel
+			act(input, TouchGesture.up(gesture, input, x, y, cancelled))
+		end,
+		cancel = function()
+			local finger = gesture.finger :: InputObject?
+			if finger then
+				act(finger, TouchGesture.cancel(gesture))
+			end
+		end,
+		setLocked = function(locked: boolean)
+			lockButton.Text = if locked then "Unlock" else "Lock"
+		end,
+		setTargeting = function(newTargeting: boolean, newTurns: boolean)
+			if newTargeting ~= targeting or newTurns ~= turns then
+				targeting, turns = newTargeting, newTurns
+				showButtons()
+			end
+			if not targeting then
+				targetX, targetY = nil, nil
+			end
+		end,
+		target = function(): (number?, number?)
+			return targetX, targetY
+		end,
+		reach = function(studs: number): number
+			-- How many pixels a stud along the table takes up at its middle
+			local camera = workspace.CurrentCamera
+			local middle = camera:WorldToViewportPoint(TableSpace.toWorld(host.felt, 0, 0, 0).Position)
+			local along = camera:WorldToViewportPoint(TableSpace.toWorld(host.felt, 1, 0, 0).Position)
+			local perStud = Vector2.new(along.X - middle.X, along.Y - middle.Y).Magnitude
+			return if perStud > 0 then math.max(studs, Config.Touch.FingerReach / perStud) else studs
+		end,
+		destroy = function()
+			deviceChanged:Disconnect()
+			for _, item in { lockButton, cancelButton, turnButton } do
+				item:Destroy()
+			end
+		end,
+	}
+	return controls
+end
+
+return TouchControls

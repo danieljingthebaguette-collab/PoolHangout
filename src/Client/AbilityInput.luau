@@ -21,6 +21,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Simulate = require(ReplicatedStorage.Shared.Physics.Simulate)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local Device = require(script.Parent.Device)
 local ItemEffects = require(script.Parent.ItemEffects)
 local ItemSlots = require(script.Parent.ItemSlots)
 local PowerMeter = require(script.Parent.PowerMeter)
@@ -36,6 +37,12 @@ local HINTS = {
 	placing = { { "Place", "Click" }, { "Cancel", "Right-click" } },
 	-- A Barrier also turns; right-click still cancels
 	turning = { { "Place", "Click" }, { "Turn", "Wheel or R" } },
+}
+-- The same by touch: the preview follows the finger and lifting it places. Client/TouchControls has the buttons.
+local TOUCH_HINTS = {
+	selected = { { "Activate", "Tap" }, { "Back", "Tap Cancel" } },
+	placing = { { "Place", "Drag + let go" }, { "Cancel", "Tap Cancel" } },
+	turning = { { "Place", "Drag + let go" }, { "Turn", "Tap Turn" } },
 }
 
 export type Input = {
@@ -53,6 +60,11 @@ export type Input = {
 	render: (x: number, y: number, pads: { Simulate.Pad }) -> (),
 	-- The control hints while busy, in ShotController's { label, key } rows, or nil for none
 	hints: () -> { { string } }?,
+	-- Whether what's being placed turns (a Barrier), and turning it a step: the phones' Turn button
+	turns: () -> boolean,
+	turnStep: () -> (),
+	-- Whether what's being placed goes on a ball (Ratio), so a fingertip near one means that ball
+	wantsBall: () -> boolean,
 	-- The most power this screen's pull may reach from abilities on this shot (200% Shot), 1 with none
 	powerCap: () -> number,
 	-- A short red note above the squares while nothing is being placed, like why the cue ball in hand stopped; nil
@@ -69,6 +81,10 @@ local AbilityInput = {}
 
 -- Whether the mouse is over a button (the tip card's Next, a panel): a click there is that button's, never an ability's
 local function overButton(): boolean
+	-- A finger that went down on a button never reaches here (TouchControls), and there's no pointer to look under
+	if Device.isTouch() then
+		return false
+	end
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if not playerGui then
 		return false
@@ -496,6 +512,17 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			why.Text = text or ""
 			why.Visible = text ~= nil
 		end,
+		turns = function(): boolean
+			return state == "placing" and placingItem == "barriers"
+		end,
+		turnStep = function()
+			if input.turns() then
+				turn = (turn + 1) % Config.Abilities.Barrier.Turns
+			end
+		end,
+		wantsBall = function(): boolean
+			return state == "placing" and Items.TARGETS[placingItem or ""] == "mark"
+		end,
 		powerCap = function(): number
 			return cap
 		end,
@@ -503,6 +530,13 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 			inHandNote = text
 		end,
 		hints = function(): { { string } }?
+			if Device.isTouch() then
+				return if state == "selected"
+					then TOUCH_HINTS.selected
+					elseif state ~= "placing" then nil
+					elseif input.turns() then TOUCH_HINTS.turning
+					else TOUCH_HINTS.placing
+			end
 			if state == "selected" then
 				return HINTS.selected[slot or 1]
 			elseif state == "placing" then
