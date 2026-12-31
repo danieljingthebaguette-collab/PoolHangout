@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Awards = require(ReplicatedStorage.Shared.Rules.Awards)
 local EightBall = require(ReplicatedStorage.Shared.Rules.EightBall)
 local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
 local SaveData = require(ReplicatedStorage.Shared.SaveData)
@@ -91,6 +92,8 @@ export type Match = {
 	lastAim: number,
 	-- Each player's stats for the end screen
 	stats: { [Seat.Seat]: EightBall.Stats },
+	-- Each player's "Nice shot!" pots, for the end screen's awards (Rules/Awards)
+	nice: { [Seat.Seat]: number },
 	-- Each seat's item bar and slots, and the points earned since every screen last heard, for their pops
 	items: Items.State,
 	pops: { Items.Pop },
@@ -650,7 +653,13 @@ local function finish(match: Match, winner: EightBall.Side, why: string)
 			sunk = stats.sunk,
 			bestRun = stats.bestRun,
 			fouls = stats.fouls,
+			nice = match.nice[player] or 0,
+			awards = {},
 		})
+	end
+	-- The award ribbons (BUILD_PLAN 6d), from these rows' own numbers: each row lists the award ids it earned
+	for _, award in Awards.compute(rows :: any) do
+		table.insert(rows[award.row].awards, award.id)
 	end
 	-- A rematch needs every seat held by its player, so not after someone pressed Leave or a seat stayed empty
 	local canRematch = Leaving.allIn(match.states, #match.seats)
@@ -881,6 +890,7 @@ function shoot(
 		Config.Shot.NiceShotLength
 	)
 	if nice then
+		match.nice[player] = (match.nice[player] or 0) + 1
 		Remotes.NiceShot:FireAllClients(tableModel, nice.pocket)
 	end
 	startTurn(match, fresh)
@@ -1194,6 +1204,7 @@ function Match.new(
 		animationEndsAt = 0,
 		lastAim = -math.huge,
 		stats = {},
+		nice = {},
 		items = Items.new(#seats, pools),
 		pops = {},
 		votes = {},
@@ -1384,6 +1395,7 @@ function Match.takeSeat(match: Match, player: Player): number?
 	match.states[seat] = "in"
 	match.windows[seat], match.closesAt[seat] = nil, nil
 	match.stats[player] = EightBall.newStats()
+	match.nice[player] = nil
 	-- The seat's items and bar stay; what it gives from now on is the taker's own loadout
 	match.items.pools[seat] = snapshot(player) or {}
 	log(match, `{player.Name} takes {before.Name}'s seat {TableFlow.SEAT_NAMES[seat]}`)

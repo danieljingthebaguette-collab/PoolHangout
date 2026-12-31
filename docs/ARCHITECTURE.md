@@ -329,7 +329,7 @@ It has happened since on 2026-12-12, 12-13 and 12-21, the last time live: a coll
 | `ShotResolved` | server → clients | Balls at rest (a shot's result or a fresh rack, with each ball's spin for a rack) and the table's next message number; a screen applies only numbers newer than the last it applied (`Shared/BallSync.luau`) |
 | `NiceShot` | server → clients | (table, pocket id): the shooter's pot off a rail or across the table (`TableFlow.niceShot`) |
 | `Banner` | server → clients | A message for everyone at the table and how many seconds to show it: a foul and who has ball in hand, or until the end screen, who won and why, and a tag for `Client/GameEvents` (the foul, "timeout" or "parried") |
-| `GameOver` | server → clients | To each player still in a decided game: who won and why, the winning side, each seat's stats, whether a rematch is possible, and when the end screen closes |
+| `GameOver` | server → clients | To each player still in a decided game: who won and why, the winning side, each seat's stats (with its "Nice shot!" count and the award ids it earned, `Rules/Awards`), whether a rematch is possible, and when the end screen closes |
 | `Rematch` | client → server, and server → clients | Rematch (true) or Back to lobby (false), once per game. Back to the game's players: every answer so far. Once every player still in has answered and anyone said no, the table lets them go at once instead of at the end screen's time |
 | `AimRelay` | server → clients, unreliable | That aim to everyone but the shooter. Screens in the top-down view draw the cue and aim indicator from it, easing towards each update over `RelaySmoothSeconds` |
 | `TestRack` | client → server | Physics test mode: rack Table1 |
