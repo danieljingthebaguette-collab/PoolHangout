@@ -57,6 +57,8 @@ export type Input = {
 	click: (x: number, y: number) -> boolean,
 	-- A right-click or leaving: deselects, or backs out of placing. True when there was something to back out of.
 	cancel: () -> boolean,
+	-- Whether `cancel` has something to back out of now: not while the server answers or the use bar fills
+	canCancel: () -> boolean,
 	-- Each frame while busy, with the mouse's point on the table and the pads already there: the placement preview
 	render: (x: number, y: number, pads: { Simulate.Pad }) -> (),
 	-- The control hints while busy, in ShotController's { label, key } rows, or nil for none
@@ -341,6 +343,9 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 				fill.Size = UDim2.fromScale(math.clamp((now - shown.starts) / span, 0, 1), 1)
 				name.Text = shown.name
 			end
+			if not holder.Visible then
+				return
+			end
 			local camera = workspace.CurrentCamera
 			local height = camera.ViewportSize.Y
 			-- On a phone, as readable as the badge over the squares, rather than shrinking with the screen's height
@@ -407,6 +412,9 @@ function AbilityInput.new(tableModel: Model, felt: BasePart, mySeat: () -> numbe
 				return true
 			end
 			return false
+		end,
+		canCancel = function(): boolean
+			return state == "selected" or state == "placing"
 		end,
 		render = function(x: number, y: number, pads: { Simulate.Pad })
 			if state ~= "placing" then

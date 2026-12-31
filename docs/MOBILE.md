@@ -97,7 +97,7 @@ Words that still name a key on a phone: the banner "Anyone can take their seat: 
 | Tutorial tips name the touch controls | Done | `touchtips.spec`, new: no touch tip names a key or the mouse, and none is missing |
 | Phone HUD layout, targets of 44 px | Done | `phonelayout.spec`, `touchlayout.spec`, `menutouch.spec` |
 | Power Shot's 150% pull, PC rechecked | Done, fits | `touchpull.spec` |
-| Table layout built once and reused | **Partly.** The aim line reuses it. Two per-frame draws still rebuild it: the called pocket's ring (Client/AimIndicator.luau, `showPocketRing`) and Pocket Block's preview (Client/ShotController.luau, `showPickPreview`) | None |
+| Table layout built once and reused | Done: every lookup made each frame uses `Geometry.cached` (the last two in c952d08) | None |
 | 30 fps on a mid-range phone, readable text | **Not measured.** Needs a real phone | None |
 | My real phone | **Not done.** Daniel's | None |
 

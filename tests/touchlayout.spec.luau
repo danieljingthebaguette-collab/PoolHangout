@@ -17,6 +17,25 @@ local SCREENS = {
 type Box = { name: string, left: number, top: number, right: number, bottom: number }
 
 return function(test, check)
+	-- The buttons showing, in order
+	local function names(touch: boolean, targeting: boolean, cancels: boolean, turns: boolean): string
+		local shown = TouchLayout.shown(touch, targeting, cancels, turns)
+		local list = {}
+		for _, name in { "view", "lock", "cancel", "turn" } do
+			if (shown :: any)[name] then
+				table.insert(list, name)
+			end
+		end
+		return table.concat(list, " ")
+	end
+	test("Lock, or Cancel and Turn while an ability has the table; no Cancel while its use bar fills", function()
+		check.equal(names(true, false, false, false), "view lock")
+		check.equal(names(true, true, true, false), "view cancel", "picked, or being placed")
+		check.equal(names(true, true, true, true), "view cancel turn", "a Barrier being placed")
+		check.equal(names(true, true, false, false), "view", "the use bar filling")
+		check.equal(names(false, true, true, true), "", "none by mouse")
+	end)
+
 	-- On a phone: the right column, with the phone HUD's real sizes
 	for _, screen in Phone.PHONES do
 		for _, setting in { 0.8, 1, 1.25 } do

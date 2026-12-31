@@ -5,6 +5,7 @@
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -33,22 +34,43 @@ function Device.isPhone(): boolean
 	return TouchDevice.isPhone(Device.isTouch(), size.X, size.Y, Config.Touch.PhoneShortSide)
 end
 
--- In pixels from the screen's real top left, like a ScreenGui with IgnoreGuiInset: the whole screen on a PC. It
--- doesn't leave out Roblox's top bar.
-function Device.safeArea(): Rect
+local function readSafeArea(): Rect
 	-- GetInsetArea counts from below the top bar, so take the whole screen's corner off
 	local screen = GuiService:GetInsetArea(Enum.ScreenInsets.None)
 	local safe = GuiService:GetInsetArea(Enum.ScreenInsets.DeviceSafeInsets)
 	return Rect.new(safe.Min - screen.Min, safe.Max - screen.Min)
 end
 
+-- Kept from the last check, since the top-down view asks every frame
+local safeArea = readSafeArea()
+
+-- In pixels from the screen's real top left, like a ScreenGui with IgnoreGuiInset: the whole screen on a PC. It
+-- doesn't leave out Roblox's top bar.
+function Device.safeArea(): Rect
+	return safeArea
+end
+
 local last = ""
-local function check()
-	local safe = Device.safeArea()
+local function look()
+	local safe = readSafeArea()
+	safeArea = safe
 	local now = `{Device.isTouch()} {Device.isPhone()} {safe}`
 	if now ~= last then
 		last = now
 		changedEvent:Fire()
+	end
+end
+
+-- Now, and once more a frame later, in case Roblox moves the insets just after the change it reported
+local again = false
+local function check()
+	look()
+	if not again then
+		again = true
+		RunService.Heartbeat:Once(function()
+			again = false
+			look()
+		end)
 	end
 end
 

@@ -53,8 +53,8 @@ export type Controls = {
 	setLocked: (locked: boolean) -> (),
 	-- Whether the top-down view is on, where the View button joins the others beside the meter
 	setView: (on: boolean) -> (),
-	-- Each frame: whether an ability is waiting for its target, and whether it can be turned
-	setTargeting: (targeting: boolean, turns: boolean) -> (),
+	-- Each frame: whether an ability has the table, and whether it can be backed out of and turned now
+	setTargeting: (targeting: boolean, cancels: boolean, turns: boolean) -> (),
 	-- Where the finger choosing a target is, or was when it lifted; nil before the first
 	target: () -> (number?, number?),
 	-- `least` studs, or how far a fingertip reaches on the table if that's more
@@ -108,13 +108,13 @@ function TouchControls.new(host: Host): Controls
 	local turnButton = button("Turn", host.gui, host.turn)
 	local lockBorder = lockButton.button:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local shownLocked = false
-	local targeting, turns, viewOn = false, false, false
+	local targeting, cancels, turns, viewOn = false, false, false, false
 	local function showButtons()
-		local touch = Device.isTouch()
-		viewButton.holder.Visible = touch
-		lockButton.holder.Visible = touch and not targeting
-		cancelButton.holder.Visible = touch and targeting
-		turnButton.holder.Visible = touch and targeting and turns
+		local shown = TouchLayout.shown(Device.isTouch(), targeting, cancels, turns)
+		viewButton.holder.Visible = shown.view
+		lockButton.holder.Visible = shown.lock
+		cancelButton.holder.Visible = shown.cancel
+		turnButton.holder.Visible = shown.turn
 	end
 	local function place()
 		-- Both screens cover the same part of the real one; GetInsetArea counts from below Roblox's top bar
@@ -264,9 +264,9 @@ function TouchControls.new(host: Host): Controls
 			viewOn = on
 			place()
 		end,
-		setTargeting = function(newTargeting: boolean, newTurns: boolean)
-			if newTargeting ~= targeting or newTurns ~= turns then
-				targeting, turns = newTargeting, newTurns
+		setTargeting = function(newTargeting: boolean, newCancels: boolean, newTurns: boolean)
+			if newTargeting ~= targeting or newCancels ~= cancels or newTurns ~= turns then
+				targeting, cancels, turns = newTargeting, newCancels, newTurns
 				showButtons()
 			end
 			if not targeting then
