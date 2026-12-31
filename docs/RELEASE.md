@@ -3,6 +3,64 @@
 How the game goes from development to a public server. Publishing, permissions and every flag below are Daniel's;
 this page only says what to do once he says go. What still blocks launch: docs/RELEASE_BLOCKERS.md.
 
+## Release candidate: every flag, in order
+
+Written 2026-12-30 from `Config.luau` on dev-shubhan. This is the launch checklist: do the steps in order, and don't
+start one until the decision it waits on is written next to it. "Daniel" means Daniel alone: gameplay, looks, money, saved
+data and publishing. "Shubhan" means either of them, for technical work (CLAUDE.md "Who approves what").
+
+### 1. Get the decisions (before the feature freeze, provisionally Jan 8)
+
+Each row is one yes or no. "If nobody decides" is what launches.
+
+| Flag | Now | Yes means | Decides | If nobody decides |
+|---|---|---|---|---|
+| `Tutorial.TestersOnly` | `true` | `false`: every new player gets the tutorial. Recommended, since GAME_SPEC asks for it | Daniel, on the flow | No new player gets it |
+| `Season.Theme` | `"Christmas"` | `"Standard"`: no snow, fir or lights. **It never switches by date, so a Jan 15 launch is still Christmas** | Daniel | Christmas in mid-January |
+| `Environment.Look` | `"Premium"` | Keep it, or `"Standard"` for the place as stored | Daniel | Premium |
+| `Progress.Coins.PersistForfeits` | `false` | `true`: the 3-a-day forfeit cap survives changing servers (450 → 36 Coins an hour for arranged forfeits). Recommended. Saves one new field | Daniel, after the real-DataStore test (RELEASE_BLOCKERS #7) | The cap resets on every server |
+| `Progress.Coins.PersistRepeats` | `false` | `true`: the repeat rule survives too. It covers the forfeit cap, so `PersistForfeits` then changes nothing. Saves new fields | Daniel, after the same test | The repeat rule resets on every server |
+| `Data.Analytics` | `false` | `true`: the new-player funnels | Daniel | No funnel data from launch day, and it can't be recovered later |
+| `Physics.SpinHits` | `"slip"` | `"rails"`: a drawn ball stops gaining energy at cushions. Recommended (PHYSICS_SPIN.md). Needs new NativeCheck fingerprints, matched in Lune and on a native Studio server | Daniel | As today |
+| `Stance.StepOffInReach` | `false` | `true`: after a game, E works without a step towards the table. Fix PRODUCTION-REPORT.md P10 #4 first | Daniel, on the feel | The known issue stays |
+
+Not flags, but decided at the same time: every price and amount in `Config.Progress` (Daniel, RELEASE_BLOCKERS #5), and
+whether games against Coach count on the Profile (Daniel; it needs a code change).
+
+### 2. Flip what was approved, one commit each
+
+1. The approved rows above, `SpinHits` first, since it needs the native check again.
+2. **Last: `Debug.PhysicsTestLive`, `true` → `false`.** Always flips. Waits on Daniel's go for launch prep. After it, nobody
+   has the test tools on a published server, so finish any testing there first. Studio testing keeps working.
+3. `lune run tests/run release RELEASE` passes, and the choices it prints match the decisions. It doesn't print
+   `Season.Theme`, `Environment.Look`, `SpinHits` or `StepOffInReach`: check those by eye.
+
+### 3. Leave these as they are
+
+| Flag | Value | Why |
+|---|---|---|
+| `Debug.TestStore` | `true` | Off, Studio playtests would touch real players' records |
+| `Abilities.DevOnly` | `true` | Off, every player could use the storyboard abilities. Only Daniel's approval of those abilities changes it |
+| `Debug.PhysicsTest`, `Coach`, `TestCoins` | on | Closed to everyone outside Studio once `PhysicsTestLive` is off |
+| `Debug.SoloTables`, `LogShots`, `PersistRepeatsInStudio` | on | Studio only |
+| `Debug.LightClients` | `false` | A multi-client test aid. The release check fails if it was left on |
+| `Debug.TutorialCourse` | `nil` | The same |
+| `Tutorial.AbilityCourse`, `FirstPoolCourse`, `FirstAbilityCourse`, `EconomyTip` | as set | Part of the tutorial flow Daniel approves in step 1 |
+| `Progress.Achievements`, `Mastery`, `Xp` | `Enabled = true` | Live today with placeholder amounts, which Daniel approves in step 1 |
+| `Progress.Xp.DailyCap`, `SoftCap` | `0` | Off by recommendation: game length already limits XP (PROGRESSION.md) |
+| `Camera.Shot.SlowMotion` | `false` | It made slowing balls look as if they sped up |
+| `Vortex.Model`, `Ratio.Mode`, `Ratio.HalfCountsForRail` | as set | Only reachable through the `DevOnly` abilities |
+
+### 4. Freeze, check, publish
+
+| Step | Who | Section |
+|---|---|---|
+| 1. The commit is frozen: from here, any change goes back to step 2 | Shubhan | |
+| 2. The acceptance run on that commit | Claude, with Daniel or Shubhan at the PC and phone | "The acceptance run" |
+| 3. The playtest is confirmed, the place saved, the version number written down, the commit tagged | Shubhan | "Launch day" 1 |
+| 4. The rollback has been tried once on the private build | Shubhan runs it; Daniel publishes | "If something goes wrong" |
+| 5. Publish and open to the public | **Daniel only** | "Launch day" 2 to 7 |
+
 ## The release profile
 
 `tests/release.spec.luau` lists, by name, everything that could reach a public server and shouldn't.
@@ -17,7 +75,7 @@ Today (2026-12-30) RELEASE fails on four names, all opened by one flag: `Debug.P
 
 ### The flip
 
-1. In `src/Shared/Config.luau`, section `Debug`: `PhysicsTestLive = true` → `false`. This is the only change needed.
+1. In `src/Shared/Config.luau`, section `Debug`: `PhysicsTestLive = true` → `false`. This is the only change the check needs.
    `Coach`, `PhysicsTest` and `TestCoins` can stay as they are: outside Studio they all go through
    `PhysicsTestAccess.canTest`, which then refuses everyone, the owner included. Studio testing keeps working.
 2. Leave `Debug.TestStore` **on**. Off, a Studio playtest would read and write real players' records; the check fails
@@ -27,7 +85,8 @@ Today (2026-12-30) RELEASE fails on four names, all opened by one flag: `Debug.P
 
 ### Choices the check prints but doesn't fail on
 
-These don't leak anything; they decide what players get, and they're Daniel's.
+These don't leak anything; they decide what players get, and they're Daniel's. The full list is
+"Release candidate" above.
 
 | Flag | As it is today | What it means at launch |
 |---|---|---|
@@ -119,8 +178,8 @@ decides about compensation.
 ## Analytics
 
 `src/Server/Analytics.luau` reports where new players stop, to the Creator Hub's funnel page. It's **off**
-(`Config.Data.Analytics`), sends nothing from Studio, and needs three things before it reports: Daniel's OK, the calls
-in the lead's files (docs/agents/PRODUCTION-REPORT.md, P4), and a published game.
+(`Config.Data.Analytics`), sends nothing from Studio, and needs two things before it reports: Daniel's OK and
+a published game. The calls that feed it are in.
 
 | Where | What is counted |
 |---|---|
