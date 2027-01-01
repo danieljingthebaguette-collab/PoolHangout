@@ -1432,6 +1432,7 @@ function Match.vote(match: Match, player: Seat.Seat, rematch: unknown)
 		return
 	end
 	match.votes[player] = rematch
+	log(match, `{Seat.name(player)} {if rematch then "wants a rematch" else "won't rematch"}`)
 	local answers = {}
 	for who, answer in match.votes do
 		table.insert(answers, { player = who, rematch = answer })

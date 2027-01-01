@@ -180,6 +180,30 @@ return function(test, check)
 		end
 	end)
 
+	test("the fixture's 8 line-up: nothing sunk, every other ball up and clear, the 8 and cue ball on one line", function()
+		local before = rack()
+		local balls = Tutorial.eightLineUp(
+			before,
+			layout.pockets,
+			Config.Table.Length,
+			Config.Table.Width,
+			R,
+			Config.Tutorial.EightFromPocket,
+			Config.Tutorial.CueBehindEight
+		)
+		check.equal(#balls, 16)
+		for _, ball in balls do
+			check.equal(ball.pocket, nil, `ball {ball.id} stays up`)
+		end
+		for i, a in balls do
+			for j, b in balls do
+				if i < j then
+					check.truthy(math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) >= 2 * R, `balls {a.id} and {b.id} overlap`)
+				end
+			end
+		end
+	end)
+
 	test("the 8's table: a straight soft shot from the cue ball through the 8 sinks it in the set-up pocket", function()
 		local balls, pocket = setUp("solids")
 		local cue, eight

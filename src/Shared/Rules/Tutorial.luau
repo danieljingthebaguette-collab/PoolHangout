@@ -282,6 +282,21 @@ function Tutorial.eightTable(
 	return lineUp(balls, 8, group, pockets, length, width, radius, fromPocket, behind)
 end
 
+-- The 8 and the cue ball lined up on the foot corner pocket as in eightTable, with no group sunk and nothing else
+-- changed. For Studio's acceptance fixture (Server/Fixtures "eightLineUp"), which reaches a real end screen with one
+-- real shot.
+function Tutorial.eightLineUp(
+	balls: { Ball },
+	pockets: Pockets,
+	length: number,
+	width: number,
+	radius: number,
+	fromPocket: number,
+	behind: number
+): ({ Ball }, number)
+	return lineUp(balls, 8, nil, pockets, length, width, radius, fromPocket, behind)
+end
+
 -- Steps a beginner can only pass by sinking a ball (and keeping on with it, or the 8; on the 8's step the easy set-up
 -- is the 8's own straight line-up again)
 local POT_STEPS: { [StepId]: boolean } = { groups = true, keepShooting = true, eight = true }
