@@ -11,6 +11,11 @@ come first. Each row gives:
 "Daniel" means Daniel alone: gameplay, looks, money, saved data and publishing. "Shubhan" means Daniel or Shubhan,
 for technical work (CLAUDE.md "Who approves what").
 
+**Stamp the release candidate from a clean worktree.** `tools/Stamp.sh` adds "+N" to the build id for N uncommitted
+files under src/, and the release gate (`lune run tests/releasegate`) blocks on it. The lead's tree always holds
+Daniel's three uncommitted files (Cue, Intro, ShotController), so stamp the RC in a worktree with none (P23, checked in
+launch-production's).
+
 When a row is decided, write the answer in the doc named in its row, flip the flag in its own commit
 (RELEASE.md "Release candidate", step 2), and delete the row here.
 
@@ -76,6 +81,12 @@ Row 11's looks:
 | 35 | The sound setting split into effects and interface | Keep one slider until the sound pass | One "sound" slider | Two sliders | Only matters once there are real sounds | None | Daniel | no |
 | 36 | The opening's POOL! font (Luckiest Guy, retired by STYLE.md) | Use the kit's font, as the art director suggests | Luckiest Guy on the logo only | The kit's font | STYLE.md retired Luckiest Guy | None | Daniel | no |
 | 37 | The cinematic camera without slow motion (`Camera.Shot.SlowMotion` false) | Keep it off | Balls drawn at their real speed (Shubhan, 2026-12-22) | GAME_SPEC's Cinematic loses its slow start | Easing back to full speed made slowing balls look as if they sped up | None | Daniel | no |
+| 38 | The Style Box's colour | Move it away from Epic's purple, toward a colour no rarity uses | Its body is 170, 80, 160 (Theme, about line 2545), close to Epic's 186, 104, 240 | A Style Box no longer looks like an Epic item on the shop shelf | Rarity colours should mean one thing; a purple box reads as "Epic inside" | None: a Theme colour | Daniel | no |
+| 39 | Saying that the listed odds are rounded | Yes: a short "Chances are rounded" under each box's chances | Chances show to one decimal (CosmeticShop.luau:267, `%.1f`); the exact weights are in Config and PROGRESSION.md | A player can't read a rounded 0.1% as a promise | Roblox requires the odds of random items to be shown; honest rounding avoids disputes. The sums were checked in P22 | None | Daniel | no |
+| 40 | The end screen's buttons below the fold | Approve UI's fix (U30) once it lands, after a look at 1366×768 | On small screens Rematch, Back to lobby and Find a match can sit under the rewards, out of sight | The buttons always show without scrolling | A player who can't find Rematch leaves the table | None; UI owns it | Daniel (the look) | no |
+| 41 | The payoff of a Rare or Epic box reveal (U29) | Approve UI's stronger reveal for Rare and Epic once it lands, if it stays within the "no near-miss, no pressure" rules | Every rarity gets nearly the same reveal | A Rare or Epic lands with more ceremony | Rewards should feel rewarding; the chances stay as listed | A reveal that teases a miss would break the rules in CLAUDE.md and PROGRESSION.md | Daniel | no |
+| 42 | The premium look's rails and the floor under the table | The art director's: painted rails, and a flatter, darker floor under each table, so the felt wins | Realistic wood grain on the rails and a busy photo-stone court under the tables (`Config.Environment.Look` "Premium") | The table reads as one painted object and the felt is the calmest, brightest thing in view | STYLE.md's Never list: "realistic wood grain next to flat painted colour" | None to gameplay: looks only, and Standard is untouched | Daniel | no |
+| 43 | The Aurora Cue's rainbow gradient | The art director's: keep cosmetics to two palette tones | The Aurora Cue is a rainbow gradient | The rainbow stays the one sign of a full ability bar with both slots taken | STYLE.md keeps the rainbow for the full bar; a rainbow cue blurs that signal | A placeholder cosmetic's look changes | Daniel | no |
 
 ## 3. Not decisions, but only Daniel can do them
 
