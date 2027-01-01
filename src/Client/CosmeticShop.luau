@@ -249,7 +249,8 @@ function CosmeticShop.build(daily: Frame, boxes: Frame, direct: Frame): () -> ()
 		words.Parent = row
 		Panel.stack(words, 3)
 		label(box.name, words, 1, menu.ShopNameSize, colors.Ink)
-		label(box.line, words, 2, menu.ShopKindSize, colors.Grey, true)
+		-- Ink like the body text: warm grey on the cream row read too faint (U34)
+		label(box.line, words, 2, menu.ShopKindSize, colors.Ink, true)
 		-- Every chance, adding up to 100%, or why it's empty
 		if #state.odds == 0 then
 			label(

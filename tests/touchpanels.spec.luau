@@ -164,7 +164,7 @@ return function(test, check)
 			check.truthy(row - (inside - menu.ScrollBar) <= 2 * menu.Padding, "never past the card's edge")
 			local endScreen = code("src/Client/EndScreen.luau")
 			check.truthy(
-				string.find(endScreen, "local decide = if phone then -3 else 4", 1, true)
+				string.find(endScreen, "local decide = if phone then -3 else 2", 1, true)
 					and string.find(endScreen, "buttons.LayoutOrder = decide", 1, true),
 				"buttons first"
 			)
@@ -280,7 +280,7 @@ return function(test, check)
 	end)
 	-- M29: tablets by touch (1024x768, 1280x720). Not phones, so no phone width and no phone scale; PhoneHud keeps
 	-- the UI scale at 1 or more by touch, and the panel's size floor (Panel.touch) must reach them too
-	test("a tablet's panel buttons and tabs are a thumb's size, or the known request", function()
+	test("a tablet's panel buttons and tabs are a thumb's size", function()
 		check.truthy(
 			string.find(
 				code("src/Client/PhoneHud.luau"),
@@ -291,15 +291,17 @@ return function(test, check)
 			"touch tablets never draw under 1"
 		)
 		local panelCode = code("src/Client/Panel.luau")
-		-- Known (REQUESTS in M29): Panel.touch only floors sizes on phones
-		local phoneOnly = string.find(
-			panelCode,
-			"return if PhoneHud.get() then math.max(size, Theme.Phone.MenuTarget) else size",
-			1,
-			true
-		) ~= nil
+		-- Panel.touch floors sizes on phones and on any touch screen (M29's request, fixed in U34)
+		check.truthy(
+			string.find(
+				panelCode,
+				"return if PhoneHud.get() or Device.isTouch() then math.max(size, Theme.Phone.MenuTarget) else size",
+				1,
+				true
+			)
+		)
 		local function floor(size: number): number
-			return if phoneOnly then size else math.max(size, phone.MenuTarget)
+			return math.max(size, phone.MenuTarget)
 		end
 		local worst = math.huge
 		for _, screen in { { width = 1024, height = 768 }, { width = 1280, height = 720 } } do
@@ -326,10 +328,6 @@ return function(test, check)
 				end
 			end
 		end
-		if phoneOnly then
-			check.truthy(worst < TARGET, `the smallest is {worst} pt now: take the known request off`)
-		else
-			check.truthy(worst >= TARGET, `the smallest is {worst} pt`)
-		end
+		check.truthy(worst >= TARGET, `the smallest is {worst} pt`)
 	end)
 end
