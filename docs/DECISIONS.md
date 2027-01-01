@@ -72,7 +72,7 @@ What the game would launch with if Daniel says yes to every recommendation below
 |---|---|---|---|---|---|---|---|
 | 9 | The look of the rooftop (it replaces the lodge in GAME_SPEC and STYLE.md) | Approve the rooftop | GAME_SPEC still describes the lodge, and the rooftop is what every player would see. | The sunset rooftop over the city is what the place shows; the lodge is kept in ServerStorage | no code: approve the rooftop; GAME_SPEC's arena and STYLE.md's setting get rewritten to match — no code | If yes: GAME_SPEC's arena becomes the rooftop. Why: Built out, reviewed by the art director and much richer than the lodge. Risk: A direction change this late would cost the rest of the look work | Daniel |
 | 10 | The premium environment (`Environment.Look`) | `"Premium"`: real materials on the deck and the wood, a flat felt, the golden-hour light | It decides which of two looks every player sees at launch. | `"Premium"` | no code: keep `Config.luau:653 Environment.Look "Premium"` — no code | If yes: Keep it, or `"Standard"` for the painted look stored in the place. Why: The art director prefers it; it costs about +0.1 ms GPU and +12 MB of texture memory. Risk: It breaks STYLE.md's matte painted rule; the low-poly props now look cheapest next to it | Daniel |
-| 11 | The other looks waiting on an OK | Approve them as first looks, with the art director's top fixes | These are live in the build, and none has Daniel's OK as the look of record. | Built, reviewed once or more, and live in the build | no code: approve the looks; STYLE.md records them — no code | If yes: They become the look of record in STYLE.md. Why: Visual design is Daniel's call (RELEASE_BLOCKERS #12). Risk: Changing one later is a small task each | Daniel |
+| 11 | The other looks waiting on an OK | Approve them as first looks, with the art director's top fixes | These are live in the build, and none has Daniel's OK as the look of record. | Built, reviewed once or more, and live in the build | no code: approve the looks; STYLE.md records them — no code | If yes: They become the look of record in STYLE.md. Why: Visual design is Daniel's call (DANIEL_APPROVAL A10). Risk: Changing one later is a small task each | Daniel |
 
 Row 11's looks:
 - the opening, the HUD on the kit, the table signs, the Profile and the end screen's rewards;
@@ -117,7 +117,7 @@ One yes approves the Recommended column of every row here. Rows 6 and 7 wait on 
 
 | # | Decision | Recommended | Now | Change (checked) | Why / risk | Who |
 |---|---|---|---|---|---|---|
-| 19 | The phone pull from the aim line (`Touch.LineReach` 32) | Keep it on | On: a touch on the aim line ahead of the ball that moves straight back starts a pull, so a shot off the near rail reaches full power without Lock | no code: keep `Config.luau:1098 Touch.LineReach 32` — no code | If yes: Keep it, or 0 for the old rule. Why: GAME_SPEC step 6a; near-rail shots were hard by touch. Risk: Untested on a real phone (RELEASE_BLOCKERS #9) | Daniel, on the feel |
+| 19 | The phone pull from the aim line (`Touch.LineReach` 32) | Keep it on | On: a touch on the aim line ahead of the ball that moves straight back starts a pull, so a shot off the near rail reaches full power without Lock | no code: keep `Config.luau:1098 Touch.LineReach 32` — no code | If yes: Keep it, or 0 for the old rule. Why: GAME_SPEC step 6a; near-rail shots were hard by touch. Risk: Untested on a real phone (RELEASE_BLOCKERS C2) | Daniel, on the feel |
 
 ### Analytics
 
@@ -167,9 +167,9 @@ Nothing here holds the launch. Each is a look Daniel may prefer, or work that ne
 
 - The age check and the Maturity & Compliance Questionnaire, and the store page's name, description, icon and
   thumbnails (BUILD_PLAN Phase 3 and Phase 6).
-- The friends playtests: 2 friends for Phase 3, then 4 friends for Phase 4 (RELEASE_BLOCKERS #2), and a real 4-player
-  Server & Clients session on a PC with about 10 GB free (#1).
-- A real phone: the Device Simulator first, then 30 shots and a full game at 30+ fps (#9).
+- The friends playtests: 2 friends for Phase 3, then 4 friends for Phase 4 (RELEASE_BLOCKERS C6), and a real 4-player
+  Server & Clients session on a PC with about 10 GB free (C1).
+- A real phone: the Device Simulator first, then 30 shots and a full game at 30+ fps (C2).
 - The server size of 24 players and voice chat, in Game Settings (BUILD_PLAN Phase 4).
 - `Lighting.Technology` set to Future in Properties; scripts can't set it.
 - Publishing. The place stays Private until Daniel launches it.

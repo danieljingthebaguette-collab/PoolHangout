@@ -22,24 +22,24 @@ until after launch. Detail lives in the doc named.
 | 8 | The opening, lobby, shop, Inventory, Profile, end-screen rewards on the current build | Implemented, awaiting Studio validation | ACCEPTANCE "Consolidated session" 2-3 |
 | 9 | The first tutorial, the ability course and Training | Implemented, awaiting Studio validation | ACCEPTANCE session 3 |
 | 10 | Join, coin flip, 1v1 to the end, rematch, Back to lobby, Find a match, Quick Play | Implemented, awaiting Studio validation | ACCEPTANCE session 4, 7 |
-| 11 | Leaving, disconnects, seat takeovers, 15-second wait (2 players on the current build) | Implemented, awaiting Studio validation | ACCEPTANCE session 7, RELEASE_BLOCKERS #1 |
-| 12 | 2v2 with 4 real players, two tables paying at once | Externally blocked (needs about 10 GB free: another PC) | RELEASE_BLOCKERS #1 |
+| 11 | Leaving, disconnects, seat takeovers, 15-second wait (2 players on the current build) | Implemented, awaiting Studio validation | ACCEPTANCE session 7, RELEASE_BLOCKERS C1 |
+| 12 | 2v2 with 4 real players, two tables paying at once | Externally blocked (needs about 10 GB free: another PC) | RELEASE_BLOCKERS C1 |
 | 13 | Work merged 2026-12-30/31: big-moment cards, item effects, screen shake, ribbons, floor arrows, hand cues, tooltips | Implemented, awaiting Studio validation | ACCEPTANCE session 4-5 |
 | 14 | Cosmetics: previews, animated looks, trails, victories, emotes, boxes per tier | Implemented, awaiting Studio validation | ACCEPTANCE session 6, VISUAL_HANDOFF.md |
 | 15 | Touch controls and the phone layout in the Device Simulator | Implemented, awaiting Studio validation | ACCEPTANCE session 8, MOBILE.md |
 | 16 | Touch on a real phone: 30 shots and a full game with items at 30+ fps | Implemented, awaiting real-device validation | MOBILE.md "Real-device acceptance" |
-| 17 | Client frame time with the city on a real PC and a mid-range phone | Implemented, awaiting real-device validation | RELEASE_BLOCKERS #11 |
-| 18 | Saves against a real DataStore (session lock), in a separate test experience | Externally blocked (Daniel creates it) | RELEASE_BLOCKERS #7 |
+| 17 | Client frame time with the city on a real PC and a mid-range phone | Implemented, awaiting real-device validation | RELEASE_BLOCKERS C3 |
+| 18 | Saves against a real DataStore (session lock), in a separate test experience | Externally blocked (Daniel creates it) | RELEASE_BLOCKERS C4 |
 | 19 | Loadout, Coins and settings kept across a rejoin on a private published build | Externally blocked (needs a publish) | ACCEPTANCE G1 |
-| 20 | The shared place safe to deploy to (the stale 72-script copy) | Externally blocked (Daniel's computer check) | RELEASE_BLOCKERS #8, COLLABORATION.md |
-| 21 | Age check, Maturity & Compliance Questionnaire, store page name and description | Externally blocked (Daniel's account) | RELEASE_BLOCKERS #3 |
-| 22 | Friends playtest (Phase 3) and 4-friend playtest (Phase 4) | Externally blocked (Daniel) | RELEASE_BLOCKERS #2 |
-| 23 | Music and final sounds | Awaiting Daniel's approval (picks), then Claude wires them | RELEASE_BLOCKERS #4 |
+| 20 | The shared place safe to deploy to (the stale 72-script copy) | Externally blocked (Daniel's computer check) | RELEASE_BLOCKERS A4, COLLABORATION.md |
+| 21 | Age check, Maturity & Compliance Questionnaire, store page name and description | Externally blocked (Daniel's account) | RELEASE_BLOCKERS D1 |
+| 22 | Friends playtest (Phase 3) and 4-friend playtest (Phase 4) | Externally blocked (Daniel) | RELEASE_BLOCKERS C6 |
+| 23 | Music and final sounds | Awaiting Daniel's approval (picks), then Claude wires them | DANIEL_APPROVAL A9 |
 | 24 | Every economy amount, price, rarity and box chance; the P15 proposals | Awaiting Daniel's approval | PROGRESSION.md |
 | 25 | `PersistForfeits` / `PersistRepeats` (new saved fields) | Awaiting Daniel's approval, after #18 | "Release candidate" 1 |
-| 26 | Every look waiting on OK (rooftop, Christmas, opening, premium, HUD, cosmetics, phone layout, effects) | Awaiting Daniel's approval | RELEASE_BLOCKERS #12 |
-| 27 | `Tutorial.TestersOnly` off, so every new player gets the tutorial | Awaiting Daniel's approval (the flow) | RELEASE_BLOCKERS #13 |
-| 28 | `Season.Theme` for a mid-January launch | Awaiting Daniel's approval | RELEASE_BLOCKERS #14 |
+| 26 | Every look waiting on OK (rooftop, Christmas, opening, premium, HUD, cosmetics, phone layout, effects) | Awaiting Daniel's approval | DANIEL_APPROVAL A10 |
+| 27 | `Tutorial.TestersOnly` off, so every new player gets the tutorial | Awaiting Daniel's approval (the flow) | DANIEL_APPROVAL A6 |
+| 28 | `Season.Theme` for a mid-January launch | Awaiting Daniel's approval | DANIEL_APPROVAL A8 |
 | 29 | `Environment.Look`, `Data.Analytics`, `Physics.SpinHits`, `Stance.StepOffInReach` | Awaiting Daniel's approval | "Release candidate" 1 |
 | 30 | The storyboard abilities: keep `Abilities.DevOnly` on unless approved | Awaiting Daniel's approval | ABILITIES.md |
 | 31 | Daniel's uncommitted Cue, Intro and ShotController edits in or out | Awaiting Daniel's approval | COLLABORATION.md |
@@ -69,13 +69,13 @@ Each row is one yes or no. "If nobody decides" is what launches.
 | `Tutorial.TestersOnly` | `true` | `false`: every new player gets the tutorial. Recommended, since GAME_SPEC asks for it | Daniel, on the flow | No new player gets it |
 | `Season.Theme` | `"Christmas"` | `"Standard"`: no snow, fir or lights. **It never switches by date, so a Jan 15 launch is still Christmas** | Daniel | Christmas in mid-January |
 | `Environment.Look` | `"Premium"` | Keep it, or `"Standard"` for the place as stored | Daniel | Premium |
-| `Progress.Coins.PersistForfeits` | `false` | `true`: the 3-a-day forfeit cap survives changing servers (450 → 36 Coins an hour for arranged forfeits). Recommended. Saves one new field | Daniel, after the real-DataStore test (RELEASE_BLOCKERS #7) | The cap resets on every server |
+| `Progress.Coins.PersistForfeits` | `false` | `true`: the 3-a-day forfeit cap survives changing servers (450 → 36 Coins an hour for arranged forfeits). Recommended. Saves one new field | Daniel, after the real-DataStore test (RELEASE_BLOCKERS C4) | The cap resets on every server |
 | `Progress.Coins.PersistRepeats` | `false` | `true`: the repeat rule survives too. It covers the forfeit cap, so `PersistForfeits` then changes nothing. Saves new fields | Daniel, after the same test | The repeat rule resets on every server |
 | `Data.Analytics` | `false` | `true`: the new-player funnels | Daniel | No funnel data from launch day, and it can't be recovered later |
 | `Physics.SpinHits` | `"slip"` | `"rails"`: a drawn ball stops gaining energy at cushions. Recommended (PHYSICS_SPIN.md). Needs new NativeCheck fingerprints, matched in Lune and on a native Studio server | Daniel | As today |
 | `Stance.StepOffInReach` | `false` | `true`: after a game, E works without a step towards the table. Fix PRODUCTION-REPORT.md P10 #4 first | Daniel, on the feel | The known issue stays |
 
-Not flags, but decided at the same time: every price and amount in `Config.Progress` (Daniel, RELEASE_BLOCKERS #5), and
+Not flags, but decided at the same time: every price and amount in `Config.Progress` (Daniel, DANIEL_APPROVAL A7), and
 whether games against Coach count on the Profile (Daniel; it needs a code change).
 
 ### 2. Flip what was approved, one commit each
@@ -196,8 +196,8 @@ On the exact commit that will be published, in this order. Any failure stops the
 3. **In Studio:** deploy, then `tools/StudioPreflight.luau` passes with the same fingerprint. Nobody else is in the
    Team Create session, and Script Sync is off everywhere (COLLABORATION.md).
 4. **The checklist:** all of ACCEPTANCE.md "Checklist", with a real mouse and keyboard, and its 2-player run.
-5. **Multiplayer:** the 4-player run in RELEASE_BLOCKERS.md #1.
-6. **Saves:** the session-lock test in a separate test experience, never on real records (RELEASE_BLOCKERS.md #7).
+5. **Multiplayer:** the 4-player run in RELEASE_BLOCKERS.md C1.
+6. **Saves:** the session-lock test in a separate test experience, never on real records (RELEASE_BLOCKERS.md C4).
 7. **On the published build, while it's still private,** with 2 friends who have playtest access:
    - Nobody sees the Test panel, Give buttons, the build label or the storyboard abilities, Daniel included.
    - A real game pays both players; leave, rejoin, and the Coins, loadout and settings are still there.
