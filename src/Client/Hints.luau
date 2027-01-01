@@ -49,6 +49,14 @@ local KEY_INPUTS: { [string]: Enum.KeyCode | Enum.UserInputType } = {
 	["Let go"] = Enum.UserInputType.MouseButton1,
 }
 
+-- By touch, shorter words for a hint too long for its row, keyed by the words the game asks for (a display mapping only:
+-- GAME_SPEC's words stay the game's). Rows keep one line, so the column and the phone's band keep their height, and the
+-- text keeps its size (M25's 11 pt). Each short form waits on Daniel's OK (docs/MOBILE.md); tests/touchhints.spec
+-- proves every touch row fits.
+local TOUCH_WORDS: { [string]: string } = {
+	["Lock aim to pull from anywhere"] = "Pull anywhere",
+}
+
 -- Screen height, in pixels, kept clear along the bottom for the gear (left) and the controls column (right)
 function Hints.bottomBand(): number
 	if PhoneHud.get() then
@@ -59,10 +67,11 @@ function Hints.bottomBand(): number
 	return math.max(Theme.Ui.ButtonHeight, stack) + 2 * Theme.Ui.Padding
 end
 
--- How wide each row is: on a phone wider, for the touch hints' longer words (its scale makes it smaller again)
+-- How wide each row is: by touch wider, for the touch hints' longer words; on a phone as its layout says (its scale
+-- makes it smaller again). Every touch hint fits its row (tests/touchhints.spec), so none is cut off
 local function rowWidth(): number
 	local phone = PhoneHud.get()
-	return if phone then phone.hintWidth else C.Width
+	return if phone then phone.hintWidth elseif Device.isTouch() then C.TouchWidth else C.Width
 end
 
 local function paintKey(row: Row)
@@ -88,6 +97,9 @@ end
 -- One row: a cream label with the control's name, and its key in a black box inside the label's right end. Square
 -- corners, like every kit piece.
 local function hintRow(name: string, key: string, order: number): Row
+	if Device.isTouch() then
+		name = TOUCH_WORDS[name] or name
+	end
 	local label = Instance.new("Frame")
 	label.BackgroundColor3 = C.Label
 	label.BackgroundTransparency = if dimmed then C.DimTransparency else 0
@@ -203,6 +215,7 @@ function Hints.buildWatch(playerGui: Instance)
 	-- By touch it names the View button, since there's no F key
 	local function nameKey()
 		row.keyText.Text = if Device.isTouch() then "View" else "F"
+		row.label.Size = UDim2.fromOffset(rowWidth(), C.Height)
 	end
 	nameKey()
 	Device.changed:Connect(nameKey)
@@ -211,7 +224,7 @@ function Hints.buildWatch(playerGui: Instance)
 	local place = list.Position
 	PhoneHud.follow(function(phone)
 		UiScale.setFactor(list, if phone then phone.hints else nil)
-		row.label.Size = UDim2.fromOffset(C.Width, C.Height)
+		row.label.Size = UDim2.fromOffset(rowWidth(), C.Height)
 		list.AnchorPoint = Vector2.new(1, if phone then 0 else 1)
 		-- Left of the right column's ability squares
 		list.Position = if phone then UDim2.new(1, -phone.sideColumn - Theme.Ui.Padding, 0, Theme.Ui.Padding) else place
