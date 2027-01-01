@@ -241,6 +241,12 @@ tests/touchclear.spec models the top-down framing from TopDownView's reserves. I
 - **Tablets.** The column stays beside the meter. TopDownView keeps MeterReserve + LockButtonWidth + Padding clear for it. At 812x623 the buttons end 14 pt before the rail and 48 pt before the felt.
 - **Emote.** The touch Emote button shows only in the lobby: not while joined, in a game or in the tutorial (TouchLayout.emoteShown).
 
+## Touch hint words (M28)
+
+Every touch hint fits its row on one line at its full text size (tests/touchhints.spec, using the width model in tests/textwidth.luau). Phones use their layout's hintWidth, and tablets use Theme.Controls.TouchWidth 240. One of the game's hints, GAME_SPEC's "Lock aim to pull from anywhere · Tap Lock", needs about 344 and fits neither. By touch, Client/Hints shows it as **"Pull anywhere · Tap Lock"**. This is a display mapping (TOUCH_WORDS). The game's words and GAME_SPEC stay as they are.
+
+The short form is a suggestion only, waiting on Daniel's OK. If he prefers other words, they must fit 240 at TextSize 18, and the spec checks that. I didn't use two lines: a taller row would break the phone's one-line hint band and the tablet's bottom reserve.
+
 ## Phase 5's list against the code (audit, 2026-12-30)
 
 "Spec" is the test that proves the rule in Lune. Specs can't see Roblox's own input, so everything still needs its Studio check.

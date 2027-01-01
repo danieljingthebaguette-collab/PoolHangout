@@ -32,6 +32,18 @@ local function pairsIn(block: string, into: { { string } })
 		table.insert(into, { name, key })
 	end
 end
+-- Hints.luau's touch display words (TOUCH_WORDS): the game's words → what a touch row shows
+local function touchWords(): { [string]: string }
+	local block =
+		assert(string.match(code("src/Client/Hints.luau"), "local TOUCH_WORDS: { %[string%]: string } = (%b{})"))
+	-- selene: allow(manual_table_clone)
+	local words = {}
+	for from, to in string.gmatch(block, '%["([^"]+)"%] = "([^"]+)"') do
+		words[from] = to
+	end
+	return words
+end
+
 local function hints(): { { string } }
 	local list: { { string } } = {}
 	local shot = code("src/Client/ShotController.luau")
@@ -80,7 +92,8 @@ return function(test, check)
 		end
 		table.insert(rooms, { name = "tablets (812x623, 1024x768)", width = C.TouchWidth })
 		for _, entry in list do
-			local wide = needs(entry[1], entry[2])
+			-- What a touch row shows (Hints.hintRow's display words), in one line
+			local wide = needs(touchWords()[entry[1]] or entry[1], entry[2])
 			for _, room in rooms do
 				check.truthy(
 					wide <= room.width,
@@ -90,12 +103,33 @@ return function(test, check)
 		end
 	end)
 
-	test("GAME_SPEC's phone hint is the one the game shows", function()
+	test("the touch display words map the game's own words, only by touch, and only where needed", function()
 		local shot = code("src/Client/ShotController.luau")
-		check.truthy(string.find(shot, '{ "Pull anywhere", "Tap Lock" }', 1, true))
-		check.truthy(string.find(code("docs/GAME_SPEC.md"), '"Pull anywhere · Tap Lock"', 1, true))
-		-- The long one no longer fits a tablet's row, which is why it changed
-		check.truthy(needs("Lock aim to pull from anywhere", "Tap Lock") > C.TouchWidth)
+		-- The game and GAME_SPEC keep their words; only the row shows the short form
+		check.truthy(string.find(shot, '{ "Lock aim to pull from anywhere", "Tap Lock" }', 1, true))
+		check.truthy(string.find(code("docs/GAME_SPEC.md"), '"Lock aim to pull from anywhere · Tap Lock"', 1, true))
+		check.truthy(
+			string.find(
+				code("src/Client/Hints.luau"),
+				"if Device.isTouch() then\n\t\tname = TOUCH_WORDS[name] or name",
+				1,
+				true
+			)
+		)
+		local names = {}
+		for _, entry in hints() do
+			names[entry[1]] = entry[2]
+		end
+		local count = 0
+		for from, to in touchWords() do
+			count += 1
+			check.truthy(names[from] ~= nil, `"{from}" is a touch hint the game shows (no stale mapping)`)
+			check.truthy(needs(from, names[from] or "") > C.TouchWidth, `"{from}" didn't fit, so it needs "{to}"`)
+			check.truthy(#to < #from)
+		end
+		check.equal(count, 1)
+		-- Written down for Daniel as a suggestion
+		check.truthy(string.find(code("docs/MOBILE.md"), '"Pull anywhere · Tap Lock"', 1, true))
 	end)
 
 	test("Hints gives touch rows the touch width, off a phone", function()

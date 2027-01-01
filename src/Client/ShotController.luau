@@ -77,7 +77,7 @@ local HINTS = {
 		placing = { { "Place ball", "Click" } },
 	},
 	touch = {
-		aiming = { { "Pull anywhere", "Tap Lock" }, { "Shoot", "Drag back from ball" } },
+		aiming = { { "Lock aim to pull from anywhere", "Tap Lock" }, { "Shoot", "Drag back from ball" } },
 		locked = { { "Unlock", "Tap Lock" }, { "Shoot", "Drag back" } },
 		calling = { { "Call pocket", "Tap a pocket" }, { "Shoot", "Drag back from ball" } },
 		placing = { { "Move ball", "Drag" }, { "Place ball", "Tap" } },

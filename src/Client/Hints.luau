@@ -49,6 +49,14 @@ local KEY_INPUTS: { [string]: Enum.KeyCode | Enum.UserInputType } = {
 	["Let go"] = Enum.UserInputType.MouseButton1,
 }
 
+-- By touch, shorter words for a hint too long for its row, keyed by the words the game asks for (a display mapping only:
+-- GAME_SPEC's words stay the game's). Rows keep one line, so the column and the phone's band keep their height, and the
+-- text keeps its size (M25's 11 pt). Each short form waits on Daniel's OK (docs/MOBILE.md); tests/touchhints.spec
+-- proves every touch row fits.
+local TOUCH_WORDS: { [string]: string } = {
+	["Lock aim to pull from anywhere"] = "Pull anywhere",
+}
+
 -- Screen height, in pixels, kept clear along the bottom for the gear (left) and the controls column (right)
 function Hints.bottomBand(): number
 	if PhoneHud.get() then
@@ -89,6 +97,9 @@ end
 -- One row: a cream label with the control's name, and its key in a black box inside the label's right end. Square
 -- corners, like every kit piece.
 local function hintRow(name: string, key: string, order: number): Row
+	if Device.isTouch() then
+		name = TOUCH_WORDS[name] or name
+	end
 	local label = Instance.new("Frame")
 	label.BackgroundColor3 = C.Label
 	label.BackgroundTransparency = if dimmed then C.DimTransparency else 0
