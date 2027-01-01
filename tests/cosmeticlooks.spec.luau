@@ -176,4 +176,177 @@ return function(test, check)
 			check.equal(table.concat(w.errors, "\n"), "")
 		end
 	end)
+	test("the Neon Set keeps every ball's ink edge and colour: its neon is the cue ball's glow only", function()
+		local _, _, Theme = setup(FULL)
+		local neon = Theme.Cosmetics.Balls.ballsNeon
+		check.equal(neon.Edge, nil, "no cyan edge over every ball")
+		check.equal(neon.EdgeScale, nil)
+		check.truthy(neon.CueGlow ~= nil, "the cue ball still glows")
+	end)
+
+	test("ball set previews and icons show three different colours", function()
+		local w, _, Theme = setup(FULL)
+		local Preview = w.require("Client/CosmeticPreview")
+		local Icons = w.require("Client/CosmeticIcons")
+		local ballColors = {}
+		for id, color in Theme.BallColors do
+			if id ~= 0 then
+				ballColors[color:ToHex()] = true
+			end
+		end
+		local function distinct(root)
+			local seen, n = {}, 0
+			for _, item in root:GetDescendants() do
+				local color = if item:IsA("BasePart")
+					then item.Color
+					elseif item:IsA("Frame") then item.BackgroundColor3
+					else nil
+				local hex = color and color:ToHex()
+				if hex and ballColors[hex] and not seen[hex] then
+					seen[hex] = true
+					n += 1
+				end
+			end
+			return n
+		end
+		check.equal(distinct(Preview.model("ballsNeon")), 3, "the 3D preview")
+		local frame = w.make("Frame")
+		Icons.draw("ballsNeon", frame)
+		check.equal(distinct(frame), 3, "the shop and inventory icon")
+	end)
+
+	test("the Aurora Cue is a solid ribbon no wider than the plain cue, its lights a band at the butt", function()
+		local w, CosmeticLooks, Theme = setup(FULL)
+		local Config = w.require("Shared/Config")
+		-- A template-like cue whose shaft piece's box is much wider than the cue: the ribbon mustn't follow it
+		local cue = w.make("Model")
+		cue.Name = "Cue"
+		local shaft = w.make("Part")
+		shaft.Name = "WoodColour"
+		shaft.Size = roblox.Vector3.new(6, 0.8, 0.8)
+		shaft.CFrame = roblox.CFrame.new(0, 3, 0)
+		shaft.Parent = cue
+		local grip = w.make("Part")
+		grip.Name = "GripColour"
+		grip.Size = roblox.Vector3.new(2, 0.3, 0.3)
+		grip.CFrame = roblox.CFrame.new(-4, 3, 0)
+		grip.Parent = cue
+		cue.Parent = w.workspace
+		CosmeticLooks.paintCue(cue, "cueAurora")
+		w.advance(0.1)
+		local beam = shaft:FindFirstChild("CosmeticRibbon")
+		check.truthy(beam ~= nil, "the ribbon is drawn")
+		local widest = 2 * Config.Table.BallRadius * Config.Aim.CueThickness
+		check.truthy(beam.Width0 <= widest + 1e-9, `{beam.Width0} wide, at most the plain cue's {widest}`)
+		check.equal(beam.LightEmission, 0, "solid, not added light")
+		check.equal(shaft.Color:ToHex(), Theme.Cosmetics.Cues.cueAurora.Shaft:ToHex())
+		-- The ribbon's ends: the one at the grip (x = -3) is the aurora, the tip's the plain night navy
+		local base = Theme.CosmeticMotion.Cues.cueAurora.Band.Base:ToHex()
+		local keys = beam.Color.Keypoints
+		local a0 = beam.Attachment0
+		local startAtGrip = a0.Position.X < 0
+		local gripEnd = if startAtGrip then keys[1].Value else keys[#keys].Value
+		local tipEnd = if startAtGrip then keys[#keys].Value else keys[1].Value
+		check.equal(tipEnd:ToHex(), base, "the tip end is plain")
+		check.truthy(gripEnd:ToHex() ~= base, "the butt end wears the lights")
+		cue:Destroy()
+		w.advance(0.1)
+		check.equal(table.concat(w.errors, "\n"), "")
+	end)
+
+	test('a box you can\'t afford is dark with grey words, "Need 200 Coins"; one you can is mint', function()
+		for _, have in { 0, 500 } do
+			local w = World.new()
+			local Theme = w.require("Shared/Theme")
+			local coins = have
+			local progressListeners = {}
+			w.stubs["Client/Progress"] = {
+				get = function()
+					return { coins = coins }
+				end,
+				onChanged = function(fn)
+					table.insert(progressListeners, fn)
+				end,
+			}
+			local storeListeners = {}
+			w.stubs["Client/CosmeticStore"] = {
+				get = function()
+					return {
+						owned = {},
+						equipped = {},
+						fresh = {},
+						boxes = { { id = "cueBox", held = 0, price = 200, odds = {}, refund = 0 } },
+						prices = {},
+						daily = {},
+						dailyEndsAt = 0,
+					}
+				end,
+				onChanged = function(fn)
+					table.insert(storeListeners, fn)
+				end,
+				onResult = function() end,
+				open = function() end,
+				buyBox = function() end,
+			}
+			w.stubs["Client/Settings"] = {
+				get = function()
+					return { shotCamera = "cinematic", uiScale = 1 }
+				end,
+				onChanged = function() end,
+			}
+			w.stubs["Client/Device"] = {
+				isTouch = function()
+					return false
+				end,
+				changed = w.signal(),
+			}
+			w.stubs["Client/PhoneHud"] = {
+				get = function()
+					return false
+				end,
+				changed = w.signal(),
+			}
+			w.stubs["Client/UiScale"] = {
+				get = function()
+					return 1
+				end,
+				onChanged = function() end,
+				apply = function() end,
+			}
+			local Shop = w.require("Client/CosmeticShop")
+			local daily, boxes, direct = w.make("Frame"), w.make("Frame"), w.make("Frame")
+			daily.Parent, boxes.Parent, direct.Parent = w.playerGui, w.playerGui, w.playerGui
+			Shop.build(daily, boxes, direct)
+			for _, fn in storeListeners do
+				fn()
+			end
+			local function buy()
+				local holder = boxes:FindFirstChild("Buy", true)
+				return holder and holder:FindFirstChildWhichIsA("TextButton", true)
+			end
+			local button = buy()
+			check.truthy(button ~= nil, `{have}: the box's buy button`)
+			local colors = Theme.Kit.Colors
+			if have == 0 then
+				check.equal(button.Text, "Need 200 Coins")
+				check.equal(button.BackgroundColor3:ToHex(), colors.Dark:ToHex(), "dark")
+				check.equal(button.TextColor3:ToHex(), colors.Grey:ToHex(), "warm grey words")
+				check.equal(button:FindFirstChildWhichIsA("UIGradient"), nil, "no mint")
+				button.Activated:Fire()
+				check.equal(button.Text, "Need 200 more", "a press explains")
+				-- Coins arrive: the button is redrawn mint
+				coins = 300
+				for _, fn in progressListeners do
+					fn()
+				end
+				check.equal(buy().Text, "200 Coins")
+				check.truthy(buy():FindFirstChildWhichIsA("UIGradient") ~= nil, "mint once affordable")
+			else
+				check.equal(button.Text, "200 Coins")
+				check.truthy(button:FindFirstChildWhichIsA("UIGradient") ~= nil, "mint")
+			end
+			w.advance(5)
+			check.equal(table.concat(w.errors, "\n"), "")
+		end
+	end)
 end

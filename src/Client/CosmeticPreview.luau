@@ -51,6 +51,12 @@ function CosmeticPreview.cueColor(look: { [string]: any }, t: number, u: number,
 		local list = look.Colors :: { Color3 }
 		local i, j, mix = CosmeticMotion.flow(#list, look.Bands or 1, period, t, u)
 		color = list[i]:Lerp(list[j], mix)
+		-- A band: the look only from From along the shaft (0 the tip, 1 the butt) to the butt, fading in over Soft
+		local band = look.Band
+		if band then
+			local share = math.clamp((u - (band.From - band.Soft)) / math.max(band.Soft, 1e-6), 0, 1)
+			color = (band.Base :: Color3):Lerp(color, share * share * (3 - 2 * share))
+		end
 		local glint = look.Glint
 		if glint then
 			local heat = CosmeticMotion.heat({
@@ -90,7 +96,8 @@ export type Span = { part: BasePart, from: Vector3, to: Vector3, u0: number, u1:
 
 -- Where each of a cue's shaft pieces runs along the whole shaft: its two ends (in its own space) and their shares of
 -- the shaft's length, so a look flows across every piece as one
-function CosmeticPreview.spans(pieces: { BasePart }): { Span }
+-- With `butt` (a grip piece), u runs from 0 at the tip to 1 at the butt whichever way the cue's parts lie
+function CosmeticPreview.spans(pieces: { BasePart }, butt: BasePart?): { Span }
 	local longest: BasePart? = nil
 	for _, item in pieces do
 		if not longest or item.Size.Magnitude > longest.Size.Magnitude then
@@ -113,8 +120,12 @@ function CosmeticPreview.spans(pieces: { BasePart }): { Span }
 		table.insert(list, { part = item, from = from, to = to, u0 = a, u1 = b, thickness = thickness })
 	end
 	local length = math.max(high - low, 1e-6)
+	local flip = butt ~= nil and (butt.Position:Dot(axis) - low) / length < 0.5
 	for _, span in list do
 		span.u0, span.u1 = (span.u0 - low) / length, (span.u1 - low) / length
+		if flip then
+			span.u0, span.u1 = 1 - span.u0, 1 - span.u1
+		end
 	end
 	return list
 end
@@ -125,6 +136,7 @@ type Step = (t: number) -> ()
 local function cue(model: Model, look: { [string]: any }, moving: { [string]: any }?): Step?
 	local template = ReplicatedStorage:FindFirstChild("CueTemplate")
 	local shaft: { BasePart } = {}
+	local grip: BasePart? = nil
 	if template and template:IsA("Model") then
 		local copy = template:Clone()
 		local _, size = copy:GetBoundingBox()
@@ -144,6 +156,9 @@ local function cue(model: Model, look: { [string]: any }, moving: { [string]: an
 				if role and look[role] then
 					item.Color = look[role]
 				end
+				if role == "Grip" then
+					grip = item
+				end
 				if SHAFT[item.Name] then
 					table.insert(shaft, item)
 				end
@@ -159,7 +174,7 @@ local function cue(model: Model, look: { [string]: any }, moving: { [string]: an
 			part(model, Enum.PartType.Cylinder, Vector3.new(4, 0.22, 0.22), color, tilt * CFrame.new(-0.8, 0, 0))
 		wood.Name = "WoodColour"
 		table.insert(shaft, wood)
-		part(
+		grip = part(
 			model,
 			Enum.PartType.Cylinder,
 			Vector3.new(1.8, 0.28, 0.28),
@@ -173,7 +188,7 @@ local function cue(model: Model, look: { [string]: any }, moving: { [string]: an
 	end
 	-- The shaft in short pieces over the real one, each coloured for its place along it
 	local pieces: { { part: Part, u: number } } = {}
-	for _, span in CosmeticPreview.spans(shaft) do
+	for _, span in CosmeticPreview.spans(shaft, if moving.Band then grip else nil) do
 		local count = math.max(1, math.round(motion.PreviewSegments * math.abs(span.u1 - span.u0)))
 		for k = 1, count do
 			local s0, s1 = (k - 1) / count, k / count
@@ -219,9 +234,10 @@ end
 local function balls(model: Model, look: { [string]: any }): Step?
 	local edge: Color3 = look.Edge or Theme.Colors.BallInk
 	local scale = look.EdgeScale or 1
+	-- Three balls of different colours (U36: the 1 and the 9 are both yellow, so they read as one ball twice)
 	ball(model, 1, edge, scale, Vector3.new(-1.2, 0, 0))
 	ball(model, 8, edge, scale, Vector3.new(0, 0.2, 0))
-	ball(model, 9, edge, scale, Vector3.new(1.2, 0, 0))
+	ball(model, 3, edge, scale, Vector3.new(1.2, 0, 0))
 	if not look.CueGlow then
 		return nil
 	end
