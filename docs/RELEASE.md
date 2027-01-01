@@ -97,6 +97,12 @@ whether games against Coach count on the Profile (Daniel; it needs a code change
    On 2027-01-01 (f5ee5bd) every step passed but the gate, which blocked only on `PhysicsTestLive` and `Coach`, as
    expected before the flip. The release candidate is the commit where it prints "RC: every step passed". Stamp
    that commit's cloud save from the same clean state.
+6. `bash tools/RCProd.sh [commit]` (P26) is the same run with the production flag set applied to the throwaway copy
+   only: `Debug.PhysicsTestLive` true → false. It adds the release profile (`tests/run release RELEASE`), and the gate
+   accepts that one line as the only difference from the commit. On 2027-01-01 (launch-production f4d7817) every
+   step passed with 0 BLOCK and 7 DANIEL. `tests/prodconfig.spec` checks that in that configuration nobody reaches
+   the test panel, Give, development abilities, TestCoins, DevCosmetics, the AcceptanceFixture, the TestStore or Coach
+   outside the tutorial.
 
 ### 3. Leave these as they are
 

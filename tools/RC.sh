@@ -7,7 +7,12 @@
 # It makes ../PoolHangout-RC, detached at that commit, runs the steps below one at a time, prints one line per step,
 # and removes the worktree again, also when a step fails or the run is stopped. It never touches any other tree,
 # never commits or pushes, and never reaches Studio. Exits 1 if any step failed.
+# With RC_PRODUCTION=1 (tools/RCProd.sh), the throwaway copy gets the production flag set before the first step:
+# Config.Debug.PhysicsTestLive true → false, the one flag that always flips for launch (RELEASE.md "Release
+# candidate" step 2). The release profile runs too (`tests/run release RELEASE`), and the gate accepts that one line,
+# and nothing else, as the only difference from the commit. No working config anywhere is touched.
 set -uo pipefail
+PRODUCTION="${RC_PRODUCTION:-0}"
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 RC="$(dirname "$ROOT")/PoolHangout-RC"
@@ -50,7 +55,17 @@ if [ -d "$ROOT/.luau-lsp" ]; then
 fi
 cd "$RC" || exit 1
 
-echo "RC dry run of $(git rev-parse --short HEAD) ($COMMIT) in $RC"
+echo "RC dry run of $(git rev-parse --short HEAD) ($COMMIT) in $RC$(if [ "$PRODUCTION" = 1 ]; then echo ", production flags"; fi)"
+if [ "$PRODUCTION" = 1 ]; then
+	# Exactly one line must match, or the flag moved and this script needs updating
+	if [ "$(grep -c 'PhysicsTestLive = true,' src/Shared/Config.luau)" != 1 ]; then
+		echo "RC: Config.luau hasn't exactly one 'PhysicsTestLive = true,' line to flip"
+		exit 1
+	fi
+	perl -i -pe 's/PhysicsTestLive = true,/PhysicsTestLive = false,/' src/Shared/Config.luau
+	echo "      production flags: $(git diff -U0 -- src/Shared/Config.luau | grep -E '^[-+]\s' | tr -d '\r' | sed 's/\s\+/ /g' | tr '\n' ' ')"
+	export RC_PRODUCTION=1
+fi
 failed=0
 n=0
 # step <name> <command...>: runs it with its output in a log, prints PASS or FAIL and the log's last lines on a failure
@@ -109,6 +124,9 @@ if compare "$LOGS/step$((n - 1)).log" >"$LOGS/step$n.log" 2>&1; then
 else
 	failed=1
 	echo "FAIL  $n. NativeCheck fingerprints: $(cat "$LOGS/step$n.log")"
+fi
+if [ "$PRODUCTION" = 1 ]; then
+	step "release profile (tests/run release RELEASE)" lune run tests/run release RELEASE
 fi
 step "releasegate" lune run tests/releasegate
 grep -E "^BLOCK" "$LOGS/step$n.log" | cut -c1-120 | sed 's/^/        /'
