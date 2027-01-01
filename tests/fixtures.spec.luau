@@ -202,7 +202,8 @@ return function(test, check)
 		-- Only Server/Cosmetics starts it, and the box hook is set only through the guarded setter
 		for _, path in { "src/Server", "src/Shared", "src/Client" } do
 			for _, name in fs.readDir(path) do
-				if name:sub(-5) == ".luau" and name ~= "Fixtures.luau" then
+				-- BuildInfo is the build's script manifest (tools/Stamp.sh): it lists every script's name, it calls none
+				if name:sub(-5) == ".luau" and name ~= "Fixtures.luau" and name ~= "BuildInfo.luau" then
 					local text = fs.readFile(path .. "/" .. name)
 					if text:find("Fixtures", 1, true) then
 						check.equal(path .. "/" .. name, "src/Server/Cosmetics.luau", "the only module naming Fixtures")

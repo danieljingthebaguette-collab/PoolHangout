@@ -21,7 +21,7 @@ mobile)
 	owned='^(src/Client/(Touch[A-Za-z]*|Device|SpinSelector|Slider|AbilityInput|ShotController|EffectLevel)\.luau|src/Shared/(Touch[A-Za-z]*|EffectBudget)\.luau|src/Shared/Config\.luau|tests/(touch|device|effectbudget)[a-z]*\.spec\.luau|docs/MOBILE\.md|docs/agents/(MOBILE-REPORT|REVIEW-[A-Z0-9-]*)\.md)$'
 	;;
 production)
-	owned='^(src/Server/(PlayerData|Progression|Cosmetics|TestStore|Analytics[A-Za-z]*)\.luau|src/Shared/(SaveData|PhysicsTestAccess|Release[A-Za-z]*)\.luau|src/Shared/Progress/.*\.luau|src/Client/(Progress|CosmeticStore|Settings)\.luau|src/Shared/Config\.luau|tests/(server[a-z]*|savedata|savestore|progress|cosmetics|achievements|levels|mastery|loadoutitems|release|security|economy|analytics|balance|goals)[a-z]*\.spec\.luau|tests/serverharness\.luau|docs/(PROGRESSION|ACCEPTANCE|RELEASE_BLOCKERS|RELEASE)\.md|docs/agents/(PRODUCTION-REPORT|REVIEW-[A-Z0-9-]*)\.md)$'
+	owned='^(src/Server/(PlayerData|Progression|Cosmetics|TestStore|Fixtures|Analytics[A-Za-z]*)\.luau|src/Shared/(SaveData|PhysicsTestAccess|Release[A-Za-z]*)\.luau|src/Shared/Progress/.*\.luau|src/Client/(Progress|CosmeticStore|Settings)\.luau|src/Shared/Config\.luau|tests/(server[a-z]*|savedata|savestore|progress|cosmetics|achievements|levels|mastery|loadoutitems|release|security|economy|analytics|balance|goals)[a-z]*\.spec\.luau|tests/serverharness\.luau|docs/(DECISIONS|PROGRESSION|ACCEPTANCE|RELEASE_BLOCKERS|RELEASE)\.md|docs/agents/(PRODUCTION-REPORT|REVIEW-[A-Z0-9-]*)\.md)$'
 	;;
 *)
 	echo "agent must be ui, mobile or production"
