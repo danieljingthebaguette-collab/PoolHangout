@@ -233,12 +233,37 @@ do
 	local head = string.gsub(process.exec("git", { "rev-parse", "--short", "HEAD" }).stdout, "%s+", "")
 	-- Stamp.sh writes "+N" after the commit when N files under src/ weren't committed as it ran
 	local dirty = tonumber(string.match(info, 'id = "%S+ %x+%+(%d+)') or "0") or 0
-	local ok = verify.ok and ancestor.ok and dirty == 0
+	-- tools/RCProd.sh: the commit plus the production flag set, and nothing else. Allowed only when the one change
+	-- under src/ is Config.luau's PhysicsTestLive line going from true to false (RC_PRODUCTION=1, set by RCProd)
+	local production = false
+	if process.env.RC_PRODUCTION == "1" and dirty == 1 then
+		local changed = process.exec("git", { "status", "--porcelain", "--", "src" }).stdout
+		changed = string.gsub(changed, "[^\n]*src/Shared/BuildInfo%.luau\n?", "")
+		local diff = process.exec("git", { "diff", "-U0", "--", "src/Shared/Config.luau" }).stdout
+		local minus, plus = {}, {}
+		for text in string.gmatch(diff, "\n%-([^\n]*)") do
+			if string.sub(text, 1, 2) ~= "--" then
+				table.insert(minus, (string.gsub(text, "%s+", " ")))
+			end
+		end
+		for text in string.gmatch(diff, "\n%+([^\n]*)") do
+			if string.sub(text, 1, 2) ~= "++" then
+				table.insert(plus, (string.gsub(text, "%s+", " ")))
+			end
+		end
+		production = string.match(changed, "^%s*M src/Shared/Config%.luau%s*$") ~= nil
+			and #minus == 1
+			and #plus == 1
+			and string.find(minus[1], "PhysicsTestLive = true,", 1, true) ~= nil
+			and string.find(plus[1], "PhysicsTestLive = false,", 1, true) ~= nil
+	end
+	local ok = verify.ok and ancestor.ok and (dirty == 0 or production)
 	line(
 		if ok then "PASS" else "BLOCK",
 		"BuildInfo",
-		if ok
-			then `matches src/ (stamped on {base}, an ancestor of HEAD {head})`
+		if ok and production
+			then `matches src/: {base} plus the production flag set, Debug.PhysicsTestLive false and nothing else (tools/RCProd.sh)`
+			elseif ok then `matches src/ (stamped on {base}, an ancestor of HEAD {head})`
 			elseif
 				not verify.ok and dirty > 0
 			then `stamped from a tree with {dirty} uncommitted files on {base}, so it doesn't match this commit's src/: the release build is stamped from a clean, frozen commit (Daniel's uncommitted edits: DECISIONS.md row 14)`
