@@ -89,7 +89,7 @@ As of astra-review 985437c (13 files) against dev-shubhan:
 
 ## Known limitations that affect visuals
 
-- Real multiplayer hasn't been rechecked since 2026-12-25 (RELEASE_BLOCKERS #1): anything that shows other players'
+- Real multiplayer hasn't been rechecked since 2026-12-25 (RELEASE_BLOCKERS C1): anything that shows other players'
   state needs a 2-player Server & Clients run. On this PC that needs about 5 GB available before Play.
 - Test-harness trap: an MCP client call made while a camera ease is running (the opening's Play, a turn starting)
   puts the camera back to Scriptable when it returns; it looks like a frozen camera but isn't the game's.

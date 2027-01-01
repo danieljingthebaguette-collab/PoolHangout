@@ -165,11 +165,11 @@ Production, **D** Daniel, **S** Shubhan (people's jobs; Claude prepares what it 
 | 21 | Security pass over every server remote and the economy since the 2026-12-25 audit | P | fixes in P's files; requests for the lead's |
 | 22 | Save and economy correctness: the ledger, session lock, failed saves, the forfeit and repeat rules, EconomySim | P | no new saved fields without D |
 | 23 | docs/RELEASE.md: the launch-day steps, CLAUDE.md "Before launch", and the acceptance run | P | |
-| 24 | A 4-player Server & Clients session on a PC with about 10 GB free | S | RELEASE_BLOCKERS #1 |
+| 24 | A 4-player Server & Clients session on a PC with about 10 GB free | S | RELEASE_BLOCKERS C1 |
 | 25 | Friends playtests (Phase 3 and 4) | D | |
 | 26 | Age check, questionnaire, store page, icon, thumbnails, videos | D | |
 | 27 | Music and final sounds; L wires them once picked | D | |
 | 28 | Every economy amount, price, rarity and chance; PersistRepeats, PersistForfeits, SpinHits "rails", Ratio, Vortex | D | P keeps the proposals current |
-| 29 | Every look waiting on approval (RELEASE_BLOCKERS #12), 2b on every table, 2c and Stage G | D | |
+| 29 | Every look waiting on approval (DANIEL_APPROVAL A10), 2b on every table, 2c and Stage G | D | |
 | 30 | Client frame time on a real PC and phone; the real-phone check | D | |
 | 31 | Turning `PhysicsTestLive` off and setting the audience public on launch day | D | P's #20 prepares it |
