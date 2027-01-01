@@ -50,8 +50,12 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	Card.style(box, true, true)
 	box.BackgroundColor3 = Theme.Colors.Tray
 	box.Parent = gui
-	-- It fills exactly the height the Leave button over it and the hints under it leave, both of which grow with the UI
+	-- Its room is exactly the height the Leave button over it and the hints under it leave, both of which grow with the UI
 	-- scale. So it takes no scale of its own: that would stretch it past the hints and off the screen (HudMaths.tray).
+	-- The dark box is only as tall as the balls in it, at least one ball's room, standing on the room's foot (U31: a
+	-- full-height slab holding two balls read as a black bar down the screen). Each ball is sized to fit 15 in the room.
+	local icons: { [number]: Frame } = {}
+	local sunk = 0
 	local function place()
 		local s = UiScale.get()
 		local width = ui.TrayWidth * s
@@ -63,8 +67,13 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 			gap = ui.TrayGap,
 		})
 		UiScale.setFactor(box, 1 / s)
-		box.Position = UDim2.new(1, -ui.TrayReserve / 2, 0, fit.top)
-		box.Size = UDim2.fromOffset(width, fit.height)
+		local held = math.max(sunk, 1)
+		local height = math.min(fit.height, 2 * ui.Padding + held * (fit.ball + ui.TrayGap))
+		box.Position = UDim2.new(1, -ui.TrayReserve / 2, 0, fit.top + fit.height - height)
+		box.Size = UDim2.fromOffset(width, height)
+		for _, icon in icons do
+			icon.Size = UDim2.fromOffset(fit.ball, fit.ball)
+		end
 	end
 	place()
 
@@ -86,8 +95,6 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 	padding.PaddingTop = padding.PaddingBottom
 	padding.Parent = stack
 
-	local icons: { [number]: Frame } = {}
-	local sunk = 0
 	local connections: { RBXScriptConnection } = {}
 	for id, part in balls do
 		local function update()
@@ -95,15 +102,16 @@ function Tray.build(gui: ScreenGui, tableModel: Model): () -> ()
 			if down and not icons[id] then
 				sunk += 1
 				local icon = Ui.ballIcon(id, true)
-				-- A fifteenth of the stack, less its share of the gaps, so all 15 fit however short the window
-				icon.Size = UDim2.new(HudMaths.TRAY_BALL, 0, 1 / HudMaths.TRAY_BALLS, -Theme.Ui.TrayGap)
 				-- Later balls sort above earlier ones, so the stack grows up from the bottom
 				icon.LayoutOrder = -sunk
 				icon.Parent = stack
 				icons[id] = icon
+				place()
 			elseif not down and icons[id] then
 				icons[id]:Destroy()
 				icons[id] = nil
+				sunk = math.max(sunk - 1, 0)
+				place()
 			end
 		end
 		update()

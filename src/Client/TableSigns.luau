@@ -149,7 +149,8 @@ local function plate(sign: Sign, felt: BasePart, out: number, mode: Mode)
 	gui.Face = Enum.NormalId.Top
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = floor.PixelsPerStud
-	gui.LightInfluence = 0
+	-- Lit by the scene like paint on the deck (U31): an unlit gui glowed like a screen and outshone the felt
+	gui.LightInfluence = floor.LightInfluence
 	gui.Brightness = floor.Brightness
 	gui.Adornee = part
 	gui.ResetOnSpawn = false
@@ -157,10 +158,13 @@ local function plate(sign: Sign, felt: BasePart, out: number, mode: Mode)
 
 	-- Matte, like paint on the deck: one mode-coloured border round a dark plate, never glowing or sweeping
 	local px = floor.PixelsPerStud
+	-- The mode colour at a painted value, a step darker than the sign's
+	local hue, saturation, value = mode.Color:ToHSV()
+	local paint = Color3.fromHSV(hue, saturation, value * floor.PaintValue)
 	local frame = Instance.new("Frame")
 	frame.Name = "Frame"
 	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = mode.Color
+	frame.BackgroundColor3 = paint
 	frame.BorderSizePixel = 0
 	frame.Parent = gui
 	local inner = Instance.new("Frame")
@@ -175,7 +179,7 @@ local function plate(sign: Sign, felt: BasePart, out: number, mode: Mode)
 
 	-- The mode big in the middle, each side's players as figures toward the plate's ends: one a side for 1v1, two for
 	-- 2v2, kept clear of the mode
-	local modeText = text(tostring(sign.model:GetAttribute("Mode") or "1v1"), inner, mode.Color)
+	local modeText = text(tostring(sign.model:GetAttribute("Mode") or "1v1"), inner, paint)
 	modeText.Name = "Mode"
 	modeText.AnchorPoint = Vector2.new(0.5, 0.5)
 	modeText.Position = UDim2.fromScale(0.5, 0.5)
@@ -205,7 +209,7 @@ local function plate(sign: Sign, felt: BasePart, out: number, mode: Mode)
 			figure.Size = UDim2.fromScale(1, 1)
 			figure.BackgroundTransparency = 1
 			figure.Parent = group
-			for _, shape in Ui.silhouette(figure, mode.Color) do
+			for _, shape in Ui.silhouette(figure, paint) do
 				table.insert(colored, shape)
 			end
 		end

@@ -5,8 +5,8 @@
 -- In a ViewportFrame (Theme.Cosmetics.Opening): the camera eases in while the box (Client/BoxModel) bobs and sways,
 -- then the anticipation, identical for every box and every item: a squash and shakes that grow. The lid flies open
 -- past its angle and settles, a cream flash bursts, and only then does anything show the item's real rarity: the glow
--- inside the box, a halo behind it and the tier's own effect (a clean pop, a ring burst, beams and sparkles, rays and
--- a second burst with a held showcase). Nothing before the lid differs by rarity, and nothing ever shows a tier other
+-- inside the box and one ring pulse in its colour, then the item held up for its tier's time. Nothing before the lid
+-- differs by rarity, and nothing ever shows a tier other
 -- than the real one. The item (Client/CosmeticPreview) rises out, then the result card: the item turning, "NEW!" (or
 -- the Coins back for a duplicate), its name, rarity, collection count, line, and Equip and Close. Skip, a click
 -- anywhere, or Reduced motion go straight to the card; closing at any point keeps the item (the server gave it
@@ -37,7 +37,7 @@ local colors = Theme.Kit.Colors
 
 local gui: ScreenGui? = nil
 
-type Tier = { Hold: number, Sparkles: number, Rings: number, Beams: number, Rays: number, Bursts: number, Halo: number }
+type Tier = { Hold: number }
 
 -- How many of `kind` the player owns before and after this result, of how many there are: Cosmetics.collection, the
 -- count the Profile and the Next up goals use (live items only, defaults owned)
@@ -144,19 +144,6 @@ function BoxReveal.show(result: CosmeticStore.Result)
 	local rarity = if cosmetic then cosmetic.rarity else "Common"
 	local tier: Tier = (opening.Tiers :: any)[rarity] or opening.Tiers.Common
 	local stage = reveal.stage
-	-- The tier's pieces cut down to fit MaxPieces (the flash is one more): beams, rays, and each burst's sparkles and rings
-	local bursts = math.max(1, tier.Bursts)
-	local cut = MotionMaths.budget(
-		{ tier.Beams, tier.Rays, bursts * tier.Sparkles, bursts * tier.Rings },
-		opening.MaxPieces - 1
-	)
-	local plan = {
-		beams = cut[1],
-		rays = cut[2],
-		sparkles = math.floor(cut[3] / bursts),
-		rings = math.floor(cut[4] / bursts),
-	}
-
 	-- The stage: the box in its own little world
 	local size = opening.ViewSize * UiScale.get()
 	if PhoneHud.get() then
@@ -197,107 +184,27 @@ function BoxReveal.show(result: CosmeticStore.Result)
 	look(opening.CameraStart)
 	BoxModel.pose(made, {})
 
-	-- The halo behind the box, in the rarity's colour: soft rings, hidden until the lid opens
-	local halo: { { frame: Frame, transparency: number } } = {}
-	local haloRings = #opening.HaloRings
-	for i = 1, haloRings do
-		-- Largest first, so the inner, stronger rings draw over it
-		local transparency = opening.HaloRings[haloRings - i + 1]
-		local share = opening.HaloSize * (1 - (i - 1) / haloRings * 0.5)
-		local ring = piece(stage, centre, size * share, reveal.rarityColor, 1)
+	-- One ring pulse in the rarity's colour as the lid opens, gone in PulseSeconds (U31)
+	local function pulse()
+		local ring = piece(stage, centre, size * 0.2, reveal.rarityColor, 2)
+		ring.Name = "Pulse"
 		ring.BackgroundTransparency = 1
 		round(ring)
-		table.insert(halo, { frame = ring, transparency = math.min(1, transparency + tier.Halo) })
-	end
-
-	-- Every effect piece made in this opening counts against MaxPieces
-	local made2D = 0
-	local function room(): boolean
-		if made2D >= opening.MaxPieces then
-			return false
-		end
-		made2D += 1
-		return true
-	end
-	local function sparkles(count: number)
-		for i = 1, count do
-			if not room() then
-				return
-			end
-			local spark =
-				piece(stage, centre, opening.SparkleSize, if i % 3 == 0 then colors.Cream else reveal.rarityColor, 4)
-			spark.Rotation = 45
-			local angle = (i + math.random()) / count * math.pi * 2
-			local reach = size * opening.SparkleReach * (0.7 + 0.3 * math.random())
-			tween(spark, opening.SparkleSeconds, {
-				Position = centre + UDim2.fromOffset(math.cos(angle) * reach, math.sin(angle) * reach - size * 0.1),
-				BackgroundTransparency = 1,
-				Size = UDim2.fromOffset(opening.SparkleSize * 0.4, opening.SparkleSize * 0.4),
-				Rotation = 45 + 180,
-			})
-			task.delay(opening.SparkleSeconds, spark.Destroy, spark)
-		end
-	end
-	local function rings(count: number)
-		for i = 1, count do
-			if not room() then
-				return
-			end
-			local ring = piece(stage, centre, size * 0.2, reveal.rarityColor, 2)
-			ring.BackgroundTransparency = 1
-			round(ring)
-			local edge = Instance.new("UIStroke")
-			edge.Color = reveal.rarityColor
-			edge.Thickness = opening.RingWidth
-			edge.Parent = ring
-			local seconds = opening.RingSeconds * (1 + (i - 1) * 0.3)
-			local across = size * opening.RingReach * (1 + (i - 1) * 0.25)
-			tween(ring, seconds, { Size = UDim2.fromOffset(across, across) })
-			tween(edge, seconds, { Transparency = 1, Thickness = 1 })
-			task.delay(seconds, ring.Destroy, ring)
-		end
-	end
-	-- Spokes turning behind the box until the card: thin beams or long soft rays, fading out along their length
-	local spokes: { { frame: Frame, from: number } } = {}
-	local function spinners(count: number, length: number, width: number, transparency: number)
-		for i = 1, count do
-			if not room() then
-				return
-			end
-			local holder = piece(stage, centre, 0, reveal.rarityColor, 1)
-			holder.BackgroundTransparency = 1
-			holder.Rotation = i / count * 360
-			local spoke = Instance.new("Frame")
-			spoke.AnchorPoint = Vector2.new(0.5, 1)
-			spoke.Position = UDim2.fromScale(0.5, 0.5)
-			spoke.Size = UDim2.fromOffset(width, 0)
-			spoke.BackgroundColor3 = reveal.rarityColor
-			spoke.BackgroundTransparency = transparency
-			spoke.BorderSizePixel = 0
-			spoke.ZIndex = 1
-			spoke.Parent = holder
-			local fade = Instance.new("UIGradient")
-			fade.Rotation = 90
-			fade.Transparency = NumberSequence.new(1, 0)
-			fade.Parent = spoke
-			tween(spoke, opening.HaloSeconds, { Size = UDim2.fromOffset(width, size * length) }, Enum.EasingStyle.Back)
-			table.insert(spokes, { frame = holder, from = holder.Rotation })
-		end
-	end
-	local function burst()
-		sparkles(plan.sparkles)
-		rings(plan.rings)
+		local edge = Instance.new("UIStroke")
+		edge.Color = reveal.rarityColor
+		edge.Thickness = opening.PulseWidth
+		edge.Parent = ring
+		local across = size * opening.PulseReach
+		tween(ring, opening.PulseSeconds, { Size = UDim2.fromOffset(across, across) })
+		tween(edge, opening.PulseSeconds, { Transparency = 1, Thickness = 1 })
+		task.delay(opening.PulseSeconds, ring.Destroy, ring)
 	end
 
 	-- Runs `step(t)` each frame for `seconds`, t from 0 to 1, while the reveal is live; says whether to go on
-	local spinStart = os.clock()
 	local function during(seconds: number, step: (t: number) -> ()): boolean
 		local start = os.clock()
 		while reveal.live() do
 			local t = (os.clock() - start) / seconds
-			for _, spoke in spokes do
-				spoke.frame.Rotation = spoke.from + opening.BeamTurn * (os.clock() - spinStart)
-			end
 			step(math.min(t, 1))
 			if t >= 1 then
 				return true
@@ -364,23 +271,9 @@ function BoxReveal.show(result: CosmeticStore.Result)
 			})
 			task.delay(opening.FlashSeconds, flash.Destroy, flash)
 		end
-		for _, ring in halo do
-			tween(ring.frame, opening.HaloSeconds, { BackgroundTransparency = ring.transparency })
-		end
-		spinStart = os.clock()
-		-- The beams and rays take one of the screen's effect slots (M25)
-		if EffectLevel.begin(opening.RiseSeconds + tier.Hold) then
-			spinners(plan.beams, opening.BeamLength, opening.BeamWidth, 0.2)
-			spinners(plan.rays, opening.RayLength, opening.RayWidth, 0.45)
-		end
-		burst()
-		if tier.Bursts > 1 then
-			task.delay(opening.SecondBurstDelay, function()
-				if reveal.live() then
-					RewardReveal.sound(Config.Sounds.RailHit, 0.5)
-					burst()
-				end
-			end)
+		-- The pulse takes one of the screen's effect slots (M25)
+		if EffectLevel.begin(opening.PulseSeconds) then
+			pulse()
 		end
 		local open = math.rad(opening.LidOpenDegrees)
 		if

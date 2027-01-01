@@ -16,7 +16,6 @@ local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Theme = require(ReplicatedStorage.Shared.Theme)
-local EffectLevel = require(script.Parent.EffectLevel)
 local Panel = require(script.Parent.Panel)
 local PhoneHud = require(script.Parent.PhoneHud)
 local RevealSlot = require(script.Parent.RevealSlot)
@@ -186,22 +185,19 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 				item.BackgroundTransparency = 1
 			end
 		end
-		for i = payoffLook.GlowRings, 1, -1 do
-			local ring = Instance.new("Frame")
-			ring.Name = "PayoffGlow"
-			ring.AnchorPoint = Vector2.new(0.5, 0.5)
-			ring.Position = UDim2.fromScale(0.5, 0.5)
-			local share = 0.35 + 0.65 * i / payoffLook.GlowRings
-			ring.Size = UDim2.fromScale(share, share)
-			ring.BackgroundColor3 = rarityColor
-			ring.BackgroundTransparency = 1 - (1 - payoffLook.GlowTransparency) * (1 - (i - 1) / payoffLook.GlowRings)
-			ring.BorderSizePixel = 0
-			ring.ZIndex = 0
-			ring.Parent = back
-			local round = Instance.new("UICorner")
-			round.CornerRadius = UDim.new(0.5, 0)
-			round.Parent = ring
-		end
+		local glow = Instance.new("Frame")
+		glow.Name = "PayoffGlow"
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Position = UDim2.fromScale(0.5, 0.5)
+		glow.Size = UDim2.fromScale(payoffLook.GlowShare, payoffLook.GlowShare)
+		glow.BackgroundColor3 = rarityColor
+		glow.BackgroundTransparency = payoffLook.GlowTransparency
+		glow.BorderSizePixel = 0
+		glow.ZIndex = 0
+		glow.Parent = back
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = glow
 		if RewardReveal.reduced() then
 			return
 		end
@@ -214,34 +210,6 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 			TweenInfo.new(payoffLook.NamePopSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 			{ Scale = 1 }
 		):Play()
-		-- Sparkles round the preview, each twinkling once, as many as the effects level allows
-		local count = math.min((payoffLook.Sparkles :: any)[spec.rarity] or 0, EffectLevel.caps().particles)
-		for k = 1, count do
-			local angle = (k / count) * math.pi * 2 + 0.4
-			local spark = Instance.new("Frame")
-			spark.Name = "PayoffSparkle"
-			spark.AnchorPoint = Vector2.new(0.5, 0.5)
-			spark.Position = UDim2.fromScale(0.5 + math.cos(angle) * 0.44, 0.5 + math.sin(angle) * 0.44)
-			spark.Size = UDim2.fromOffset(0, 0)
-			spark.Rotation = 45
-			spark.BackgroundColor3 = if k % 2 == 0 then colors.Cream else rarityColor
-			spark.BorderSizePixel = 0
-			spark.ZIndex = 4
-			spark.Parent = back
-			local size = payoffLook.SparkleSize
-			local grow = TweenInfo.new(
-				payoffLook.SparkleSeconds / 2,
-				Enum.EasingStyle.Quad,
-				Enum.EasingDirection.Out,
-				0,
-				true,
-				(k - 1) * payoffLook.SparkleStagger
-			)
-			TweenService:Create(spark, grow, { Size = UDim2.fromOffset(size, size) }):Play()
-			task.delay(payoffLook.SparkleSeconds + (k - 1) * payoffLook.SparkleStagger + 0.05, function()
-				spark:Destroy()
-			end)
-		end
 	end
 	line(spec.kind, 4, menu.RevealRaritySize, RewardReveal.rarityText(spec.rarity))
 	-- The collection: its count and a bar, both starting where they were before this reward and filling to now

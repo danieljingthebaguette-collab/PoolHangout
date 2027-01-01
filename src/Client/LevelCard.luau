@@ -88,7 +88,8 @@ function LevelCard.build(playerGui: Instance)
 	local left = look.Padding * 2 + look.Badge
 	local inner = look.Width - left - look.Padding * 1.5
 	local gap = 4
-	local stack = (look.TitleSize + 2) + gap + look.Bar + gap + (look.XpTextSize + 2)
+	local nextSize = Theme.ProgressUi.NextUp.LineSize + 2
+	local stack = (look.TitleSize + 2) + gap + look.Bar + gap + (look.XpTextSize + 2) + nextSize
 	local top = (look.Height - stack) / 2
 	local title = Panel.text("Level 1", card, look.TitleSize, colors.Ink)
 	title.Name = "Title"
@@ -123,6 +124,12 @@ function LevelCard.build(playerGui: Instance)
 	xpText.Position = UDim2.fromOffset(left, top + look.TitleSize + 2 + gap + look.Bar + gap)
 	xpText.Size = UDim2.fromOffset(inner, look.XpTextSize + 2)
 	xpText.ZIndex = 3
+	-- What's next, one warm-grey line under the XP count (the lobby's old Next up card, folded in)
+	NextUp.line(
+		card,
+		UDim2.fromOffset(left, top + look.TitleSize + 2 + gap + look.Bar + gap + look.XpTextSize + 2),
+		inner
+	)
 
 	local rule = Instance.new("Frame")
 	rule.Name = "Rule"
@@ -231,8 +238,6 @@ function LevelCard.build(playerGui: Instance)
 	LobbyButtons.onShown(function(shown: boolean)
 		card.Visible = shown
 	end)
-	-- "Next up" under it, shown with it
-	NextUp.build(screen, card, scale, LobbyButtons.isShown, LobbyButtons.onShown)
 
 	screen.Parent = playerGui
 	fit()

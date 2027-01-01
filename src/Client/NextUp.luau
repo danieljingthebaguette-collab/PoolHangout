@@ -1,15 +1,13 @@
 --!strict
--- "Next up" (Phase 10): the player's nearest goals (Shared/Progress/Goals, through Client/Progress), each a plain line
--- (Client/GoalText) over a slim mint bar. In the lobby a small cream kit card under the level card, shown exactly while
--- the level card is (never at a table, under a panel, an end screen or a reveal), and nothing at all while there are no
--- goals; on the end screen the same rows under its rewards (`NextUp.rows`). Display only: it reads the record's counts
--- and asks for nothing. Sizes in Theme.ProgressUi.NextUp.
+-- "Next up" (Phase 10): the player's nearest goals (Shared/Progress/Goals, through Client/Progress). In the lobby one
+-- warm-grey line in the level card, under its XP bar (`NextUp.line`); on the end screen, rows of a line over a slim
+-- mint bar (`NextUp.rows`, off since U31). Display only: it reads the record's counts and asks for nothing. Sizes in
+-- Theme.ProgressUi.NextUp.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Goals = require(ReplicatedStorage.Shared.Progress.Goals)
 local Theme = require(ReplicatedStorage.Shared.Theme)
-local Card = require(script.Parent.Card)
 local GoalText = require(script.Parent.GoalText)
 local Motion = require(script.Parent.Motion)
 local Panel = require(script.Parent.Panel)
@@ -72,89 +70,33 @@ function NextUp.rows(parent: Instance, goals: { GoalText.Goal }, width: number, 
 	return made
 end
 
--- The lobby card's height for `count` goals: its padding, the title and each row with the gaps between
-function NextUp.height(count: number): number
-	return 2 * look.Padding + (look.TitleSize + 2) + count * (NextUp.rowHeight() + look.RowGap)
-end
-
 -- One goal's row: its line over its bar
 function NextUp.rowHeight(): number
 	return look.TextSize + 2 + look.LineGap + look.Bar
 end
 
--- The lobby card on the level card's screen, under `below` (the level card), scaled with it by `scale`.
--- `visible()` says whether the level card shows; `onVisible` hears it change.
-function NextUp.build(
-	screen: ScreenGui,
-	below: Frame,
-	scale: UIScale,
-	visible: () -> boolean,
-	onVisible: ((boolean) -> ()) -> ()
-)
-	-- The kit card holds only its brackets and dots (Card.style) and one content frame: the list layout lives in the
-	-- content, never on the card, or it would stack the card's decorations as rows and push the goals out of sight
-	-- (found in Studio 2026-12-31, the economy pointer's bug of 2026-12-27). Its height is set from its rows.
-	local card = Instance.new("Frame")
-	card.Name = "NextUp"
-	card.AnchorPoint = Vector2.new(1, 0)
-	card.Size = UDim2.fromOffset(look.Width, 0)
-	card.Visible = false
-	card.Parent = screen
-	Card.style(card, false, true)
-	card.BackgroundColor3 = colors.Cream
-	local own = Instance.new("UIScale")
-	own.Parent = card
-	local content = Instance.new("Frame")
-	content.Name = "Content"
-	content.Position = UDim2.fromOffset(look.Padding, look.Padding)
-	content.Size = UDim2.new(1, -2 * look.Padding, 1, -2 * look.Padding)
-	content.BackgroundTransparency = 1
-	content.ZIndex = 3
-	content.Parent = card
-	Panel.stack(content, look.RowGap)
-	local title = Panel.text(look.Title, content, look.TitleSize, colors.Grey)
-	title.LayoutOrder = 0
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Size = UDim2.new(1, 0, 0, look.TitleSize + 2)
-
-	-- Right under the level card, right edges lined up, whatever its scale and wherever the player list puts it
-	local function place()
-		own.Scale = scale.Scale
-		card.Position = UDim2.new(
-			below.Position.X.Scale,
-			below.Position.X.Offset,
-			0,
-			below.Position.Y.Offset + below.AbsoluteSize.Y + look.Gap * scale.Scale
-		)
-	end
-	below:GetPropertyChangedSignal("Position"):Connect(place)
-	below:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
-	scale:GetPropertyChangedSignal("Scale"):Connect(place)
-	place()
-
-	local rows: { Frame } = {}
-	local count = 0
-	local function show()
-		card.Visible = count > 0 and visible()
-	end
+-- The lobby's one line inside the level card, under its XP bar (U31: the second card's bars read as "done"): the
+-- nearest goal in warm grey, "Next: 80 XP to Level 2", redrawn as the record's goals arrive, empty with none
+function NextUp.line(parent: GuiObject, position: UDim2, width: number): TextLabel
+	local label = Panel.text("", parent, look.LineSize, colors.Grey, true)
+	label.Name = "NextUp"
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.Position = position
+	label.Size = UDim2.fromOffset(width, look.LineSize + 2)
+	label.ZIndex = 3
+	label.TextScaled = true
+	local fit = Instance.new("UITextSizeConstraint")
+	fit.MaxTextSize = look.LineSize
+	fit.MinTextSize = look.MinTextSize
+	fit.Parent = label
 	local function draw()
-		for _, row in rows do
-			row:Destroy()
-		end
-		local goals = NextUp.current()
-		count = #goals
-		-- The bars ease in only while the card is on screen; otherwise they're simply at their value when it opens
-		rows = NextUp.rows(content, goals, look.Width - 2 * look.Padding, 0, card.Visible)
-		card.Size = UDim2.fromOffset(look.Width, NextUp.height(#goals))
-		show()
+		local goal = NextUp.current()[1]
+		label.Text = if goal then `{look.LinePrefix}{GoalText.line(goal)}` else ""
 	end
-	Progress.onGoals(function()
-		draw()
-	end)
-	onVisible(function()
-		show()
-	end)
+	Progress.onGoals(draw)
 	draw()
+	return label
 end
 
 return NextUp

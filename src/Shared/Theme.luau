@@ -141,7 +141,7 @@ local Theme = {
 		SpinHeader = 30, -- the card's dark header ("Spin" and the close button)
 		SpinButton = 26, -- the Reset button's height
 		SpinSnap = 0.08, -- a dot dropped this close to the centre (share of the allowed ring) snaps to it: no spin at all
-		TrayReserve = 72, -- screen width the top-down view keeps clear on the right for the sunk-ball tray
+		TrayReserve = 56, -- screen width the top-down view keeps clear on the right for the sunk-ball tray (72 until U31)
 		TrayWidth = 36,
 		TrayGap = 2, -- pixels between the balls stacked in the tray
 		TrayWaitSeconds = 30, -- for a table's balls to load; after that, no tray
@@ -471,18 +471,14 @@ local Theme = {
 		-- on the name. No flash. Reduced motion keeps the glow only; the effects level caps the sparkles.
 		RevealPayoff = {
 			Tiers = { Rare = true, Epic = true },
-			GlowRings = 4,
-			GlowTransparency = 0.78, -- the innermost ring's; each ring out is fainter
-			Sparkles = { Rare = 4, Epic = 7 },
-			SparkleSize = 9,
-			SparkleSeconds = 0.9,
-			SparkleStagger = 0.12,
+			GlowTransparency = 0.78, -- one soft disc in the rarity's colour behind the preview (no stacked rings, U31)
+			GlowShare = 0.9, -- of the preview's square
 			NamePop = 1.12, -- the name starts this big and settles to its size
 			NamePopSeconds = 0.35,
 		},
 		-- The unlock reveal (AbilityReveal): a capsule shakes, glows in the result's rarity, opens, and the ability
 		-- rises out with its name, rarity, line and "New!"; the server picked it before any of this plays
-		RevealScrim = 0.35, -- the dark cover's transparency
+		RevealScrim = 0.25, -- the dark cover's transparency: #171513 at 75%, so nothing behind runs into the reveal (U31)
 		RevealSkipFromBottom = 72, -- a reveal's Skip, bottom centre this far up: the top right is under Roblox's player list, which takes its clicks
 		RevealHoldSeconds = 8, -- the shop and collection wait at most this long for the reveal before updating
 		RevealShakeSeconds = 0.9,
@@ -2627,44 +2623,22 @@ local Theme = {
 			Stretch = 0.06,
 			FlashSeconds = 0.3, -- the cream burst as the lid opens
 			FlashSize = 0.8, -- of the view's size
-			HaloSize = 0.95, -- the soft glow behind the box in the rarity's colour: rings of this share of the view...
-			HaloRings = { 0.55, 0.7, 0.82, 0.9 }, -- ...each ring's transparency from the inside out
-			HaloSeconds = 0.3,
 			RiseSeconds = 0.5,
 			RiseHeight = 2.6, -- studs the item rises above the box
 			ShowcaseTurn = 1.2, -- radians a second the item turns while it's held up
-			MaxPieces = 60, -- every 2D effect piece in one opening, across all its bursts
-			SparkleSeconds = 0.8,
-			SparkleSize = 14,
-			SparkleReach = 0.55, -- of the view's size
-			RingSeconds = 0.6,
-			RingWidth = 5,
-			RingReach = 1.1, -- of the view's size, across
-			BeamLength = 0.75, -- of the view's size, from the middle
-			BeamWidth = 10,
-			RayLength = 1.1,
-			RayWidth = 22,
-			BeamTurn = 35, -- degrees a second
-			SecondBurstDelay = 0.35, -- a tier's second burst, this long after the first
-			-- Each rarity's own reveal, from a clean pop up to the biggest: how long the risen item is held before the
-			-- card, the sparkles in each burst, the rings, the beams and the rays (long soft spokes) turning behind the
-			-- box, how many bursts, and the halo's strength (lower is stronger). Legendary isn't used by any cosmetic
-			-- yet; its Color stands in until Theme.Menu.Rarity has one.
+			-- As the lid opens, one ring pulse in the rarity's colour (U31: it replaced the halo, the sparkles, the
+			-- ring bursts and the beams and rays turning behind the box)
+			PulseSeconds = 0.3,
+			PulseWidth = 5, -- the ring's line, thinning as it goes
+			PulseReach = 1.1, -- of the view's size, across, where it ends
+			-- How long each rarity's risen item is held up before the card. Legendary isn't used by any cosmetic yet;
+			-- its Color stands in until Theme.Menu.Rarity has one.
 			Tiers = {
-				Common = { Hold = 0.3, Sparkles = 6, Rings = 0, Beams = 0, Rays = 0, Bursts = 1, Halo = 0.2 },
-				Uncommon = { Hold = 0.4, Sparkles = 10, Rings = 1, Beams = 0, Rays = 0, Bursts = 1, Halo = 0.1 },
-				Rare = { Hold = 0.6, Sparkles = 14, Rings = 1, Beams = 6, Rays = 0, Bursts = 1, Halo = 0 },
-				Epic = { Hold = 1.0, Sparkles = 16, Rings = 2, Beams = 6, Rays = 10, Bursts = 2, Halo = 0 },
-				Legendary = {
-					Hold = 1.3,
-					Sparkles = 18,
-					Rings = 2,
-					Beams = 8,
-					Rays = 12,
-					Bursts = 2,
-					Halo = 0,
-					Color = Color3.fromRGB(255, 196, 106),
-				},
+				Common = { Hold = 0.3 },
+				Uncommon = { Hold = 0.4 },
+				Rare = { Hold = 0.6 },
+				Epic = { Hold = 1.0 },
+				Legendary = { Hold = 1.3, Color = Color3.fromRGB(255, 196, 106) },
 			},
 		},
 	},
@@ -2751,7 +2725,9 @@ local Theme = {
 			TurnIn = math.pi,
 			PixelsPerStud = 60,
 			Edge = 0.15, -- studs: the one mode-coloured border round the dark plate, matte like paint
-			Brightness = 1, -- steady: the plates never glow or pulse
+			Brightness = 1, -- steady: the plates never glow or pulse...
+			LightInfluence = 1, -- ...and the scene's light falls on them like paint (0 glowed like a screen, U31)
+			PaintValue = 0.7, -- the mode colour's value on the plate: its border, the mode and the figures
 			ModeShare = 0.42, -- the mode's share of the plate's width, in the middle...
 			ModeText = 0.62, -- ...and of its height
 			Figure = 0.44, -- a 1v1 side's figure, a share of the plate's height...
@@ -2854,7 +2830,7 @@ local Theme = {
 			-- about 172 px wide, a row per player), so while it's on the card sits this far further left, all of it clickable
 			PlayerListClearance = 180,
 			Width = 300,
-			Height = 76, -- the level row...
+			Height = 96, -- the level row, with its Next line...
 			CoinHeight = 52, -- ...the Coins row under it...
 			Rule = 1, -- ...a band-coloured line between them
 			Padding = 10, -- inside the card
@@ -2882,6 +2858,8 @@ local Theme = {
 			TitleSize = 16, -- warm grey capitals
 			TextSize = 20, -- each goal's line, ink: the level card's XP line's size, so it reads at the card's scale
 			MinTextSize = 16, -- a long line ("Sink 250 of your own balls · 12/250") shrinks to fit, never below this
+			LineSize = 17, -- the level card's one Next line, warm grey, under the XP count (U31)
+			LinePrefix = "Next: ",
 			LineGap = 3, -- between a line and its bar
 			Bar = 6, -- its bar under it: a dark track filling mint (gold when ready)
 			RowGap = 6,
