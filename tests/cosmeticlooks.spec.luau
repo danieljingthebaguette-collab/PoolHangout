@@ -26,7 +26,8 @@ local LOW = {
 	camera = false,
 }
 
-local function setup(caps, reduced)
+-- `before(w)` changes stubs before CosmeticLooks loads
+local function setup(caps, reduced, before)
 	local w = World.new()
 	w.stubs["Client/CharacterPose"] = { play = function() end, stop = function() end }
 	w.stubs["Client/Settings"] = {
@@ -63,6 +64,9 @@ local function setup(caps, reduced)
 	w.stubs["Client/Ui"] = {}
 	w.stubs["Client/UiScale"] = {}
 	w.stubs["Shared/Remotes"] = {}
+	if before then
+		before(w)
+	end
 	return w, w.require("Client/CosmeticLooks"), w.require("Shared/Theme"), w.require("Shared/Progress/Cosmetics")
 end
 
@@ -346,6 +350,98 @@ return function(test, check)
 				check.truthy(button:FindFirstChildWhichIsA("UIGradient") ~= nil, "mint")
 			end
 			w.advance(5)
+			check.equal(table.concat(w.errors, "\n"), "")
+		end
+	end)
+	test("every ball set keeps the palette's ink edge: a set's colour is only a ring inside it", function()
+		local _, _, Theme = setup(FULL)
+		for id, look in Theme.Cosmetics.Balls do
+			check.equal(look.Edge, nil, `{id}: no coloured edge in place of the ink`)
+			check.truthy((look.EdgeScale or 1) >= 1, `{id}: the ink edge is never thinner`)
+		end
+	end)
+
+	test("on the table: the edges stay ink and each set's ring sits inside them, following their thickness", function()
+		local Theme0 = World.new().require("Shared/Theme")
+		for id, look in Theme0.Cosmetics.Balls do
+			local styles = {}
+			local w, CosmeticLooks = setup(FULL, false, function(w)
+				w.stubs["Client/TableView"].setEdgeStyle = function(color, scale)
+					table.insert(styles, { color = color, scale = scale })
+				end
+				w.stubs["Client/Ui"] = {
+					kitButton = function(text, _, parent)
+						local holder = w.make("Frame")
+						holder.Parent = parent
+						local button = w.make("TextButton")
+						button.Text = text
+						button.Parent = holder
+						return { holder = holder, button = button }
+					end,
+				}
+				w.stubs["Client/UiScale"] = {
+					get = function()
+						return 1
+					end,
+					onChanged = function() end,
+					apply = function() end,
+				}
+				w.stubs["Shared/Remotes"] = {
+					TurnStarted = { OnClientEvent = w.signal() },
+					ShotStarted = { OnClientEvent = w.signal() },
+					GameOver = { OnClientEvent = w.signal() },
+					PlayEmote = { OnClientEvent = w.signal() },
+				}
+			end)
+			w.localPlayer:SetAttribute("Cosmetic_balls", id)
+			local tables = w.make("Folder")
+			tables.Name = "Tables"
+			tables.Parent = w.workspace
+			local tableModel = w.make("Model")
+			tableModel.Name = "Table1"
+			tableModel.Parent = tables
+			-- TableView's ink edge for a ball, as it builds one
+			local function edge(folder, n)
+				local part = w.make("Part")
+				part.Name = "Ball" .. n .. "Edge"
+				local gui = w.make("SurfaceGui")
+				local ring = w.make("Frame")
+				local ink = w.make("UIStroke")
+				ink.Thickness = 7.5
+				ink.Parent = ring
+				ring.Parent = gui
+				gui.Parent = part
+				part.Parent = folder
+				return ring, ink
+			end
+			local shadows = w.make("Folder")
+			shadows.Name = "Shadows"
+			local early = edge(shadows, 1)
+			shadows.Parent = tableModel
+			CosmeticLooks.start()
+			w.advance(0.1)
+			local later, ink = edge(shadows, 2)
+			w.advance(0.1)
+			local last = styles[#styles]
+			check.truthy(last ~= nil and last.color == nil, `{id}: the edges are drawn in the palette's ink`)
+			for which, ring in { early, later } do
+				local set = ring:FindFirstChild("SetRing")
+				if look.Ring then
+					check.truthy(set ~= nil, `{id}: its ring inside edge {which}`)
+					local stroke = set:FindFirstChildWhichIsA("UIStroke")
+					check.equal(stroke.Color:ToHex(), look.Ring:ToHex(), `{id}: in its colour`)
+				else
+					check.equal(set, nil, `{id}: no ring`)
+				end
+			end
+			if look.Ring then
+				-- TableView thickens the ink for a small ball: the ring moves in with it, thinner than the ink
+				ink.Thickness = 12
+				local set = later:FindFirstChild("SetRing")
+				check.equal(set.Size.X.Offset, -24, `{id}: inside the thicker ink`)
+				local stroke = set:FindFirstChildWhichIsA("UIStroke")
+				check.truthy(stroke.Thickness < ink.Thickness, `{id}: thinner than the ink`)
+			end
 			check.equal(table.concat(w.errors, "\n"), "")
 		end
 	end)

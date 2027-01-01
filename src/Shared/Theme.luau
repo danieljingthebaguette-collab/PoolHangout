@@ -2350,27 +2350,22 @@ local Theme = {
 		CueShiftSeconds = 4, -- one full cycle of a shifting cue's colors
 		CueGlowBrightness = 1.2,
 		CueGlowRange = 4,
-		-- Ball sets, on your own screen: the ink edge's color and how much heavier it is, and an optional glow on the cue
-		-- ball. Numbers, stripes and the balls' own colors never change, so every ball reads the same
+		-- Ball sets, on your own screen: how much heavier the ink edge is, a thin ring in the set's colour just inside
+		-- it (`Ring`), and an optional glow on the cue ball. The ink edge itself is always the palette's ink (U37: a
+		-- coloured edge in its place washed the balls out and hid stripes from solids). Numbers, stripes and the
+		-- balls' own colors never change, so every ball reads the same
+		SetRingShare = 0.6, -- the set's ring, as a share of the ink edge's thickness
 		Balls = {
 			ballsClassic = {},
 			ballsInk = { EdgeScale = 1.6 },
-			ballsGold = { Edge = Color3.fromRGB(240, 196, 70), EdgeScale = 1.3 },
+			ballsGold = { Ring = Color3.fromRGB(240, 196, 70) },
 			-- The neon is the cue ball's breathing glow only: a cyan edge on every ball washed their colours out and
 			-- hid stripes from solids (U36, STYLE.md "Effects that hide the balls"), so the balls keep their ink edge
 			ballsNeon = { CueGlow = Color3.fromRGB(90, 240, 255) },
-			ballsRetro = { Edge = Color3.fromRGB(110, 60, 30), EdgeScale = 1.3 },
-			ballsSteel = { Edge = Color3.fromRGB(190, 196, 204), EdgeScale = 1.3 },
-			ballsFrost = {
-				Edge = Color3.fromRGB(150, 210, 255),
-				EdgeScale = 1.3,
-				CueGlow = Color3.fromRGB(190, 230, 255),
-			},
-			ballsCelestial = {
-				Edge = Color3.fromRGB(150, 110, 255),
-				EdgeScale = 1.4,
-				CueGlow = Color3.fromRGB(200, 180, 255),
-			},
+			ballsRetro = { Ring = Color3.fromRGB(196, 120, 64) },
+			ballsSteel = { Ring = Color3.fromRGB(190, 196, 204) },
+			ballsFrost = { Ring = Color3.fromRGB(150, 210, 255), CueGlow = Color3.fromRGB(190, 230, 255) },
+			ballsCelestial = { Ring = Color3.fromRGB(150, 110, 255), CueGlow = Color3.fromRGB(200, 180, 255) },
 		},
 		CueBallGlowBrightness = 1.5,
 		CueBallGlowRange = 3,

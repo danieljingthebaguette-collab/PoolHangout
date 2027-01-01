@@ -214,6 +214,11 @@ function World.new()
 			s.parent = value
 			if value then
 				table.insert(state[value].children, self)
+				-- As in Roblox, the new parent hears of it (U37)
+				local added = state[value].signals.ChildAdded
+				if added then
+					added:Fire(self)
+				end
 			end
 		elseif key == "Position" and PARTS[s.class] then
 			s.props.CFrame = s.props.CFrame.Rotation + value
@@ -329,10 +334,21 @@ function World.new()
 		return false
 	end
 	function methods:SetAttribute(name, value)
-		state[self].attributes[name] = value
+		local s = state[self]
+		local was = s.attributes[name]
+		s.attributes[name] = value
+		local fired = s.changed["@" .. name]
+		if fired and was ~= value then
+			fired:Fire()
+		end
 	end
 	function methods:GetAttribute(name)
 		return state[self].attributes[name]
+	end
+	function methods:GetAttributeChangedSignal(name)
+		local s = state[self]
+		s.changed["@" .. name] = s.changed["@" .. name] or signal()
+		return s.changed["@" .. name]
 	end
 	function methods:GetPropertyChangedSignal(name)
 		local s = state[self]

@@ -215,7 +215,7 @@ local function cue(model: Model, look: { [string]: any }, moving: { [string]: an
 	end
 end
 
-local function ball(model: Model, id: number, edge: Color3, scale: number, at: Vector3)
+local function ball(model: Model, id: number, edge: Color3, scale: number, at: Vector3, ring: Color3?)
 	-- The edge: a slightly bigger dark shell behind the ball, so it reads like the ink edge in play. It sits far enough
 	-- back that its front stays 0.2 behind the ball's: at 0.08 back it poked out in front and the balls read as black
 	-- (2026-12-27)
@@ -227,17 +227,28 @@ local function ball(model: Model, id: number, edge: Color3, scale: number, at: V
 		edge,
 		CFrame.new(at + Vector3.new(0, 0, 0.5 - shell / 2 - 0.2))
 	)
+	-- The set's ring: a shell between the ball and its ink edge, in front of the ink (U37)
+	if ring then
+		local size = 1 + (shell - 1) * 0.5
+		part(
+			model,
+			Enum.PartType.Ball,
+			Vector3.one * size,
+			ring,
+			CFrame.new(at + Vector3.new(0, 0, 0.5 - size / 2 - 0.1))
+		)
+	end
 	part(model, Enum.PartType.Ball, Vector3.one, Theme.BallColors[id], CFrame.new(at))
 	part(model, Enum.PartType.Ball, Vector3.one * 0.42, colors.Cream, CFrame.new(at + Vector3.new(0, 0, 0.36)))
 end
 
 local function balls(model: Model, look: { [string]: any }): Step?
-	local edge: Color3 = look.Edge or Theme.Colors.BallInk
+	local edge: Color3 = Theme.Colors.BallInk
 	local scale = look.EdgeScale or 1
 	-- Three balls of different colours (U36: the 1 and the 9 are both yellow, so they read as one ball twice)
-	ball(model, 1, edge, scale, Vector3.new(-1.2, 0, 0))
-	ball(model, 8, edge, scale, Vector3.new(0, 0.2, 0))
-	ball(model, 3, edge, scale, Vector3.new(1.2, 0, 0))
+	ball(model, 1, edge, scale, Vector3.new(-1.2, 0, 0), look.Ring)
+	ball(model, 8, edge, scale, Vector3.new(0, 0.2, 0), look.Ring)
+	ball(model, 3, edge, scale, Vector3.new(1.2, 0, 0), look.Ring)
 	if not look.CueGlow then
 		return nil
 	end
