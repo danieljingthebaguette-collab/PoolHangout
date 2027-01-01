@@ -26,8 +26,7 @@ local GameEvents = require(script.Parent.GameEvents)
 local Audio = require(script.Parent.Audio)
 
 -- Light clients for multi-client tests (Config.Debug.LightClients), in Studio only: no opening and no city
-local light = RunService:IsStudio()
-	and (Config.Debug.LightClients or workspace:GetAttribute("LightTest") == true)
+local light = RunService:IsStudio() and (Config.Debug.LightClients or workspace:GetAttribute("LightTest") == true)
 if light then
 	Config.Intro.Enabled = false
 end
@@ -72,6 +71,8 @@ local tableModel = ActiveTable.get()
 local function onView(inView: boolean)
 	Hud.showTable(inView)
 	ShotPose.setTopDown(inView)
+	-- No emotes in the top-down view, so one never fights the shot pose (found by M27)
+	CosmeticLooks.setTopDown(inView)
 	if canTest then
 		PhysicsTestPanel.show(inView and testsHere(tableModel))
 	end
