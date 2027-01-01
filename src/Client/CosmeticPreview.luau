@@ -258,11 +258,16 @@ local function effect(model: Model, look: { [string]: any }, extra: { [string]: 
 	local sparks: { { part: Part, offset: number, lane: number } } = {}
 	local particles = extra.Particles
 	if particles then
+		-- A streak is a thin dash along its flight, a speck a small round dot (Theme: Particles.Shape)
+		local shape = particles.Shape
 		for k = 1, motion.PreviewSparks do
 			local spark = part(
 				model,
-				Enum.PartType.Block,
-				Vector3.new(0.16, 0.16, 0.05),
+				if shape == "speck" then Enum.PartType.Ball else Enum.PartType.Block,
+				if shape == "streak"
+					then Vector3.new(0.42, 0.07, 0.05)
+					elseif shape == "speck" then Vector3.new(0.14, 0.14, 0.14)
+					else Vector3.new(0.16, 0.16, 0.05),
 				particles.Colors[(k - 1) % #particles.Colors + 1],
 				CFrame.new(1.1, 0, 0.1)
 			)
@@ -289,10 +294,22 @@ local function effect(model: Model, look: { [string]: any }, extra: { [string]: 
 				piece.CFrame = base[i] + Vector3.new(0, wobble, 0)
 			end
 		end
-		-- Sparks drift back from the ball and fade, one after another
+		-- Sparks drift back from the ball and fade, one after another: streaks fly fast and straight, tilted along
+		-- their flight; specks drift slowly, bobbing, and never spin
 		for _, spark in sparks do
-			local age = (t / (particles.Lifetime * 4) + spark.offset) % 1
-			spark.part.CFrame = CFrame.new(1.1 - age * 3, spark.lane * 0.35 * age, 0.1) * CFrame.Angles(0, 0, age * 6)
+			local shape = particles.Shape
+			local speed = if shape == "streak" then 2.5 elseif shape == "speck" then 0.5 else 1
+			local age = (t * speed / (particles.Lifetime * 4) + spark.offset) % 1
+			if shape == "streak" then
+				local rise = spark.lane * 0.5 * age
+				spark.part.CFrame = CFrame.new(1.1 - age * 3.2, rise, 0.1) * CFrame.Angles(0, 0, -spark.lane * 0.35)
+			elseif shape == "speck" then
+				local bob = math.sin((t + spark.offset * 3) * 2) * 0.12
+				spark.part.CFrame = CFrame.new(1.1 - age * 2.6, spark.lane * 0.3 * age + bob, 0.1)
+			else
+				spark.part.CFrame = CFrame.new(1.1 - age * 3, spark.lane * 0.35 * age, 0.1)
+					* CFrame.Angles(0, 0, age * 6)
+			end
 			spark.part.Transparency = age
 		end
 	end

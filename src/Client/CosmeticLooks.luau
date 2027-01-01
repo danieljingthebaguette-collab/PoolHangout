@@ -460,10 +460,18 @@ function CosmeticLooks.trail(ball: BasePart, id: string): { Instance }
 		emitter.Transparency = NumberSequence.new(0.1, 1)
 		emitter.Lifetime = NumberRange.new(particles.Lifetime * 0.6, particles.Lifetime)
 		emitter.Rate = math.min(particles.Rate, caps.particles)
-		emitter.Speed = NumberRange.new(0, radius * 2)
+		-- A streak (Sparks) flies off fast as a dash along its flight; a speck (Stardust) drifts slowly and slows (U33)
+		local speed = particles.Speed or 2
+		emitter.Speed = NumberRange.new(speed * 0.3 * radius, speed * radius)
 		emitter.SpreadAngle = Vector2.new(180, 180)
-		emitter.Rotation = NumberRange.new(0, 360)
-		emitter.RotSpeed = NumberRange.new(-90, 90)
+		if particles.Shape == "streak" then
+			emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
+			emitter.Squash = NumberSequence.new(particles.Squash or 1)
+		else
+			emitter.Rotation = NumberRange.new(0, 360)
+			emitter.RotSpeed = NumberRange.new(-90, 90)
+		end
+		emitter.Drag = particles.Drag or 0
 		emitter.LightEmission = if caps.lights then particles.Light else 0
 		emitter.ZOffset = motion.ParticleZOffset
 		emitter.LockedToPart = false

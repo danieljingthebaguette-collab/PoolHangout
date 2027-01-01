@@ -76,7 +76,7 @@ local function balls(frame: Frame, look: { [string]: any })
 	end
 end
 
-local function effect(frame: Frame, look: { [string]: any })
+local function effect(frame: Frame, look: { [string]: any }, trail: { [string]: any }?)
 	local list: { Color3 } = look.Colors or { colors.Grey }
 	-- Big enough to read on a shop tile (U27): a fat streak across most of the frame, into a round ball that keeps
 	-- its shape in a wide frame
@@ -99,6 +99,26 @@ local function effect(frame: Frame, look: { [string]: any })
 	local round = Instance.new("UIAspectRatioConstraint")
 	round.DominantAxis = Enum.DominantAxis.Height
 	round.Parent = ball
+	-- Its particles over the streak, in their own shape (U33): angled dashes for Sparks, round dots for Stardust
+	local particles = trail and trail.Particles
+	local shape = particles and particles.Shape
+	if shape == "streak" or shape == "speck" then
+		local marks = Theme.CosmeticMotion.IconMarks
+		for k = 1, marks do
+			local x = 0.12 + 0.52 * (k - 1) / (marks - 1)
+			local y = if k % 2 == 0 then 0.24 else 0.76
+			local color = particles.Colors[(k - 1) % #particles.Colors + 1]
+			if shape == "streak" then
+				local dash = box(frame, UDim2.fromScale(x, y), UDim2.fromScale(0.16, 0.06), color)
+				dash.Rotation = if k % 2 == 0 then -25 else 25
+			else
+				local dot = box(frame, UDim2.fromScale(x, y), UDim2.fromScale(0.09, 0.09), color, true)
+				local keep = Instance.new("UIAspectRatioConstraint")
+				keep.DominantAxis = Enum.DominantAxis.Height
+				keep.Parent = dot
+			end
+		end
+	end
 end
 
 local function star(frame: Frame, look: { [string]: any })
@@ -221,7 +241,7 @@ function CosmeticIcons.draw(id: string, frame: Frame)
 	elseif kind == "balls" then
 		balls(frame, (looks.Balls :: any)[cosmetic.look] or {})
 	elseif kind == "effect" then
-		effect(frame, (looks.Effects :: any)[cosmetic.look] or {})
+		effect(frame, (looks.Effects :: any)[cosmetic.look] or {}, (Theme.CosmeticMotion.Trails :: any)[cosmetic.look])
 	elseif kind == "victory" then
 		star(frame, (looks.Victory :: any)[cosmetic.look] or {})
 	elseif kind == "emote" then
