@@ -78,7 +78,9 @@ end
 
 local function effect(frame: Frame, look: { [string]: any })
 	local list: { Color3 } = look.Colors or { colors.Grey }
-	local streak = box(frame, UDim2.fromScale(0.42, 0.5), UDim2.fromScale(0.7, 0.2), colors.Cream, true)
+	-- Big enough to read on a shop tile (U27): a fat streak across most of the frame, into a round ball that keeps
+	-- its shape in a wide frame
+	local streak = box(frame, UDim2.fromScale(0.4, 0.5), UDim2.fromScale(0.74, 0.34), colors.Cream, true)
 	local keys = {}
 	for i, color in list do
 		table.insert(keys, ColorSequenceKeypoint.new(if #list == 1 then 0 else (i - 1) / (#list - 1), color))
@@ -93,7 +95,10 @@ local function effect(frame: Frame, look: { [string]: any })
 	if not look.Colors then
 		streak.BackgroundTransparency = 0.7
 	end
-	box(frame, UDim2.fromScale(0.8, 0.5), UDim2.fromScale(0.26, 0.26), colors.Cream, true)
+	local ball = box(frame, UDim2.fromScale(0.8, 0.5), UDim2.fromScale(0.42, 0.42), colors.Cream, true)
+	local round = Instance.new("UIAspectRatioConstraint")
+	round.DominantAxis = Enum.DominantAxis.Height
+	round.Parent = ball
 end
 
 local function star(frame: Frame, look: { [string]: any })

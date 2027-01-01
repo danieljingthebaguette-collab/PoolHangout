@@ -4,6 +4,17 @@ local GoalText = require("../src/Client/GoalText")
 local Goals = require("../src/Shared/Progress/Goals")
 
 return function(test, check)
+	test("a collection counts things, never wins", function()
+		check.equal(
+			GoalText.line({ kind = "collection", current = 1, target = 7, label = "Victory", id = "victory" }),
+			"Victory poses · 1/7"
+		)
+		local Cosmetics = require("../src/Shared/Progress/Cosmetics")
+		for kind in Cosmetics.KIND_NAMES do
+			check.truthy(GoalText.COLLECTIONS[kind], `no collection words for {kind}`)
+		end
+	end)
+
 	test("each kind reads plainly", function()
 		check.equal(
 			GoalText.line({ kind = "level", current = 40, target = 175, label = "Level 8" }),

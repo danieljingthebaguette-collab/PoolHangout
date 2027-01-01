@@ -54,6 +54,30 @@ local redraw: (() -> ())? = nil
 -- Avatar pictures by user id, so each is only asked for once, and the user each avatar shows
 local thumbnails: { [number]: string } = {}
 local shownUsers: { [ImageLabel]: number } = {}
+-- Coach's badge on each avatar, shown instead of a figure while the seat is Coach's
+local badges: { [ImageLabel]: Frame } = {}
+
+local function coachBadge(avatar: ImageLabel): Frame
+	local badge = Instance.new("Frame")
+	badge.Name = "CoachBadge"
+	badge.Size = UDim2.fromScale(1, 1)
+	badge.BackgroundColor3 = Theme.Colors.CoachBadge
+	badge.BorderSizePixel = 0
+	badge.ZIndex = avatar.ZIndex + 1
+	badge.Visible = false
+	badge.Parent = avatar
+	local edge = Instance.new("UIStroke")
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Color = Theme.Colors.AbilityTileEdge
+	edge.Thickness = Theme.Colors.CoachBadgeEdge
+	edge.Parent = badge
+	Ui.figure(badge, Theme.Colors.CoachBadgeFigure, Theme.Colors.CoachBadge, badge.ZIndex + 1).show("coach")
+	badges[avatar] = badge
+	avatar.Destroying:Once(function()
+		badges[avatar] = nil
+	end)
+	return badge
+end
 -- The side each card shows, "A" or "B", from the last turn message, and the bars from the last ItemsChanged. Nil with no
 -- game on.
 local cardSides: { string }? = nil
@@ -69,7 +93,12 @@ type CardSizes = { height: number, top: number, avatarTop: number, avatar: numbe
 local function cardSizes(): CardSizes
 	local ui, look = Theme.Ui, Theme.Phone
 	if PhoneHud.get() then
-		return { height = look.CardHeight, top = look.EdgePad, avatarTop = look.CardAvatarTop, avatar = look.CardAvatarScale }
+		return {
+			height = look.CardHeight,
+			top = look.EdgePad,
+			avatarTop = look.CardAvatarTop,
+			avatar = look.CardAvatarScale,
+		}
 	end
 	return { height = ui.CardHeight, top = ui.Padding, avatarTop = ui.CardAvatarTop, avatar = 1 }
 end
@@ -100,6 +129,12 @@ local function itemStrip(card: Frame, anchorX: number, fromEdge: number): Strip
 		slot.BorderSizePixel = 0
 		slot.ZIndex = 3
 		slot.Parent = frame
+		-- STYLE.md: an empty square is an opaque dark tile with a cream border, never a bare black hole (U27)
+		local edge = Instance.new("UIStroke")
+		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		edge.Color = Theme.Colors.AbilityTileEdge
+		edge.Thickness = 1
+		edge.Parent = slot
 		slots[i] = slot
 	end
 	local bar = Ui.abilityBar(frame, ui.CardAvatar, ui.CardBarHeight, ui.CardBarPadding, ui.CardBarSegmentGap)
@@ -283,11 +318,13 @@ local function showAvatar(avatar: ImageLabel, figure: Ui.Figure, userId: number?
 	local function showFigure()
 		figure.show(if avatar.Image == "" then "player" else "none")
 	end
+	local badge = badges[avatar] or coachBadge(avatar)
+	badge.Visible = not userId
 	if not userId then
-		-- Coach, the bot, has no avatar picture
+		-- Coach, the bot, has no avatar picture: its badge covers the avatar
 		shownUsers[avatar] = nil
 		avatar.Image = ""
-		figure.show("coach")
+		figure.show("none")
 		return
 	elseif shownUsers[avatar] == userId then
 		return
@@ -335,7 +372,8 @@ local function showSide(
 	-- The names make room for the square
 	local room = if sideColor then Theme.Ui.SideSquare + Theme.Ui.Padding / 2 else 0
 	local lines = math.max(#players, 1)
-	side.nameRow.Size = UDim2.new(1, 0, 0, if lines > 1 then lines * Theme.Ui.CardNameTwoHeight else Theme.Ui.LargeTextSize)
+	side.nameRow.Size =
+		UDim2.new(1, 0, 0, if lines > 1 then lines * Theme.Ui.CardNameTwoHeight else Theme.Ui.LargeTextSize)
 	for i, name in side.names do
 		local player: Seat.Seat? = players[i]
 		name.Visible = player ~= nil
@@ -383,7 +421,8 @@ local function showSide(
 		table.insert(ids, 8)
 	end
 	-- The icons shrink to share what the group's name leaves of the row on a narrow card
-	local wordWidth = TextService:GetTextSize(side.group.Text, Theme.TextSize, Enum.Font.RobotoCondensed, Vector2.new(1e4, 1e4)).X
+	local wordWidth =
+		TextService:GetTextSize(side.group.Text, Theme.TextSize, Enum.Font.RobotoCondensed, Vector2.new(1e4, 1e4)).X
 	local rowWidth = cardWidth - used - Theme.Ui.Padding * 2
 	local free = rowWidth - wordWidth - Theme.Ui.Padding - 2 * #ids
 	local iconSize = math.clamp(math.floor(free / #ids), Theme.Ui.CardBallMinSize, Theme.Ui.CardBallSize)

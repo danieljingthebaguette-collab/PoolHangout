@@ -81,6 +81,7 @@ local function tile(cosmetic: Cosmetics.Cosmetic, parent: Instance, order: numbe
 	edge.Color = if chosen == cosmetic.id
 		then colors.Cream
 		elseif isEquipped(cosmetic) then colors.Mint
+		elseif not owned then colors.Grey
 		else (menu.Rarity :: any)[cosmetic.rarity]
 	edge.Parent = square
 	local icon = Instance.new("Frame")
@@ -99,10 +100,54 @@ local function tile(cosmetic: Cosmetics.Cosmetic, parent: Instance, order: numbe
 		local veil = Instance.new("Frame")
 		veil.Size = UDim2.fromScale(1, 1)
 		veil.BackgroundColor3 = colors.Dark
-		veil.BackgroundTransparency = 0.45
+		veil.BackgroundTransparency = menu.InventoryLockedVeil
 		veil.BorderSizePixel = 0
 		veil.ZIndex = 3
 		veil.Parent = square
+		-- A padlock over the icon, drawn in code: a shackle (a cream ring's top half) over a cream body with a keyhole
+		local lock = Instance.new("Frame")
+		lock.Name = "Lock"
+		lock.AnchorPoint = Vector2.new(0.5, 0.5)
+		lock.Position = UDim2.fromScale(0.5, 0.4)
+		lock.Size = UDim2.fromScale(menu.InventoryLock, menu.InventoryLock)
+		lock.BackgroundTransparency = 1
+		lock.ZIndex = 4
+		lock.Parent = square
+		local keep = Instance.new("UIAspectRatioConstraint")
+		keep.Parent = lock
+		local shackle = Instance.new("Frame")
+		shackle.AnchorPoint = Vector2.new(0.5, 0)
+		shackle.Position = UDim2.fromScale(0.5, 0)
+		shackle.Size = UDim2.fromScale(0.6, 0.6)
+		shackle.BackgroundTransparency = 1
+		shackle.ZIndex = 4
+		shackle.Parent = lock
+		local ring = Instance.new("UIStroke")
+		ring.Color = colors.Cream
+		ring.Thickness = 3
+		ring.Parent = shackle
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = shackle
+		local body = Instance.new("Frame")
+		body.AnchorPoint = Vector2.new(0.5, 1)
+		body.Position = UDim2.fromScale(0.5, 1)
+		body.Size = UDim2.fromScale(0.9, 0.6)
+		body.BackgroundColor3 = colors.Cream
+		body.BorderSizePixel = 0
+		body.ZIndex = 5
+		body.Parent = lock
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.15, 0)
+		corner.Parent = body
+		local hole = Instance.new("Frame")
+		hole.AnchorPoint = Vector2.new(0.5, 0.5)
+		hole.Position = UDim2.fromScale(0.5, 0.5)
+		hole.Size = UDim2.fromScale(0.16, 0.4)
+		hole.BackgroundColor3 = colors.Dark
+		hole.BorderSizePixel = 0
+		hole.ZIndex = 6
+		hole.Parent = body
 	end
 	if owned and CosmeticStore.isFresh(cosmetic.id) and not isEquipped(cosmetic) then
 		local new = Panel.text("NEW", square, menu.InventoryNewSize, colors.Ink)
@@ -150,7 +195,7 @@ local function detail(parent: Frame, cosmetic: Cosmetics.Cosmetic)
 		words,
 		2,
 		menu.RevealRaritySize,
-		(menu.Rarity :: any)[cosmetic.rarity]
+		(menu.RarityText :: any)[cosmetic.rarity] or colors.Ink
 	)
 	label(cosmetic.line, words, 3, menu.RevealLineSize, colors.Grey, true)
 	local owned = owns(cosmetic)
@@ -170,8 +215,13 @@ local function detail(parent: Frame, cosmetic: Cosmetics.Cosmetic)
 		return
 	end
 	if isEquipped(cosmetic) then
-		local flat = Panel.text("Equipped", action, menu.RowButtonTextSize, colors.Grey)
+		-- A real state, in the grid's EQUIPPED tag style: ink on mint, filling the button's place (U27)
+		local flat = Panel.text("EQUIPPED", action, menu.RowButtonTextSize, colors.Ink)
+		flat.Name = "Equipped"
 		flat.Size = UDim2.fromScale(1, 1)
+		flat.TextXAlignment = Enum.TextXAlignment.Center
+		flat.BackgroundTransparency = 0
+		flat.BackgroundColor3 = colors.Mint
 	else
 		local made = Panel.mainButton("Equip", action)
 		made.holder.Size = UDim2.fromScale(1, 1)

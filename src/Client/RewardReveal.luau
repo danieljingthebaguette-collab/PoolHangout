@@ -72,6 +72,11 @@ function RewardReveal.reduced(): boolean
 	return Settings.get().shotCamera == "reduced"
 end
 
+-- A rarity's colour as words on the cream card (Theme.Menu.RarityText), at body contrast; the glow's colour otherwise
+function RewardReveal.rarityText(rarity: string): Color3
+	return (menu.RarityText :: any)[rarity] or colors.Ink
+end
+
 -- A rarity's colour (Theme.Menu.Rarity), or its opening tier's stand-in, or cream
 function RewardReveal.rarityColor(rarity: string): Color3
 	local tier = (Theme.Cosmetics.Opening.Tiers :: any)[rarity]
@@ -168,7 +173,7 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 		pad.Parent = tag
 	end
 	line(spec.name, 3, menu.RevealNameSize, colors.Ink)
-	line(spec.kind, 4, menu.RevealRaritySize, rarityColor)
+	line(spec.kind, 4, menu.RevealRaritySize, RewardReveal.rarityText(spec.rarity))
 	-- The collection: its count and a bar, both starting where they were before this reward and filling to now
 	local settleProgress: () -> () = function() end
 	local progress = spec.progress

@@ -12,8 +12,19 @@ export type Goal = {
 	target: number,
 	label: string,
 	text: string?,
+	id: string?,
 	affordable: boolean?,
 }
+
+-- A collection goal's words, by cosmetic kind (its id): always a plural of things, so "Victory poses · 1/7" never
+-- reads as one win out of seven (Cosmetics.KIND_NAMES says "Victory", fine for a tab, not for a count)
+GoalText.COLLECTIONS = {
+	cue = "Cues",
+	balls = "Ball sets",
+	effect = "Shot effects",
+	victory = "Victory poses",
+	emote = "Emotes",
+} :: { [string]: string }
 
 local function plural(n: number, one: string, many: string): string
 	return `{n} {if n == 1 then one else many}`
@@ -60,6 +71,9 @@ function GoalText.line(goal: Goal): string
 	-- achievement, mastery, collection: what it is, then how far: "Reach level 5 · 1/5", "Cues · 4/9". An achievement
 	-- reads its own line (its name alone, like "Level 5", says nothing about what to do)
 	local name = if kind == "achievement" and goal.text and goal.text ~= "" then goal.text else goal.label
+	if kind == "collection" and goal.id and GoalText.COLLECTIONS[goal.id] then
+		name = GoalText.COLLECTIONS[goal.id]
+	end
 	return `{name} · {math.floor(goal.current)}/{math.floor(goal.target)}`
 end
 
