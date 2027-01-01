@@ -71,6 +71,7 @@ function MomentSlot.get(): MomentMaths.Slots
 				then Theme.ProgressUi.Level.PlayerListClearance
 				else 0
 		)
+	local full, compact = MomentMaths.cards(look, card, ui, drawn)
 	local input: MomentMaths.Input = {
 		width = viewport.X,
 		height = viewport.Y,
@@ -89,14 +90,8 @@ function MomentSlot.get(): MomentMaths.Slots
 		under = TopBar.height() * s + ui.Padding,
 		besideLeft = math.max(Theme.Phone.RobloxButtons, math.max(safe.Min.X, 0)),
 		besideRight = viewport.X - rightClear,
-		-- A callout's, a foul's or a timeout's card, and a result's for anyone watching, its tag's half over it; the
-		-- one-line banner fits the slot's room on its own
-		banner = { w = look.CalloutWidth * drawn, h = look.CalloutHeight * drawn },
-		result = { w = look.Width * drawn, h = (look.Height + look.TagHeight / 2) * drawn },
-		ability = { w = card.Width * drawn, h = card.Height * drawn },
-		bannerMin = look.SlotMinText / (look.ReasonSize * drawn),
-		resultMin = look.SlotMinText / (look.ReasonSize * drawn),
-		abilityMin = look.SlotMinText / (card.LineSize * drawn),
+		cards = full,
+		compact = compact,
 		gap = look.SlotGap,
 	}
 	local key = table.concat({

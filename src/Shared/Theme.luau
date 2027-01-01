@@ -3052,6 +3052,14 @@ local Theme = {
 		CalloutWidth = 400,
 		CalloutHeight = 64,
 		CalloutTitleSize = 26, -- the title over the reason, clear of it
+		-- Its compact form (M32), where the band under the top bar is short (phones, 1366 x 768): the title over one
+		-- short line of the reason, a result's too, with no tag
+		CompactWidth = 360,
+		CompactHeight = 30,
+		CompactTitleTop = 1,
+		CompactTitleSize = 14, -- both lines at least SlotMinText on a phone's 0.8 scale
+		CompactReasonSize = 14,
+		CompactReasonBottom = 0,
 		Line = 5, -- the moment's color along the card's top edge
 		TagHeight = 24, -- the short tag over that edge ("GAME OVER")
 		TagTextSize = 16,
@@ -3090,6 +3098,12 @@ local Theme = {
 		LineSize = 15,
 		LineBottom = 7,
 		PullFadeSeconds = 0.1, -- gone this fast once you start a pull
+		-- Its compact form (M32), where the band under the top bar is short: the picture, the icon and the name, no
+		-- description (the Abilities panel and the effect itself explain it)
+		CompactWidth = 300,
+		CompactHeight = 38,
+		CompactPicture = 28,
+		CompactNameSize = 20,
 	},
 
 	-- The end screen's award ribbons (UI, step 6d), by Rules/Awards' ids. A reason follows the player's name ("Ann: 4 in

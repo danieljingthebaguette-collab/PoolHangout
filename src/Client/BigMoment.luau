@@ -23,6 +23,8 @@ export type BigMoment = {
 	-- Plays a moment for `seconds`, over any still playing; `onDone` once it has faded, not if it was replaced or hidden
 	play: (moment: Moments.Moment, seconds: number, onDone: () -> ()) -> (),
 	hide: () -> (),
+	-- The compact form (M32), from the next moment on: the title over one short line, with no tag
+	setCompact: (on: boolean) -> (),
 }
 
 function BigMoment.build(parent: Instance): BigMoment
@@ -95,6 +97,7 @@ function BigMoment.build(parent: Instance): BigMoment
 	tagPadding.PaddingRight = tagPadding.PaddingLeft
 	tagPadding.Parent = tag
 
+	local compact = false
 	local connection: RBXScriptConnection? = nil
 	local function stop()
 		if connection then
@@ -113,14 +116,30 @@ function BigMoment.build(parent: Instance): BigMoment
 		local reduced = Settings.get().shotCamera == "reduced"
 		-- A callout, a foul or a timeout is a compact card that reads at once (U30, U32): in the banner's slot, clear of
 		-- the felt's far pockets
-		local quick = moment.kind == "callout" or moment.kind == "foul"
-		local height = if quick then look.CalloutHeight else look.Height
-		local width = if quick then look.CalloutWidth else look.Width
+		-- The compact form reads at once too, whatever the moment
+		local quick = compact or moment.kind == "callout" or moment.kind == "foul"
+		local height = if compact then look.CompactHeight elseif quick then look.CalloutHeight else look.Height
+		local width = if compact then look.CompactWidth elseif quick then look.CalloutWidth else look.Width
+		local titleSize = if compact
+			then look.CompactTitleSize
+			elseif quick then look.CalloutTitleSize
+			else look.TitleSize
+		local reasonSize = if compact then look.CompactReasonSize else look.ReasonSize
+		local tagged = moment.tag ~= nil and not compact
 		group.Size = UDim2.fromOffset(width, height + look.TagHeight / 2)
 		card.Size = UDim2.fromOffset(width, height)
 		lineClip.Size = card.Size
-		title.Size = UDim2.new(1, -2 * look.Padding, 0, if quick then look.CalloutTitleSize else look.TitleSize)
-		titleFit.MaxTextSize = if quick then look.CalloutTitleSize else look.TitleSize
+		title.Position = UDim2.fromOffset(look.Padding, if compact then look.CompactTitleTop else look.TitleTop)
+		title.Size = UDim2.new(1, -2 * look.Padding, 0, titleSize)
+		titleFit.MaxTextSize = titleSize
+		reason.Position =
+			UDim2.new(0, look.Padding, 1, -(if compact then look.CompactReasonBottom else look.ReasonBottom))
+		reason.Size = UDim2.new(1, -2 * look.Padding, 0, reasonSize + 2)
+		reasonFit.MaxTextSize = reasonSize
+		-- Compact, the reason keeps its size on one line, cut short with "…" rather than shrunk past readable
+		reason.TextScaled = not compact
+		reason.TextSize = reasonSize
+		reason.TextTruncate = if compact then Enum.TextTruncate.AtEnd else Enum.TextTruncate.None
 		local started = os.clock()
 		local function draw()
 			local now =
@@ -134,7 +153,7 @@ function BigMoment.build(parent: Instance): BigMoment
 			line.Size = UDim2.new(math.min(now.line, 1), 0, 0, look.Line)
 			flash.BackgroundTransparency = 1 - now.flash
 			reason.TextTransparency = 1 - now.settle
-			tag.Visible = moment.tag ~= nil and now.settle > 0
+			tag.Visible = tagged and now.settle > 0
 			title.MaxVisibleGraphemes = now.letters
 			group.GroupTransparency = now.out
 		end
@@ -143,7 +162,11 @@ function BigMoment.build(parent: Instance): BigMoment
 		group.Visible = true
 	end
 
-	return { holder = group, play = play, hide = stop }
+	local function setCompact(on: boolean)
+		compact = on
+	end
+
+	return { holder = group, play = play, hide = stop, setCompact = setCompact }
 end
 
 return BigMoment

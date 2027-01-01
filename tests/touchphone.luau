@@ -123,6 +123,7 @@ function Phone.momentInput(screen: Phone.Screen, setting: number): MomentMaths.I
 			{ x = width - PAD - ui.LeaveButtonWidth * s, y = PAD, w = ui.LeaveButtonWidth * s, h = ui.ButtonHeight * s }
 	end
 	local drawn = s * moments
+	local full, compact = MomentMaths.cards(big, card, ui, drawn)
 	return {
 		width = width,
 		height = height,
@@ -141,15 +142,10 @@ function Phone.momentInput(screen: Phone.Screen, setting: number): MomentMaths.I
 		under = under,
 		besideLeft = math.max(phoneLook.RobloxButtons, screen.notch),
 		besideRight = besideRight,
-		banner = { w = big.CalloutWidth * drawn, h = big.CalloutHeight * drawn },
-		result = { w = big.Width * drawn, h = (big.Height + big.TagHeight / 2) * drawn },
-		ability = { w = card.Width * drawn, h = card.Height * drawn },
-		bannerMin = big.SlotMinText / (big.ReasonSize * drawn),
-		resultMin = big.SlotMinText / (big.ReasonSize * drawn),
-		abilityMin = big.SlotMinText / (card.LineSize * drawn),
+		cards = full,
+		compact = compact,
 		gap = big.SlotGap,
-		-- For the one-line banner's check, and the HUD's
-		line = { w = ui.BannerWidth * drawn, h = ui.BannerHeight * drawn },
+		-- For bannerclear's checks
 		hud = hud,
 	} :: any
 end

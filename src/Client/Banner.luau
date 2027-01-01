@@ -68,9 +68,10 @@ local function bannerCard(gui: ScreenGui)
 		local at = slots.banner
 		box.Position = UDim2.fromOffset(at.x, at.y)
 		big.holder.Position = box.Position
-		UiScale.setFactor(big.holder, moments * (if showingResult then slots.resultScale else at.scale))
-		local lineWide = Theme.Ui.BannerWidth * UiScale.get() * moments
-		UiScale.setFactor(box, moments * math.min(at.scale, slots.room / lineWide))
+		-- Where the band under the bar is short, the big moments' compact form (M32)
+		big.setCompact(slots.compact)
+		UiScale.setFactor(big.holder, moments * (if showingResult then slots.scales.result else slots.scales.banner))
+		UiScale.setFactor(box, moments * slots.scales.line)
 	end
 	MomentSlot.onChanged(place)
 	box.Size = UDim2.fromOffset(Theme.Ui.BannerWidth, Theme.Ui.BannerHeight)
