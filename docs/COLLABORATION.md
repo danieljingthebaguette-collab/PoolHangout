@@ -9,9 +9,9 @@ workflow for both of us. It doesn't need Rojo, though the Rojo switch (docs/SYNC
 | | |
 |---|---|
 | The place | "Place1", place 86651447194692, experience (universe) 10770532762, a Team Create place owned by user 865213204 |
-| Current development | git branch **`dev-shubhan`** on GitHub. `main` stopped on 2026-11-18 and is 149 commits behind: it has 59 scripts, the game has 128 |
-| How to check a build | the build id (like `2026-12-28 65fa44b+10 c41752d0`), the script count (128) and the fingerprint (753958263) |
-| Where the id shows | Output's `[Build] client build … all 128 scripts present` line, and a small label in the top-left corner in Play, for testers only (`Shared/BuildCheck`; players never see it) |
+| Current development | git branch **`dev-shubhan`** on GitHub. `main` stopped on 2026-11-18 and is 149 commits behind: it has 59 scripts, the game has 165 (2027-01-01) |
+| How to check a build | the build id (like `2027-01-01 f5ee5bd 261a5793`, a clean stamp by tools/RC.sh), the script count and the fingerprint. On 2027-01-01 a clean dev-shubhan (3ac4c9b) has 165 scripts and fingerprint 286578123 (`perl tools/fingerprint.pl`, as Stamp.sh and Preflight.sh count it). A tree holding Daniel's three uncommitted files gives a different fingerprint. These change with every commit: read the current ones from `bash tools/Preflight.sh`, not from this page |
+| Where the id shows | Output's `[Build] client build … all 165 scripts present` line, and a small label in the bottom-left corner in Play, over the gear, for testers only (`Shared/BuildCheck`; players never see it) |
 
 ## Why Daniel didn't see the changes (2026-12-30)
 
@@ -86,7 +86,7 @@ any other computer Deploy.sh sees Studio's copies as new work and refuses until 
    isn't on any disk.
 6. **One person syncs at a time.** Two Script Syncs on different working trees overwrite each other's Studio scripts
    (and two-way sync then writes over a disk). Whoever isn't syncing keeps Script Sync disconnected.
-7. **Before saving the place to the cloud:** play once and read the `[Build]` line. It must say "all 128 scripts
+7. **Before saving the place to the cloud:** play once and read the `[Build]` line. It must say "all 165 scripts
    present" (or whatever count the latest stamp has) with the same id the other person sees. Don't save a session
    showing no `[Build]` line, an older id, or "scripts MISSING".
 8. **Claude's side:** only the lead session in the main checkout deploys, through `tools/Deploy.sh` (or ServeSrc and
@@ -96,7 +96,7 @@ any other computer Deploy.sh sees Studio's copies as new work and refuses until 
 
 ## Checking that we run the same build
 
-- Both open the place, press Play and read Output's `[Build]` line, or the label top left. The same id and "all N
+- Both open the place, press Play and read Output's `[Build]` line, or the label bottom left. The same id and "all N
   scripts present" on both means the same scripts.
 - For the exact fingerprint, run `tools/StudioPreflight.luau` in the command bar (View → Command Bar, paste, Enter).
   It must PASS with the fingerprint that `bash tools/Preflight.sh` prints from the committed branch.

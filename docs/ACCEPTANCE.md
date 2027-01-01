@@ -65,7 +65,7 @@ hidden button, so this checklist is **mandatory before every cloud save and ever
    Studio. A folder behind the branch is exactly what overwrote the place.
 2. If you're not sure the folder is current, open the place with Script Sync **off**, or sync to an empty new folder.
    Never "Sync to…" from an old folder.
-3. In Studio, play once and look for the `build …` label top left (testers only) and the `[Build]` line in Output.
+3. In Studio, play once and look for the `build …` label bottom left, over the gear (testers only) and the `[Build]` line in Output.
    - It should show the same id as the other computer.
    - No label, or a red "scripts MISSING", means the place holds a stale copy: stop, don't save, and follow
      "Recovery" below.
