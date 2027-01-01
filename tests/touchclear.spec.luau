@@ -65,6 +65,9 @@ local SCREENS = {
 	{ name = "812x375 (notch, home bar)", width = 812, height = 375, notch = 44, home = 21, phone = true },
 	{ name = "812x623", width = 812, height = 623, notch = 0, home = 0, phone = false },
 	{ name = "1024x768", width = 1024, height = 768, notch = 0, home = 0, phone = false },
+	-- M29: the SE-class phone and a 720p tablet
+	{ name = "667x375", width = 667, height = 375, notch = 0, home = 0, phone = true },
+	{ name = "1280x720", width = 1280, height = 720, notch = 0, home = 0, phone = false },
 }
 local SIZES: TouchLayout.Sizes = {
 	meter = ui.MeterReserve,
