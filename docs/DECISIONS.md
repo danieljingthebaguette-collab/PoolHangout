@@ -16,6 +16,12 @@ files under src/, and the release gate (`lune run tests/releasegate`) blocks on 
 Daniel's three uncommitted files (Cue, Intro, ShotController), so stamp the RC in a worktree with none (P23, checked in
 launch-production's).
 
+**How to approve.** Answer each row with yes, no or a different value. Daniel answers every row marked Daniel;
+Shubhan can answer the technical ones (CLAUDE.md "Who approves what"). Then the lead applies every approved flip from
+"Approve in one line" (below section 2) in one commit. That commit also updates the specs listed for each flip, the
+ones that pin today's default, and runs `bash tools/RC.sh` on the result. Nothing in that table is applied yet: every
+flag is still as committed.
+
 When a row is decided, write the answer in the doc named in its row, flip the flag in its own commit
 (RELEASE.md "Release candidate", step 2), and delete the row here.
 
@@ -87,6 +93,72 @@ Row 11's looks:
 | 41 | The payoff of a Rare or Epic box reveal (U29) | Approve UI's stronger reveal for Rare and Epic once it lands, if it stays within the "no near-miss, no pressure" rules | Every rarity gets nearly the same reveal | A Rare or Epic lands with more ceremony | Rewards should feel rewarding; the chances stay as listed | A reveal that teases a miss would break the rules in CLAUDE.md and PROGRESSION.md | Daniel | no |
 | 42 | The premium look's rails and the floor under the table | The art director's: painted rails, and a flatter, darker floor under each table, so the felt wins | Realistic wood grain on the rails and a busy photo-stone court under the tables (`Config.Environment.Look` "Premium") | The table reads as one painted object and the felt is the calmest, brightest thing in view | STYLE.md's Never list: "realistic wood grain next to flat painted colour" | None to gameplay: looks only, and Standard is untouched | Daniel | no |
 | 43 | The Aurora Cue's rainbow gradient | The art director's: keep cosmetics to two palette tones | The Aurora Cue is a rainbow gradient | The rainbow stays the one sign of a full ability bar with both slots taken | STYLE.md keeps the rainbow for the full bar; a rainbow cue blurs that signal | A placeholder cosmetic's look changes | Daniel | no |
+
+## Approve in one line
+
+The exact change that carries out each row's recommendation, at f3c3779 (P25, 2027-01-01). Each flip was applied
+alone to a scratch copy of that commit's tree (`git archive`, never a worktree), and the specs named were run with
+`lune run tests/run <word>`, one filter at a time. Key to the verdicts:
+- **PASS**: every spec named passes with the flip.
+- **PASS, update specs**: the flip works, but the specs named pin today's default (an "off until Daniel agrees"
+  check, or an off-state baseline in the same test). They fail until the approving commit updates them. No spec
+  failed for any other reason.
+- **needs work**: not a flip; the task to do is given.
+- **no code**: nothing to change but the docs.
+
+A "keep" answer changes nothing.
+
+| # | Change | Verified |
+|---|---|---|
+| 1 | `Config.luau:789 Tutorial.TestersOnly true → false` | PASS: tutorial 23, servertables 4, release 5, abilitytutorial 8 |
+| 2 | `Config.luau:656 Season.Theme "Christmas" → "Standard"` | PASS: christmaslayout 5, release 5, config 5 |
+| 3 | `Config.luau:1054 Debug.PhysicsTestLive true → false` (the last flip) | PASS: release 5, testinput 3, fixtures 5, servertables 4, serverremotes 13. Rows 1-3 applied together: releasegate's PhysicsTestLive and Coach BLOCKs clear, leaving only DANIEL lines (and BuildInfo, which only a real stamp fixes) |
+| 4 | no code: approve the placeholders in `Config.Progress` as they stand | no code |
+| 5 | no code: keep `Config.luau:945 Coins.AbandonShare 0.5` | no code |
+| 6 | `Config.luau:949 Coins.PersistForfeits false → true`, after row 8 | PASS, update specs: economy "an early forfeit…" (asserts `daily.abandoned` is never saved); savestore 18, savedata 5, release 5 |
+| 7 | `Config.luau:963 Coins.PersistRepeats false → true`, after row 8 | PASS, update specs: economy "an early forfeit…" and "the forfeit cap resets on a new server…" (both assume nothing is saved); savestore, savedata and release pass |
+| 8 | needs work: a separate private test experience with real DataStores, then one run of the session lock, rollback and failed saves (PROGRESSION.md) | needs work (Daniel makes the experience) |
+| 9 | no code: approve the rooftop; GAME_SPEC's arena and STYLE.md's setting get rewritten to match | no code |
+| 10 | no code: keep `Config.luau:653 Environment.Look "Premium"` | no code |
+| 11 | no code: approve the looks; STYLE.md records them | no code |
+| 12 | needs work: Daniel picks licensed clips, then a sound pass wires them (AUDIO.md) | needs work |
+| 13 | needs work: the Rojo migration (SYNC_MIGRATION.md), after Daniel's "Check your build" | needs work |
+| 14 | needs work: commit Daniel's Cue, Intro and ShotController edits, or discard them (COLLABORATION.md) | needs work |
+| 15 | needs work: apply `PoolHangout-Validation/spin/stageG` after row 14 | needs work |
+| 16 | `Config.luau:57 Physics.SpinHits "slip" → "rails"` | PASS: spin 31, physics 36, railorder 4, combos 18. NativeCheck's spin, side spin, placements and enhancers fingerprints change (to 1718548093, 302646100, 372546816, 1321276697; 829713278 and 592203427 unchanged), so `tools/RC.sh`'s `EXPECTED` needs the new ones and a native Studio server has to match them (awaiting Studio validation) |
+| 17 | needs work: calibrate `Config.luau:45 Spin.StrikeSpin 1.5` against recordings | needs work (recordings) |
+| 18 | `Config.luau:748 Stance.StepOffInReach false → true`, after the P10 #4 fix | PASS, update specs: stepoffreach "the flag is off until Daniel OKs the feel"; stance 7, servertables 4 pass |
+| 19 | no code: keep `Config.luau:1098 Touch.LineReach 32` | no code |
+| 20 | needs work: skip `stats.games`/`wins` for Coach games in Server/Progression, with a spec | needs work |
+| 21 | `Config.luau:1029 Data.Analytics false → true` | PASS, update specs: analytics "analytics is off until Daniel agrees"; release 5 passes |
+| 22 | no code: keep `Config.luau:929 Xp.ScaleAll true` and `:931 Xp.DailyCap 0` | no code |
+| 23 | `Config.luau:968 Coins.FewShotsPay false → true` (`LossBonus` stays 0) | PASS, update specs: balance's "every proposal is off by default", "FewShotsPay: off…" and "LossBonus…" (off-state baselines); economy 16, goals 11 pass |
+| 24 | `Config.luau:970 Coins.TeamPots false → true` | PASS, update specs: balance's "every proposal…", "TeamPots: off…", "LossBonus…" and "NewPlayerBonus…" (baselines in own pots); economy, goals pass |
+| 25 | `Config.luau:972 Coins.NewPlayerGames 0 → 3` and `:973 NewPlayerBonus 0 → 10` | 972: PASS, update specs (balance "every proposal is off by default"); 973 alone: PASS (balance 6, economy 16, goals 11) |
+| 26 | `Config.luau:1006 Boxes.FirstBoxAt 0 → 2` | PASS, update specs: economy "a free box comes with every GamesPerBox-th…", goals "a brand-new record…" and "box: paid games since…", cosmetics "free boxes come every GamesPerBox…" (all assume the plain schedule); boxedge 11 passes |
+| 27 | no code: keep `Config.luau:151 Abilities.DevOnly true` | no code |
+| 28 | no code: keep `Config.luau:216 Vortex.Model "turn"`, `:217 TurnRate 1` | no code |
+| 29 | `Config.luau:275 Ratio.HalfCountsForRail true → false` (`:267 Mode "split"` stays). Row 29 reads "false" for today, but the commit has `true` | PASS: ratiocombos 8, combos 18 |
+| 30 | needs work: upload the winter skybox (Daniel), then fill `Theme.luau:1005 Winter.Skybox` | needs work |
+| 31 | needs work: upload the MaterialVariants (Daniel), then wire them | needs work |
+| 32 | no code: keep `Theme.luau:675 Motion` | no code |
+| 33 | needs work: a `reducedFlashing` field in SaveData's settings (a saved-data change), with savedata specs | needs work |
+| 34 | `Theme.luau:457 Rarity.Uncommon Color3.fromRGB(86, 196, 120) → Color3.fromRGB(194, 146, 123)` (`#C2927B`); `:465 RarityText.Uncommon` should follow with a dark tan at 4.5:1 | PASS: revealcontrast 1, kitcards 2, cosmetics 15, accessibility 4. The dark text tan still needs picking (needs work) |
+| 35 | no code: keep one sound slider | no code |
+| 36 | `Theme.luau:30 DisplayFont Font.fromEnum(Enum.Font.LuckiestGuy) → Font.new(Font.fromEnum(Enum.Font.RobotoCondensed).Family, Enum.FontWeight.Bold)` (used only by Intro.luau, which stays untouched) | PASS: intropath 5, config 5, accessibility 4; awaiting a Studio look at the logo |
+| 37 | no code: keep `Config.luau:349 Camera.Shot.SlowMotion false` | no code |
+| 38 | needs work: pick a Style Box colour no rarity uses for `Theme.luau:2546 Body` (and its trim) | needs work (a look) |
+| 39 | needs work: a "Chances are rounded" line under the chances (CosmeticShop.luau:267, UI's file) | needs work (UI) |
+| 40 | needs work: UI's U30 | needs work (UI) |
+| 41 | needs work: UI's U29 | needs work (UI) |
+| 42 | needs work: painted rails and a flatter, darker floor under the tables in `Theme.Premium` / Client/PremiumLook | needs work (a look) |
+| 43 | needs work: a two-tone Aurora Cue at `Theme.luau:2273` and `:3131` | needs work (a look) |
+
+Tally: 16 flips over 15 rows, each tested alone.
+- 8 pass as they are: rows 1, 2, 3, 16, 25's bonus, 29, 34 and 36.
+- 8 work but need their pinned specs updated in the approving commit: rows 6, 7, 18, 21, 23, 24, 25's games and 26.
+- None fail for any other reason.
+- 16 rows need work, and 12 are no code.
 
 ## 3. Not decisions, but only Daniel can do them
 
