@@ -57,7 +57,10 @@ function Harness.new(options)
 	end
 	local function schedule(seconds, thread, ...)
 		order += 1
-		table.insert(queue, { at = h.time + math.max(0, seconds or 0), order = order, thread = thread, args = table.pack(...) })
+		table.insert(
+			queue,
+			{ at = h.time + math.max(0, seconds or 0), order = order, thread = thread, args = table.pack(...) }
+		)
 	end
 	local task = {}
 	function task.spawn(fn, ...)
@@ -85,7 +88,11 @@ function Harness.new(options)
 			for i, item in queue do
 				if
 					item.at <= finish
-					and (not best or item.at < queue[best].at or (item.at == queue[best].at and item.order < queue[best].order))
+					and (
+						not best
+						or item.at < queue[best].at
+						or (item.at == queue[best].at and item.order < queue[best].order)
+					)
 				then
 					best = i
 				end
@@ -213,11 +220,47 @@ function Harness.new(options)
 		services.AssetService = {}
 		-- E at a table, as its prompt hears it
 		function h.press(player, tableModel)
-			for _, fn in table.clone(tableModel.Felt.JoinPrompt:FindFirstChildOfClass("ProximityPrompt").Triggered.listeners) do
+			for _, fn in
+				table.clone(tableModel.Felt.JoinPrompt:FindFirstChildOfClass("ProximityPrompt").Triggered.listeners)
+			do
 				task.spawn(fn, player)
 			end
 		end
 	end
+	-- ServerStorage and Instance.new, for Server/Fixtures' BindableFunction (made only in Studio with the test
+	-- store); with a world, its own instances, else a plain stand-in that keeps children by name
+	local makeInstance
+	if world then
+		services.ServerStorage = world.make("Folder")
+		makeInstance = world.globals.Instance.new
+	else
+		local storage = { kids = {} }
+		function storage:FindFirstChild(name)
+			return self.kids[name]
+		end
+		services.ServerStorage = storage
+		makeInstance = function(class)
+			local object = { ClassName = class, Name = class }
+			function object:Destroy()
+				if storage.kids[self.Name] == self then
+					storage.kids[self.Name] = nil
+				end
+			end
+			function object:Invoke(...)
+				return self.OnInvoke(...)
+			end
+			return setmetatable({}, {
+				__index = object,
+				__newindex = function(_, key, value)
+					if key == "Parent" and value == storage then
+						storage.kids[object.Name] = object
+					end
+					object[key] = value
+				end,
+			})
+		end
+	end
+	h.ServerStorage = services.ServerStorage
 	local game = { JobId = options.job or "job" }
 	function game:GetService(name)
 		return services[name] or error("harness has no service " .. name)
@@ -227,7 +270,13 @@ function Harness.new(options)
 	end
 
 	function h.join(userId)
-		local player = { UserId = userId, Name = "P" .. userId, DisplayName = "P" .. userId, Parent = services.Players, attributes = {} }
+		local player = {
+			UserId = userId,
+			Name = "P" .. userId,
+			DisplayName = "P" .. userId,
+			Parent = services.Players,
+			attributes = {},
+		}
 		function player:SetAttribute(name, value)
 			self.attributes[name] = value
 		end
@@ -286,19 +335,23 @@ function Harness.new(options)
 				return { Table = Config.Table, Physics = Config.Physics }
 			end,
 		},
-		["Server/Match"] = if world then nil else {
-			onFinished = function(fn)
-				table.insert(h.finishedListeners, fn)
-			end,
-			setLoadouts = function(fn)
-				h.loadoutOf = fn
-			end,
-		},
-		["Server/TableService"] = if world then nil else {
-			busy = function(player)
-				return h.inGame[player] == true
-			end,
-		},
+		["Server/Match"] = if world
+			then nil
+			else {
+				onFinished = function(fn)
+					table.insert(h.finishedListeners, fn)
+				end,
+				setLoadouts = function(fn)
+					h.loadoutOf = fn
+				end,
+			},
+		["Server/TableService"] = if world
+			then nil
+			else {
+				busy = function(player)
+					return h.inGame[player] == true
+				end,
+			},
 		["Server/TestStore"] = TestStore,
 	}
 	-- Shared modules that use Roblox's own types, so Lune can't require them as they are
@@ -325,6 +378,11 @@ function Harness.new(options)
 							return h.require(target.path)
 						end,
 						warn = function() end,
+						print = function(...)
+							h.printed = h.printed or {}
+							table.insert(h.printed, table.concat({ ... }, " "))
+						end,
+						Instance = { new = makeInstance },
 						Enum = {
 							AnalyticsCustomFieldKeys = {
 								CustomField01 = { Name = "CustomField01" },
