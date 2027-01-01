@@ -80,7 +80,9 @@ local function label(text: string, bad: boolean)
 	local line = Instance.new("TextLabel")
 	line.BackgroundTransparency = 1
 	line.AutomaticSize = Enum.AutomaticSize.XY
-	line.Position = UDim2.fromOffset(Theme.Build.Inset, Theme.Build.Inset)
+	-- Bottom-left over the gear, clear of the player's own top-bar card (found in Studio 2026-12-31)
+	line.AnchorPoint = Vector2.new(0, 1)
+	line.Position = UDim2.new(0, Theme.Build.Inset, 1, -Theme.Build.Bottom)
 	line.FontFace = Theme.Font
 	line.TextSize = Theme.Build.TextSize
 	line.TextColor3 = if bad then Theme.Build.Missing else Theme.Build.Color
