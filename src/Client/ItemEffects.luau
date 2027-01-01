@@ -791,6 +791,13 @@ end
 function ItemEffects.show(tableModel: Model, shown: Shown?)
 	forgetOnDestroy(tableModel)
 	blastOn[tableModel] = if shown and shown.blast then true else nil
+	if not shown then
+		-- A game over, a reset or a forfeit: no Power Shot or armed blast carries into a rematch (U35)
+		powered[tableModel] = nil
+		blastArmed[tableModel] = nil
+		shooters[tableModel] = nil
+		stopFlames(tableModel)
+	end
 	local now: { [string]: Instance } = drawn[tableModel] or {}
 	drawn[tableModel] = now
 	local builds: { [string]: () -> Instance? } = {}

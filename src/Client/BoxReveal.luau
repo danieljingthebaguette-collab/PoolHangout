@@ -37,7 +37,7 @@ local colors = Theme.Kit.Colors
 
 local gui: ScreenGui? = nil
 
-type Tier = { Hold: number }
+type Tier = { Hold: number, Rings: number }
 
 -- How many of `kind` the player owns before and after this result, of how many there are: Cosmetics.collection, the
 -- count the Profile and the Next up goals use (live items only, defaults owned)
@@ -184,8 +184,12 @@ function BoxReveal.show(result: CosmeticStore.Result)
 	look(opening.CameraStart)
 	BoxModel.pose(made, {})
 
-	-- One ring pulse in the rarity's colour as the lid opens, gone in PulseSeconds (U31)
-	local function pulse()
+	-- One ring pulse in the rarity's colour as the lid opens, gone in PulseSeconds (U31); ring `index` of the tier's
+	-- ends PulseReachStep further than the one before (U35)
+	local function pulse(index: number)
+		if not reveal.live() then
+			return
+		end
 		local ring = piece(stage, centre, size * 0.2, reveal.rarityColor, 2)
 		ring.Name = "Pulse"
 		ring.BackgroundTransparency = 1
@@ -194,7 +198,7 @@ function BoxReveal.show(result: CosmeticStore.Result)
 		edge.Color = reveal.rarityColor
 		edge.Thickness = opening.PulseWidth
 		edge.Parent = ring
-		local across = size * opening.PulseReach
+		local across = size * (opening.PulseReach + (index - 1) * opening.PulseReachStep)
 		tween(ring, opening.PulseSeconds, { Size = UDim2.fromOffset(across, across) })
 		tween(edge, opening.PulseSeconds, { Transparency = 1, Thickness = 1 })
 		task.delay(opening.PulseSeconds, ring.Destroy, ring)
@@ -271,9 +275,21 @@ function BoxReveal.show(result: CosmeticStore.Result)
 			})
 			task.delay(opening.FlashSeconds, flash.Destroy, flash)
 		end
-		-- The pulse takes one of the screen's effect slots (M25)
-		if EffectLevel.begin(opening.PulseSeconds) then
-			pulse()
+		-- Each pulse takes one of the screen's effect slots (M25): the tier's rings, one after another (U35)
+		for index = 1, tier.Rings do
+			local function send()
+				if not reveal.live() then
+					return
+				end
+				if EffectLevel.begin(opening.PulseSeconds) then
+					pulse(index)
+				end
+			end
+			if index == 1 then
+				send()
+			else
+				task.delay((index - 1) * opening.PulseGap, send)
+			end
 		end
 		local open = math.rad(opening.LidOpenDegrees)
 		if

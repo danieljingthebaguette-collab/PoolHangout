@@ -17,7 +17,8 @@ export type Goal = {
 }
 
 -- A collection goal's words, by cosmetic kind (its id): always a plural of things, so "Victory poses · 1/7" never
--- reads as one win out of seven (Cosmetics.KIND_NAMES says "Victory", fine for a tab, not for a count)
+-- reads as one win out of seven (Cosmetics.KIND_NAMES says "Victories", fine for a tab, but "Victories 1/7" would
+-- count wins, not poses)
 GoalText.COLLECTIONS = {
 	cue = "Cues",
 	balls = "Ball sets",
