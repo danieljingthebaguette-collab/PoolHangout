@@ -103,8 +103,9 @@ function BigMoment.build(parent: Instance): BigMoment
 		line.BackgroundColor3, flash.BackgroundColor3, tag.BackgroundColor3 = color, color, color
 		local letters = utf8.len(moment.title) or #moment.title
 		local reduced = Settings.get().shotCamera == "reduced"
-		-- A callout is a compact card that reads at once (U30): it sits in the banner's slot, no taller than it needs
-		local quick = moment.kind == "callout"
+		-- A callout, a foul or a timeout is a compact card that reads at once (U30, U32): in the banner's slot, clear of
+		-- the felt's far pockets
+		local quick = moment.kind == "callout" or moment.kind == "foul"
 		local height = if quick then look.CalloutHeight else look.Height
 		local width = if quick then look.CalloutWidth else look.Width
 		group.Size = UDim2.fromOffset(width, height + look.TagHeight / 2)
