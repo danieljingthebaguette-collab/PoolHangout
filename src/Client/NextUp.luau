@@ -77,11 +77,19 @@ end
 
 -- The lobby's one line inside the level card, under its XP bar (U31: the second card's bars read as "done"): the
 -- nearest goal in warm grey, "Next: 80 XP to Level 2", redrawn as the record's goals arrive, empty with none
+-- The level card's Next line as rich text: "<b>Next:</b> Reach level 5 · 1/5", the goal's own words escaped
+function NextUp.lineText(goal: string): string
+	local safe = string.gsub(string.gsub(string.gsub(goal, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
+	return `<b>{look.LinePrefix}</b> {safe}`
+end
+
 -- Its own row (U32): `width` x `height`, the words at LineSize wrapping onto a second line rather than shrinking or
 -- being cut mid-goal
 function NextUp.line(parent: GuiObject, position: UDim2, width: number, height: number): TextLabel
-	local label = Panel.text("", parent, look.LineSize, colors.Grey, true)
+	-- Ink at the card's body size (U33: warm grey at 17 was too faint on cream), "Next:" in bold so it stands apart
+	local label = Panel.text("", parent, look.LineSize, colors.Ink, true)
 	label.Name = "NextUp"
+	label.RichText = true
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextYAlignment = Enum.TextYAlignment.Center
 	label.TextWrapped = true
@@ -92,7 +100,7 @@ function NextUp.line(parent: GuiObject, position: UDim2, width: number, height: 
 	label.ZIndex = 3
 	local function draw()
 		local goal = NextUp.current()[1]
-		label.Text = if goal then `{look.LinePrefix}{GoalText.line(goal)}` else ""
+		label.Text = if goal then NextUp.lineText(GoalText.line(goal)) else ""
 	end
 	Progress.onGoals(draw)
 	draw()

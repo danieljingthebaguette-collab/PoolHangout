@@ -264,9 +264,18 @@ function InventoryPanel.build(playerGui: Instance)
 			)
 		end
 	end
+	-- Each filter row starts with what it filters, so its "All" reads as "all rarities" or "owned and locked" (U33)
+	local function rowLabel(text: string, row: Instance)
+		local name = Panel.text(text, row, menu.FilterTextSize, colors.Grey)
+		name.Name = "RowLabel"
+		name.LayoutOrder = 0
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.Size = UDim2.new(0, menu.FilterLabelWidth, 1, 0)
+	end
 	-- The rarity filter
 	local filters = Panel.filterRow(made.content, 2)
 	filters.Name = "Rarity"
+	rowLabel(menu.FilterRarityLabel, filters)
 	local rarityShows: { [string]: (on: boolean) -> () } = {}
 	local rarities = { "All" }
 	for _, rarity in Abilities.RARITIES do
@@ -288,6 +297,7 @@ function InventoryPanel.build(playerGui: Instance)
 	second.BackgroundTransparency = 1
 	second.Parent = made.content
 	Panel.stack(second, menu.TabStripPadding, true)
+	rowLabel(menu.FilterShowLabel, second)
 	local ownShows: { [string]: (on: boolean) -> () } = {}
 	for i, name in { "All", "Owned", "Locked" } do
 		local tab, show = Panel.filterTab(name, second, i, menu.FilterWidth)

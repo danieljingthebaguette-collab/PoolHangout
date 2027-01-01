@@ -442,6 +442,10 @@ local Theme = {
 		FilterHeight = 34, -- the rarity and category filters, small dark tabs
 		FilterWidth = 104,
 		FilterTextSize = 16,
+		-- The Inventory's filter rows each start with a warm-grey label (U33)
+		FilterLabelWidth = 90,
+		FilterRarityLabel = "RARITY",
+		FilterShowLabel = "SHOW",
 		RarityTagSize = 16, -- "COMMON", in the rarity's colour on a dark tag
 		RarityTag = Vector2.new(92, 22),
 		RowButton = Vector2.new(130, 38),
@@ -2836,7 +2840,7 @@ local Theme = {
 			PlayerListClearance = 180,
 			Width = 300,
 			Height = 76, -- the level row...
-			NextHeight = 44, -- ...the Next line's row under it: two lines of NextUp.LineSize at most...
+			NextHeight = 48, -- ...the Next row under it: two lines of NextUp.LineSize at most...
 			CoinHeight = 52, -- ...the Coins row under it...
 			Rule = 1, -- ...a band-coloured line between them
 			Padding = 10, -- inside the card
@@ -2864,8 +2868,8 @@ local Theme = {
 			TitleSize = 16, -- warm grey capitals
 			TextSize = 20, -- each goal's line, ink: the level card's XP line's size, so it reads at the card's scale
 			MinTextSize = 16, -- a long line ("Sink 250 of your own balls · 12/250") shrinks to fit, never below this
-			LineSize = 17, -- the level card's one Next line, warm grey, under the XP count (U31)
-			LinePrefix = "Next: ",
+			LineSize = 20, -- the level card's Next row, in ink: the XP count's size (U33; 17 in grey read too faint)
+			LinePrefix = "Next:", -- in bold, then a space and the goal
 			LineGap = 3, -- between a line and its bar
 			Bar = 6, -- its bar under it: a dark track filling mint (gold when ready)
 			RowGap = 6,
@@ -3202,6 +3206,11 @@ local Theme = {
 		Trails = {
 			effectSpark = {
 				Particles = {
+					-- The previews' and icons' stand-ins: "streak" (short angular dashes flying back fast) or "speck"
+					-- (soft round dots drifting slowly), so Sparks and Stardust tell apart at tile size (U33)
+					Shape = "streak",
+					Speed = 5, -- ball radii a second at most, flying off (2 when not given)
+					Squash = 1.5, -- stretched along the flight into a dash
 					Colors = { Color3.fromRGB(255, 220, 110), Color3.fromRGB(255, 110, 40) },
 					Rate = 30,
 					Lifetime = 0.35,
@@ -3229,6 +3238,9 @@ local Theme = {
 			},
 			effectStars = {
 				Particles = {
+					Shape = "speck",
+					Speed = 0.8, -- a slow drift...
+					Drag = 2, -- ...that slows to a hang
 					Colors = { Color3.fromRGB(255, 225, 120), Color3.fromRGB(255, 255, 255) },
 					Rate = 30,
 					Lifetime = 0.45,
@@ -3287,6 +3299,7 @@ local Theme = {
 		-- Inventory previews (ViewportFrames draw no beams, trails, particles or lights, so these are parts)
 		PreviewSegments = 12, -- pieces a cue's shaft is drawn in
 		PreviewSparks = 8, -- stand-ins for a trail's particles
+		IconMarks = 5, -- a shop or inventory icon's particle marks, in the trail's Shape
 	},
 }
 

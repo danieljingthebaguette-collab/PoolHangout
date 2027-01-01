@@ -21,6 +21,9 @@
 --   grantCosmetic(id)         owned and marked new, as a buy at price 0
 --   grantAbility(id)          owned, as a direct unlock whose price the fixture pays first
 --   resetTutorial()           the first-join tutorial and the ability course as not done (its 50 Coins stay paid once)
+--   eightLineUp(tableName)    on that table, with no shot rolling: the 8 and the cue ball lined up on a corner pocket,
+--                             every other ball where it is, so one real shot decides the game and opens the real end
+--                             screen (Rematch checks). It moves balls only; turns, groups and rules stay the game's own
 -- Each returns a short status string.
 
 local HttpService = game:GetService("HttpService")
@@ -37,6 +40,9 @@ local Cosmetics = require(ReplicatedStorage.Shared.Progress.Cosmetics)
 local Ledger = require(ReplicatedStorage.Shared.Progress.Ledger)
 local Levels = require(ReplicatedStorage.Shared.Progress.Levels)
 local Unlock = require(ReplicatedStorage.Shared.Progress.Unlock)
+local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
+local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
+local Tutorial = require(ReplicatedStorage.Shared.Rules.Tutorial)
 local PlayerData = require(script.Parent.PlayerData)
 local Progression = require(script.Parent.Progression)
 
@@ -202,6 +208,31 @@ function actions.resetTutorial(_player: Player, record: SaveData.Record, _: any)
 		abilities = false,
 	}
 	return "resetTutorial: the tutorial plays again on the next join (no second payment)"
+end
+
+function actions.eightLineUp(_player: Player, _record: SaveData.Record, tableName: any): string
+	-- Required here: Balls needs services the offline spec harness has no stand-in for
+	local Balls = require(script.Parent.Balls) :: any
+	local found = if type(tableName) == "string" then workspace:FindFirstChild(tableName, true) else nil
+	local tableModel = if found and found:IsA("Model") then found else nil
+	if not tableModel or not Balls.get(tableModel) then
+		return "eightLineUp: no table by that name with balls"
+	elseif Balls.isRolling(tableModel) then
+		return "eightLineUp: a shot is rolling; try again when it stops"
+	end
+	local params = PhysicsTestAccess.params()
+	local layout = Geometry.build(params.Table)
+	local balls, pocket = Tutorial.eightLineUp(
+		Balls.get(tableModel) :: any,
+		layout.pockets,
+		params.Table.Length,
+		params.Table.Width,
+		params.Table.BallRadius,
+		Config.Tutorial.EightFromPocket,
+		Config.Tutorial.CueBehindEight
+	)
+	Balls.place(tableModel, balls :: any)
+	return `eightLineUp: {tableModel.Name}'s 8 lined up on pocket {pocket}`
 end
 
 -- Runs one action for the player `userId`, then saves and sends both screens' states like a real change
