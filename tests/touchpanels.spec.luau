@@ -214,11 +214,65 @@ return function(test, check)
 		function()
 			local looks = code("src/Client/CosmeticLooks.luau")
 			local from = string.find(looks, 'animate("shift", function', 1, true)
-			assert(from)
+			assert(from, "the shift step")
 			local to = string.find(looks, "\n\t\tend)", from, true)
 			local step = string.sub(looks, from, to)
 			check.equal(string.find(step, "GetDescendants", 1, true), nil)
 			check.truthy(string.find(step, "shift.parts", 1, true))
 		end
 	)
+	-- M25: the lobby panels pinned at their top (U27, Theme.Menu.TopShare and BottomShare). A panel's ScreenGui keeps
+	-- Roblox's default insets (under the top bar, inside the notch and above the home bar, the gui area phonelayout.spec
+	-- models), so its room is the safe area less the top bar. The card's header, close button and tab row must be on
+	-- that room when it opens, and its bottom inside it, on phones with and without a notch.
+	test("a pinned panel's header, close button and tabs sit in the safe area under the top bar", function()
+		local panelCode = code("src/Client/Panel.luau")
+		local made = string.match(panelCode, "function Panel%.new%(.-\nend\n") :: string
+		check.truthy(made, "Panel.new")
+		check.equal(string.find(made, "IgnoreGuiInset", 1, true), nil, "a panel's screen starts under the top bar")
+		check.equal(string.find(made, "ScreenInsets", 1, true), nil, "a panel's screen keeps the safe insets")
+		check.truthy(string.find(made, "pinTop = true", 1, true))
+		local shown = {
+			{ name = "568x320", width = 568, height = 320, notch = 0, home = 0 },
+			{ name = "812x375, notch and home bar", width = 812, height = 375, notch = 44, home = 21 },
+		}
+		local widths = {
+			Shop = menu.ShopWidth,
+			Inventory = menu.InventoryWidth,
+			Abilities = menu.CollectionWidth,
+			Profile = menu.CollectionWidth,
+			Play = menu.PlayWidth,
+			Settings = menu.SettingsWidth,
+		}
+		for _, screen in shown do
+			local roomX = screen.width - 2 * screen.notch
+			local roomY = screen.height - TOP - screen.home
+			for panelName, full in widths do
+				local width = math.min(full, phone.MenuWidth)
+				local s = KitMaths.menuScale(roomX, roomY, math.max(SETTING, 1), width, menu :: any)
+				local close, header = KitMaths.touchHeader(menu.Close, menu.Header, TARGET, s)
+				local centre, tallest = KitMaths.pinned(roomY, 0, menu :: any)
+				local top = centre -- a card 0 tall: its top
+				local where = `{screen.name} {panelName}`
+				-- Its top under the top bar, its sides inside the notch, its tallest bottom above the home bar
+				check.truthy(top >= 0, `{where}: top {top}`)
+				check.truthy(width * s <= roomX + 1e-6, `{where}: {width * s} wide in {roomX}`)
+				check.truthy(top + tallest <= roomY + 1e-6, `{where}: bottom {top + tallest} of {roomY}`)
+				-- The close button a thumb's size, inside the header and the card's right edge
+				check.truthy(close * s >= TARGET - 1e-6, `{where}: close {close * s} pt`)
+				check.truthy(close + menu.CloseMargin <= width, `{where}: close inside the card`)
+				check.truthy(close <= header, `{where}: close inside the header`)
+				-- The first row (the tab strip on the Shop and the Inventory) shows whole under the header at opening,
+				-- before any scroll, and is a thumb's height
+				local strip = touch(menu.TabHeight) + 2 * menu.TabStripPadding
+				check.truthy(
+					header + menu.Padding + strip <= tallest / s + 1e-6,
+					`{where}: tabs end at {(header + menu.Padding + strip) * s} of {tallest} pt`
+				)
+				check.truthy(touch(menu.TabHeight) * s >= TARGET - 1e-6, `{where}: tabs {touch(menu.TabHeight) * s} pt`)
+				-- And the room left under them for the rest, which scrolls
+				check.truthy(tallest - (header + menu.Padding + strip) * s >= 2 * TARGET, `{where}: room to scroll`)
+			end
+		end
+	end)
 end
