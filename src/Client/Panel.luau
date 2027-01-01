@@ -62,10 +62,10 @@ local function reduced(): boolean
 end
 Motion.setReducedCheck(reduced)
 
--- A button's height, or a row of them: `size`, or on a phone, where a panel is drawn at about 0.7 of its size, at least
+-- A button's height, or a row of them: `size`, or on a phone or any touch screen (a tablet too, M29), at least
 -- enough for a thumb. Read as each piece is built.
 function Panel.touch(size: number): number
-	return if PhoneHud.get() then math.max(size, Theme.Phone.MenuTarget) else size
+	return if PhoneHud.get() or Device.isTouch() then math.max(size, Theme.Phone.MenuTarget) else size
 end
 
 -- Text in the kit's font (bold) or its second-line font (regular)

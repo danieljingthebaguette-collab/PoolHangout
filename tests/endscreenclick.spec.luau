@@ -3,7 +3,9 @@
 -- nor the rewards arriving after it moves the buttons under a click. The real EndScreen on tests/clientworld.
 local World = require("./clientworld")
 
-local function newWorld()
+local PHONE = { moments = 1, level = 1, uiScale = 1, sideColumn = 100, lobby = 1, lobbyWidth = 100 }
+
+local function newWorld(phone)
 	local w = World.new()
 	local fired = {}
 	local function remote(name)
@@ -43,10 +45,10 @@ local function newWorld()
 	}
 	w.stubs["Client/PhoneHud"] = {
 		get = function()
-			return nil
+			return if phone then PHONE else nil
 		end,
 		follow = function(fn)
-			fn(nil)
+			fn(if phone then PHONE else nil)
 			return function() end
 		end,
 		changed = w.signal(),
@@ -185,4 +187,78 @@ return function(test, check)
 			check.truthy(row <= menu.EndWidth - 2 * menu.Padding, `{row} wide in {menu.EndWidth - 2 * menu.Padding}`)
 		end
 	end)
+
+	test(
+		"only the stats sit above the buttons, with or without ribbons, before and after the rewards, PC and phone",
+		function()
+			for _, phone in { false, true } do
+				for _, ribbons in { false, true } do
+					local w, _, remotes, _, coins = newWorld(phone)
+					local tableModel = w.make("Model")
+					tableModel.Name = "Table1"
+					tableModel.Parent = w.workspace
+					local coach = w.make("Model")
+					coach.Name = "Coach"
+					local rows = {
+						{
+							player = w.localPlayer,
+							side = "A",
+							shots = 4,
+							kept = 1,
+							sunk = 1,
+							bestRun = 1,
+							fouls = 1,
+							awards = {},
+						},
+						{
+							player = coach,
+							side = "B",
+							shots = 9,
+							kept = 6,
+							sunk = 6,
+							bestRun = 5,
+							fouls = 0,
+							awards = if ribbons then { "sharpshooter", "onARoll", "topPotter" } else {},
+						},
+					}
+					remotes.GameOver.OnClientEvent:Fire(
+						tableModel,
+						"Coach wins: Tester sank the 8 too early",
+						"B",
+						rows,
+						true,
+						10
+					)
+					w.advance(0.05)
+					local card = find(find(w.playerGui, "EndScreen"), "EndScreen")
+					local buttons = find(card, "Buttons")
+					local function above()
+						local names = {}
+						for _, sibling in buttons.Parent:GetChildren() do
+							if
+								sibling:IsA("GuiObject")
+								and sibling.Visible ~= false
+								and sibling.LayoutOrder < buttons.LayoutOrder
+							then
+								table.insert(names, sibling.Name)
+							end
+						end
+						table.sort(names)
+						return table.concat(names, ",")
+					end
+					local before = above()
+					check.equal(before, if phone then "" else "Stats", `phone {phone}, ribbons {ribbons}`)
+					if ribbons then
+						check.truthy(find(card, "Awards") and find(card, "Awards").LayoutOrder > buttons.LayoutOrder)
+					end
+					for _, fn in coins do
+						fn(0, { "coach" }, 0, nil)
+					end
+					w.advance(1)
+					check.equal(above(), before, "the rewards arrive below")
+					check.equal(table.concat(w.errors, "\n"), "")
+				end
+			end
+		end
+	)
 end
