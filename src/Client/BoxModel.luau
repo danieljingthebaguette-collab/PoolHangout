@@ -176,6 +176,15 @@ function BoxModel.build(look: string, at: CFrame): Box
 			CFrame.new(side * (rimW - band) / 2, trim / 2, d / 2)
 		)
 	end
+	-- The lid's inside, a shadowed panel just under it inside the rim: open, it reads as the lid's dark hollow, not a
+	-- flat board in the box's colour behind the item (U32)
+	local inside = part(
+		"LidInside",
+		Vector3.new(rimW - 2 * band, shape.InsideThickness, rimD - 2 * band),
+		colors.Base:Lerp(Color3.new(0, 0, 0), shape.InsideDarken),
+		model
+	)
+	addLid(inside, CFrame.new(0, -shape.InsideThickness / 2 - 0.005, d / 2))
 	addLid(
 		part("Strap", Vector3.new(shape.Strap, lidHeight + shape.Proud, lidD + shape.Proud), colors.Trim, model),
 		CFrame.new(0, lidHeight / 2, d / 2)

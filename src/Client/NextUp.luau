@@ -77,19 +77,19 @@ end
 
 -- The lobby's one line inside the level card, under its XP bar (U31: the second card's bars read as "done"): the
 -- nearest goal in warm grey, "Next: 80 XP to Level 2", redrawn as the record's goals arrive, empty with none
-function NextUp.line(parent: GuiObject, position: UDim2, width: number): TextLabel
+-- Its own row (U32): `width` x `height`, the words at LineSize wrapping onto a second line rather than shrinking or
+-- being cut mid-goal
+function NextUp.line(parent: GuiObject, position: UDim2, width: number, height: number): TextLabel
 	local label = Panel.text("", parent, look.LineSize, colors.Grey, true)
 	label.Name = "NextUp"
 	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextYAlignment = Enum.TextYAlignment.Center
+	label.TextWrapped = true
+	label.TextScaled = false
 	label.TextTruncate = Enum.TextTruncate.AtEnd
 	label.Position = position
-	label.Size = UDim2.fromOffset(width, look.LineSize + 2)
+	label.Size = UDim2.fromOffset(width, height)
 	label.ZIndex = 3
-	label.TextScaled = true
-	local fit = Instance.new("UITextSizeConstraint")
-	fit.MaxTextSize = look.LineSize
-	fit.MinTextSize = look.MinTextSize
-	fit.Parent = label
 	local function draw()
 		local goal = NextUp.current()[1]
 		label.Text = if goal then `{look.LinePrefix}{GoalText.line(goal)}` else ""

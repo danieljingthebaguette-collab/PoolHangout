@@ -57,7 +57,7 @@ function LevelCard.build(playerGui: Instance)
 	-- whenever the screen changes size)
 	place()
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
-	card.Size = UDim2.fromOffset(look.Width, look.Height + look.Rule + look.CoinHeight)
+	card.Size = UDim2.fromOffset(look.Width, look.Height + look.NextHeight + look.Rule + look.CoinHeight)
 	card.ClipsDescendants = true
 	card.Parent = screen
 	Card.style(card, false, true)
@@ -88,8 +88,7 @@ function LevelCard.build(playerGui: Instance)
 	local left = look.Padding * 2 + look.Badge
 	local inner = look.Width - left - look.Padding * 1.5
 	local gap = 4
-	local nextSize = Theme.ProgressUi.NextUp.LineSize + 2
-	local stack = (look.TitleSize + 2) + gap + look.Bar + gap + (look.XpTextSize + 2) + nextSize
+	local stack = (look.TitleSize + 2) + gap + look.Bar + gap + (look.XpTextSize + 2)
 	local top = (look.Height - stack) / 2
 	local title = Panel.text("Level 1", card, look.TitleSize, colors.Ink)
 	title.Name = "Title"
@@ -124,16 +123,14 @@ function LevelCard.build(playerGui: Instance)
 	xpText.Position = UDim2.fromOffset(left, top + look.TitleSize + 2 + gap + look.Bar + gap)
 	xpText.Size = UDim2.fromOffset(inner, look.XpTextSize + 2)
 	xpText.ZIndex = 3
-	-- What's next, one warm-grey line under the XP count (the lobby's old Next up card, folded in)
-	NextUp.line(
-		card,
-		UDim2.fromOffset(left, top + look.TitleSize + 2 + gap + look.Bar + gap + look.XpTextSize + 2),
-		inner
-	)
+	-- What's next, in warm grey on its own row under the level row, the card's full width (the lobby's old Next up
+	-- card, folded in; U32 gave it a row, as squeezed beside the badge it overlapped the XP count and was cut off)
+	local nextLine =
+		NextUp.line(card, UDim2.fromOffset(look.Padding, look.Height), look.Width - 2 * look.Padding, look.NextHeight)
 
 	local rule = Instance.new("Frame")
 	rule.Name = "Rule"
-	rule.Position = UDim2.fromOffset(look.Padding, look.Height)
+	rule.Position = UDim2.fromOffset(look.Padding, look.Height + look.NextHeight)
 	rule.Size = UDim2.new(1, -2 * look.Padding, 0, look.Rule)
 	rule.BackgroundColor3 = colors.Band
 	rule.BorderSizePixel = 0
@@ -143,7 +140,8 @@ function LevelCard.build(playerGui: Instance)
 	-- The Coins row, the coin in line with the level's square
 	local row = Instance.new("Frame")
 	row.Name = "Coins"
-	row.Position = UDim2.fromOffset(look.Padding + (look.Badge - look.Coin) / 2, look.Height + look.Rule)
+	row.Position =
+		UDim2.fromOffset(look.Padding + (look.Badge - look.Coin) / 2, look.Height + look.NextHeight + look.Rule)
 	row.Size = UDim2.new(1, -2 * look.Padding, 0, look.CoinHeight)
 	row.BackgroundTransparency = 1
 	row.ZIndex = 3
@@ -184,6 +182,16 @@ function LevelCard.build(playerGui: Instance)
 		ProfilePanel.open()
 	end)
 
+	-- The Next row shows on a PC only: on a phone the card would reach down over the View button (phonelayout.spec)
+	local function rows()
+		local room = if PhoneHud.get() then 0 else look.NextHeight
+		nextLine.Visible = room > 0
+		card.Size = UDim2.fromOffset(look.Width, look.Height + room + look.Rule + look.CoinHeight)
+		rule.Position = UDim2.fromOffset(look.Padding, look.Height + room)
+		row.Position = UDim2.fromOffset(look.Padding + (look.Badge - look.Coin) / 2, look.Height + room + look.Rule)
+	end
+	rows()
+
 	local function fit()
 		local phone = PhoneHud.get()
 		if phone then
@@ -196,6 +204,7 @@ function LevelCard.build(playerGui: Instance)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	UiScale.onChanged(fit)
 	PhoneHud.follow(function()
+		rows()
 		place()
 		fit()
 	end)

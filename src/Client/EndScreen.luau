@@ -540,6 +540,8 @@ local function show(
 		titleSize = menu.EndHeadlineSize,
 		wrap = true,
 		noClose = true,
+		-- Its top stays put as the rewards arrive and it grows, so the buttons never move under a click (U32)
+		pinTop = true,
 	})
 	local card = made.card
 	card.Name = "EndScreen"
@@ -729,8 +731,9 @@ local function show(
 			RunService.Heartbeat:Connect(tick),
 			screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit),
 			-- A click or tap anywhere while it's up (on its buttons too) shows every count, bar and row at its final
-			-- value at once
-			UserInputService.InputBegan:Connect(function(input: InputObject)
+			-- value at once: on the release, so a press on a button mid-opening lands where it was pressed (jumping the
+			-- opening's scale on the press moved Rematch out from under the release, U32)
+			UserInputService.InputEnded:Connect(function(input: InputObject)
 				local kind = input.UserInputType
 				if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
 					Motion.finishWithin(card)

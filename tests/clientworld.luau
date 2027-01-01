@@ -143,6 +143,8 @@ function World.new()
 			return PARTS[class] == true or class == "Model"
 		elseif wanted == "GuiObject" then
 			return GUIS[class] == true
+		elseif wanted == "GuiButton" then
+			return class == "TextButton" or class == "ImageButton"
 		elseif wanted == "LayerCollector" then
 			return class == "ScreenGui"
 		end
@@ -306,6 +308,16 @@ function World.new()
 		end
 		return nil
 	end
+	function methods:FindFirstAncestorWhichIsA(class)
+		local at = state[self].parent
+		while at do
+			if at:IsA(class) then
+				return at
+			end
+			at = state[at].parent
+		end
+		return nil
+	end
 	function methods:IsDescendantOf(other)
 		local at = state[self].parent
 		while at do
@@ -388,6 +400,9 @@ function World.new()
 	end
 	function methods:ScaleTo() end
 	function methods:PlayLocalSound() end
+	function methods:GetServerTimeNow()
+		return w.time
+	end
 	function methods:WorldToViewportPoint(point)
 		return roblox.Vector3.new(406, 311, (point - w.camera.CFrame.Position).Magnitude), true
 	end
@@ -412,7 +427,10 @@ function World.new()
 	end
 	local function schedule(seconds, thread, ...)
 		order += 1
-		table.insert(queue, { at = w.time + math.max(seconds or 0, 0), order = order, thread = thread, args = table.pack(...) })
+		table.insert(
+			queue,
+			{ at = w.time + math.max(seconds or 0, 0), order = order, thread = thread, args = table.pack(...) }
+		)
 	end
 	local fakeTask = {}
 	local function threadOf(fn)
@@ -535,9 +553,14 @@ function World.new()
 		TweenService = tweenService,
 		Debris = debris,
 		GroupService = {},
-		GuiService = { MenuOpened = w.signal(), MenuClosed = w.signal(), MenuIsOpen = false, GetGuiInset = function()
-			return roblox.Vector2.new(0, 58), roblox.Vector2.new(0, 0)
-		end },
+		GuiService = {
+			MenuOpened = w.signal(),
+			MenuClosed = w.signal(),
+			MenuIsOpen = false,
+			GetGuiInset = function()
+				return roblox.Vector2.new(0, 58), roblox.Vector2.new(0, 0)
+			end,
+		},
 		ContextActionService = { BindAction = function() end, UnbindAction = function() end },
 		UserInputService = { InputBegan = w.signal(), InputEnded = w.signal(), TouchEnabled = false },
 		SoundService = make("SoundService"),
@@ -624,7 +647,8 @@ function World.new()
 		return result
 	end
 	function load(moduleScript)
-		local path = assert(state[moduleScript] and state[moduleScript].file, "not a module: " .. tostring(moduleScript))
+		local path =
+			assert(state[moduleScript] and state[moduleScript].file, "not a module: " .. tostring(moduleScript))
 		return loadPath(path, moduleScript)
 	end
 	-- Requires a module by its path under src, like "Client/FeelDraw" or "Shared/Physics/Geometry"
@@ -641,64 +665,93 @@ function World.new()
 			return w.time
 		end,
 	}, { __index = os })
-	globals = setmetatable({
-		game = game,
-		workspace = workspace,
-		Instance = {
-			new = function(class, parent)
-				local made = make(class)
-				if parent then
-					made.Parent = parent
-				end
-				return made
+	globals = setmetatable(
+		{
+			game = game,
+			workspace = workspace,
+			Instance = {
+				new = function(class, parent)
+					local made = make(class)
+					if parent then
+						made.Parent = parent
+					end
+					return made
+				end,
+			},
+			Enum = roblox.Enum,
+			task = fakeTask,
+			os = fakeOs,
+			require = function(target)
+				return load(target)
 			end,
-		},
-		Enum = roblox.Enum,
-		task = fakeTask,
-		os = fakeOs,
-		require = function(target)
-			return load(target)
-		end,
-		print = function() end,
-		warn = function() end,
-		typeof = function(value)
-			return if state[value] then "Instance" else typeof(value)
-		end,
-		TweenInfo = {
-			new = function(time, style, direction, repeatCount, reverses, delayTime)
-				return {
-					Time = time or 1,
-					EasingStyle = style,
-					EasingDirection = direction,
-					RepeatCount = repeatCount or 0,
-					Reverses = reverses or false,
-					DelayTime = delayTime or 0,
-				}
+			print = function() end,
+			warn = function() end,
+			typeof = function(value)
+				return if state[value] then "Instance" else typeof(value)
 			end,
+			TweenInfo = {
+				new = function(time, style, direction, repeatCount, reverses, delayTime)
+					return {
+						Time = time or 1,
+						EasingStyle = style,
+						EasingDirection = direction,
+						RepeatCount = repeatCount or 0,
+						Reverses = reverses or false,
+						DelayTime = delayTime or 0,
+					}
+				end,
+			},
 		},
-	}, { __index = {
-		math = math, string = string, table = table, coroutine = coroutine, debug = debug, utf8 = utf8,
-		bit32 = bit32, buffer = buffer, pairs = pairs, ipairs = ipairs, next = next, select = select,
-		type = type, tostring = tostring, tonumber = tonumber, pcall = pcall, xpcall = xpcall, error = error,
-		assert = assert, setmetatable = setmetatable, getmetatable = getmetatable, rawget = rawget,
-		rawset = rawset, rawequal = rawequal, rawlen = rawlen, unpack = table.unpack, newproxy = newproxy,
-	} })
-	for _, name in {
-		"Vector3",
-		"Vector2",
-		"CFrame",
-		"Color3",
-		"UDim",
-		"UDim2",
-		"Rect",
-		"Font",
-		"ColorSequence",
-		"ColorSequenceKeypoint",
-		"NumberSequence",
-		"NumberSequenceKeypoint",
-		"NumberRange",
-		"BrickColor",
-	} do
+		{
+			__index = {
+				math = math,
+				string = string,
+				table = table,
+				coroutine = coroutine,
+				debug = debug,
+				utf8 = utf8,
+				bit32 = bit32,
+				buffer = buffer,
+				pairs = pairs,
+				ipairs = ipairs,
+				next = next,
+				select = select,
+				type = type,
+				tostring = tostring,
+				tonumber = tonumber,
+				pcall = pcall,
+				xpcall = xpcall,
+				error = error,
+				assert = assert,
+				setmetatable = setmetatable,
+				getmetatable = getmetatable,
+				rawget = rawget,
+				rawset = rawset,
+				rawequal = rawequal,
+				rawlen = rawlen,
+				unpack = table.unpack,
+				newproxy = newproxy,
+			},
+		}
+	)
+	for _, name in
+		{
+			"Vector3",
+			"Vector2",
+			"CFrame",
+			"Color3",
+			"UDim",
+			"UDim2",
+			"Rect",
+			"Font",
+			"ColorSequence",
+			"ColorSequenceKeypoint",
+			"NumberSequence",
+			"NumberSequenceKeypoint",
+			"NumberRange",
+			"BrickColor",
+		}
+	do
 		rawset(globals, name, roblox[name])
 	end
 	w.globals = globals
@@ -762,7 +815,10 @@ function World.new()
 		for i = mark + 1, #w.made do
 			local instance = w.made[i]
 			local s = state[instance]
-			if not s.destroyed and s.class ~= "ModuleScript" and s.class ~= "Folder" or (s.class == "Folder" and not s.dir and not s.destroyed) then
+			if
+				not s.destroyed and s.class ~= "ModuleScript" and s.class ~= "Folder"
+				or (s.class == "Folder" and not s.dir and not s.destroyed)
+			then
 				for _, root in roots do
 					if instance:IsDescendantOf(root) then
 						table.insert(left, s.class .. " " .. tostring(s.props.Name))

@@ -478,7 +478,7 @@ local Theme = {
 		},
 		-- The unlock reveal (AbilityReveal): a capsule shakes, glows in the result's rarity, opens, and the ability
 		-- rises out with its name, rarity, line and "New!"; the server picked it before any of this plays
-		RevealScrim = 0.25, -- the dark cover's transparency: #171513 at 75%, so nothing behind runs into the reveal (U31)
+		RevealScrim = 0.1, -- the dark cover's transparency: #171513 at 90% (75% still let the Shop's words read, U32)
 		RevealSkipFromBottom = 72, -- a reveal's Skip, bottom centre this far up: the top right is under Roblox's player list, which takes its clicks
 		RevealHoldSeconds = 8, -- the shop and collection wait at most this long for the reveal before updating
 		RevealShakeSeconds = 0.9,
@@ -596,7 +596,7 @@ local Theme = {
 		EndStatusSize = 17,
 		EndStatusLeading = 6, -- a status line's box this much taller than its words
 		EndCoinsFresh = 5, -- seconds: a game's Coins arriving this soon before its end screen still show on it
-		EndButtonWidth = 200,
+		EndButtonWidth = 176, -- three side by side, with their gaps, inside the card's padding (200 ran past it, U32)
 	},
 
 	-- The UI kit's values, measured from Illegal Soccer on 2026-11-12 (docs/audits/ILLEGAL_SOCCER.md, docs/STYLE.md's
@@ -2585,6 +2585,8 @@ local Theme = {
 			-- block, and a soft shadow on the ground under it that stays put while the box bobs and rocks
 			Bevel = 0.5, -- the crown's height and the slopes' depth (0.32 didn't read at 812x623, U29)
 			CrownTrim = 0.08, -- a trim line along the crown's front and back top edges
+			InsideThickness = 0.02, -- the lid's dark inside panel (U32)...
+			InsideDarken = 0.55, -- ...the box's Base colour this far toward black
 			ShadowSize = 1.35, -- the shadow's diameter, a share of the body's width
 			ShadowTransparency = 0.3,
 			ShadowColor = Color3.fromRGB(12, 10, 8),
@@ -2833,7 +2835,8 @@ local Theme = {
 			-- about 172 px wide, a row per player), so while it's on the card sits this far further left, all of it clickable
 			PlayerListClearance = 180,
 			Width = 300,
-			Height = 96, -- the level row, with its Next line...
+			Height = 76, -- the level row...
+			NextHeight = 44, -- ...the Next line's row under it: two lines of NextUp.LineSize at most...
 			CoinHeight = 52, -- ...the Coins row under it...
 			Rule = 1, -- ...a band-coloured line between them
 			Padding = 10, -- inside the card
@@ -3037,7 +3040,7 @@ local Theme = {
 		TitleSize = 48, -- "FOUL!" in ink, shrinking for long names...
 		ReasonSize = 20, -- ...over the reason in warm grey
 		ReasonBottom = 8,
-		-- A callout ("CALL YOUR POCKET"): a compact card in the banner's slot, under the top bar, drawn whole at once
+		-- A callout ("CALL YOUR POCKET"), FOUL! or TIME'S UP!: a compact card in the banner's slot, drawn whole at once
 		CalloutWidth = 400,
 		CalloutHeight = 64,
 		CalloutTitleSize = 26, -- the title over the reason, clear of it
