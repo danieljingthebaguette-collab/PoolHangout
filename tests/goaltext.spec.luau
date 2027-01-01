@@ -17,10 +17,14 @@ return function(test, check)
 			GoalText.line({ kind = "box", current = 4, target = 5, label = "Cue Box" }),
 			"1 game to your next free box"
 		)
-		check.equal(GoalText.line({ kind = "collection", current = 4, target = 9, label = "Cues" }), "Cues 4/9")
+		check.equal(GoalText.line({ kind = "collection", current = 4, target = 9, label = "Cues" }), "Cues · 4/9")
 		check.equal(
 			GoalText.line({ kind = "achievement", current = 0, target = 1, label = "First Win" }),
-			"First Win 0/1"
+			"First Win · 0/1"
+		)
+		check.equal(
+			GoalText.line({ kind = "achievement", current = 1, target = 5, label = "Level 5", text = "Reach level 5" }),
+			"Reach level 5 · 1/5"
 		)
 		check.equal(
 			GoalText.line({ kind = "afford", current = 120, target = 1500, label = "Walnut Cue" }),

@@ -11,6 +11,7 @@ export type Goal = {
 	current: number,
 	target: number,
 	label: string,
+	text: string?,
 	affordable: boolean?,
 }
 
@@ -56,8 +57,10 @@ function GoalText.line(goal: Goal): string
 		end
 		return `{grouped(left)} Coins to {goal.label}`
 	end
-	-- achievement, mastery, collection: "Cues 4/9"
-	return `{goal.label} {math.floor(goal.current)}/{math.floor(goal.target)}`
+	-- achievement, mastery, collection: what it is, then how far: "Reach level 5 · 1/5", "Cues · 4/9". An achievement
+	-- reads its own line (its name alone, like "Level 5", says nothing about what to do)
+	local name = if kind == "achievement" and goal.text and goal.text ~= "" then goal.text else goal.label
+	return `{name} · {math.floor(goal.current)}/{math.floor(goal.target)}`
 end
 
 -- How full its bar is, 0 to 1
