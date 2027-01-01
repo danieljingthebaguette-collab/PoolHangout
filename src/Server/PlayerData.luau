@@ -31,6 +31,9 @@ type Entry = {
 	canSave: boolean,
 	dirty: boolean,
 	lastTake: number,
+	-- Settings that came inside SaveCooldown, already cleaned: taken once the cooldown ends, so the last change a
+	-- player made is never the one dropped (P23)
+	lateSettings: SaveData.Settings?,
 	released: boolean,
 	saving: number,
 	-- An immediate save was asked for while one was under way: written once that one finishes (P16)
@@ -136,7 +139,7 @@ local function load(player: Player)
 		record = record or SaveData.new(),
 		canSave = canSave,
 		dirty = false,
-		lastTake = 0,
+		lastTake = -math.huge,
 		released = false,
 		saving = 0,
 		again = false,
@@ -203,14 +206,34 @@ local function save(player: Player, entry: Entry, release: boolean?, force: bool
 	end
 end
 
--- The player's settings page changed: kept twice a second at most, cleaned of anything out of range
+-- The player's settings page changed: kept twice a second at most, cleaned of anything out of range. Settings that
+-- come sooner replace any still waiting and are taken once the cooldown ends, one timer per player, so a flood costs
+-- one cleaning per message and one write per cooldown, and the newest settings always win (P23)
 local function takeSettings(player: Player, raw: unknown)
 	local entry = entries[player]
+	if not entry then
+		return
+	end
 	local now = os.clock()
-	if not entry or now - entry.lastTake < Config.Data.SaveCooldown then
+	local wait = Config.Data.SaveCooldown - (now - entry.lastTake)
+	if wait > 0 then
+		local scheduled = entry.lateSettings ~= nil
+		entry.lateSettings = SaveData.cleanSettings(raw)
+		if not scheduled then
+			task.delay(wait, function()
+				local late = entry.lateSettings
+				if late and entries[player] == entry then
+					entry.lateSettings = nil
+					entry.lastTake = os.clock()
+					entry.record.settings = late
+					entry.dirty = true
+				end
+			end)
+		end
 		return
 	end
 	entry.lastTake = now
+	entry.lateSettings = nil
 	entry.record.settings = SaveData.cleanSettings(raw)
 	entry.dirty = true
 end

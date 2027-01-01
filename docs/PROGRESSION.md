@@ -239,6 +239,58 @@ Not proposed: anything with streaks, timers, daily logins or reminders, and no c
 - **The odds audit:** the Shop's listed chances are the server's own (`Boxes.odds`) for nothing owned, one of each rarity owned, one item left and everything owned. Owned items are always excluded, and the rest are renormalised by rarity weight and split evenly, adding up to 100%. A 20,000-step sweep of the roll lands only on listed items, as often as listed. No chance is under 0.05%, so none shows as "0.0%".
 - **Near misses:** none. The box's lead-up is the same for every result. Its inner glow is the box's own colour until the lid opens, and only then the real rarity's (Client/BoxModel `setGlow`). The ability capsule is cream until it glows in the real rarity, and there's no cycling through other items.
 
+## Remote abuse audit (P23, 2027-01-01)
+
+Every client-to-server remote in `Shared/Remotes.luau`, against its server handler. `tests/remoteflood.spec.luau`
+floods each one the harness can drive (200 calls in a second, malformed and well-formed) and checks: no error, no state
+change from bad input, and work bounded by the cooldown (DataStore writes, replies, shots, relays). "Dropped" means a
+request inside the cooldown.
+
+| Remote | Handler | Types | NaN / inf | Limit | 200 in 1 s | Dropped gets a reply? |
+|---|---|---|---|---|---|---|
+| EquipLoadout | Progression.luau `equip` | `Loadout.check`: array only, live owned ids | n/a (ids) | `RequestCooldown` 0.4 | ≤ 3 taken, no immediate save | No |
+| UnlockAbility | Progression.luau `buy` | string id | n/a | 0.4 | ≤ 3 | No |
+| RollAbility | Progression.luau `roll` | no arguments | n/a | 0.4, PolicyService | ≤ 3 rolls | No |
+| TestCoins | Progression.luau:503 | none; tester and test store only | n/a | 0.4 | nothing on a live server | No |
+| EquipCosmetic | Cosmetics.luau `equip` | kind in `DEFAULTS`, live owned id | n/a | 0.4 | ≤ 3, no immediate save | No |
+| BuyCosmetic, BuyBox, OpenBox | Cosmetics.luau `buy`/`buyBox`/`open` | string id, `where`, request id 8-64 `[%w-]` | n/a | 0.4 + Ledger's seen ids | ≤ 3, one write each at most (P16 coalescing) | No |
+| SeenCosmetics | Cosmetics.luau `seen` | table, first 64 entries | n/a | none (cheap, no immediate save) | ≤ 64 lookups a call | n/a |
+| PlayEmote | Cosmetics.luau `emote` | none; the emote comes from the server's attribute | n/a | `EmoteCooldown` 3 | ≤ 1 broadcast | No |
+| DevCosmetics | Cosmetics.luau `dev` | action string, value typed per action | `value == value`, `abs ≤ 365`, `0-10` | Studio only | nothing live | No |
+| SaveSettings | PlayerData.luau `takeSettings` | `cleanSettings`: every field typed, clamped | `isNumber` rejects both | `SaveCooldown` 0.5 | one take per cooldown, no write (autosave) | **Fixed here:** the newest settings inside the cooldown are now taken when it ends |
+| RequestShot | Match.luau:711 `shoot` | `readShot`, `readSpin`, `cueSpotAllowed` | `isFinite` on length and spin, range checks | `Shot.RequestCooldown` 0.5, shooter only, not rolling | exactly 1 shot | No (the shooter's screen times out its own pull) |
+| AimUpdate | Match.luau:582 `relayAim` | `readAim` | `isFinite` on aim, ranges on pull and spot | `RelayMinGap` 0.08, shooter only | ≤ 13 relays | n/a (display) |
+| UseItem | Match.luau:916 | `Items.use` | Items' own checks | `UseCooldown` 0.5 | nothing used from garbage | A refused target gets ItemRefused |
+| ActivateAbility, PlaceAbility, CancelAbility | Match.luau:1010-1110 | `Items.activate`/`place` | Items' own checks | `ActivateCooldown` 0.5, dev abilities only | nothing from garbage | ItemRefused on a refusal |
+| GiveItem | Match.luau:978 | string in `Items.List` | n/a | tester only, no cooldown | nothing for a non-tester | No |
+| Rematch | TableService.luau:504 → Match.luau:1424 `vote` | boolean | n/a | one answer per game | ignored | n/a |
+| PlayRequest | TableService.luau:519 | string ≤ 16 | n/a | `PlayCooldown` 1 | ≤ 2 replies | No |
+| LeaveTable | TableService.luau:585, TutorialService.luau:905 | none | n/a | none (idempotent) | nothing for a player not at a table | n/a |
+| Tutorial | TutorialService.luau:864 | string, known events only | n/a | `EventCooldown` 0.25, `ReplayCooldown` | no room from garbage | No |
+| ClientReady | TableService.luau:488, PhysicsTest.luau:72 | none | n/a | `ReadyCooldown` 2, one late answer | ≤ 2 answers | Yes: one late answer |
+| TestRack, TestTune, TestPrint, TestShoot | PhysicsTest.luau:103-175 | number checks, slider ranges | NaN fails the range | tester only, no cooldown | not driven here (no PhysicsTest in the harness) | No |
+
+Found, for their owners (none is a defect a player can exploit):
+- `Cosmetics.luau:100` and `Progression.luau:189` (`admit`) drop requests inside the cooldown with no reply. The
+  client fires and forgets (`CosmeticStore.luau:113-127` keeps no pending state), so nothing gets stuck; a second press
+  0.4 s later works. Recommended: keep it. A reply per dropped request would let a flood double the server's sends.
+- `TableService.luau:522-527, 534`: PlayRequest inside `PlayCooldown`, or from a player with no character, gets no
+  reply. Lead: check that the Play panel never waits on one.
+- `TableService.luau:585`, `TutorialService.luau:905`: LeaveTable has no rate limit. It's idempotent and only pushes
+  back the caller's own rejoin time, so a flood costs a loop over the games per call. Lead: fine as is.
+- `Match.luau:1222-1251`: each game connects its own RequestShot, AimUpdate, UseItem and ability handlers, so one
+  message runs once per game on the server (12 tables plus tutorial rooms), each rejected at `player ~= match.shooter`.
+  Bounded; a single dispatcher by player would be cheaper. Lead, after launch.
+- `PhysicsTest.luau:103, 129, 150`: TestRack, TestTune and TestPrint have no cooldown. TestTune on a pocket slider
+  rebuilds Table1 on each message while the table is free. Tester only, and off with `Debug.PhysicsTestLive`.
+- Server-to-client remotes (TurnStarted, Banner, ProgressState and the rest) have no server handler. Roblox queues a
+  client's message to a remote with no listener up to its own limit and then drops it with a warning: bounded by the
+  engine, nothing to do.
+
+Also verified (the lead's check, 2027-01-01): a shot fired 0.1 s before the last player's Leave still finishes after
+the table resets. No turn starts and the rack stays intact, as `Match.destroy` documents. Only the log's wording is
+off: it still says "Coach keeps the turn". A log nit, nothing more.
+
 ## Acceptance fixtures (P20, 2027-01-01)
 
 Studio-only tools for the acceptance session: they put a test record in the state a step needs, so a screen can be checked and screenshotted without hours of play. **This is fixture-based verification, not real play.** A screen checked through a fixture shows that it draws a given state correctly; it doesn't show that real games reach that state. The real path still needs its own check (ACCEPTANCE.md).
