@@ -47,9 +47,11 @@ end
 
 local function refresh()
 	if not Device.isPhone() then
+		-- A tablet by touch is never drawn under 1 either, so its panels' buttons and tabs keep a thumb's size (M29,
+		-- tests/touchpanels.spec); a PC keeps the whole setting
+		UiScale.setBounds(if Device.isTouch() then 1 else nil, nil)
 		if current then
 			current = nil
-			UiScale.setBounds(nil, nil)
 			for _, listener in listeners do
 				task.spawn(listener, nil)
 			end

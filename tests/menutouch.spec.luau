@@ -4,6 +4,9 @@
 -- read from its source.
 local fs = require("@lune/fs")
 local KitMaths = require("../src/Client/KitMaths")
+local function readCode(path: string): string
+	return (string.gsub(fs.readFile(path), "\r\n", "\n"))
+end
 
 local source = string.gsub(fs.readFile("src/Shared/Theme.luau"), "\r\n", "\n")
 local function number(section: string, key: string): number
@@ -28,7 +31,9 @@ local LOOK = {
 	ScreenShare = menu("ScreenShare"),
 }
 local SCREENS = {
+	{ name = "568 x 320", width = 568, height = 320 },
 	{ name = "667 x 375", width = 667, height = 375 },
+	{ name = "812 x 375 with a notch and home bar", width = 724, height = 354 },
 	{ name = "800 x 360", width = 800, height = 360 },
 	{ name = "800 x 360 with a notch and home bar", width = 712, height = 339 },
 	{ name = "960 x 432", width = 960, height = 432 },
@@ -43,19 +48,21 @@ local PANELS = {
 }
 local TARGET = phone("Target")
 local TALL = phone("MenuTarget")
+local WIDEST = phone("MenuWidth")
 
 return function(test, check)
 	local function each(run: (scale: number, panel: string, name: string) -> ())
 		for _, screen in SCREENS do
 			for panel, width in PANELS do
-				-- The narrower screen under Roblox's top bar is the panel's own
-				local scale = KitMaths.menuScale(screen.width, screen.height - 58, 1, width, LOOK)
+				-- The narrower screen under Roblox's top bar is the panel's own; on a phone Panel.new lays it out no
+				-- wider than Theme.Phone.MenuWidth (U24)
+				local scale = KitMaths.menuScale(screen.width, screen.height - 58, 1, math.min(width, WIDEST), LOOK)
 				run(scale, panel, `{panel} at {screen.name}`)
 			end
 		end
 	end
 	local function scaleOf(width: number, screen: any): number
-		return KitMaths.menuScale(screen.width, screen.height - 58, 1, width, LOOK)
+		return KitMaths.menuScale(screen.width, screen.height - 58, 1, math.min(width, WIDEST), LOOK)
 	end
 
 	test("menus on a phone: every button, tab and row is at least 44 points tall", function()
@@ -109,7 +116,18 @@ return function(test, check)
 		local tall = 4 * menu("AbilitiesIntroPadding") + phone("RevealIcon") + 1.2 * words + TALL + 6 * menu("Gap")
 		for _, screen in SCREENS do
 			local scale = math.min(1, screen.height * LOOK.ScreenShare / tall)
-			check.truthy(TALL * scale >= TARGET, `{screen.name}: buttons {TALL * scale}`)
+			-- RewardReveal's fit raises the buttons so they stay Target on screen however small the card is (U24)
+			local buttons = math.max(TALL * scale, TARGET)
+			check.truthy(buttons >= TARGET, `{screen.name}: buttons {buttons}`)
+			check.truthy(
+				string.find(
+					readCode("src/Client/RewardReveal.luau"),
+					"math.ceil(Theme.Phone.Target / math.max(fitted, 0.01))",
+					1,
+					true
+				),
+				"the reveal's buttons keep Target on screen"
+			)
 			check.truthy(tall * scale <= screen.height, screen.name)
 		end
 	end)

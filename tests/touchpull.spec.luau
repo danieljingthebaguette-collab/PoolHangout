@@ -30,6 +30,11 @@ type Fit = {
 	bottomEdge: number,
 	belowEdge: number,
 	screenTop: number,
+	-- Studs across the screen from the table's middle: the safe area's left and right edges, where a finger can go, and
+	-- the framed table's ends (the felt and TopDownMargin of rail)
+	leftEdge: number,
+	rightEdge: number,
+	tableEnd: number,
 	-- The finger's sizes in studs, as Client/TouchControls works them out
 	settings: TouchGesture.Settings,
 }
@@ -76,6 +81,7 @@ local function measure(screen: Phone.Screen, setting: number, cancelReach: numbe
 	local grab = math.max(Config.Aim.GrabRadius * radius * perStud, Config.Touch.FingerReach)
 	local room = toBottom - (Config.Table.Width / 2 - radius) * perStud + grab
 	local middle = top + (height - top - bottom) / 2
+	local across = left + (width - left - right) / 2
 	local slop = Config.Touch.TapSlop / perStud
 	return {
 		perStud = perStud,
@@ -91,6 +97,9 @@ local function measure(screen: Phone.Screen, setting: number, cancelReach: numbe
 		bottomEdge = (height - screen.home - middle) / perStud,
 		belowEdge = (height - below - middle) / perStud,
 		screenTop = -middle / perStud,
+		leftEdge = (screen.notch - across) / perStud,
+		rightEdge = (width - screen.notch - across) / perStud,
+		tableEnd = Config.Table.Length / 2 + margin,
 		settings = {
 			grab = grab / perStud,
 			cueBack = 10,
@@ -108,6 +117,7 @@ end
 local SCREENS: { Phone.Screen } = {
 	{ name = "PC 1920 x 1080", width = 1920, height = 1080, touch = false, notch = 0, home = 0 },
 	{ name = "Tablet 1024 x 768", width = 1024, height = 768, touch = true, notch = 0, home = 0 },
+	{ name = "Tablet 1280 x 720", width = 1280, height = 720, touch = true, notch = 0, home = 0 },
 	{ name = "Tablet 1366 x 1024", width = 1366, height = 1024, touch = true, notch = 0, home = 20 },
 }
 table.move(Phone.PHONES, 1, #Phone.PHONES, #SCREENS + 1, SCREENS)
@@ -142,6 +152,35 @@ local function shoot(fit: Fit, up: boolean, locked: boolean, max: number, from: 
 	return 0
 end
 
+-- The same along the table: the cue ball against a short rail, shooting straight along the length, `right` or left
+-- across the screen; the finger presses at `from` and drags to `to` (studs across the screen from the table's middle)
+local function shootAlong(fit: Fit, right: boolean, locked: boolean, max: number, from: number, to: number): number
+	local rail = Config.Table.Length / 2 - Config.Table.BallRadius
+	local gesture = TouchGesture.new(fit.settings)
+	local context: TouchGesture.Context = {
+		aim = if right then 0 else math.pi,
+		locked = locked,
+		cueX = if right then -rail else rail,
+		cueY = 0,
+		canShoot = true,
+		canPlace = false,
+		holding = false,
+		targeting = false,
+		maxPower = max,
+	}
+	TouchGesture.down(gesture, "finger", from, 0, context)
+	local steps = 40
+	for step = 1, steps - 1 do
+		TouchGesture.move(gesture, "finger", from + (to - from) * step / steps, 0)
+	end
+	for _, action in TouchGesture.up(gesture, "finger", to, 0) do
+		if action.kind == "shoot" then
+			return (action :: any).power
+		end
+	end
+	return 0
+end
+
 return function(test, check)
 	-- Every touch screen, at every UI scale: full power and Power Shot's 150%, the aim locked and not
 	for _, screen in SCREENS do
@@ -160,6 +199,17 @@ return function(test, check)
 					end)
 					test(`near rail, shooting down the screen, {how}: {screen.name} at {setting}`, function()
 						local power = shoot(fit, false, locked, max, fit.belowEdge - edge, fit.screenTop + edge)
+						check.equal(power, max)
+					end)
+					-- M29: the short rails, pulling across the screen. The press is on the table's far end (on the aim
+					-- line near the far rail when unlocked), never on the columns' buttons, and the drag runs to the
+					-- safe area's edge
+					test(`near a short rail, shooting right, {how}: {screen.name} at {setting}`, function()
+						local power = shootAlong(fit, true, locked, max, fit.tableEnd - edge, fit.leftEdge + edge)
+						check.equal(power, max)
+					end)
+					test(`near a short rail, shooting left, {how}: {screen.name} at {setting}`, function()
+						local power = shootAlong(fit, false, locked, max, -fit.tableEnd + edge, fit.rightEdge - edge)
 						check.equal(power, max)
 					end)
 				end

@@ -166,48 +166,48 @@ Clicking with the mouse can still press GUI buttons (`Activated`): View, Lock, t
 
 ## Real-touch session
 
-A one-page checklist for a real phone held sideways, about 20 minutes. It covers every touch control, and M26's abilities placed near the bottom rail. Every check needs a real finger, which the Simulator can't give.
+The shortest session that covers what only a finger can prove: 12 steps, about 10 minutes, on a real phone held sideways. Write down the phone model and the build id first. A step passes only if the Pass line is exactly what happened; otherwise write what did happen. Before starting, in Studio: turn Config.Debug.Coach on, and give yourself Power Shot, Freeze, Oil Slick and Pocket Block with the testers' Give buttons.
 
-**Set-up (2 min):**
-- Studio: Config.Debug.Coach on, and the testers' Give buttons for abilities.
-- Phone: Settings → show stats on.
-- Join a 1v1 table.
-- Tick a box only if the Pass line is exactly what happened. Write down the phone model and the build id.
+1. **Lobby:** tap Play, Shop, Inventory, Abilities, Settings and the level card (Profile); in each, tap a tab and Close. In the lobby, with an emote equipped, tap Emote. Pass: each takes the first tap, nothing sits under the notch or the home bar, and Emote plays. ☐ pass ☐ fail
+2. **Join and view:** tap Quick Play 1v1, then at your turn tap View twice. Pass: the top-down view opens and closes, and Emote isn't shown at the table. ☐ pass ☐ fail
+3. **Aim:** drag round the cue ball, then put a second finger down. Pass: the cue follows the first finger; the second changes nothing. ☐ pass ☐ fail
+4. **Pull, cancel, shoot:** drag back from the cue ball, push back to it and let go. Then pull again and let go. Pass: the first fires nothing and the hint read "Cancel · Let go"; the second shoots at the meter's %. ☐ pass ☐ fail
+5. **Near rail, unlocked:** put the cue ball against your near long rail and aim straight across. Drag straight back from the aim line near the far rail. Pass: 100% before the screen's edge. ☐ pass ☐ fail
+6. **Locked, Power Shot:** tap Power Shot's square, tap Lock ("Pull anywhere · Tap Lock"), then pull from anywhere to 150%. Pass: 150% is reached and the shot goes. ☐ pass ☐ fail
+7. **Lift over the HUD:** finish a pull with your finger over an ability square. Pass: the shot goes and no ability starts. ☐ pass ☐ fail
+8. **Spin:** tap the small cue ball, drag the dot, tap off the card. Pass: no shot, and the dot is kept. ☐ pass ☐ fail
+9. **Ball in hand** (let the clock run out on Coach's turn, or scratch): drag the cue ball, tap to set it down, tap it to pick it up, set it down again. Pass: it follows the finger and never overlaps a ball or a pocket's mouth. ☐ pass ☐ fail
+10. **Abilities by the bottom rail, with a thumb resting on the hint row:**
+    - Freeze: tap just beside a ball near the rail.
+    - Oil Slick: tap half a fingertip past the cushion.
+    - Pocket Block: tap beside a bottom pocket.
+    - Then tap a square and tap Cancel.
 
-**Shooting (6 min)**
-- [ ] **1. Aim:** drag round the cue ball, then add a second finger. Pass: the cue follows the first finger; the second does nothing.
-- [ ] **2. Pull and cancel:** drag back from the cue ball and let go; then pull again and push back to the ball before letting go. Pass: the first shoots at the meter's %; the second fires nothing, and the hint read "Cancel · Let go".
-- [ ] **3. Near rail, unlocked:** put the cue ball against your long rail and aim straight across. Drag straight back from the aim line near the far rail. Pass: 100% before the screen's edge, and 150% with a Power Shot.
-- [ ] **4. Locked:** tap Lock, then pull from anywhere; tap Lock mid-pull. Pass: full power anywhere; the mid-pull tap cancels with no shot. The hint read "Pull anywhere · Tap Lock" before locking.
-- [ ] **5. Lift over the HUD:** finish one pull over an ability square and one over the spin ball. Pass: both shots go and nothing else starts.
-- [ ] **6. Ball in hand:** drag the cue ball, tap to set it down, tap it to pick it up. Pass: it never overlaps a ball or a pocket's mouth.
-- [ ] **7. The 8:** tap a pocket. Pass: the gold ring moves there and the aim stays.
-- [ ] **8. Spin:** tap the small ball, drag the dot, tap off the card. Pass: no shot, and the dot is kept.
+    Pass: each lands on the ball, spot or pocket you meant; a tap on the hints does nothing; Cancel puts the ability back. ☐ pass ☐ fail
+11. **The 8, and the end** (Coach's table can be set up with the test panel): tap a pocket to call it and sink the 8. On the end screen, tap Rematch once; after the next game, tap Find a match. Pass: the gold ring moves to the tapped pocket with the aim unchanged; each end screen button takes the first tap. ☐ pass ☐ fail
+12. **Box and stray input:** open a box from the Shop, then tap Skip, then Equip. During a game, rest a palm on the screen's edge and tap the felt. Pass: the box gives one item and equips it; the palm causes no aim change or shot. ☐ pass ☐ fail
 
-**Abilities, with a thumb resting on the hint row (6 min)**
-- [ ] **9. Freeze:** tap its square, then tap just beside a ball near the bottom rail. Pass: that ball freezes. A tap on the hint row freezes nothing.
-- [ ] **10. Oil Slick:** tap a spot half a fingertip past the bottom cushion. Pass: the patch lands at the felt's edge. A tap on the hints places nothing.
-- [ ] **11. Pocket Block:** tap beside a bottom pocket. Pass: that pocket's lid drops, and no other.
-- [ ] **12. Spring Pad:** drag the outline along the bottom cushion, then lift. Pass: the pad goes where you lifted; Cancel first backs out and puts the ability back.
-- [ ] **13. Barriers:** place one by the bottom rail, tapping Turn twice before lifting. Pass: it lands turned twice. On a 568 × 320-class phone, Turn is where View was and View comes back afterwards.
-- [ ] **14. Vortex, Freeze Space and Ratio:** place each near the bottom rail; for Ratio, tap just off a ball. Pass: each lands where you lifted; Ratio marks that ball.
-- [ ] **15. Select and back out:** tap a square, then Cancel; tap a square while pulling. Pass: Cancel puts it back; the mid-pull tap does nothing.
+Also note the frame rate shown by Settings → show stats during step 5. Pass: 30 fps or more.
 
-**Screens and taps (4 min)**
-- [ ] **16. Double taps:** double-tap a square, Lock, View and a Shop buy button. Pass: each acts once, and the buy asks to confirm.
-- [ ] **17. Springing panel:** open Settings from the gear and press the card's edge at once. Pass: no aim turn or pull.
-- [ ] **18. Reach:** tap each of these once:
-  - the lobby row;
-  - the Shop's and the Inventory's tabs and filters;
-  - a reveal's Skip, Equip and Close;
-  - the end screen's three buttons;
-  - Emote in the lobby.
+### What the specs and layout models already verify (no phone needed)
 
-  Pass: each takes the first tap. Emote isn't shown at a table.
-- [ ] **19. Stray input:** rest a palm on the screen's edge and tap the felt; shoot while a notification slides down. Pass: no stray shot or aim change.
+- Full power and Power Shot's 150% near all four rails, locked and unlocked, on every phone and tablet size from 568x320 to 1366x1024 and at every UI scale (tests/touchpull.spec, now with the short rails, 812x375 and 1280x720).
+- Pull power matching the mouse's, the cancel zone, second fingers, taps, double taps, the turn ending under a finger, and system-cancelled touches (touch.spec, touchtaps.spec).
+- Ball in hand and calling the 8 by touch (touch.spec).
+- Every launch ability's target, reach and cancel, and that their payloads match the mouse's (touchabilities.spec). The development abilities are covered too, but they're testers-only (Config.Abilities.DevOnly).
+- Touch buttons clear of the table and of the notch, at 568x320, 667x375, 812x375, 812x623, 1024x768 and 1280x720 (touchclear.spec, touchlayout.spec).
+- Emote only in the lobby (touchclear.spec). Every touch hint fits on one line (touchhints.spec).
+- Panel targets of 44 pt or more on phones, including 812x375, and panels pinned clear of the top bar and home bar (touchpanels.spec, menutouch.spec).
+- The reveal's buttons and the end screen's three buttons fitting the card (touchpanels.spec, menutouch.spec).
+- Presses on a springing card staying off the table (touchcards.spec).
+- Tablets: panel buttons and tabs are still under 44 pt until UI floors Panel.touch on every touch device (touchpanels.spec tracks this as a known request). The UI scale is now never under 1 by touch.
 
-**Close (2 min)**
-- [ ] **20. A full game** with abilities, then 30 shots in a row. Pass: no stuck pull and no stray shot, at 30 fps or more.
+### What still needs a real finger
+
+- Whether each step above feels right: drag smoothness, a finger covering the target, and the thumb's reach on a real device.
+- Roblox's own gesture handling: the system's edge swipes, palm rejection and notifications.
+- The spin dot's drag, the preview following a finger, and the Inventory preview's turn-by-drag.
+- Frame rate on a mid-range phone.
 
 ## Pinned panels and text size (M25)
 

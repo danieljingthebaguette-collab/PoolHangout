@@ -39,6 +39,8 @@ local TOP = 58
 local SCREENS = {
 	{ name = "667x375", width = 667, height = 375 },
 	{ name = "568x320", width = 568, height = 320 },
+	-- 812 x 375 with its notch and home bar left out (M29)
+	{ name = "812x375", width = 812 - 88, height = 375 - 21 },
 }
 
 -- As Panel.touch: a panel's button, tab or row on a phone
@@ -274,6 +276,60 @@ return function(test, check)
 				-- And the room left under them for the rest, which scrolls
 				check.truthy(tallest - (header + menu.Padding + strip) * s >= 2 * TARGET, `{where}: room to scroll`)
 			end
+		end
+	end)
+	-- M29: tablets by touch (1024x768, 1280x720). Not phones, so no phone width and no phone scale; PhoneHud keeps
+	-- the UI scale at 1 or more by touch, and the panel's size floor (Panel.touch) must reach them too
+	test("a tablet's panel buttons and tabs are a thumb's size, or the known request", function()
+		check.truthy(
+			string.find(
+				code("src/Client/PhoneHud.luau"),
+				"UiScale.setBounds(if Device.isTouch() then 1 else nil, nil)",
+				1,
+				true
+			),
+			"touch tablets never draw under 1"
+		)
+		local panelCode = code("src/Client/Panel.luau")
+		-- Known (REQUESTS in M29): Panel.touch only floors sizes on phones
+		local phoneOnly = string.find(
+			panelCode,
+			"return if PhoneHud.get() then math.max(size, Theme.Phone.MenuTarget) else size",
+			1,
+			true
+		) ~= nil
+		local function floor(size: number): number
+			return if phoneOnly then size else math.max(size, phone.MenuTarget)
+		end
+		local worst = math.huge
+		for _, screen in { { width = 1024, height = 768 }, { width = 1280, height = 720 } } do
+			for _, setting in { 0.8, 1, 1.25 } do
+				for _, case in
+					{
+						{ menu.ShopWidth, menu.TabHeight },
+						{ menu.ShopWidth, menu.ShopBuyHeight },
+						{ menu.InventoryWidth, menu.TabHeight },
+						{ menu.InventoryWidth, menu.FilterHeight },
+						{ menu.InventoryWidth, 48 },
+						{ menu.CollectionWidth, menu.FilterHeight },
+						{ menu.EndWidth, 48 },
+					}
+				do
+					local s = KitMaths.menuScale(
+						screen.width,
+						screen.height - TOP,
+						math.max(setting, 1),
+						case[1],
+						menu :: any
+					)
+					worst = math.min(worst, floor(case[2]) * s)
+				end
+			end
+		end
+		if phoneOnly then
+			check.truthy(worst < TARGET, `the smallest is {worst} pt now: take the known request off`)
+		else
+			check.truthy(worst >= TARGET, `the smallest is {worst} pt`)
 		end
 	end)
 end
