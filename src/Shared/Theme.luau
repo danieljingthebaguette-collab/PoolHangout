@@ -713,6 +713,9 @@ local Theme = {
 	Controls = {
 		Height = 34, -- a row's cream label (kit: 42)...
 		Width = 200, -- every row the same width, so the column has one straight left edge (kit: about 230 at 1080p)
+		-- ...by touch off a phone (tablets) wider, for the touch hints' longer words; still clear of the ability squares
+		-- at the bottom centre at the 125% UI scale on an 812 x 623 screen (tests/touchhints.spec)
+		TouchWidth = 240,
 		Gap = 8, -- ...one every Height + Gap (kit: every 52)
 		KeyBox = 24, -- the black key box's height, and its narrowest width (kit: 29)
 		KeyInset = 5, -- between the key box and the label's edges

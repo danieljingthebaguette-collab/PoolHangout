@@ -157,7 +157,7 @@ What the Device Simulator can check with `TestInput = "Touch"`, from the code:
 
 | Screen | Drawn as | Can check |
 |---|---|---|
-| 568 × 320 | Phone (`PhoneLayout`) | <ul><li>The top bar at its phone scale</li><li>The meter, with the spin ball and the gear</li><li>The right column: Leave, the ability squares, then View, Lock and Turn, with Turn beside Lock (`TouchLayout`, M17)</li><li>The lobby rows</li><li>The compact spin card</li><li>Touch wording in the tutorial tips, the hints and View</li><li>The end screen with its buttons first and the body scrolling</li><li>The reward card's fit</li><li>The Shop and Inventory at 0.58–0.61 scale (the U24 size fixes)</li></ul> |
+| 568 × 320 | Phone (`PhoneLayout`) | <ul><li>The top bar at its phone scale</li><li>The meter, with the spin ball and the gear</li><li>The right column: Leave, the ability squares, then View, Lock and Turn, with Turn in View's place on the smallest phones (`TouchLayout`, M27)</li><li>The lobby rows</li><li>The compact spin card</li><li>Touch wording in the tutorial tips, the hints and View</li><li>The end screen with its buttons first and the body scrolling</li><li>The reward card's fit</li><li>The Shop and Inventory at 0.58–0.61 scale (the U24 size fixes)</li></ul> |
 | 812 × 375 (iPhone, landscape) | Phone, with the Simulator's notch and home bar | <ul><li>Everything above</li><li>Nothing under the notch or the home bar (`Device.safeArea`)</li><li>The right column clear of the jump button</li></ul> |
 | 1024 × 768 (tablet) | Touch, not a phone: the PC layout with the touch buttons | <ul><li>View, Lock and Turn placed for a tablet (`touchlayout.spec`'s tablets)</li><li>The compact spin card, used by touch on any device</li><li>Panels at their PC scale</li></ul> |
 | 1280 × 720 | Touch, not a phone (short side 720) | <ul><li>The same as the tablet</li><li>Then `TestInput = "Desktop"` to confirm the PC HUD is exactly as before</li></ul> |
@@ -166,22 +166,48 @@ Clicking with the mouse can still press GUI buttons (`Activated`): View, Lock, t
 
 ## Real-touch session
 
-One short session on a real phone held sideways, with a tablet if one is around: 14 checks, about 20 minutes. It covers what the Simulator can't: every check here is about a finger. Each passes only as written.
+A one-page checklist for a real phone held sideways, about 20 minutes. It covers every touch control, and M26's abilities placed near the bottom rail. Every check needs a real finger, which the Simulator can't give.
 
-1. **Aim:** drag away from the cue ball. Pass: the cue turns as far as the finger sweeps, and a second finger or a pinch changes nothing.
-2. **Pull from the ball:** drag back from the cue ball and let go, then another pull pushed back to the ball. Pass: the first shoots at the meter's %; the second fires nothing, and the hint said Cancel.
-3. **Near the rail, unlocked:** cue ball in hand against the long rail nearest you, aimed straight across. Put a finger on the aim line near the far rail and drag straight back. Pass: 100% before the screen's edge, and 150% with a Power Shot on.
-4. **Locked:** tap Lock, then drag back from anywhere. Pass: full power anywhere, and a tap on Lock mid-pull cancels with no shot.
-5. **Lift over the HUD:** finish a pull with the finger over an ability square, then over the spin ball. Pass: the shot goes, and nothing else starts.
-6. **Ball in hand:** drag the cue ball, tap to set it down, tap it to pick it up. Pass: it never overlaps a ball or a pocket's mouth.
-7. **The 8:** tap a pocket. Pass: the gold ring moves there and the aim stays.
-8. **Abilities:** tap a square, hold a finger on the table to preview, lift to pick. Use Cancel once. Pass: a mid-pull tap on a square does nothing, and a Barrier turns with Turn.
-9. **Double taps:** double-tap a square, Lock, View and a shop buy button. Pass: each acts once. The buy asks to confirm and never buys twice.
-10. **Spin:** tap the small ball, drag the dot with a finger, tap off the card. Pass: no shot, and the dot is kept.
-11. **A springing panel:** on your turn, open Settings from the gear and at once press near the card's edge. Pass: no aim turn or pull. Once the card is open, the felt beside it aims as normal.
-12. **Reach:** tap every button and tab once: the HUD, the lobby row, the Shop's and the Inventory's tabs, a reveal's Skip/Equip/Close, the end screen's three buttons. Pass: each takes the first tap (check 568 × 320-class phones after U24).
-13. **Accidental input:** rest a palm on the screen's edge and tap the felt, then shoot while a notification slides down. Pass: no stray shot or aim change.
-14. **A full game** with abilities, then 30 shots in a row. Pass: no stuck pull, no stray shot, and 30 fps or more (show stats in Settings).
+**Set-up (2 min):**
+- Studio: Config.Debug.Coach on, and the testers' Give buttons for abilities.
+- Phone: Settings → show stats on.
+- Join a 1v1 table.
+- Tick a box only if the Pass line is exactly what happened. Write down the phone model and the build id.
+
+**Shooting (6 min)**
+- [ ] **1. Aim:** drag round the cue ball, then add a second finger. Pass: the cue follows the first finger; the second does nothing.
+- [ ] **2. Pull and cancel:** drag back from the cue ball and let go; then pull again and push back to the ball before letting go. Pass: the first shoots at the meter's %; the second fires nothing, and the hint read "Cancel · Let go".
+- [ ] **3. Near rail, unlocked:** put the cue ball against your long rail and aim straight across. Drag straight back from the aim line near the far rail. Pass: 100% before the screen's edge, and 150% with a Power Shot.
+- [ ] **4. Locked:** tap Lock, then pull from anywhere; tap Lock mid-pull. Pass: full power anywhere; the mid-pull tap cancels with no shot. The hint read "Pull anywhere · Tap Lock" before locking.
+- [ ] **5. Lift over the HUD:** finish one pull over an ability square and one over the spin ball. Pass: both shots go and nothing else starts.
+- [ ] **6. Ball in hand:** drag the cue ball, tap to set it down, tap it to pick it up. Pass: it never overlaps a ball or a pocket's mouth.
+- [ ] **7. The 8:** tap a pocket. Pass: the gold ring moves there and the aim stays.
+- [ ] **8. Spin:** tap the small ball, drag the dot, tap off the card. Pass: no shot, and the dot is kept.
+
+**Abilities, with a thumb resting on the hint row (6 min)**
+- [ ] **9. Freeze:** tap its square, then tap just beside a ball near the bottom rail. Pass: that ball freezes. A tap on the hint row freezes nothing.
+- [ ] **10. Oil Slick:** tap a spot half a fingertip past the bottom cushion. Pass: the patch lands at the felt's edge. A tap on the hints places nothing.
+- [ ] **11. Pocket Block:** tap beside a bottom pocket. Pass: that pocket's lid drops, and no other.
+- [ ] **12. Spring Pad:** drag the outline along the bottom cushion, then lift. Pass: the pad goes where you lifted; Cancel first backs out and puts the ability back.
+- [ ] **13. Barriers:** place one by the bottom rail, tapping Turn twice before lifting. Pass: it lands turned twice. On a 568 × 320-class phone, Turn is where View was and View comes back afterwards.
+- [ ] **14. Vortex, Freeze Space and Ratio:** place each near the bottom rail; for Ratio, tap just off a ball. Pass: each lands where you lifted; Ratio marks that ball.
+- [ ] **15. Select and back out:** tap a square, then Cancel; tap a square while pulling. Pass: Cancel puts it back; the mid-pull tap does nothing.
+
+**Screens and taps (4 min)**
+- [ ] **16. Double taps:** double-tap a square, Lock, View and a Shop buy button. Pass: each acts once, and the buy asks to confirm.
+- [ ] **17. Springing panel:** open Settings from the gear and press the card's edge at once. Pass: no aim turn or pull.
+- [ ] **18. Reach:** tap each of these once:
+  - the lobby row;
+  - the Shop's and the Inventory's tabs and filters;
+  - a reveal's Skip, Equip and Close;
+  - the end screen's three buttons;
+  - Emote in the lobby.
+
+  Pass: each takes the first tap. Emote isn't shown at a table.
+- [ ] **19. Stray input:** rest a palm on the screen's edge and tap the felt; shoot while a notification slides down. Pass: no stray shot or aim change.
+
+**Close (2 min)**
+- [ ] **20. A full game** with abilities, then 30 shots in a row. Pass: no stuck pull and no stray shot, at 30 fps or more.
 
 ## Pinned panels and text size (M25)
 
