@@ -86,6 +86,17 @@ whether games against Coach count on the Profile (Daniel; it needs a code change
 3. `lune run tests/run release RELEASE` passes, and the choices it prints match the decisions. It doesn't print
    `Season.Theme`, `Environment.Look`, `SpinHits` or `StepOffInReach`: check those by eye.
 4. `lune run tests/releasegate` (P21) prints PASS, BLOCK or DANIEL for each launch item, naming its DECISIONS.md row, and lists every asset id with its file so the rights can be confirmed. It must end with 0 BLOCK and exit 0 on the frozen, freshly stamped commit before publishing.
+5. `bash tools/RC.sh [commit]` (P24) is the dry run of items 3 and 4 and everything else the build must pass, on a commit
+   exactly as it would ship (default: the commit dev-shubhan points at). It makes a throwaway worktree,
+   `../PoolHangout-RC`, detached at that commit, so no uncommitted file (Daniel's Cue, Intro, ShotController) gets into
+   the stamp. Then it runs, one at a time: `Stamp.sh`, `Stamp.sh --verify`, `selene src`, the sourcemap and luau-lsp,
+   the full `lune run tests/run`, `lune run tools/NativeCheck` against the six fingerprints, and `tests/releasegate`.
+   It prints one PASS or FAIL line per step and the gate's BLOCK lines, removes the worktree (also when a step fails
+   or the run is stopped), and exits 1 on any failure. It never commits, pushes, touches another tree or reaches
+   Studio, and takes about 2 minutes. If `../PoolHangout-RC` is already there, it stops rather than delete it.
+   On 2027-01-01 (f5ee5bd) every step passed but the gate, which blocked only on `PhysicsTestLive` and `Coach`, as
+   expected before the flip. The release candidate is the commit where it prints "RC: every step passed". Stamp
+   that commit's cloud save from the same clean state.
 
 ### 3. Leave these as they are
 
