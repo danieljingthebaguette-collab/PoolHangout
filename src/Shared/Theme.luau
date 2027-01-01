@@ -2263,7 +2263,8 @@ local Theme = {
 		-- it lies along the diagonal at about 80% of it
 		Preview = {
 			FieldOfView = 40,
-			Distance = { cue = 7.3, balls = 6.4, effect = 6.6, victory = 9, emote = 9 },
+			Distance = { cue = 6.0, balls = 6.4, effect = 6.6, victory = 9, emote = 9 },
+			-- (cue 7.3 → 6.0, U36: a 6-stud cue at 45° still fits the frame, about 22% bigger, so a pale cue is more than a thin line)
 			DefaultDistance = 9,
 			CueTilt = 45, -- degrees from level
 			Sway = 0.35, -- radians a cue or a shot effect sways each way (they never turn round)
@@ -2289,7 +2290,7 @@ local Theme = {
 				Glow = Color3.fromRGB(255, 110, 40),
 			},
 			cueAurora = {
-				Shaft = Color3.fromRGB(110, 160, 255),
+				Shaft = Color3.fromRGB(34, 40, 82), -- night navy; the aurora is a band near the butt (U36)
 				Grip = Color3.fromRGB(40, 30, 70),
 				End = Color3.fromRGB(255, 254, 237),
 				Glow = Color3.fromRGB(150, 120, 255),
@@ -2355,7 +2356,9 @@ local Theme = {
 			ballsClassic = {},
 			ballsInk = { EdgeScale = 1.6 },
 			ballsGold = { Edge = Color3.fromRGB(240, 196, 70), EdgeScale = 1.3 },
-			ballsNeon = { Edge = Color3.fromRGB(90, 240, 255), EdgeScale = 1.4, CueGlow = Color3.fromRGB(90, 240, 255) },
+			-- The neon is the cue ball's breathing glow only: a cyan edge on every ball washed their colours out and
+			-- hid stripes from solids (U36, STYLE.md "Effects that hide the balls"), so the balls keep their ink edge
+			ballsNeon = { CueGlow = Color3.fromRGB(90, 240, 255) },
 			ballsRetro = { Edge = Color3.fromRGB(110, 60, 30), EdgeScale = 1.3 },
 			ballsSteel = { Edge = Color3.fromRGB(190, 196, 204), EdgeScale = 1.3 },
 			ballsFrost = {
@@ -3163,7 +3166,10 @@ local Theme = {
 				},
 				Bands = 1.2, -- loops of the colors along the shaft
 				Period = 5, -- seconds for one loop to pass
-				Light = 0.35, -- the ribbon's LightEmission
+				Light = 0, -- the ribbon's LightEmission: none, so it's as solid as the shaft (U36: 0.35 read pale and see-through)
+				-- The lights only on the butt's share of the shaft, fading in over Soft, the rest night navy like the
+				-- painted shaft under it, so from above it reads as a dark cue with an aurora band (U36)
+				Band = { From = 0.55, Soft = 0.08, Base = Color3.fromRGB(34, 40, 82) },
 			},
 			-- Night blue drifting slowly through violet, with a pale star glint now and then
 			cueCelestial = {
@@ -3207,7 +3213,7 @@ local Theme = {
 				Light = 0.4,
 			},
 		},
-		CueRibbonWidth = 0.95, -- of each shaft piece's thickness
+		CueRibbonWidth = 0.95, -- of each shaft piece's thickness, and never wider than the plain cue (Config.Aim.CueThickness)
 		CueRibbonOffset = 0.03, -- studs toward the camera, so it draws over the shaft
 		CueSamples = 16, -- color points along the shaft (EffectLevel's trailSegments caps it)
 		-- Ball sets: the cue ball's glow breathing (ballsNeon, ballsCelestial), times Cosmetics.CueBallGlowBrightness

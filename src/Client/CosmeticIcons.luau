@@ -36,27 +36,36 @@ local function cue(frame: Frame, look: { [string]: any })
 	local holder = Instance.new("Frame")
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Position = UDim2.fromScale(0.5, 0.5)
-	holder.Size = UDim2.fromScale(1.15, 0.13)
+	-- Thick enough to read on a tile, with an ink edge so a pale cue (Maple) isn't lost on a light tile (U36)
+	holder.Size = UDim2.fromScale(1.1, 0.19)
 	holder.Rotation = -40
 	holder.BackgroundTransparency = 1
 	holder.Name = "Cue"
 	holder.Parent = frame
-	box(holder, UDim2.fromScale(0.45, 0.5), UDim2.fromScale(0.6, 0.7), shaft, true).Name = "Shaft"
-	box(holder, UDim2.fromScale(0.82, 0.5), UDim2.fromScale(0.3, 1), grip, true)
+	local shaftBox = box(holder, UDim2.fromScale(0.45, 0.5), UDim2.fromScale(0.6, 0.7), shaft, true)
+	shaftBox.Name = "Shaft"
+	local gripBox = box(holder, UDim2.fromScale(0.82, 0.5), UDim2.fromScale(0.3, 1), grip, true)
+	for _, piece in { shaftBox, gripBox } do
+		local ink = Instance.new("UIStroke")
+		ink.Color = Theme.Colors.BallInk
+		ink.Thickness = 1.5
+		ink.Parent = piece
+	end
 	box(holder, UDim2.fromScale(0.13, 0.5), UDim2.fromScale(0.05, 0.6), look.End or colors.Cream)
 	box(holder, UDim2.fromScale(0.1, 0.5), UDim2.fromScale(0.03, 0.6), colors.Ink)
 	if look.Glow then
-		local stroke = Instance.new("UIStroke")
+		-- A glowing cue's shaft edge is its glow instead of ink (one stroke a frame)
+		local stroke = shaftBox:FindFirstChildWhichIsA("UIStroke") :: UIStroke
 		stroke.Color = look.Glow
 		stroke.Thickness = 2
-		stroke.Parent = holder:GetChildren()[1] :: Frame
 	end
 end
 
 local function balls(frame: Frame, look: { [string]: any })
 	local edge: Color3 = look.Edge or Theme.Colors.BallInk
 	local thickness = 2 * (look.EdgeScale or 1)
-	local spots = { { 0.3, 0.62, 1 }, { 0.7, 0.62, 9 }, { 0.5, 0.3, 8 } }
+	-- Three different colours (U36: the 1 and the 9 are both yellow)
+	local spots = { { 0.3, 0.62, 1 }, { 0.7, 0.62, 3 }, { 0.5, 0.3, 8 } }
 	for _, spot in spots do
 		local ball =
 			box(frame, UDim2.fromScale(spot[1], spot[2]), UDim2.fromScale(0.4, 0.4), Theme.BallColors[spot[3]], true)

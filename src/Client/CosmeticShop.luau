@@ -46,7 +46,8 @@ local function coins(): number
 end
 
 -- A buy button that asks before it spends: "{price} Coins", then "Buy for {price}?", then `send`. Shows "Owned"
--- (flat) when `owned`, and "Need {n} more" when the player is short.
+-- (flat) when `owned`. Only an affordable buy is mint: one the player can't afford is dark with grey words, "Need {price}
+-- Coins", and a press still explains, "Need {n} more" (U36).
 local function buyButton(parent: Instance, price: number, owned: boolean, send: () -> ()): Frame
 	local holder = Instance.new("Frame")
 	holder.Name = "Buy"
@@ -60,10 +61,15 @@ local function buyButton(parent: Instance, price: number, owned: boolean, send: 
 		flat.BackgroundColor3 = colors.Band
 		return holder
 	end
-	local made = Panel.mainButton(`{price} Coins`, holder)
+	local short = coins() < price
+	local idle = if short then `Need {price} Coins` else `{price} Coins`
+	local made = if short then Ui.kitButton(idle, nil, holder) else Panel.mainButton(idle, holder)
 	made.holder.Size = UDim2.fromScale(1, 1)
 	made.button.TextSize = menu.ShopSoonSize
-	Panel.confirm(made, `{price} Coins`, `Buy for {price}?`, send, function(): string?
+	if short then
+		made.button.TextColor3 = colors.Grey
+	end
+	Panel.confirm(made, idle, `Buy for {price}?`, send, function(): string?
 		return if coins() < price then `Need {price - coins()} more` else nil
 	end)
 	return holder
@@ -358,9 +364,15 @@ function CosmeticShop.build(daily: Frame, boxes: Frame, direct: Frame): () -> ()
 	CosmeticStore.onChanged(function()
 		refresh()
 	end)
+	-- The buy buttons are drawn for the Coins the player had, so a change in Coins redraws them (U36)
+	local drawnFor = coins()
 	Progress.onChanged(function()
 		for _, balance in balances do
 			balance.Text = `{coins()} Coins`
+		end
+		if coins() ~= drawnFor then
+			drawnFor = coins()
+			refresh()
 		end
 	end)
 	CosmeticStore.onResult(function(result: CosmeticStore.Result)

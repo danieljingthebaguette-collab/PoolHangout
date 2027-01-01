@@ -179,13 +179,18 @@ end
 -- facing the camera and drawn just in front, so the cue's length, tip and aim are exactly as before
 local function skinCue(cue: Model, id: string, moving: { [string]: any })
 	local pieces: { BasePart } = {}
+	local grip: BasePart? = nil
 	for _, item in cue:GetDescendants() do
 		if item:IsA("BasePart") and CUE_PIECES[item.Name] == "Shaft" then
 			table.insert(pieces, item)
+		elseif item:IsA("BasePart") and CUE_PIECES[item.Name] == "Grip" then
+			grip = item
 		end
 	end
+	-- Never wider than the plain cue, whatever a template piece's box says (U36: the Aurora read as a wide slab)
+	local widest = 2 * Config.Table.BallRadius * Config.Aim.CueThickness
 	local ribbons: { Ribbon } = {}
-	for _, span in CosmeticPreview.spans(pieces) do
+	for _, span in CosmeticPreview.spans(pieces, if moving.Band then grip else nil) do
 		local a0 = Instance.new("Attachment")
 		a0.Name = "CosmeticRibbonA"
 		a0.Position = span.from
@@ -195,7 +200,7 @@ local function skinCue(cue: Model, id: string, moving: { [string]: any })
 		local beam = Instance.new("Beam")
 		beam.Name = "CosmeticRibbon"
 		beam.Attachment0, beam.Attachment1 = a0, a1
-		beam.Width0 = span.thickness * motion.CueRibbonWidth
+		beam.Width0 = math.min(span.thickness, widest) * motion.CueRibbonWidth
 		beam.Width1 = beam.Width0
 		beam.FaceCamera = true
 		beam.Segments = 1
