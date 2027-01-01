@@ -42,6 +42,12 @@ function NextUp.rows(parent: Instance, goals: { GoalText.Goal }, width: number, 
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextTruncate = Enum.TextTruncate.AtEnd
 		label.Size = UDim2.new(1, 0, 0, look.TextSize + 2)
+		-- One line at the level card's size, shrinking only as far as MinTextSize for a long one, then cut with "…"
+		label.TextScaled = true
+		local fit = Instance.new("UITextSizeConstraint")
+		fit.MaxTextSize = look.TextSize
+		fit.MinTextSize = look.MinTextSize
+		fit.Parent = label
 		local track = Instance.new("Frame")
 		track.Name = "Bar"
 		track.Position = UDim2.fromOffset(0, look.TextSize + 2 + look.LineGap)

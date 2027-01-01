@@ -2616,6 +2616,10 @@ local Theme = {
 		TextTransparency = 0.3,
 		Missing = Color3.fromRGB(237, 16, 93), -- when scripts are missing: the kit's side red
 		Inset = 8,
+		-- Bottom-left, in both views: the label's bottom edge this far above the screen's, over the gear (Ui.Padding 8 +
+		-- ButtonHeight 44 + Ui.Padding 8) and the Show stats line (StatsTextSize 14 + 4), clear of the meter's % and of
+		-- the player's own card in the top bar. Read by Shared/BuildCheck (the lead's) once it anchors the label there.
+		Bottom = 78,
 		-- Below Lobby.CoverDisplayOrder: a screen at or above it counts as a panel over the lobby buttons and hides them
 		DisplayOrder = 1,
 	},
@@ -2815,8 +2819,9 @@ local Theme = {
 			Width = 300, -- the level card's
 			Padding = 10,
 			Title = "NEXT UP",
-			TitleSize = 13, -- warm grey capitals
-			TextSize = 17, -- each goal's line, ink
+			TitleSize = 16, -- warm grey capitals
+			TextSize = 20, -- each goal's line, ink: the level card's XP line's size, so it reads at the card's scale
+			MinTextSize = 15, -- a long line ("Sink 250 of your own balls · 12/250") shrinks to fit, never below this
 			LineGap = 3, -- between a line and its bar
 			Bar = 6, -- its bar under it: a dark track filling mint (gold when ready)
 			RowGap = 6,
