@@ -526,18 +526,31 @@ end
 -- Places both cards either side of the gap and sizes them: as wide as Theme allows, but both narrower by the same
 -- amount when the right one would come within LeaveClear of the Leave button at the top right. The gap, the cards
 -- and Leave all grow with the UI scale.
+-- The cards' scale, half the gap between them and each card's width, on a screen `screenWidth` wide
+local function widths(screenWidth: number): (number, number, number)
+	local ui = Theme.Ui
+	-- On a phone the cards are smaller than the rest of the HUD, and PhoneLayout has worked out their width
+	local phone = PhoneHud.get()
+	local scale = UiScale.get() * (if phone then phone.topBar else 1)
+	local gapHalf = ui.TopBarGap / 2 * scale
+	local room = (screenWidth / 2 - gapHalf - ui.Padding) / scale - ui.LeaveButtonWidth - ui.LeaveClear
+	return scale, gapHalf, if phone then phone.cardWidth else math.max(math.floor(math.min(ui.CardWidth, room)), 1)
+end
+
+-- How far the bar reaches either side of the screen's middle, its turn glow included, in pixels (Client/MomentSlot)
+function TopBar.halfWidth(screenWidth: number): number
+	local scale, gapHalf, width = widths(screenWidth)
+	return gapHalf + (width + Theme.Ui.TurnHalo) * scale
+end
+
 local function layout()
 	local gui = screen
 	if not gui then
 		return
 	end
 	local ui = Theme.Ui
-	-- On a phone the cards are smaller than the rest of the HUD, and PhoneLayout has worked out their width
-	local phone = PhoneHud.get()
-	local scale = UiScale.get() * (if phone then phone.topBar else 1)
-	local gapHalf = ui.TopBarGap / 2 * scale
-	local room = (gui.AbsoluteSize.X / 2 - gapHalf - ui.Padding) / scale - ui.LeaveButtonWidth - ui.LeaveClear
-	cardWidth = if phone then phone.cardWidth else math.max(math.floor(math.min(ui.CardWidth, room)), 1)
+	local scale, gapHalf, width = widths(gui.AbsoluteSize.X)
+	cardWidth = width
 	local reach = ui.TurnHalo
 	local sizes = cardSizes()
 	for _, side in sideCards do

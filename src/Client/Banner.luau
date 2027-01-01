@@ -13,9 +13,9 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local BigMoment = require(script.Parent.BigMoment)
 local Card = require(script.Parent.Card)
+local MomentSlot = require(script.Parent.MomentSlot)
 local Moments = require(script.Parent.Moments)
 local PhoneHud = require(script.Parent.PhoneHud)
-local TopBar = require(script.Parent.TopBar)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
@@ -57,18 +57,20 @@ local function bannerCard(gui: ScreenGui)
 	local box = Instance.new("Frame")
 	box.AnchorPoint = Vector2.new(0.5, 0)
 	local big = BigMoment.build(gui)
-	-- Under the top bar's cards and their item strips
+	-- Where MomentSlot says, clear of the table at rest (M30): under the top bar's cards and their item strips, beside
+	-- them, or over their middle, at the size that fits. The one-line banner fits the slot's room on its own.
 	local function place()
-		box.Position = UDim2.new(0.5, 0, 0, TopBar.height() * UiScale.get() + Theme.Ui.Padding)
+		local slots = MomentSlot.get()
+		local phone = PhoneHud.get()
+		local moments = if phone then phone.moments else 1
+		local at = slots.banner
+		box.Position = UDim2.fromOffset(at.x, at.y)
 		big.holder.Position = box.Position
+		UiScale.setFactor(big.holder, moments * at.scale)
+		local lineWide = Theme.Ui.BannerWidth * UiScale.get() * moments
+		UiScale.setFactor(box, moments * math.min(at.scale, slots.room / lineWide))
 	end
-	place()
-	UiScale.onChanged(place)
-	PhoneHud.follow(function(phone)
-		UiScale.setFactor(box, if phone then phone.moments else nil)
-		UiScale.setFactor(big.holder, if phone then phone.moments else nil)
-		place()
-	end)
+	MomentSlot.onChanged(place)
 	box.Size = UDim2.fromOffset(Theme.Ui.BannerWidth, Theme.Ui.BannerHeight)
 	box.Visible = false
 	Card.style(box)
@@ -166,6 +168,7 @@ function Banner.start(playerGui: Instance, inViewOf: (Model) -> boolean)
 	bannerGui.Name = "Banner"
 	bannerGui.ResetOnSpawn = false
 	bannerGui.IgnoreGuiInset = true -- so it lines up under the top bar's cards
+	bannerGui.DisplayOrder = 1 -- over the HUD, where MomentSlot puts it over the top bar's middle
 	bannerGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- a CanvasGroup only fades what's in it with Sibling ordering
 	bannerCard(bannerGui)
 	bannerGui.Parent = playerGui

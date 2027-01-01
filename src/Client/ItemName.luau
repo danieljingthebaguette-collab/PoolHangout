@@ -10,12 +10,11 @@ local TweenService = game:GetService("TweenService")
 local Items = require(ReplicatedStorage.Shared.Items)
 local Seat = require(ReplicatedStorage.Shared.Seat)
 local Theme = require(ReplicatedStorage.Shared.Theme)
-local Banner = require(script.Parent.Banner)
 local Card = require(script.Parent.Card)
 local Headshot = require(script.Parent.Headshot)
 local ItemIcons = require(script.Parent.ItemIcons)
+local MomentSlot = require(script.Parent.MomentSlot)
 local PhoneHud = require(script.Parent.PhoneHud)
-local TopBar = require(script.Parent.TopBar)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
@@ -58,21 +57,15 @@ function ItemName.build(playerGui: Instance)
 	group.BackgroundTransparency = 1
 	group.Visible = false
 	group.Parent = holder
-	-- Under the top bar, or under the banner while one is up
+	-- Where MomentSlot says, clear of the table at rest (M30): in the banner's slot (over the banner while one is up;
+	-- stacked under it, as before, it reached the table), or left of the top bar's cards where there's room
 	local function place()
 		local phone = PhoneHud.get()
-		local s = UiScale.get()
-		local banner = Banner.reach() * s * (if phone then phone.moments else 1)
-		local gap = if banner > 0 then 2 * Theme.Ui.Padding else Theme.Ui.Padding
-		holder.Position = UDim2.new(0.5, 0, 0, TopBar.height() * s + banner + gap)
+		local at = MomentSlot.get().ability
+		holder.Position = UDim2.fromOffset(at.x, at.y)
+		UiScale.setFactor(holder, (if phone then phone.moments else 1) * at.scale)
 	end
-	place()
-	UiScale.onChanged(place)
-	Banner.onChanged(place)
-	PhoneHud.follow(function(phone)
-		UiScale.setFactor(holder, if phone then phone.moments else nil)
-		place()
-	end)
+	MomentSlot.onChanged(place)
 	local pop = Instance.new("UIScale")
 	pop.Parent = group
 	local box = Instance.new("Frame")

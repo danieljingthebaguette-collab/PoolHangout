@@ -6,6 +6,7 @@
 local TouchDevice = require("../src/Client/TouchDevice")
 local Config = require("../src/Shared/Config")
 local TouchGesture = require("../src/Shared/TouchGesture")
+local MomentMaths = require("../src/Client/MomentMaths")
 local Phone = require("./touchphone")
 
 local PRINT = false
@@ -50,8 +51,8 @@ local function measure(screen: Phone.Screen, setting: number, cancelReach: numbe
 		cards, top = phone.topBand, phone.topBand
 		below, bottom = phone.bottomBand, phone.bottomBand
 	else
-		-- TopBar.height, Hints.bottomBand and ItemSlots.reserve
-		local s = setting
+		-- TopBar.height, Hints.bottomBand and ItemSlots.reserve; a touch tablet never draws under 1 (PhoneHud)
+		local s = if touch then math.max(setting, 1) else setting
 		left = (ui.MeterReserve + (if touch then ui.LockButtonWidth + PAD else 0)) * s
 		right = ui.TrayReserve * s
 		cards = (PAD + ui.CardHeight) * s
@@ -60,6 +61,8 @@ local function measure(screen: Phone.Screen, setting: number, cancelReach: numbe
 		local rows = ui.HintRows * controls.Height + (ui.HintRows - 1) * controls.Gap
 		bottom = math.max((math.max(ui.ButtonHeight, rows) + 2 * PAD) * s, below)
 	end
+	-- The room kept over the top for the cards under the top bar (M30, Client/MomentSlot)
+	top += MomentMaths.compute(Phone.momentInput(screen, setting)).extraTop
 	local tanHeight = math.tan(math.rad(Config.Camera.TopDownFieldOfView / 2))
 	local tanWidth = tanHeight * width / height
 	local margin = Config.Camera.TopDownMargin

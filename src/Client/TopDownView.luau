@@ -27,16 +27,12 @@ local TableLayout = require(ReplicatedStorage.Shared.TableLayout)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
 local AimIndicator = require(script.Parent.AimIndicator)
-local Device = require(script.Parent.Device)
 local Hints = require(script.Parent.Hints)
-local PhoneHud = require(script.Parent.PhoneHud)
 local PowerMeter = require(script.Parent.PowerMeter)
 local PremiumLook = require(script.Parent.PremiumLook)
-local ItemSlots = require(script.Parent.ItemSlots)
+local MomentSlot = require(script.Parent.MomentSlot)
 local ShotPose = require(script.Parent.ShotPose)
 local TableView = require(script.Parent.TableView)
-local TopBar = require(script.Parent.TopBar)
-local UiScale = require(script.Parent.UiScale)
 
 local function isMode(value: unknown): boolean
 	return value == "classic" or value == "cinematic" or value == "reduced"
@@ -264,33 +260,8 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 	}? =
 		nil
 
-	-- Screen space, in pixels, the view keeps clear around the table for the HUD: the meter (and on phones the Lock
-	-- button) on the left, the sunk-ball tray on the right, the top bar's cards and their item strips above, and the
-	-- gear and the control hints below
-	-- Read fresh each time, in screen pixels: the phone layout changes the top bar and the hints, Device.isTouch() can
-	-- change with the input in use, and a notch's safe-area insets come on top at the sides
-	local function reserves(viewport: Vector2): (number, number, number, number)
-		local s = UiScale.get()
-		local safe = Device.safeArea()
-		local insetLeft = math.max(safe.Min.X, 0)
-		local insetRight = if safe.Max.X > 0 then math.max(viewport.X - safe.Max.X, 0) else 0
-		local phone = PhoneHud.get()
-		if phone then
-			-- A phone keeps one column each side, the meter and spin on the left, the squares and touch buttons on the
-			-- right; sideColumn already has the UI scale in it
-			return phone.sideColumn + insetLeft,
-				phone.sideColumn + insetRight,
-				(TopBar.height() + Theme.Ui.Padding) * s,
-				math.max(Hints.bottomBand() * s, ItemSlots.reserve(viewport.Y))
-		end
-		local left = Theme.Ui.MeterReserve + (if Device.isTouch() then Theme.Ui.LockButtonWidth + Theme.Ui.Padding else 0)
-		-- A tablet's home bar at the bottom (0 on a PC)
-		local insetBottom = if safe.Max.Y > 0 then math.max(viewport.Y - safe.Max.Y, 0) else 0
-		return left * s + insetLeft,
-			Theme.Ui.TrayReserve * s + insetRight,
-			(TopBar.height() + Theme.Ui.Padding) * s,
-			math.max(Hints.bottomBand() * s, ItemSlots.reserve(viewport.Y)) + insetBottom
-	end
+	-- The HUD's reserves round the table (MomentSlot, with the cards under the top bar since M30)
+	local reserves = MomentSlot.reserves
 
 	-- The top-down camera, close in or farther out
 	local function framing(): (CFrame, number)
@@ -298,6 +269,9 @@ function TopDownView.new(tableModel: Model, felt: BasePart): View
 		local viewport = camera.ViewportSize
 		-- The bottom keeps clear for the control hints and your ability squares and bar, which scale with the screen
 		local padLeft, padRight, padTop, padBottom = reserves(viewport)
+		-- Room over the top for the banner and the ability card where the screen leaves none (M30, MomentSlot): the
+		-- same on every turn, whether a card is up or not, so the table never jumps. The shot camera's views keep theirs.
+		padTop += MomentSlot.get().extraTop
 		local freeWidth = 1 - (padLeft + padRight) / viewport.X
 		local freeHeight = 1 - (padTop + padBottom) / viewport.Y
 		local tanHalfHeight = math.tan(math.rad(Config.Camera.TopDownFieldOfView / 2))

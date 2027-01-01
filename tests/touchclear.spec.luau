@@ -6,6 +6,7 @@
 -- button (Client/CosmeticLooks) sits over the right of the table, so it shows only in the lobby.
 local fs = require("@lune/fs")
 local Config = require("../src/Shared/Config")
+local MomentMaths = require("../src/Client/MomentMaths")
 local TouchLayout = require("../src/Client/TouchLayout")
 local Phone = require("./touchphone")
 
@@ -49,8 +50,10 @@ end
 
 -- Where TopDownView's framing puts the felt, and the table with its margin, in screen points, close in (the nearest
 -- it comes: far out is smaller round the same middle)
-local function table(screen: any, phone: any, s: number): (Box, Box)
+local function table(screen: any, phone: any, s: number, extra: number): (Box, Box)
 	local left, right, top, bottom = reserves(screen, phone, s)
+	-- The room kept over the top for the cards under the top bar (M30, Client/MomentSlot)
+	top += extra
 	local freeWidth, freeHeight = screen.width - left - right, screen.height - top - bottom
 	-- The points per stud that fit the whole table and its margin in the free space
 	local per = math.min(freeWidth / (T.Length + 2 * MARGIN), freeHeight / (T.Width + 2 * MARGIN))
@@ -82,8 +85,8 @@ return function(test, check)
 		for _, screen in SCREENS do
 			for _, setting in { 0.8, 1, 1.25 } do
 				local phone = if screen.phone then Phone.layout(screen :: any, setting) else nil
-				-- A phone never draws under 1 (PhoneHud); elsewhere the setting is the scale
-				local s = if phone then phone.uiScale else setting
+				-- Neither a phone nor a touch tablet draws under 1 (PhoneHud)
+				local s = if phone then phone.uiScale else math.max(setting, 1)
 				local safe = {
 					left = screen.notch,
 					top = 0,
@@ -105,7 +108,15 @@ return function(test, check)
 						}
 						else nil
 				)
-				local felt, framed = table(screen, phone, s)
+				local extra = MomentMaths.compute(Phone.momentInput({
+					name = screen.name,
+					width = screen.width,
+					height = screen.height,
+					touch = true,
+					notch = screen.notch,
+					home = screen.home,
+				}, setting)).extraTop
+				local felt, framed = table(screen, phone, s, extra)
 				for name, spot in { view = layout.view, lock = layout.lock, turn = layout.turn } do
 					local box = {
 						left = gui.left + spot.x,
@@ -122,7 +133,8 @@ return function(test, check)
 	end)
 
 	test("the framing model is TopDownView's", function()
-		local view = code("src/Client/TopDownView.luau")
+		-- The reserves moved to MomentSlot in M30; the framing stays in TopDownView
+		local view = code("src/Client/MomentSlot.luau") .. code("src/Client/TopDownView.luau")
 		for _, line in
 			{
 				"local left = Theme.Ui.MeterReserve + (if Device.isTouch() then Theme.Ui.LockButtonWidth + Theme.Ui.Padding else 0)",
