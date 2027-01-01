@@ -51,7 +51,7 @@ B yes / B except: ____
 
 Answer any you care about. The rest wait.
 - A custom winter sky, and custom wood textures for the deck and rails (both are uploads).
-- Uncommon items in tan instead of green, so they don't look like "equipped".
+- Rarity colours from the game's own palette: tan Common, mint Uncommon, blue Rare and amber Epic, with no purple (DECISIONS row 45, a four-line change in Theme).
 - The opening's POOL! in the game's normal bold font instead of Luckiest Guy.
 - The Style Box in a colour no rarity uses (today it looks Epic).
 - A bigger moment when a box gives a Rare or Epic item, never teasing a miss.

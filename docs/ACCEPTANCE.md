@@ -84,7 +84,7 @@ step. Rows of RELEASE.md "The launch checklist" that pass move to "Implemented a
 | 3 | **Desktop: opening, lobby, panels, both tutorials** | 35 min | Part B (B1-B8), then the first tutorial, the ability course and Training → Advanced to the end; Skip in each once |
 | 4 | **Desktop: 1v1 against Coach** | 30 min | Part C game 1 (C1-C14): the coin flip, fouls, ball in hand, the 8, rematch and Back to lobby. UI screenshots (**shot** lines) at 1920 x 1080 and UI scale 80/100/125% |
 | 5 | **All nine storyboard abilities, then the five items** | 35 min | Part C game 2 (C15-C22), with the Test panel's Give buttons: Barriers, Spring Pad, 200% Shot, Vortex, Freeze Space, Parry (needs step 7's second player), Ratio, Bomb Ball, Infinite Spin; then Power Shot, Blast Ball, Freeze, Oil Slick, Pocket Block. ABILITIES.md "Development status" for what each should do. VFX: each effect's **shot** line |
-| 6 | **Cosmetics, boxes, progression, economy** | 30 min | VISUAL_HANDOFF.md (cues, ball sets, shot effects, victories, emotes, the box and the opening): every tile previews, the animated looks move, trails follow the cue ball in a game, the victory plays on a win. Boxes: give boxes with the Dev tools and open them until each rarity's colour has shown (a box picks by its listed odds, so an Epic can take many; "reset" starts again); Skip and Reduced motion jump to the card. End-screen Coins and XP match the Profile; a level-up and an achievement show once. Production's lines in docs/agents/PRODUCTION-REPORT.md (P15, P16 below) |
+| 6 | **Cosmetics, boxes, progression, economy** | 30 min | VISUAL_HANDOFF.md (cues, ball sets, shot effects, victories, emotes, the box and the opening): every tile previews, the animated looks move, trails follow the cue ball in a game, the victory plays on a win. Boxes: give boxes with the Dev tools and open them until each rarity's colour has shown (a box picks by its listed odds, so an Epic can take many; "reset" starts again); Skip and Reduced motion jump to the card. End-screen Coins and XP match the Profile; a level-up and an achievement show once. Production's lines in docs/agents/PRODUCTION-REPORT.md (P15, P16 below). Seen live 2027-01-01 (acceptance-20270101 y_01-y_11): one box at each tier with the fixture's nextBoxRarity (Common Maple Cue, Uncommon Gold Rim Set, Rare Neon Set, Epic Aurora Cue), each card matching its tier and the server log, the count up by one each time, and the equipped Aurora Cue and Neon Set in the next game |
 | 7 | **Two players: 1v1, rematch, disconnect, takeover** | 45 min | Server & Clients, 2 players, `Config.Debug.LightClients` on: Part E (E1-E7), plus Parry against a real ability, a disconnect mid-shot (the shot counts, 15 s for a taker, then the win), a seat taken over by a third client if memory allows (Part F), and an early forfeit paying the stayer their share with no box counted |
 | 8 | **Mobile in the Device Simulator, by touch** | 40 min | Part D (D1-D17), then MOBILE.md "Real-device acceptance" 1-10 in the simulator and docs/agents/MOBILE-REPORT.md's Studio checks (M1-M19) not already covered |
 | 9 | **Environment screenshots and performance** | 20 min | The 12 views of `PoolHangout-Validation/env-20261227` (Premium and Standard), the opening's last frame, the Christmas look; then Settings → show stats and the MicroProfiler on a break with all 12 tables idle and one playing: note fps, render ms and memory. A real phone and PC measurement stays RELEASE_BLOCKERS C3 |
@@ -164,7 +164,8 @@ Game 1, the table and the rules:
 - [ ] C5. The break shakes the picture for about 0.2 s and soft shots don't. The camera ends exactly where it was [U3].
 - [ ] C6. First legal pot: "YOU'RE SOLIDS" or "YOU'RE STRIPES" **shot** [U2].
 - [ ] C7. Scratch: "FOUL!" types on over the reason and fades at about 3 s **shot** [U2].
-- [ ] C8. Let your clock run out: "TIME'S UP!" [U2].
+- [ ] C8. Let your clock run out: "TIME'S UP!" [U2]. Seen live 2027-01-01 at 812 x 623 (z_01). Where it sits is being
+  reworked in M31.
 - [ ] C9. Ball in hand comes when Coach fouls: the ball follows the mouse with its ticks round it, a click puts it down
   [M3, U3].
 - [ ] C10. Press F while Coach plays: a cue is in your right hand, its butt just off the floor and not through your body as
@@ -184,7 +185,8 @@ Game 2, abilities, with the Test panel's Give buttons:
   and you can pick again.
 - [ ] C17. Pocket Block, a corner and a side pocket: the lid covers the hole without flicker, and a ball resting against it stays
   visible **shot** [U3].
-- [ ] C18. Oil Slick: reads as wet, with balls and shadows showing on it **shot** [U3].
+- [ ] C18. Oil Slick: reads as wet, with balls and shadows showing on it **shot** [U3]. Seen live 2027-01-01: placed, then
+  a full-power shot across it, with 0 server errors.
 - [ ] C19. Blast Ball: one burst, at the first hit only [U3].
 - [ ] C20. Power Shot: flames on every shot of your turn, none on Coach's next [U3].
 - [ ] C21. Keys 1 and 2, the preview under the mouse and right-click all work. For a Barrier (development), R and the wheel turn
