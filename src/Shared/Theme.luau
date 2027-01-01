@@ -64,6 +64,11 @@ local Theme = {
 		PowerBadge = Color3.fromRGB(23, 21, 19), -- the small dark box with a flame on the avatar of a seat whose Power Shot is on
 		AvatarBack = Color3.fromRGB(194, 146, 123), -- tan behind a top bar card's headshots...
 		AvatarFigure = Color3.fromRGB(21, 19, 15), -- ...and the ink head and shoulders for Coach, or one still loading
+		-- Coach's own badge on a top bar card (U27), a bot having no picture: a dark kit tile with a cream border and
+		-- Coach's cap and whistle drawn in cream, so it reads as meant, not as a missing image
+		CoachBadge = Color3.fromRGB(23, 21, 19),
+		CoachBadgeFigure = Color3.fromRGB(254, 250, 234),
+		CoachBadgeEdge = 2,
 		TurnArrow = ACCENT, -- the "Turn" card over the shooter's head
 		Coach = Color3.fromRGB(150, 150, 150), -- Coach's plain grey body
 		Fill = ACCENT, -- the sliders' fill (ability bars fill AbilityFill)
@@ -318,6 +323,11 @@ local Theme = {
 		DesignHeight = 1080,
 		MinScale = 0.75, -- a small window still gets this much of the 1080 size (times the UI scale), if it fits across
 		ScreenShare = 0.92, -- the card stays inside this share of the screen's width and height
+		-- The lobby panels (Shop, Inventory, Abilities, Profile, Settings, Play) keep their top edge here, a share of the
+		-- screen's height, whatever their contents, so tabs never move under the pointer; a body taller than the room
+		-- left above BottomShare scrolls (U27). The end screen stays centred.
+		TopShare = 0.1,
+		BottomShare = 0.04,
 		Header = 60, -- the dark header bar (Kit.Panel)...
 		TitleSize = 31, -- ...its title in cream...
 		TitleInset = 22, -- ...this far in from the left
@@ -448,6 +458,14 @@ local Theme = {
 			Rare = Color3.fromRGB(70, 150, 245),
 			Epic = Color3.fromRGB(186, 104, 240),
 		},
+		-- The same rarities as words on a cream card or band: darker, at body-text contrast (at least 4.5:1 on the
+		-- kit's Band, tests/revealcontrast.spec.luau), for the reveal's "COMMON · Cues" line (U27)
+		RarityText = {
+			Common = Color3.fromRGB(105, 96, 82),
+			Uncommon = Color3.fromRGB(30, 115, 60),
+			Rare = Color3.fromRGB(28, 92, 190),
+			Epic = Color3.fromRGB(130, 60, 190),
+		},
 		-- The unlock reveal (AbilityReveal): a capsule shakes, glows in the result's rarity, opens, and the ability
 		-- rises out with its name, rarity, line and "New!"; the server picked it before any of this plays
 		RevealScrim = 0.35, -- the dark cover's transparency
@@ -473,6 +491,7 @@ local Theme = {
 		ShopCardPadding = 8,
 		ShopCardHeight = 204, -- each of today's items, its body the band colour: a preview tile, its name, its price...
 		ShopPreview = 96, -- ...the tile this tall...
+		ShopEffectWidth = 0.9, -- ...and a shot effect's streak this share of its width (U27)
 		ShopNameSize = 20,
 		ShopTextInset = 2, -- the words this far in from the tile's edge...
 		ShopNameGap = 6, -- ...the name this far under the tile...
@@ -535,6 +554,10 @@ local Theme = {
 		InventoryColumns = 5, -- ...this many to a row
 		InventoryNameSize = 15,
 		InventoryNewSize = 13, -- the "NEW" tag on an item not seen yet
+		-- A locked item (not owned): dimmed more, a grey edge instead of its rarity's, and a cream padlock drawn over
+		-- its icon, this share of the tile (U27)
+		InventoryLockedVeil = 0.3, -- the dark cover's transparency
+		InventoryLock = 0.3,
 		-- The end screen
 		EndWidth = 620,
 		EndHeader = 84, -- the header bar holds the result, the biggest words on it...
@@ -2218,6 +2241,15 @@ local Theme = {
 	-- Cosmetics' looks (Shared/Progress/Cosmetics' `look` keys), drawn by Client/CosmeticLooks. Every entry is a working
 	-- placeholder for the art pass (docs/VISUAL_HANDOFF.md): replace a look here and every owner sees the new one.
 	Cosmetics = {
+		-- The 3D preview (Client/CosmeticPreview) framed per kind so the item fills its square (U27): the camera's
+		-- distance in studs at a 40° field of view (it sees about 0.73 of the distance across), and the cue's tilt, so
+		-- it lies along the diagonal at about 80% of it
+		Preview = {
+			FieldOfView = 40,
+			Distance = { cue = 7.3, balls = 6.4, effect = 6.6, victory = 9, emote = 9 },
+			DefaultDistance = 9,
+			CueTilt = 45, -- degrees from level
+		},
 		-- Cues: colors for the cue template's named pieces (Client/Cue), shaft, grip and ferrule; the tip stays dark so
 		-- the strike point always reads. `Glow` adds a soft light along the shaft; `Shift` cycles the shaft's color
 		Cues = {
@@ -2534,6 +2566,12 @@ local Theme = {
 			Latch = Vector3.new(0.6, 0.55, 0.14),
 			LatchPlate = Vector3.new(0.9, 0.75, 0.06),
 			GlowHeight = 0.2,
+			-- U27: a bevelled lid (a raised crown with sloped front and back edges), so it reads as a chest, not a
+			-- block, and a soft shadow on the ground under it that stays put while the box bobs and rocks
+			Bevel = 0.32, -- the crown's height and the slopes' depth
+			ShadowSize = 1.35, -- the shadow's diameter, a share of the body's width
+			ShadowTransparency = 0.55,
+			ShadowColor = Color3.fromRGB(12, 10, 8),
 		},
 		-- The opening (Client/BoxReveal), in a ViewportFrame: the camera eases in while the box bobs and sways, then
 		-- the same anticipation for every box and every item (a squash, then shakes that grow), the lid flies open

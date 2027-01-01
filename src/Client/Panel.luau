@@ -128,7 +128,13 @@ local function springOf(card: CanvasGroup): (factor: number) -> ()
 	return springs[card] or function() end
 end
 
-export type ShellOptions = { headerHeight: number?, titleSize: number?, wrap: boolean?, noClose: boolean? }
+export type ShellOptions = {
+	headerHeight: number?,
+	titleSize: number?,
+	wrap: boolean?,
+	noClose: boolean?,
+	pinTop: boolean?, -- the top edge stays at Theme.Menu.TopShare, however tall the contents (lobby panels)
+}
 
 -- The card itself, for a panel or the end screen: `width` wide at 1080p, with a header bar of `headerHeight` holding
 -- `title` (wrapping, with `wrap`) and, unless `noClose`, the close button. Put it on a screen, then call `fit`.
@@ -256,9 +262,17 @@ function Panel.shell(parent: Instance, title: string, width: number, options: Sh
 		-- The contents' size is measured after the card's own scale, so take it back out
 		local contentHeight = layout.AbsoluteContentSize.Y / fitted + menu.Padding * 2 - menu.Gap / 2
 		local tallest = room.Y * menu.ScreenShare / s
+		if opts.pinTop then
+			local _, room2 = KitMaths.pinned(room.Y, 0, menu)
+			tallest = room2 / s
+		end
 		local top = sizeHeader(s)
 		local height = math.min(top + contentHeight, tallest)
 		card.Size = UDim2.fromOffset(width, height)
+		if opts.pinTop then
+			local centre = KitMaths.pinned(room.Y, height * s, menu)
+			card.Position = UDim2.new(0.5, 0, 0, centre)
+		end
 		fitted = s
 		scale.Scale = s
 		body.ScrollingEnabled = top + contentHeight > tallest
@@ -302,7 +316,7 @@ function Panel.new(playerGui: Instance, name: string, title: string, width: numb
 	gui.DisplayOrder = Theme.Lobby.PanelDisplayOrder -- an open panel covers the rest of the HUD and the end screen
 	-- On a phone no wider than Theme.Phone.MenuWidth, so it's drawn big enough for every target to stay 44 points (M22)
 	width = if PhoneHud.get() then math.min(width, Theme.Phone.MenuWidth) else width
-	local made = Panel.shell(gui, title, width)
+	local made = Panel.shell(gui, title, width, { pinTop = true })
 	local card = made.card
 	card.Visible = false
 	local shown = false

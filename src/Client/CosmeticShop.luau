@@ -94,6 +94,10 @@ local function itemCard(id: string, price: number, where: string, parent: Instan
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Position = UDim2.fromScale(0.5, 0.5)
 	icon.Size = UDim2.fromOffset(menu.ShopPreview * 0.85, menu.ShopPreview * 0.85)
+	if cosmetic.kind == "effect" then
+		-- A shot effect is a streak, wider than tall: it takes the tile's width (U27)
+		icon.Size = UDim2.new(menu.ShopEffectWidth, 0, 0, menu.ShopPreview * 0.85)
+	end
 	icon.BackgroundTransparency = 1
 	icon.Parent = tile
 	CosmeticIcons.draw(id, icon)

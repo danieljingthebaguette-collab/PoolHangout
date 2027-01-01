@@ -36,8 +36,15 @@ export type Pose = {
 	open: number?, -- radians the lid has turned up and back
 }
 
-local function part(name: string, size: Vector3, color: Color3, parent: Instance, neon: boolean?): Part
-	local p = Instance.new("Part")
+local function part(
+	name: string,
+	size: Vector3,
+	color: Color3,
+	parent: Instance,
+	neon: boolean?,
+	class: string?
+): BasePart
+	local p = Instance.new((class or "Part") :: any) :: BasePart
 	p.Name = name
 	p.Size = size
 	p.Color = color
@@ -70,6 +77,19 @@ function BoxModel.build(look: string, at: CFrame): Box
 	local w, h, d = size.X, size.Y, size.Z
 	addBody(part("Body", size, colors.Body, model), CFrame.new(0, h / 2, 0))
 	model.PrimaryPart = body[1].part
+	-- A soft shadow on the ground, a flat dark disc that stays where the box stands (it isn't in `body`, so a bob or a
+	-- rock never moves it)
+	local shadow = part(
+		"Shadow",
+		Vector3.new(0.02, w * shape.ShadowSize, w * shape.ShadowSize),
+		shape.ShadowColor,
+		model,
+		false,
+		"Part"
+	);
+	(shadow :: Part).Shape = Enum.PartType.Cylinder
+	shadow.Transparency = shape.ShadowTransparency
+	shadow.CFrame = at * CFrame.new(0, 0.01, 0) * CFrame.Angles(0, 0, math.pi / 2)
 	-- A darker plinth under it, a little wider
 	local plinth = shape.Plinth
 	addBody(
@@ -106,6 +126,31 @@ function BoxModel.build(look: string, at: CFrame): Box
 	end
 	local lidW, lidD = w + shape.LidOut, d + shape.LidOut
 	addLid(part("Lid", Vector3.new(lidW, lidHeight, lidD), colors.Lid, model), CFrame.new(0, lidHeight / 2, d / 2))
+	-- The bevel on top: a raised crown with a slope down to the lid's front and back edges. A WedgePart's slope
+	-- faces -Z and up, tall at +Z: the back one as it is, the front one turned round.
+	local bevel = shape.Bevel
+	addLid(
+		part("LidCrown", Vector3.new(lidW, bevel, lidD - 2 * bevel), colors.Lid, model),
+		CFrame.new(0, lidHeight + bevel / 2, d / 2)
+	)
+	addLid(
+		part("LidSlopeBack", Vector3.new(lidW, bevel, bevel), colors.Lid, model, false, "WedgePart"),
+		CFrame.new(0, lidHeight + bevel / 2, d / 2 - lidD / 2 + bevel / 2)
+	)
+	addLid(
+		part("LidSlopeFront", Vector3.new(lidW, bevel, bevel), colors.Lid, model, false, "WedgePart"),
+		CFrame.new(0, lidHeight + bevel / 2, d / 2 + lidD / 2 - bevel / 2) * CFrame.Angles(0, math.pi, 0)
+	)
+	-- The strap carries on over the crown
+	addLid(
+		part(
+			"StrapCrown",
+			Vector3.new(shape.Strap, bevel + shape.Proud, lidD - 2 * bevel + shape.Proud),
+			colors.Trim,
+			model
+		),
+		CFrame.new(0, lidHeight + bevel / 2, d / 2)
+	)
 	-- The rim round the lid's bottom edge, and a strap over its top front to back
 	addLid(
 		part("LidRim", Vector3.new(lidW + shape.Proud, trim, lidD + shape.Proud), colors.Trim, model),

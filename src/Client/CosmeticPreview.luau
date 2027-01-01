@@ -129,7 +129,7 @@ local function cue(model: Model, look: { [string]: any }, moving: { [string]: an
 		local copy = template:Clone()
 		local _, size = copy:GetBoundingBox()
 		copy:ScaleTo(6 / math.max(size.X, size.Y, size.Z))
-		copy:PivotTo(CFrame.Angles(0, 0, math.rad(-35)) * CFrame.Angles(0, math.pi / 2, 0))
+		copy:PivotTo(CFrame.Angles(0, 0, math.rad(-looks.Preview.CueTilt)) * CFrame.Angles(0, math.pi / 2, 0))
 		for _, item in copy:GetDescendants() do
 			if item:IsA("BasePart") then
 				item.Anchored = true
@@ -153,7 +153,7 @@ local function cue(model: Model, look: { [string]: any }, moving: { [string]: an
 			child.Parent = model
 		end
 	else
-		local tilt = CFrame.Angles(0, 0, math.rad(-35))
+		local tilt = CFrame.Angles(0, 0, math.rad(-looks.Preview.CueTilt))
 		local color: Color3 = look.Shaft or Theme.Colors.Cue
 		local wood =
 			part(model, Enum.PartType.Cylinder, Vector3.new(4, 0.22, 0.22), color, tilt * CFrame.new(-0.8, 0, 0))
@@ -444,7 +444,7 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 	view.LightDirection = looks.Opening.LightDirection
 	view.Parent = parent
 	local camera = Instance.new("Camera")
-	camera.FieldOfView = 40
+	camera.FieldOfView = looks.Preview.FieldOfView
 	camera.Parent = view
 	view.CurrentCamera = camera
 	local model, animate = build(id, true)
@@ -455,6 +455,10 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 	local turns = not (cosmetic and cosmetic.kind == "balls")
 	-- A shot effect sways instead of going round: its streak is a flat strip, which vanished edge-on (2026-12-27)
 	local sways = cosmetic ~= nil and cosmetic.kind == "effect"
+	-- Framed for its kind, so a thin cue or a small streak fills the square (U27)
+	local distance: number = if cosmetic
+		then (looks.Preview.Distance :: any)[cosmetic.kind] or looks.Preview.DefaultDistance
+		else looks.Preview.DefaultDistance
 	local clock = 0
 	local played = 0
 	local angle = 0
@@ -462,7 +466,9 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 	-- The finger turning it, if it's a finger: any other is ignored
 	local finger: InputObject? = nil
 	local function place()
-		camera.CFrame = CFrame.Angles(0, angle, 0) * CFrame.new(0, 0.6, 9) * CFrame.Angles(math.rad(-4), 0, 0)
+		camera.CFrame = CFrame.Angles(0, angle, 0)
+			* CFrame.new(0, 0.6 * distance / 9, distance)
+			* CFrame.Angles(math.rad(-4), 0, 0)
 	end
 	place()
 	local connections = {

@@ -12,6 +12,15 @@ return function(test, check)
 		check.equal(under, false)
 	end)
 
+	test("a pinned panel's top edge stays put whatever its height", function()
+		local look = { TopShare = 0.1, BottomShare = 0.04 }
+		for _, height in { 120, 300, 480 } do
+			local centre, tallest = KitMaths.pinned(623, height, look)
+			check.near(centre - height / 2, 62.3, 1e-9)
+			check.near(tallest, 623 * 0.86, 1e-9)
+		end
+	end)
+
 	test("panel header by touch: a thumb-sized close button inside it at every scale", function()
 		-- Theme.Menu's Close and Header
 		for scale = 0.3, 1.5, 0.1 do

@@ -33,6 +33,16 @@ function KitMaths.menuScale(roomX: number, roomY: number, uiScale: number, width
 	return math.min(scale, roomX * look.ScreenShare / width)
 end
 
+-- A lobby panel pinned at its top (U27): its top edge `TopShare` of the screen down whatever its height, so switching
+-- tabs or a refresh never moves the tab row under the pointer, and the tallest it can be in screen pixels, down to
+-- `BottomShare` from the bottom. Returns the card's centre in pixels from the screen's top (it springs about its
+-- middle) for a card `height` screen pixels tall, and that tallest height.
+export type PinLook = { TopShare: number, BottomShare: number }
+function KitMaths.pinned(roomY: number, height: number, look: PinLook): (number, number)
+	local top = roomY * look.TopShare
+	return top + height / 2, roomY * (1 - look.TopShare - look.BottomShare)
+end
+
 -- A panel's close button and header, by touch: in the panel's own units, which are drawn at `scale`, both big enough
 -- that the button is at least `target` pixels, and the header a little taller than it.
 function KitMaths.touchHeader(close: number, header: number, target: number, scale: number): (number, number)
