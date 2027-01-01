@@ -564,9 +564,9 @@ local function show(
 	end
 	-- One game's score is only the result again, so it shows from the first rematch on
 	if score and score.games > 1 then
-		scoreRow(content, 2, score, winner)
+		scoreRow(content, 5, score, winner)
 	end
-	awardRibbons(content, 3, rows)
+	awardRibbons(content, 6, rows)
 
 	-- What this game paid, once the server says (Server/Progression; it may arrive just before GameOver)
 	-- Under a "Rewards" band: the coin and the Coins line, ink bold like the level card's (hidden until it's paid)
@@ -617,10 +617,11 @@ local function show(
 	local goalsLayout = Panel.stack(goals, Theme.ProgressUi.NextUp.RowGap)
 	goalsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	-- The decision comes straight after the result (U30): the buttons, who has answered and the countdown, right under
-	-- the awards on a PC and first on a phone, so they're on screen without scrolling before the card closes. The
-	-- rewards follow them.
+	-- the stats on a PC and first on a phone, so they're on screen without scrolling before the card closes. Only the
+	-- stats sit above them (U34): the score, the award ribbons and the rewards, which differ from game to game or arrive
+	-- later, all come after, so the buttons are always in the same place for the same table.
 	local phone = PhoneHud.get() ~= nil
-	local decide = if phone then -3 else 4
+	local decide = if phone then -3 else 2
 	local status = line(content, decide + 1)
 
 	local buttons = Instance.new("Frame")
