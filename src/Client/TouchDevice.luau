@@ -10,6 +10,18 @@ function TouchDevice.isTouch(preferred: string, touchEnabled: boolean, mouseEnab
 	return preferred == "Touch" or (touchEnabled and not mouseEnabled)
 end
 
+-- Studio's layout and screenshot aid (Client/Device, docs/MOBILE.md "TestInput"): Workspace's `TestInput` attribute
+-- read as touch (true), desktop (false) or nothing set (nil: detect as normal). Anything but the two words is nil.
+-- Device only asks this inside Studio; a live server never reads the attribute.
+function TouchDevice.testInput(value: any): boolean?
+	if value == "Touch" then
+		return true
+	elseif value == "Desktop" then
+		return false
+	end
+	return nil
+end
+
 -- Whether it's a phone: played by touch, on a screen whose shorter side is under `phoneShortSide` pixels, whichever
 -- way it's held. A screen still 1 pixel wide hasn't been measured yet, so it isn't one.
 function TouchDevice.isPhone(isTouch: boolean, width: number, height: number, phoneShortSide: number): boolean
