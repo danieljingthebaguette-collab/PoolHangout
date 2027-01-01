@@ -10,8 +10,6 @@ local Phone = require("./touchphone")
 
 local PRINT = false
 
-local big = Phone.section("BigMoment")
-
 type Rect = { x: number, y: number, w: number, h: number }
 
 local function code(path: string): string
@@ -62,6 +60,7 @@ return function(test, check)
 			local after = MomentMaths.table(input, slots.extraTop)
 			local felt = tableRect(input, slots.extraTop)
 			local bannerCard = cardRect(slots.banner, input.banner)
+			local resultCard = cardRect(slots.banner, input.result, slots.resultScale)
 			local abilityCard = cardRect(slots.ability, input.ability)
 			local line = (input :: any).line
 			local lineScale = math.min(slots.banner.scale, slots.room / line.w)
@@ -85,28 +84,45 @@ return function(test, check)
 			end
 			test(`no card covers the felt or its rails at rest: {name}`, function()
 				check.truthy(not intersects(bannerCard, felt), "the big moment's card")
+				check.truthy(not intersects(resultCard, felt), "a result's card")
 				check.truthy(not intersects(abilityCard, felt), "the ability card")
 				check.truthy(not intersects(lineCard, felt), "the one-line banner")
 			end)
-			test(`the table keeps its size, or shrinks a few percent at most: {name}`, function()
+			test(`no card covers the top bar's cards, the clock or Leave: {name}`, function()
+				local hud = (input :: any).hud
+				for what, rect in { cards = hud.cards, clock = hud.clock, leave = hud.leave } do
+					check.truthy(not intersects(bannerCard, rect), `the big moment's card over the {what}`)
+					check.truthy(not intersects(resultCard, rect), `a result's card over the {what}`)
+					check.truthy(not intersects(abilityCard, rect), `the ability card over the {what}`)
+					check.truthy(not intersects(lineCard, rect), `the one-line banner over the {what}`)
+				end
+			end)
+			test(`the table only shrinks once the cards are at their smallest readable size: {name}`, function()
 				check.truthy(after <= before + 1e-9, "never grows")
 				local shrunk = 1 - after / before
-				if slots.extraTop > 0 and slots.mode == "over" then
-					-- The last resort, on phones: the cards at their smallest readable size, and the table moved down no
-					-- further than they need. The phones' numbers are in docs/MOBILE.md "Cards under the top bar (M30)"
+				if shrunk > 1e-9 then
+					check.equal(slots.mode, "under")
+					check.truthy(
+						math.abs(slots.banner.scale - input.bannerMin) < 1e-9
+							or math.abs(slots.resultScale - input.resultMin) < 1e-9
+							or math.abs(slots.ability.scale - input.abilityMin) < 1e-9,
+						"a card not at its smallest"
+					)
 					local lowest = slots.banner.y
-						+ math.max(input.banner.h * slots.banner.scale, input.ability.h * slots.ability.scale)
+						+ math.max(
+							input.banner.h * slots.banner.scale,
+							input.result.h * slots.resultScale,
+							input.ability.h * slots.ability.scale
+						)
 					local _, railTop = MomentMaths.table(input, slots.extraTop - 1)
 					check.truthy(railTop - input.gap < lowest, "a pixel less would reach the cards")
-					check.truthy(shrunk <= 0.06, `{shrunk * 100}%`)
-				else
-					check.truthy(shrunk <= big.SlotReserveShare + 1e-9, `{shrunk * 100}%`)
 				end
 			end)
 			test(`every card stays readable and on screen: {name}`, function()
 				check.truthy(slots.banner.scale >= input.bannerMin - 1e-9, `banner {slots.banner.scale}`)
 				check.truthy(slots.ability.scale >= input.abilityMin - 1e-9, `ability {slots.ability.scale}`)
-				for _, rect in { bannerCard, abilityCard, lineCard } do
+				check.truthy(slots.resultScale >= input.resultMin - 1e-9, `result {slots.resultScale}`)
+				for _, rect in { bannerCard, resultCard, abilityCard, lineCard } do
 					check.truthy(rect.x >= 0 and rect.x + rect.w <= screen.width and rect.y >= 0, "on screen")
 				end
 			end)
@@ -114,6 +130,9 @@ return function(test, check)
 				test(`beside the top bar, the cards keep clear of it, Leave and Roblox's buttons: {name}`, function()
 					local barLeft, barRight = screen.width / 2 - input.barHalf, screen.width / 2 + input.barHalf
 					check.truthy(bannerCard.x >= barRight and bannerCard.x + bannerCard.w <= input.besideRight)
+					check.truthy(
+						resultCard.x >= barRight - 1e-6 and resultCard.x + resultCard.w <= input.besideRight + 1e-6
+					)
 					check.truthy(lineCard.x >= barRight - 1e-6 and lineCard.x + lineCard.w <= input.besideRight + 1e-6)
 					check.truthy(abilityCard.x + abilityCard.w <= barLeft and abilityCard.x >= input.besideLeft)
 				end)
@@ -121,23 +140,27 @@ return function(test, check)
 		end
 	end
 
-	test("where the framing already leaves the room, the table keeps its size", function()
-		-- A screen wider than the table (4:3) moves it down under the cards, for next to nothing
-		for _, screen in { SCREENS[7], SCREENS[8] } do
+	-- Where the screen is wider than the table, the room under the bar is free: the table only moves down
+	test("tablets and wide PCs keep their table's size", function()
+		for _, screen in { SCREENS[1], SCREENS[7], SCREENS[8] } do
 			for _, setting in { 0.8, 1, 1.25 } do
 				local input = Phone.momentInput(screen, setting)
 				local slots = MomentMaths.compute(input)
-				local shrunk = 1 - MomentMaths.table(input, slots.extraTop) / MomentMaths.table(input, 0)
-				check.truthy(shrunk <= big.SlotFreeShare + 1e-9, `{screen.name} at {setting}: {shrunk * 100}%`)
+				check.equal(MomentMaths.table(input, slots.extraTop), MomentMaths.table(input, 0))
 			end
 		end
 	end)
 
-	test("a PC screen never moves its table: the cards go beside the top bar or over its middle", function()
-		for _, screen in { SCREENS[1], SCREENS[2], SCREENS[3] } do
+	test("the cards always sit under the top bar, 8 px below its cards, unless beside it", function()
+		for _, screen in SCREENS do
 			for _, setting in { 0.8, 1, 1.25 } do
 				local input = Phone.momentInput(screen, setting)
-				check.equal(MomentMaths.compute(input).extraTop, 0)
+				local slots = MomentMaths.compute(input)
+				if slots.mode ~= "beside" then
+					check.equal(slots.mode, "under")
+					check.equal(slots.banner.y, input.under)
+					check.equal(slots.ability.y, input.under)
+				end
 			end
 		end
 	end)

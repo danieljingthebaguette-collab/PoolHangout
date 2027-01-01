@@ -40,13 +40,21 @@ function BigMoment.build(parent: Instance): BigMoment
 	card.Size = UDim2.fromOffset(look.Width, look.Height)
 	Card.style(card, false, true)
 	card.Parent = group
-	-- The moment's color along the card's top edge: the line that wipes out first, and stays
+	-- The moment's color along the card's top edge: the line that wipes out first, and stays. It's clipped to the card's
+	-- own width (M31), in a frame the card's size that stays shown while the card itself waits to appear
+	local lineClip = Instance.new("Frame")
+	lineClip.AnchorPoint = Vector2.new(0.5, 1)
+	lineClip.Position = UDim2.fromScale(0.5, 1)
+	lineClip.BackgroundTransparency = 1
+	lineClip.ClipsDescendants = true
+	lineClip.ZIndex = 5
+	lineClip.Parent = group
 	local line = Instance.new("Frame")
 	line.AnchorPoint = Vector2.new(0.5, 0)
-	line.Position = UDim2.new(0.5, 0, 0, look.TagHeight / 2)
+	line.Position = UDim2.fromScale(0.5, 0)
 	line.BorderSizePixel = 0
 	line.ZIndex = 5
-	line.Parent = group
+	line.Parent = lineClip
 	local title = Ui.label("", card)
 	title.Position = UDim2.fromOffset(look.Padding, look.TitleTop)
 	title.Size = UDim2.new(1, -2 * look.Padding, 0, look.TitleSize)
@@ -110,6 +118,7 @@ function BigMoment.build(parent: Instance): BigMoment
 		local width = if quick then look.CalloutWidth else look.Width
 		group.Size = UDim2.fromOffset(width, height + look.TagHeight / 2)
 		card.Size = UDim2.fromOffset(width, height)
+		lineClip.Size = card.Size
 		title.Size = UDim2.new(1, -2 * look.Padding, 0, if quick then look.CalloutTitleSize else look.TitleSize)
 		titleFit.MaxTextSize = if quick then look.CalloutTitleSize else look.TitleSize
 		local started = os.clock()
@@ -122,7 +131,7 @@ function BigMoment.build(parent: Instance): BigMoment
 				return
 			end
 			card.Visible = now.card
-			line.Size = UDim2.new(now.line, 0, 0, look.Line)
+			line.Size = UDim2.new(math.min(now.line, 1), 0, 0, look.Line)
 			flash.BackgroundTransparency = 1 - now.flash
 			reason.TextTransparency = 1 - now.settle
 			tag.Visible = moment.tag ~= nil and now.settle > 0

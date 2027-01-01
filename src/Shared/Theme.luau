@@ -3060,9 +3060,8 @@ local Theme = {
 		-- Where the cards under the top bar go in the top-down view, so none covers the table (M30, Client/MomentMaths):
 		SlotGap = 4, -- pixels between a card and the table, the top bar or an edge
 		SlotMinText = 11, -- a card may shrink until its smaller words are this size, and no further
-		SlotFreeShare = 0.005, -- the table may shrink by this share, about nothing, to keep a card under the top bar...
-		SlotReserveShare = 0.03, -- ...or by this much, when the band beside the top bar has no room either
-		SlotRail = 1.1, -- studs of rail past the felt's edge, kept clear with the felt (docs/MODELS.md)...
+		SlotRail = 0.45, -- studs past the felt's edge kept clear with it: the pockets' mouths (0.36) and a little; the whole rail
+		-- (1.1) leaves phones no room under the top bar (docs/MOBILE.md "Cards under the top bar")...
 		SlotRailTop = 0.8, -- ...and how far their tops stand over the felt at most
 		Accents = {
 			foul = Color3.fromRGB(237, 16, 93), -- the kit's red: a warning

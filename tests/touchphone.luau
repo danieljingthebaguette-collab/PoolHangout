@@ -80,6 +80,8 @@ function Phone.momentInput(screen: Phone.Screen, setting: number): MomentMaths.I
 	local width, height = screen.width, screen.height
 	local isPhone = TouchDevice.isPhone(screen.touch, width, height, Config.Touch.PhoneShortSide)
 	local left, right, top, bottom, s, moments, barHalf, barTop, under, besideRight
+	-- The top bar's cards (their glow left out), the clock between them and Leave, as drawn, for bannerclear
+	local hud: { [string]: { x: number, y: number, w: number, h: number } } = {}
 	if isPhone then
 		local phone = Phone.layout(screen, setting)
 		s, moments = phone.uiScale, phone.moments
@@ -93,6 +95,12 @@ function Phone.momentInput(screen: Phone.Screen, setting: number): MomentMaths.I
 		barHalf = ui.TopBarGap / 2 * scale + (phone.cardWidth + ui.TurnHalo) * scale
 		barTop = phoneLook.EdgePad
 		besideRight = width - (phone.sideColumn + screen.notch)
+		local cardHeight = phoneLook.CardHeight * scale
+		hud.cards = { x = width / 2 - barHalf, y = barTop, w = 2 * barHalf, h = cardHeight }
+		local clock = (ui.TopBarGap - 2 * ui.ClockPlateGap) * scale
+		hud.clock = { x = width / 2 - clock / 2, y = barTop, w = clock, h = cardHeight }
+		-- On a phone Leave heads the right column, over the ability squares
+		hud.leave = { x = besideRight, y = 0, w = phone.sideColumn, h = phone.slotsTop }
 	else
 		-- A touch tablet never draws under 1 (PhoneHud); a PC takes the whole setting
 		s, moments = if screen.touch then math.max(setting, 1) else setting, 1
@@ -108,6 +116,11 @@ function Phone.momentInput(screen: Phone.Screen, setting: number): MomentMaths.I
 		barHalf = gapHalf + (math.max(math.floor(math.min(ui.CardWidth, room)), 1) + ui.TurnHalo) * s
 		barTop = PAD
 		besideRight = width - math.max(PAD + ui.LeaveButtonWidth * s + ui.LeaveClear, if screen.touch then 0 else LIST)
+		hud.cards = { x = width / 2 - barHalf, y = PAD, w = 2 * barHalf, h = ui.CardHeight * s }
+		local clock = (ui.TopBarGap - 2 * ui.ClockPlateGap) * s
+		hud.clock = { x = width / 2 - clock / 2, y = PAD, w = clock, h = (ui.CardHeight + PAD) * s }
+		hud.leave =
+			{ x = width - PAD - ui.LeaveButtonWidth * s, y = PAD, w = ui.LeaveButtonWidth * s, h = ui.ButtonHeight * s }
 	end
 	local drawn = s * moments
 	return {
@@ -128,18 +141,16 @@ function Phone.momentInput(screen: Phone.Screen, setting: number): MomentMaths.I
 		under = under,
 		besideLeft = math.max(phoneLook.RobloxButtons, screen.notch),
 		besideRight = besideRight,
-		banner = {
-			w = math.max(big.CalloutWidth, big.Width) * drawn,
-			h = (math.max(big.CalloutHeight, big.Height) + big.TagHeight / 2) * drawn,
-		},
+		banner = { w = big.CalloutWidth * drawn, h = big.CalloutHeight * drawn },
+		result = { w = big.Width * drawn, h = (big.Height + big.TagHeight / 2) * drawn },
 		ability = { w = card.Width * drawn, h = card.Height * drawn },
 		bannerMin = big.SlotMinText / (big.ReasonSize * drawn),
+		resultMin = big.SlotMinText / (big.ReasonSize * drawn),
 		abilityMin = big.SlotMinText / (card.LineSize * drawn),
 		gap = big.SlotGap,
-		freeShare = big.SlotFreeShare,
-		reserveShare = big.SlotReserveShare,
-		-- For the one-line banner's check
+		-- For the one-line banner's check, and the HUD's
 		line = { w = ui.BannerWidth * drawn, h = ui.BannerHeight * drawn },
+		hud = hud,
 	} :: any
 end
 

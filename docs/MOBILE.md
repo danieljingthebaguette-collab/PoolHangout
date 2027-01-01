@@ -275,29 +275,39 @@ The short form is a suggestion only, waiting on Daniel's OK. If he prefers other
 
 The steps, task by task, are in `docs/agents/MOBILE-REPORT.md`. They need the Device Simulator on a phone in landscape, plus one pass on PC to confirm the mouse is unchanged. After that, 30 shots and a full game with abilities on a real phone, at 30 fps or more (BUILD_PLAN Phase 5).
 
-## Cards under the top bar (M30)
+## Cards under the top bar (M30, M31)
 
-The banner's cards (FOUL!, TIME'S UP!, callouts, results, the one-line banner) and the ability card never cover the felt or its rails at rest. Client/MomentMaths chooses the placement for each screen and UI scale, never for a single card, so the table doesn't jump when a card shows. Client/MomentSlot feeds it the screen's sizes, and it also holds TopDownView's reserves. The order of preference:
+The banner's cards (FOUL!, TIME'S UP!, callouts, results and the one-line banner) and the ability card must never cover any of these at rest:
 
-1. **Under the top bar**, as before. This is used when the framing already leaves room, or when moving the table down costs at most `Theme.BigMoment.SlotFreeShare` (0.5%). Tablets at UI 0.8 and 1 use it.
-2. **Beside the top bar.** The banner goes right of the cards and the ability card left of them, clear of Leave, Roblox's player list and Roblox's buttons. Each card shrinks to fit its space, but its small words never go under 11 px (`SlotMinText`). Wide PCs use this (1920x1080).
-3. **Under the top bar again**, if the table shrinks by at most 3% (`SlotReserveShare`).
-4. **Over the top bar's middle**, above the rail, for the few seconds a card shows. It covers the clock and the inner part of both cards while it's up. 1366x768, 812x623 and tablets at 1.25 use it.
-5. **The same at the smallest readable size**, with the table moved down only as far as that needs. Only phones get here.
+- the felt and the pockets' mouths (0.45 studs past the felt, `Theme.BigMoment.SlotRail`; see below for why not the whole rail);
+- the top bar's cards;
+- the clock;
+- Leave.
 
-While a banner is up, the ability card takes its own slot. Under and over the top bar, that means it is drawn over the banner instead of below it, because below it would reach the table.
+Client/MomentMaths picks the placement from the screen and the UI scale, never from a single card, so the table doesn't jump when a card shows. Client/MomentSlot feeds it and also holds TopDownView's reserves. M31 dropped the "over the top bar" mode, which the art director rejected. The order is now:
 
-Felt width on screen, before → after (tests/bannerclear.spec; set PRINT for every scale):
+1. **Under the top bar at full size**, 8 px below its cards (STYLE.md). The table moves down only when that costs it nothing, which happens where the screen is wider than the table.
+2. **Beside the top bar** on wide screens: the banner goes right of the cards and the ability card left of them.
+3. **Under the top bar, each card shrunk** to fit the band above the rail. A card never goes below its smallest readable size: its small words stay at 11 px or more (`SlotMinText`).
+4. **Under the top bar at the smallest readable size**, with the table moved down (and shrunk) only as far as the cards need.
 
-- PC 1920x1080: 1250 → 1250 px (beside).
-- PC 1366x768: 843 → 843 px (over).
-- PC 812x623: 588 → 588 px (over).
-- Tablet 1024x768: 695 → 693 px (−0.3%, under).
-- Tablet 1366x1024: 989 → 989 px (under).
-- Phone 667x375: 450 → 438 pt (−2.7%).
-- Phone 568x320: 365 → 353 pt (−3.2%).
-- Phone 812x375: 429 → 406 pt (−5.3%).
+The ability card stays in its own slot while a banner is up, drawn over the banner.
 
-All phones use the last step, with 15-16 pt of extra room at the top. On phones the ability card's 15 pt lines set the smallest readable size.
+The accent line along the top of a big moment card is clipped to the card's own width.
 
-The shot camera's Cinematic and Reduced views keep their reserves as before. The touch specs (touchpull, touchclear, touchabilities) include the extra room at the top.
+Felt width on screen at UI 1, before → after (tests/bannerclear.spec; set PRINT for every scale), for three sizes of the area kept clear:
+
+| Screen | felt + whole rail (SlotRail 1.1) | felt + pocket mouths (SlotRail 0.45, committed) | felt only (SlotRail 0) |
+|---|---|---|---|
+| PC 1920x1080 | 1250 → 1250 (beside) | 1250 → 1250 | 1250 → 1250 |
+| PC 1366x768 | 843 → 761 (−9.7%) | 843 → 811 (−3.8%) | 843 → 843 |
+| PC 812x623 | 588 → 570 (−3.1%) | 588 → 588 | 588 → 588 |
+| Tablet 1024x768 | 695 → 695 | 695 → 695 | 695 → 695 |
+| Tablet 1366x1024 | 989 → 989 | 989 → 989 | 989 → 989 |
+| Phone 667x375 | 450 → 374 (−16.8%) | 450 → 400 (−11.1%) | 450 → 418 (−7.1%) |
+| Phone 812x375 | 429 → 343 (−20.1%) | 429 → 365 (−14.8%) | 429 → 383 (−10.6%) |
+| Phone 568x320 | 365 → 291 (−20.1%) | 365 → 311 (−14.8%) | 365 → 324 (−11.0%) |
+
+The whole rail (1.1) isn't committed. At 568x320 it shrinks the table so far that the rail left between the felt and the hint line is narrower than a fingertip (23.7 pt against 24), which fails touchabilities.spec's hint-tap rule. It would also cost 1366x768 laptops 9.7% of their table.
+
+On phones and at 1366x768 there is no room under the top bar. What limits them is the ability card: at its smallest readable size, with 11 px description lines, it is 53 px tall.

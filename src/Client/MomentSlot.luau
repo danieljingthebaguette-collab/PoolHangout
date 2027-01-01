@@ -60,10 +60,6 @@ function MomentSlot.get(): MomentMaths.Slots
 	local phone = PhoneHud.get()
 	local drawn = s * (if phone then phone.moments else 1)
 	local look, card, ui = Theme.BigMoment, Theme.AbilityCard, Theme.Ui
-	-- The biggest card the banner's slot shows: a callout or a foul, or a result for anyone watching, with its tag's half;
-	-- the one-line banner fits the slot's room on its own
-	local bannerWide = math.max(look.CalloutWidth, look.Width)
-	local bannerHigh = math.max(look.CalloutHeight, look.Height) + look.TagHeight / 2
 	-- Right of the bar: clear of Leave, and on a PC of Roblox's player list; left of it: clear of Roblox's own buttons
 	local safe = Device.safeArea()
 	local insetRight = if safe.Max.X > 0 then math.max(viewport.X - safe.Max.X, 0) else 0
@@ -93,13 +89,15 @@ function MomentSlot.get(): MomentMaths.Slots
 		under = TopBar.height() * s + ui.Padding,
 		besideLeft = math.max(Theme.Phone.RobloxButtons, math.max(safe.Min.X, 0)),
 		besideRight = viewport.X - rightClear,
-		banner = { w = bannerWide * drawn, h = bannerHigh * drawn },
+		-- A callout's, a foul's or a timeout's card, and a result's for anyone watching, its tag's half over it; the
+		-- one-line banner fits the slot's room on its own
+		banner = { w = look.CalloutWidth * drawn, h = look.CalloutHeight * drawn },
+		result = { w = look.Width * drawn, h = (look.Height + look.TagHeight / 2) * drawn },
 		ability = { w = card.Width * drawn, h = card.Height * drawn },
 		bannerMin = look.SlotMinText / (look.ReasonSize * drawn),
+		resultMin = look.SlotMinText / (look.ReasonSize * drawn),
 		abilityMin = look.SlotMinText / (card.LineSize * drawn),
 		gap = look.SlotGap,
-		freeShare = look.SlotFreeShare,
-		reserveShare = look.SlotReserveShare,
 	}
 	local key = table.concat({
 		input.width,
