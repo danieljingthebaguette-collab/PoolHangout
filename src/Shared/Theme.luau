@@ -2558,10 +2558,11 @@ local Theme = {
 				Glow = Color3.fromRGB(255, 254, 237),
 			},
 			style = {
-				Body = Color3.fromRGB(170, 80, 160),
+				-- Warm coral, well away from every rarity's colour (it was a purple close to Epic's, P22)
+				Body = Color3.fromRGB(214, 96, 72),
 				Trim = Color3.fromRGB(255, 220, 90),
-				Lid = Color3.fromRGB(195, 105, 185),
-				Base = Color3.fromRGB(102, 46, 96),
+				Lid = Color3.fromRGB(232, 122, 94),
+				Base = Color3.fromRGB(122, 50, 38),
 				Glow = Color3.fromRGB(255, 236, 170),
 			},
 		},

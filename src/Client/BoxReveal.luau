@@ -396,9 +396,12 @@ function BoxReveal.show(result: CosmeticStore.Result)
 		end
 
 		local turn = 0
+		-- A ball set faces the camera and never turns (as in its preview): its balls' ink edges are shells behind them,
+		-- which turned into dark plates from the side (U29)
+		local spins = if cosmetic and cosmetic.kind == "balls" then 0 else 1
 		if
 			not during(opening.RiseSeconds, function(t: number)
-				turn = MotionMaths.out(t) * math.pi * 2
+				turn = MotionMaths.out(t) * math.pi * 2 * spins
 				risen:PivotTo(
 					CFrame.new(0, -0.5 + opening.RiseHeight * MotionMaths.back(t, 1), 0) * CFrame.Angles(0, turn, 0)
 				)
@@ -413,7 +416,7 @@ function BoxReveal.show(result: CosmeticStore.Result)
 			risen:PivotTo(
 				top
 					* CFrame.new(0, opening.BobHeight * math.sin(now * math.pi * 2 / opening.BobSeconds), 0)
-					* CFrame.Angles(0, turn + now * opening.ShowcaseTurn, 0)
+					* CFrame.Angles(0, turn + now * opening.ShowcaseTurn * spins, 0)
 			)
 		end)
 	end)

@@ -188,7 +188,7 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 		end
 		for i = payoffLook.GlowRings, 1, -1 do
 			local ring = Instance.new("Frame")
-			ring.Name = "Glow"
+			ring.Name = "PayoffGlow"
 			ring.AnchorPoint = Vector2.new(0.5, 0.5)
 			ring.Position = UDim2.fromScale(0.5, 0.5)
 			local share = 0.35 + 0.65 * i / payoffLook.GlowRings
@@ -219,7 +219,7 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 		for k = 1, count do
 			local angle = (k / count) * math.pi * 2 + 0.4
 			local spark = Instance.new("Frame")
-			spark.Name = "Sparkle"
+			spark.Name = "PayoffSparkle"
 			spark.AnchorPoint = Vector2.new(0.5, 0.5)
 			spark.Position = UDim2.fromScale(0.5 + math.cos(angle) * 0.44, 0.5 + math.sin(angle) * 0.44)
 			spark.Size = UDim2.fromOffset(0, 0)
