@@ -57,10 +57,21 @@ export type Look = {
 
 -- What the card shows `at` seconds in: the line, the flash, the settling, then the title typing on, and a fade over the
 -- last `fade` seconds of `seconds`. With `reduced` motion everything is there at once.
-function Moments.look(at: number, seconds: number, letters: number, times: Times, fade: number, reduced: boolean): Look
+-- `quick` (a callout, U30): the card and all its words at full contrast from the first frame, with only the line
+-- wiping out, so a callout reads at once and never draws as a pale plate with faint words
+function Moments.look(
+	at: number,
+	seconds: number,
+	letters: number,
+	times: Times,
+	fade: number,
+	reduced: boolean,
+	quick: boolean?
+): Look
 	local out = math.clamp((at - (seconds - fade)) / fade, 0, 1)
-	if reduced then
-		return { line = 1, card = true, flash = 0, settle = 1, letters = letters, out = out, done = at >= seconds }
+	if reduced or quick then
+		local line = if reduced then 1 else math.clamp(at / times.BigLine, 0, 1)
+		return { line = line, card = true, flash = 0, settle = 1, letters = letters, out = out, done = at >= seconds }
 	end
 	local flashed = at - times.BigLine
 	local settled = flashed - times.BigFlash

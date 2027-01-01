@@ -141,7 +141,7 @@ local Theme = {
 		SpinHeader = 30, -- the card's dark header ("Spin" and the close button)
 		SpinButton = 26, -- the Reset button's height
 		SpinSnap = 0.08, -- a dot dropped this close to the centre (share of the allowed ring) snaps to it: no spin at all
-		TrayReserve = 72, -- screen width the top-down view keeps clear on the right for the sunk-ball tray
+		TrayReserve = 56, -- screen width the top-down view keeps clear on the right for the sunk-ball tray (72 until U31)
 		TrayWidth = 36,
 		TrayGap = 2, -- pixels between the balls stacked in the tray
 		TrayWaitSeconds = 30, -- for a table's balls to load; after that, no tray
@@ -151,7 +151,7 @@ local Theme = {
 		-- scaled with the UI scale), and Leave never covers a card
 		LeaveClear = 12,
 		CardNameTwoHeight = 18, -- 2v2's two names, one over the other: each line this tall...
-		CardNameMinTextSize = 11, -- ...and names shrink to fit the card, down to this, before they're cut with "…"
+		CardNameMinTextSize = 17, -- ...and names shrink to fit the card, down to this, before they're cut with "…"
 		CardBallMinSize = 8, -- the group's ball icons shrink to fit too, down to this
 		CardAvatar = 40, -- each avatar's square on a card...
 		CardAvatarTop = 7, -- ...its top, with its item strip under it; with none showing it's centred
@@ -168,7 +168,7 @@ local Theme = {
 		ClockWarningTextSize = 40, -- the shot clock's seconds in its last stretch, a step bigger than ClockTextSize
 		ClockPulseSeconds = 5, -- in its last seconds a side-red border pulses round it, once a second...
 		ClockPulseThickness = 4, -- ...this many pixels at the start of each second, thinning and fading
-		ClockTurnTextSize = 16,
+		ClockTurnTextSize = 17,
 		ClockPlateGap = 4, -- the timer's box fills the gap between the cards but this far from each
 		ClockRule = 1, -- the tan line between the seconds and whose turn it is
 		SideSquare = 12, -- the red or blue square by each side's names on the top bar
@@ -357,7 +357,7 @@ local Theme = {
 		ToggleWidth = 69,
 		ToggleHeight = 34,
 		ToggleKnob = 26,
-		ToggleTextSize = 13, -- "ON" or "OFF", small, in the track's free end...
+		ToggleTextSize = 15, -- "ON" or "OFF", small, in the track's free end...
 		ToggleWordInset = 4, -- ...this far in from the track's end and from the knob
 		ToggleKnobEdge = 1, -- the pale mint edge round the knob while on
 		-- The kit slider: 10 square segments, mint up to the value and ink after, its value in a dark box beside it
@@ -410,7 +410,7 @@ local Theme = {
 		PlayCountSize = 20, -- "1/2" in bold ink beside the seats...
 		PlayCountWidth = 40, -- ...in this much room
 		PlayTagHeight = 22, -- the state ("OPEN", "PLAYING"): a dark tag under the table's name...
-		PlayTagTextSize = 14, -- ...in cream capitals...
+		PlayTagTextSize = 15, -- ...in cream capitals...
 		PlayTagPadding = 8, -- ...this far in from its ends
 		PlayRule = Color3.fromRGB(194, 146, 123), -- the 1 px rule under each row, kit tan
 		PlayNoteSize = 18, -- why a request was turned down, on a band-coloured box at the top...
@@ -442,7 +442,7 @@ local Theme = {
 		FilterHeight = 34, -- the rarity and category filters, small dark tabs
 		FilterWidth = 104,
 		FilterTextSize = 16,
-		RarityTagSize = 14, -- "COMMON", in the rarity's colour on a dark tag
+		RarityTagSize = 16, -- "COMMON", in the rarity's colour on a dark tag
 		RarityTag = Vector2.new(92, 22),
 		RowButton = Vector2.new(130, 38),
 		RowButtonTextSize = 17,
@@ -466,9 +466,19 @@ local Theme = {
 			Rare = Color3.fromRGB(28, 92, 190),
 			Epic = Color3.fromRGB(130, 60, 190),
 		},
+		-- A Rare or Epic reward's payoff on the result card (RewardReveal, U29), only once the item is shown: a soft
+		-- glow of concentric rings in the rarity's colour behind the preview, a few sparkles round it and a short pop
+		-- on the name. No flash. Reduced motion keeps the glow only; the effects level caps the sparkles.
+		RevealPayoff = {
+			Tiers = { Rare = true, Epic = true },
+			GlowTransparency = 0.78, -- one soft disc in the rarity's colour behind the preview (no stacked rings, U31)
+			GlowShare = 0.9, -- of the preview's square
+			NamePop = 1.12, -- the name starts this big and settles to its size
+			NamePopSeconds = 0.35,
+		},
 		-- The unlock reveal (AbilityReveal): a capsule shakes, glows in the result's rarity, opens, and the ability
 		-- rises out with its name, rarity, line and "New!"; the server picked it before any of this plays
-		RevealScrim = 0.35, -- the dark cover's transparency
+		RevealScrim = 0.25, -- the dark cover's transparency: #171513 at 75%, so nothing behind runs into the reveal (U31)
 		RevealSkipFromBottom = 72, -- a reveal's Skip, bottom centre this far up: the top right is under Roblox's player list, which takes its clicks
 		RevealHoldSeconds = 8, -- the shop and collection wait at most this long for the reveal before updating
 		RevealShakeSeconds = 0.9,
@@ -500,7 +510,7 @@ local Theme = {
 		ShopBuyHeight = 34, -- the price box: flat band colour, a 1 px tan edge, "Coming soon" in warm grey
 		ShopSoonSize = 16,
 		ShopWideHeight = 168, -- a bundle or pass card: the preview at its left, the words beside it...
-		ShopKindSize = 15, -- ...its kind in warm grey...
+		ShopKindSize = 16, -- ...its kind in warm grey...
 		ShopBuyWidth = 200, -- ...and its price box this wide
 		-- The featured item, across the whole card: its preview tile, its name, kind and line, its price box
 		ShopFeaturedTile = Vector2.new(300, 190),
@@ -533,9 +543,9 @@ local Theme = {
 		ShopNoteHeight = 38, -- the money note on every tab: a band...
 		ShopNoteTag = 100, -- ...a dark "COINS ONLY" tag...
 		ShopNoteTagHeight = 26,
-		ShopNoteTagSize = 15,
+		ShopNoteTagSize = 16,
 		ShopNoteSize = 20, -- ...and its line in ink, bold
-		ShopTagSize = 13, -- the kind's small cream tag on a preview
+		ShopTagSize = 16, -- the kind's small cream tag on a preview
 		ShopTagHeight = 20,
 		ShopTagPadding = 6, -- the tag's words this far in from each end
 		ShopCountdownSize = 16, -- the daily countdown at the right of its band, plain warm grey...
@@ -552,8 +562,8 @@ local Theme = {
 		InventoryPreview = 260, -- its turning 3D preview of the chosen item, this big
 		InventoryTile = 112, -- each item in its grid, a square this big...
 		InventoryColumns = 5, -- ...this many to a row
-		InventoryNameSize = 15,
-		InventoryNewSize = 13, -- the "NEW" tag on an item not seen yet
+		InventoryNameSize = 16,
+		InventoryNewSize = 16, -- the "NEW" tag on an item not seen yet
 		-- A locked item (not owned): dimmed more, a grey edge instead of its rarity's, and a cream padlock drawn over
 		-- its icon, this share of the tile (U27)
 		InventoryLockedVeil = 0.3, -- the dark cover's transparency
@@ -562,7 +572,7 @@ local Theme = {
 		EndWidth = 620,
 		EndHeader = 84, -- the header bar holds the result, the biggest words on it...
 		EndHeadlineSize = 36, -- ...wrapping to two lines if it must
-		EndColumnSize = 14, -- the stats' column names: small warm grey capitals
+		EndColumnSize = 15, -- the stats' column names: small warm grey capitals
 		EndColumnHeight = 22,
 		EndRow = 40, -- each player's line
 		EndRowSize = 21,
@@ -718,7 +728,7 @@ local Theme = {
 		KeyInset = 5, -- between the key box and the label's edges
 		Padding = 10, -- text's margin inside the label and inside the key box
 		TextSize = 18, -- the control's name (kit: 21)
-		KeyTextSize = 16, -- the key, or a short word like "Drag back"
+		KeyTextSize = 17, -- the key, or a short word like "Drag back"
 		Label = Color3.fromRGB(254, 250, 234), -- the kit's cream...
 		Text = Color3.fromRGB(21, 19, 15), -- ...with ink text
 		Key = Color3.fromRGB(23, 21, 19), -- the kit's dark box...
@@ -2249,6 +2259,7 @@ local Theme = {
 			Distance = { cue = 7.3, balls = 6.4, effect = 6.6, victory = 9, emote = 9 },
 			DefaultDistance = 9,
 			CueTilt = 45, -- degrees from level
+			Sway = 0.35, -- radians a cue or a shot effect sways each way (they never turn round)
 		},
 		-- Cues: colors for the cue template's named pieces (Client/Cue), shaft, grip and ferrule; the tip stays dark so
 		-- the strike point always reads. `Glow` adds a soft light along the shaft; `Shift` cycles the shaft's color
@@ -2543,10 +2554,11 @@ local Theme = {
 				Glow = Color3.fromRGB(255, 254, 237),
 			},
 			style = {
-				Body = Color3.fromRGB(170, 80, 160),
+				-- Warm coral, well away from every rarity's colour (it was a purple close to Epic's, P22)
+				Body = Color3.fromRGB(214, 96, 72),
 				Trim = Color3.fromRGB(255, 220, 90),
-				Lid = Color3.fromRGB(195, 105, 185),
-				Base = Color3.fromRGB(102, 46, 96),
+				Lid = Color3.fromRGB(232, 122, 94),
+				Base = Color3.fromRGB(122, 50, 38),
 				Glow = Color3.fromRGB(255, 236, 170),
 			},
 		},
@@ -2568,10 +2580,15 @@ local Theme = {
 			GlowHeight = 0.2,
 			-- U27: a bevelled lid (a raised crown with sloped front and back edges), so it reads as a chest, not a
 			-- block, and a soft shadow on the ground under it that stays put while the box bobs and rocks
-			Bevel = 0.32, -- the crown's height and the slopes' depth
+			Bevel = 0.5, -- the crown's height and the slopes' depth (0.32 didn't read at 812x623, U29)
+			CrownTrim = 0.08, -- a trim line along the crown's front and back top edges
 			ShadowSize = 1.35, -- the shadow's diameter, a share of the body's width
-			ShadowTransparency = 0.55,
+			ShadowTransparency = 0.3,
 			ShadowColor = Color3.fromRGB(12, 10, 8),
+			-- A warm pool of light on the ground round the shadow, so the shadow reads on the reveal's dark screen
+			FloorSize = 2.1, -- its diameter, a share of the body's width
+			FloorTransparency = 0.72,
+			FloorColor = Color3.fromRGB(236, 206, 150),
 		},
 		-- The opening (Client/BoxReveal), in a ViewportFrame: the camera eases in while the box bobs and sways, then
 		-- the same anticipation for every box and every item (a squash, then shakes that grow), the lid flies open
@@ -2606,44 +2623,22 @@ local Theme = {
 			Stretch = 0.06,
 			FlashSeconds = 0.3, -- the cream burst as the lid opens
 			FlashSize = 0.8, -- of the view's size
-			HaloSize = 0.95, -- the soft glow behind the box in the rarity's colour: rings of this share of the view...
-			HaloRings = { 0.55, 0.7, 0.82, 0.9 }, -- ...each ring's transparency from the inside out
-			HaloSeconds = 0.3,
 			RiseSeconds = 0.5,
 			RiseHeight = 2.6, -- studs the item rises above the box
 			ShowcaseTurn = 1.2, -- radians a second the item turns while it's held up
-			MaxPieces = 60, -- every 2D effect piece in one opening, across all its bursts
-			SparkleSeconds = 0.8,
-			SparkleSize = 14,
-			SparkleReach = 0.55, -- of the view's size
-			RingSeconds = 0.6,
-			RingWidth = 5,
-			RingReach = 1.1, -- of the view's size, across
-			BeamLength = 0.75, -- of the view's size, from the middle
-			BeamWidth = 10,
-			RayLength = 1.1,
-			RayWidth = 22,
-			BeamTurn = 35, -- degrees a second
-			SecondBurstDelay = 0.35, -- a tier's second burst, this long after the first
-			-- Each rarity's own reveal, from a clean pop up to the biggest: how long the risen item is held before the
-			-- card, the sparkles in each burst, the rings, the beams and the rays (long soft spokes) turning behind the
-			-- box, how many bursts, and the halo's strength (lower is stronger). Legendary isn't used by any cosmetic
-			-- yet; its Color stands in until Theme.Menu.Rarity has one.
+			-- As the lid opens, one ring pulse in the rarity's colour (U31: it replaced the halo, the sparkles, the
+			-- ring bursts and the beams and rays turning behind the box)
+			PulseSeconds = 0.3,
+			PulseWidth = 5, -- the ring's line, thinning as it goes
+			PulseReach = 1.1, -- of the view's size, across, where it ends
+			-- How long each rarity's risen item is held up before the card. Legendary isn't used by any cosmetic yet;
+			-- its Color stands in until Theme.Menu.Rarity has one.
 			Tiers = {
-				Common = { Hold = 0.3, Sparkles = 6, Rings = 0, Beams = 0, Rays = 0, Bursts = 1, Halo = 0.2 },
-				Uncommon = { Hold = 0.4, Sparkles = 10, Rings = 1, Beams = 0, Rays = 0, Bursts = 1, Halo = 0.1 },
-				Rare = { Hold = 0.6, Sparkles = 14, Rings = 1, Beams = 6, Rays = 0, Bursts = 1, Halo = 0 },
-				Epic = { Hold = 1.0, Sparkles = 16, Rings = 2, Beams = 6, Rays = 10, Bursts = 2, Halo = 0 },
-				Legendary = {
-					Hold = 1.3,
-					Sparkles = 18,
-					Rings = 2,
-					Beams = 8,
-					Rays = 12,
-					Bursts = 2,
-					Halo = 0,
-					Color = Color3.fromRGB(255, 196, 106),
-				},
+				Common = { Hold = 0.3 },
+				Uncommon = { Hold = 0.4 },
+				Rare = { Hold = 0.6 },
+				Epic = { Hold = 1.0 },
+				Legendary = { Hold = 1.3, Color = Color3.fromRGB(255, 196, 106) },
 			},
 		},
 	},
@@ -2730,7 +2725,9 @@ local Theme = {
 			TurnIn = math.pi,
 			PixelsPerStud = 60,
 			Edge = 0.15, -- studs: the one mode-coloured border round the dark plate, matte like paint
-			Brightness = 1, -- steady: the plates never glow or pulse
+			Brightness = 1, -- steady: the plates never glow or pulse...
+			LightInfluence = 1, -- ...and the scene's light falls on them like paint (0 glowed like a screen, U31)
+			PaintValue = 0.7, -- the mode colour's value on the plate: its border, the mode and the figures
 			ModeShare = 0.42, -- the mode's share of the plate's width, in the middle...
 			ModeText = 0.62, -- ...and of its height
 			Figure = 0.44, -- a 1v1 side's figure, a share of the plate's height...
@@ -2807,12 +2804,13 @@ local Theme = {
 			AchievementNameSize = 21,
 			AchievementCoin = 20,
 			ButtonGap = 24, -- space above the buttons
-			TagSize = 14,
+			TagSize = 15,
 			Tag = Vector2.new(96, 22),
 			LevelUpText = "LEVEL UP!",
 			BoxText = "+1 Reward Box: open it in the Shop's Boxes tab",
 			BoxesText = "Reward Boxes: open them in the Shop's Boxes tab",
 			FindText = "Find a match",
+			ShowNextUp = false, -- no "Next up" on the end card: the lobby's level card shows it (U31)
 			CloseText = "Close",
 			LingerText = "The table has reset. Everything above is saved.",
 			FindDelay = 0.3, -- seconds after leaving the table before Quick Play asks, so the server has let them go
@@ -2832,12 +2830,12 @@ local Theme = {
 			-- about 172 px wide, a row per player), so while it's on the card sits this far further left, all of it clickable
 			PlayerListClearance = 180,
 			Width = 300,
-			Height = 76, -- the level row...
+			Height = 96, -- the level row, with its Next line...
 			CoinHeight = 52, -- ...the Coins row under it...
 			Rule = 1, -- ...a band-coloured line between them
 			Padding = 10, -- inside the card
 			Badge = 56, -- the dark square holding the level's number...
-			BadgeLabelSize = 12, -- ..."LEVEL" in cream across its top...
+			BadgeLabelSize = 16, -- ..."LEVEL" in cream across its top...
 			BadgeNumberSize = 34, -- ...and the number in cream-white under it
 			TitleSize = 22, -- "Level 3" in ink...
 			Bar = 10, -- ...the XP bar under it: a dark track filling mint, with a pale mint edge...
@@ -2859,7 +2857,9 @@ local Theme = {
 			Title = "NEXT UP",
 			TitleSize = 16, -- warm grey capitals
 			TextSize = 20, -- each goal's line, ink: the level card's XP line's size, so it reads at the card's scale
-			MinTextSize = 15, -- a long line ("Sink 250 of your own balls · 12/250") shrinks to fit, never below this
+			MinTextSize = 16, -- a long line ("Sink 250 of your own balls · 12/250") shrinks to fit, never below this
+			LineSize = 17, -- the level card's one Next line, warm grey, under the XP count (U31)
+			LinePrefix = "Next: ",
 			LineGap = 3, -- between a line and its bar
 			Bar = 6, -- its bar under it: a dark track filling mint (gold when ready)
 			RowGap = 6,
@@ -2897,7 +2897,7 @@ local Theme = {
 			},
 			Tag = Vector2.new(70, 22), -- a tier's tag...
 			NoneWidth = 104, -- ...and "MASTERY 3/5"'s
-			TagSize = 14,
+			TagSize = 15,
 			NoneFill = KIT_BAND,
 			Gap = 8, -- at least this far from the kind
 		},
@@ -2960,9 +2960,9 @@ local Theme = {
 		CardWidth = 440, -- at most; narrower if a small window would push it onto the gear
 		BottomMargin = 12, -- from the screen's bottom edge, level with the ability squares
 		BarGap = 24, -- between the card's right edge and the ability bar's left edge
-		Padding = 12, -- inside the card: with the step row and two lines of tip, about 440 x 96 at 1080p
+		Padding = 10, -- inside the card: with the step row and two lines of tip, about 440 x 96 at 1080p
 		LineGap = 6, -- between the step row and the tip
-		StepTextSize = 15, -- "STEP 2 OF 8", warm grey capitals
+		StepTextSize = 19, -- "STEP 2 OF 8", warm grey capitals
 		TipTextSize = 22, -- the tip, ink, two lines at most
 		-- One small square per step at the step row's right: mint for those done and the current one, dark after
 		StepSquare = 10,
@@ -3034,6 +3034,10 @@ local Theme = {
 		TitleSize = 48, -- "FOUL!" in ink, shrinking for long names...
 		ReasonSize = 20, -- ...over the reason in warm grey
 		ReasonBottom = 8,
+		-- A callout ("CALL YOUR POCKET"): a compact card in the banner's slot, under the top bar, drawn whole at once
+		CalloutWidth = 400,
+		CalloutHeight = 64,
+		CalloutTitleSize = 26, -- the title over the reason, clear of it
 		Line = 5, -- the moment's color along the card's top edge
 		TagHeight = 24, -- the short tag over that edge ("GAME OVER")
 		TagTextSize = 16,
@@ -3070,13 +3074,13 @@ local Theme = {
 
 	-- The end screen's award ribbons (UI, step 6d), by Rules/Awards' ids. A reason follows the player's name ("Ann: 4 in
 	-- a row"); {sunk}, {bestRun}, {shots} and {accuracy} are that player's own numbers (Client/EndLines).
+	-- Rules/Awards' "workhorse" has no ribbon: a count of shots is not an award (U31); an id with no words shows none.
 	Awards = {
 		sharpshooter = { Title = "SHARPSHOOTER", Reason = "{accuracy} accuracy" },
 		onARoll = { Title = "ON A ROLL", Reason = "{bestRun} balls in one turn" },
 		topPotter = { Title = "TOP POTTER", Reason = "{sunk} balls sunk" },
 		cleanCue = { Title = "CLEAN CUE", Reason = "no fouls all game" },
 		trickShot = { Title = "TRICK SHOT", Reason = "most nice shots" },
-		workhorse = { Title = "WORKHORSE", Reason = "{shots} shots taken" },
 	},
 
 	-- The chevrons on the floor to the nearest open table (UI, step 7c; FloorArrows). Studs.

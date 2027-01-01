@@ -131,7 +131,7 @@ function AbilityShop.build(parent: Frame)
 						roll,
 						1 + i,
 						menu.ShopOddsSize,
-						(menu.Rarity :: any)[ability.rarity],
+						(menu.RarityText :: any)[ability.rarity],
 						true
 					)
 				end
@@ -189,7 +189,7 @@ function AbilityShop.build(parent: Frame)
 				words,
 				2,
 				menu.RarityTagSize,
-				(menu.Rarity :: any)[ability.rarity]
+				(menu.RarityText :: any)[ability.rarity]
 			)
 			label(ability.line, words, 3, menu.AbilitiesLineSize, colors.Grey, true)
 			local owned = Progress.owns(ability.id)

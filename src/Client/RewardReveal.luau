@@ -48,7 +48,7 @@ export type Card = {
 	progress: { label: string, from: number, to: number, total: number }?,
 }
 -- Everything a card shows that moves once it's up: the collection count and its bar (nil without `progress`)
-type Built = { card: CanvasGroup, setScale: (number) -> (), settle: () -> () }
+type Built = { card: CanvasGroup, setScale: (number) -> (), settle: () -> (), payoff: () -> () }
 export type Reveal = {
 	screen: ScreenGui,
 	-- The stage: the steps draw on this, under the card
@@ -172,7 +172,45 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 		pad.PaddingRight = pad.PaddingLeft
 		pad.Parent = tag
 	end
-	line(spec.name, 3, menu.RevealNameSize, colors.Ink)
+	local nameLabel = line(spec.name, 3, menu.RevealNameSize, colors.Ink)
+	-- A Rare or Epic reward's payoff, played once the card shows (never before the lid: this card is the result)
+	local payoffLook = menu.RevealPayoff
+	local function payoff()
+		if not payoffLook.Tiers[spec.rarity] then
+			return
+		end
+		-- The preview's own dark square lets the glow show through
+		for _, item in picture:GetDescendants() do
+			if item:IsA("ViewportFrame") then
+				item.BackgroundTransparency = 1
+			end
+		end
+		local glow = Instance.new("Frame")
+		glow.Name = "PayoffGlow"
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Position = UDim2.fromScale(0.5, 0.5)
+		glow.Size = UDim2.fromScale(payoffLook.GlowShare, payoffLook.GlowShare)
+		glow.BackgroundColor3 = rarityColor
+		glow.BackgroundTransparency = payoffLook.GlowTransparency
+		glow.BorderSizePixel = 0
+		glow.ZIndex = 0
+		glow.Parent = back
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = glow
+		if RewardReveal.reduced() then
+			return
+		end
+		-- The name settles from a little bigger
+		local pop = Instance.new("UIScale")
+		pop.Scale = payoffLook.NamePop
+		pop.Parent = nameLabel
+		TweenService:Create(
+			pop,
+			TweenInfo.new(payoffLook.NamePopSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		):Play()
+	end
 	line(spec.kind, 4, menu.RevealRaritySize, RewardReveal.rarityText(spec.rarity))
 	-- The collection: its count and a bar, both starting where they were before this reward and filling to now
 	local settleProgress: () -> () = function() end
@@ -269,6 +307,7 @@ local function buildCard(screen: ScreenGui, spec: Card, rarityColor: Color3, aft
 			scale.Scale = fitted * spring
 		end,
 		settle = settleProgress,
+		payoff = payoff,
 	}
 end
 
@@ -354,6 +393,7 @@ function RewardReveal.new(screen: ScreenGui, spec: Card, onShown: () -> (), onCl
 			Motion.open(card, built.setScale)
 		end
 		built.settle()
+		built.payoff()
 		RewardReveal.sound(Config.Sounds.Pocket, 0.8)
 		onShown()
 	end

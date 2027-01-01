@@ -89,7 +89,12 @@ function BoxModel.build(look: string, at: CFrame): Box
 	);
 	(shadow :: Part).Shape = Enum.PartType.Cylinder
 	shadow.Transparency = shape.ShadowTransparency
-	shadow.CFrame = at * CFrame.new(0, 0.01, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	shadow.CFrame = at * CFrame.new(0, 0.02, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	-- A warm pool of light round it, so a dark shadow shows on the reveal's dark screen (U29)
+	local floor = part("Floor", Vector3.new(0.02, w * shape.FloorSize, w * shape.FloorSize), shape.FloorColor, model);
+	(floor :: Part).Shape = Enum.PartType.Cylinder
+	floor.Transparency = shape.FloorTransparency
+	floor.CFrame = at * CFrame.new(0, 0.005, 0) * CFrame.Angles(0, 0, math.pi / 2)
 	-- A darker plinth under it, a little wider
 	local plinth = shape.Plinth
 	addBody(
@@ -141,6 +146,13 @@ function BoxModel.build(look: string, at: CFrame): Box
 		part("LidSlopeFront", Vector3.new(lidW, bevel, bevel), colors.Lid, model, false, "WedgePart"),
 		CFrame.new(0, lidHeight + bevel / 2, d / 2 + lidD / 2 - bevel / 2) * CFrame.Angles(0, math.pi, 0)
 	)
+	-- Trim lines along the crown's top front and back edges, so the bevel reads at a small size
+	for _, side in { -1, 1 } do
+		addLid(
+			part("CrownTrim", Vector3.new(lidW, shape.CrownTrim, shape.CrownTrim), colors.Trim, model),
+			CFrame.new(0, lidHeight + bevel, d / 2 + side * (lidD / 2 - bevel))
+		)
+	end
 	-- The strap carries on over the crown
 	addLid(
 		part(
@@ -151,11 +163,19 @@ function BoxModel.build(look: string, at: CFrame): Box
 		),
 		CFrame.new(0, lidHeight + bevel / 2, d / 2)
 	)
-	-- The rim round the lid's bottom edge, and a strap over its top front to back
-	addLid(
-		part("LidRim", Vector3.new(lidW + shape.Proud, trim, lidD + shape.Proud), colors.Trim, model),
-		CFrame.new(0, trim / 2, d / 2)
-	)
+	-- The rim round the lid's bottom edge, as four strips: a solid slab showed its whole underside as a flat plate
+	-- once the lid opened back (U29), and then a strap over its top front to back
+	local rimW, rimD, band = lidW + shape.Proud, lidD + shape.Proud, shape.Proud + shape.Post / 2
+	for _, side in { -1, 1 } do
+		addLid(
+			part("LidRim", Vector3.new(rimW, trim, band), colors.Trim, model),
+			CFrame.new(0, trim / 2, d / 2 + side * (rimD - band) / 2)
+		)
+		addLid(
+			part("LidRim", Vector3.new(band, trim, rimD - 2 * band), colors.Trim, model),
+			CFrame.new(side * (rimW - band) / 2, trim / 2, d / 2)
+		)
+	end
 	addLid(
 		part("Strap", Vector3.new(shape.Strap, lidHeight + shape.Proud, lidD + shape.Proud), colors.Trim, model),
 		CFrame.new(0, lidHeight / 2, d / 2)

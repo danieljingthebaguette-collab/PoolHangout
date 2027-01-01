@@ -43,7 +43,7 @@ function Banner.reach(): number
 	if not banner then
 		return 0
 	elseif banner.big.holder.Visible then
-		return Theme.BigMoment.Height + Theme.BigMoment.TagHeight / 2
+		return banner.big.holder.Size.Y.Offset
 	end
 	return if banner.box.Visible then Theme.Ui.BannerHeight else 0
 end

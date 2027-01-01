@@ -14,6 +14,7 @@ local Cosmetics = require(ReplicatedStorage.Shared.Progress.Cosmetics)
 local Card = require(script.Parent.Card)
 local CosmeticIcons = require(script.Parent.CosmeticIcons)
 local CosmeticStore = require(script.Parent.CosmeticStore)
+local OddsLines = require(script.Parent.OddsLines)
 local Panel = require(script.Parent.Panel)
 local Progress = require(script.Parent.Progress)
 local Ui = require(script.Parent.Ui)
@@ -115,7 +116,7 @@ local function itemCard(id: string, price: number, where: string, parent: Instan
 	local name = label(cosmetic.name, words, 1, menu.ShopNameSize, colors.Ink)
 	name.TextWrapped = false
 	name.TextTruncate = Enum.TextTruncate.AtEnd
-	label(string.upper(cosmetic.rarity), words, 2, menu.RarityTagSize, (menu.Rarity :: any)[cosmetic.rarity])
+	label(string.upper(cosmetic.rarity), words, 2, menu.RarityTagSize, (menu.RarityText :: any)[cosmetic.rarity])
 	local buy = buyButton(box, price, CosmeticStore.owns(id, cosmetic.source == "default"), function()
 		CosmeticStore.buy(id, where)
 	end)
@@ -260,14 +261,17 @@ function CosmeticShop.build(daily: Frame, boxes: Frame, direct: Frame): () -> ()
 				true
 			)
 		else
-			local parts = {}
+			-- One ink line per rarity (U31): "Common 60%: Maple, Walnut, Pastel"
+			local entries: { OddsLines.Entry } = {}
 			for _, chance in state.odds do
 				local cosmetic = Cosmetics.get(chance.id)
 				if cosmetic then
-					table.insert(parts, `{cosmetic.name} {string.format("%.1f", chance.chance * 100)}%`)
+					table.insert(entries, { name = cosmetic.name, rarity = cosmetic.rarity, chance = chance.chance })
 				end
 			end
-			label("Chances: " .. table.concat(parts, " · "), words, 3, menu.ShopOddsSize, colors.Ink, true)
+			for i, text in OddsLines.lines(entries) do
+				label(text, words, 2 + i, menu.ShopOddsSize, colors.Ink, true)
+			end
 		end
 		local actions = Instance.new("Frame")
 		actions.LayoutOrder = 3

@@ -61,11 +61,12 @@ function BigMoment.build(parent: Instance): BigMoment
 	reason.TextColor3 = Theme.Kit.Colors.Grey
 	reason.ZIndex = 3
 	-- Long names shrink to fit rather than spill out
-	for _, entry in { { label = title, most = look.TitleSize }, { label = reason, most = look.ReasonSize } } do
-		local fit = Instance.new("UITextSizeConstraint")
-		fit.MaxTextSize = entry.most
-		fit.Parent = entry.label
-	end
+	local titleFit = Instance.new("UITextSizeConstraint")
+	titleFit.MaxTextSize = look.TitleSize
+	titleFit.Parent = title
+	local reasonFit = Instance.new("UITextSizeConstraint")
+	reasonFit.MaxTextSize = look.ReasonSize
+	reasonFit.Parent = reason
 	local flash = Instance.new("Frame")
 	flash.Size = UDim2.fromScale(1, 1)
 	flash.BorderSizePixel = 0
@@ -102,9 +103,18 @@ function BigMoment.build(parent: Instance): BigMoment
 		line.BackgroundColor3, flash.BackgroundColor3, tag.BackgroundColor3 = color, color, color
 		local letters = utf8.len(moment.title) or #moment.title
 		local reduced = Settings.get().shotCamera == "reduced"
+		-- A callout is a compact card that reads at once (U30): it sits in the banner's slot, no taller than it needs
+		local quick = moment.kind == "callout"
+		local height = if quick then look.CalloutHeight else look.Height
+		local width = if quick then look.CalloutWidth else look.Width
+		group.Size = UDim2.fromOffset(width, height + look.TagHeight / 2)
+		card.Size = UDim2.fromOffset(width, height)
+		title.Size = UDim2.new(1, -2 * look.Padding, 0, if quick then look.CalloutTitleSize else look.TitleSize)
+		titleFit.MaxTextSize = if quick then look.CalloutTitleSize else look.TitleSize
 		local started = os.clock()
 		local function draw()
-			local now = Moments.look(os.clock() - started, seconds, letters, Theme.Kit.Times, look.FadeSeconds, reduced)
+			local now =
+				Moments.look(os.clock() - started, seconds, letters, Theme.Kit.Times, look.FadeSeconds, reduced, quick)
 			if now.done then
 				stop()
 				onDone()

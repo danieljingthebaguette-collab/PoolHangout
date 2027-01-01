@@ -620,14 +620,37 @@ local function setOff(tableModel: Model, cue: BasePart)
 	end
 end
 
+-- Everything this module keeps for a table, dropped when the table goes (a tutorial room closing, U28): the maps are
+-- keyed by the table, so without this each closed room stayed in them
+local forgetting: { [Model]: boolean } = {}
+local function forgetOnDestroy(tableModel: Model)
+	if forgetting[tableModel] then
+		return
+	end
+	forgetting[tableModel] = true
+	tableModel.Destroying:Once(function()
+		forgetting[tableModel] = nil
+		stopFlames(tableModel)
+		blastOn[tableModel] = nil
+		blastArmed[tableModel] = nil
+		shooters[tableModel] = nil
+		powered[tableModel] = nil
+		drawn[tableModel] = nil
+		padOrder[tableModel] = nil
+		barrierOrder[tableModel] = nil
+	end)
+end
+
 local function followShots()
 	GameEvents.on("abilityActivated", function(event)
+		forgetOnDestroy(event.table)
 		if event.item == "powerShot" then
 			powered[event.table] = true
 		end
 	end)
 	-- Power Shot lasts its shooter's turn
 	GameEvents.on("turnChange", function(event)
+		forgetOnDestroy(event.table)
 		if shooters[event.table] ~= event.shooter then
 			powered[event.table] = nil
 		end
@@ -766,6 +789,7 @@ end
 
 -- Draws a table's item effects from an ItemsChanged message: `shown` nil clears them all
 function ItemEffects.show(tableModel: Model, shown: Shown?)
+	forgetOnDestroy(tableModel)
 	blastOn[tableModel] = if shown and shown.blast then true else nil
 	local now: { [string]: Instance } = drawn[tableModel] or {}
 	drawn[tableModel] = now

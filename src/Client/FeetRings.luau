@@ -19,6 +19,9 @@ type Ring = { part: Part, seat: Seat.Seat }
 -- Each table's rings, by who sits there
 local rings: { [Model]: { [Seat.Seat]: Ring } } = {}
 local folder: Folder? = nil
+-- True while this screen is in the top-down view (the Reduced shot camera included): the rings are for 3D, and from
+-- above an arc under the top bar read as a glitch (U31)
+local hidden = false
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -78,7 +81,7 @@ local function place()
 				then workspace:Raycast(root.Position, Vector3.new(0, -Theme.Effects.FeetRingReach, 0), rayParams)
 				else nil
 			local onTable = hit ~= nil and tables ~= nil and hit.Instance:IsDescendantOf(tables)
-			if hit and not onTable then
+			if hit and not onTable and not hidden then
 				ring.part.CFrame = CFrame.new(hit.Position + Vector3.new(0, Theme.Effects.FeetRingLift, 0))
 				ring.part.Parent = folder
 			else
@@ -86,6 +89,10 @@ local function place()
 			end
 		end
 	end
+end
+
+function FeetRings.setHidden(inView: boolean)
+	hidden = inView
 end
 
 function FeetRings.start()

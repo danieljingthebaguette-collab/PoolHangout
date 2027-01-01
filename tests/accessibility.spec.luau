@@ -77,26 +77,8 @@ local TEXTS: { Text } = {
 	{ path = "Tutorial.StepTextSize", scale = num("Phone.TipScale"), where = "the tip card's STEP 2 OF 8" },
 	{ path = "Tutorial.TipTextSize", scale = num("Phone.TipScale"), where = "the tip itself" },
 }
--- Under 11 points on a 568 x 320 phone today: requests to UI in M25
-local KNOWN_SMALL: { [string]: boolean } = {
-	["Menu.ShopKindSize"] = true,
-	["Menu.ShopNoteTagSize"] = true,
-	["Menu.ShopTagSize"] = true,
-	["Menu.RarityTagSize"] = true,
-	["Menu.InventoryNameSize"] = true,
-	["Menu.InventoryNewSize"] = true,
-	["Menu.ToggleTextSize"] = true,
-	["Menu.PlayTagTextSize"] = true,
-	["Menu.EndColumnSize"] = true,
-	["ProgressUi.EndRewards.TagSize"] = true,
-	["ProgressUi.Mastery.TagSize"] = true,
-	["ProgressUi.Level.BadgeLabelSize"] = true,
-	["ProgressUi.NextUp.MinTextSize"] = true,
-	["Controls.KeyTextSize"] = true,
-	["Ui.ClockTurnTextSize"] = true,
-	["Ui.CardNameMinTextSize"] = true,
-	["Tutorial.StepTextSize"] = true,
-}
+-- Under 11 points on a 568 x 320 phone today: none since U30 raised M25's 17
+local KNOWN_SMALL: { [string]: boolean } = {}
 
 local function rgb(text: string): { number }
 	local r, g, b = string.match(text, "Color3%.fromRGB%((%d+),%s*(%d+),%s*(%d+)%)")
@@ -143,29 +125,20 @@ return function(test, check)
 		-- The Abilities panel's tag is on dark
 		local abilities = code("src/Client/AbilitiesPanel.luau")
 		check.truthy(string.find(abilities, "tag.BackgroundColor3 = colors.Dark", 1, true))
-		-- Known: the Shop tile and the ability shop row put the bright colour on a Band card (requests in M25)
+		-- The Shop tile, the ability shop's row and its odds lines, all on Band cards, use the dark words too (U30)
 		check.truthy(
 			string.find(
 				code("src/Client/CosmeticShop.luau"),
-				"menu.RarityTagSize, (menu.Rarity :: any)[cosmetic.rarity])",
+				"menu.RarityTagSize, (menu.RarityText :: any)[cosmetic.rarity])",
 				1,
 				true
-			),
-			"CosmeticShop's tile: fixed? move it to the RarityText checks above"
+			)
 		)
-		check.truthy(
-			string.find(
-				code("src/Client/AbilityShop.luau"),
-				"menu.RarityTagSize,\n\t\t\t\t(menu.Rarity :: any)[ability.rarity]",
-				1,
-				true
-			),
-			"AbilityShop's row: fixed? move it to the RarityText checks above"
-		)
-		-- ...and the ability shop's odds lines on their Band box
-		local _, brightUses =
-			string.gsub(code("src/Client/AbilityShop.luau"), "%(menu%.Rarity :: any%)%[ability%.rarity%]", "")
-		check.equal(brightUses, 2, "AbilityShop's odds or row fixed? move it to the RarityText checks above")
+		local shop = code("src/Client/AbilityShop.luau")
+		local _, darkUses = string.gsub(shop, "%(menu%.RarityText :: any%)%[ability%.rarity%]", "")
+		check.equal(darkUses, 2, "the ability shop's odds and row")
+		check.equal(string.find(shop, "(menu.Rarity :: any)[ability.rarity]", 1, true), nil)
+		check.equal(string.find(code("src/Client/CosmeticShop.luau"), "(menu.Rarity :: any)", 1, true), nil)
 	end)
 
 	test("Reduced motion and the effects level reach the game-feel moments and the reveals", function()
@@ -194,13 +167,11 @@ return function(test, check)
 		check.truthy(
 			string.find(reward, "run = function(step: (Reveal) -> ())\n\t\t\tif RewardReveal.reduced() then", 1, true)
 		)
-		-- Known: the box's cream flash (80% of the view) and its beams and halo ignore the effects level and the
-		-- reduced flashing switch (request in M25): BoxReveal never asks EffectLevel
-		check.equal(
-			string.find(code("src/Client/BoxReveal.luau"), "EffectLevel", 1, true),
-			nil,
-			"fixed? assert it here"
-		)
+		-- The box's cream flash is a screen flash under the effects level and the shared limit, and its beams take an
+		-- effect slot (U30)
+		local box = code("src/Client/BoxReveal.luau")
+		check.truthy(string.find(box, "if EffectLevel.caps().screenFlashes and EffectLevel.flash() then", 1, true))
+		check.truthy(string.find(box, "if EffectLevel.begin(", 1, true))
 		-- RevealSlot is only which reveal holds the screen: nothing in it moves
 		local slot = code("src/Client/RevealSlot.luau")
 		check.equal(string.find(slot, "Tween", 1, true), nil)
