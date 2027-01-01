@@ -466,6 +466,20 @@ local Theme = {
 			Rare = Color3.fromRGB(28, 92, 190),
 			Epic = Color3.fromRGB(130, 60, 190),
 		},
+		-- A Rare or Epic reward's payoff on the result card (RewardReveal, U29), only once the item is shown: a soft
+		-- glow of concentric rings in the rarity's colour behind the preview, a few sparkles round it and a short pop
+		-- on the name. No flash. Reduced motion keeps the glow only; the effects level caps the sparkles.
+		RevealPayoff = {
+			Tiers = { Rare = true, Epic = true },
+			GlowRings = 4,
+			GlowTransparency = 0.78, -- the innermost ring's; each ring out is fainter
+			Sparkles = { Rare = 4, Epic = 7 },
+			SparkleSize = 9,
+			SparkleSeconds = 0.9,
+			SparkleStagger = 0.12,
+			NamePop = 1.12, -- the name starts this big and settles to its size
+			NamePopSeconds = 0.35,
+		},
 		-- The unlock reveal (AbilityReveal): a capsule shakes, glows in the result's rarity, opens, and the ability
 		-- rises out with its name, rarity, line and "New!"; the server picked it before any of this plays
 		RevealScrim = 0.35, -- the dark cover's transparency
@@ -2249,6 +2263,7 @@ local Theme = {
 			Distance = { cue = 7.3, balls = 6.4, effect = 6.6, victory = 9, emote = 9 },
 			DefaultDistance = 9,
 			CueTilt = 45, -- degrees from level
+			Sway = 0.35, -- radians a cue or a shot effect sways each way (they never turn round)
 		},
 		-- Cues: colors for the cue template's named pieces (Client/Cue), shaft, grip and ferrule; the tip stays dark so
 		-- the strike point always reads. `Glow` adds a soft light along the shaft; `Shift` cycles the shaft's color
@@ -2568,10 +2583,15 @@ local Theme = {
 			GlowHeight = 0.2,
 			-- U27: a bevelled lid (a raised crown with sloped front and back edges), so it reads as a chest, not a
 			-- block, and a soft shadow on the ground under it that stays put while the box bobs and rocks
-			Bevel = 0.32, -- the crown's height and the slopes' depth
+			Bevel = 0.5, -- the crown's height and the slopes' depth (0.32 didn't read at 812x623, U29)
+			CrownTrim = 0.08, -- a trim line along the crown's front and back top edges
 			ShadowSize = 1.35, -- the shadow's diameter, a share of the body's width
-			ShadowTransparency = 0.55,
+			ShadowTransparency = 0.3,
 			ShadowColor = Color3.fromRGB(12, 10, 8),
+			-- A warm pool of light on the ground round the shadow, so the shadow reads on the reveal's dark screen
+			FloorSize = 2.1, -- its diameter, a share of the body's width
+			FloorTransparency = 0.72,
+			FloorColor = Color3.fromRGB(236, 206, 150),
 		},
 		-- The opening (Client/BoxReveal), in a ViewportFrame: the camera eases in while the box bobs and sways, then
 		-- the same anticipation for every box and every item (a squash, then shakes that grow), the lid flies open

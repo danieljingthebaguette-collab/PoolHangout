@@ -32,4 +32,17 @@ return function(test, check)
 		end
 		check.equal(count, 4)
 	end)
+
+	test("the reveal's payoff is for Rare and Epic only, plays after the card shows, and never flashes", function()
+		local payoff = assert(string.match(theme, "RevealPayoff = (%b{})"), "no RevealPayoff")
+		local tiers = assert(string.match(payoff, "Tiers = (%b{})"))
+		check.equal(tiers, "{ Rare = true, Epic = true }")
+		local reveal = string.gsub(fs.readFile("src/Client/RewardReveal.luau"), "\r\n", "\n")
+		-- Called from finish, after the card's own settle: the card is the result, so nothing runs before the lid
+		check.truthy(string.find(reveal, "built.settle()\n\t\tbuilt.payoff()", 1, true) ~= nil, "payoff after settle")
+		local body = assert(string.match(reveal, "local function payoff%(%)(.-)\n\tend\n"))
+		check.truthy(string.find(body, "Flash", 1, true) == nil, "no flash in the payoff")
+		check.truthy(string.find(body, "RewardReveal.reduced()", 1, true) ~= nil, "Reduced motion keeps the glow only")
+		check.truthy(string.find(body, "EffectLevel.caps().particles", 1, true) ~= nil, "sparkles capped by the level")
+	end)
 end

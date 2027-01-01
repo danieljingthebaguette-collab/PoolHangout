@@ -453,8 +453,15 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 	-- the camera in play, so turning round would show the shells from the side
 	local cosmetic = Cosmetics.get(id)
 	local turns = not (cosmetic and cosmetic.kind == "balls")
-	-- A shot effect sways instead of going round: its streak is a flat strip, which vanished edge-on (2026-12-27)
-	local sways = cosmetic ~= nil and cosmetic.kind == "effect"
+	-- A shot effect sways instead of going round: its streak is a flat strip, which vanished edge-on (2026-12-27). So
+	-- does a cue (U29): turning round, its diagonal turned edge-on and read as an upright stick
+	local sways = cosmetic ~= nil and (cosmetic.kind == "effect" or cosmetic.kind == "cue")
+	-- A cue centred on its own bounds, so a template whose pivot sits at one end still fills the middle of the square.
+	-- Only a cue: its animation only recolours, while other kinds' steps move pieces to places set at build
+	if cosmetic and cosmetic.kind == "cue" then
+		local middle = model:GetBoundingBox()
+		model:PivotTo(model:GetPivot() - middle.Position)
+	end
 	-- Framed for its kind, so a thin cue or a small streak fills the square (U27)
 	local distance: number = if cosmetic
 		then (looks.Preview.Distance :: any)[cosmetic.kind] or looks.Preview.DefaultDistance
@@ -483,7 +490,7 @@ function CosmeticPreview.view(id: string, parent: Instance, size: UDim2): (Viewp
 			end
 			if sways then
 				clock += dt
-				angle = math.sin(clock * 0.8) * 0.5
+				angle = math.sin(clock * 0.8) * looks.Preview.Sway
 			elseif not dragging then
 				angle += dt * 0.6
 			end

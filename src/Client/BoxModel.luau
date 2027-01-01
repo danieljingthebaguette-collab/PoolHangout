@@ -89,7 +89,12 @@ function BoxModel.build(look: string, at: CFrame): Box
 	);
 	(shadow :: Part).Shape = Enum.PartType.Cylinder
 	shadow.Transparency = shape.ShadowTransparency
-	shadow.CFrame = at * CFrame.new(0, 0.01, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	shadow.CFrame = at * CFrame.new(0, 0.02, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	-- A warm pool of light round it, so a dark shadow shows on the reveal's dark screen (U29)
+	local floor = part("Floor", Vector3.new(0.02, w * shape.FloorSize, w * shape.FloorSize), shape.FloorColor, model);
+	(floor :: Part).Shape = Enum.PartType.Cylinder
+	floor.Transparency = shape.FloorTransparency
+	floor.CFrame = at * CFrame.new(0, 0.005, 0) * CFrame.Angles(0, 0, math.pi / 2)
 	-- A darker plinth under it, a little wider
 	local plinth = shape.Plinth
 	addBody(
@@ -141,6 +146,13 @@ function BoxModel.build(look: string, at: CFrame): Box
 		part("LidSlopeFront", Vector3.new(lidW, bevel, bevel), colors.Lid, model, false, "WedgePart"),
 		CFrame.new(0, lidHeight + bevel / 2, d / 2 + lidD / 2 - bevel / 2) * CFrame.Angles(0, math.pi, 0)
 	)
+	-- Trim lines along the crown's top front and back edges, so the bevel reads at a small size
+	for _, side in { -1, 1 } do
+		addLid(
+			part("CrownTrim", Vector3.new(lidW, shape.CrownTrim, shape.CrownTrim), colors.Trim, model),
+			CFrame.new(0, lidHeight + bevel, d / 2 + side * (lidD / 2 - bevel))
+		)
+	end
 	-- The strap carries on over the crown
 	addLid(
 		part(
