@@ -349,14 +349,92 @@ end
 -- The cue ball glows paintBalls made, for the breathing step to walk without searching every table each frame
 local glowLights: { PointLight } = {}
 
+-- Your ball set's ring colour (Theme.Cosmetics.Balls: Ring), nil for none
+local setRing: Color3? = nil
+
+-- A set's thin ring just inside one ball's ink edge (TableView's "Ball<n>Edge" parts in a table's Shadows folder),
+-- sized from the ink stroke as TableView thickens it for small balls, so the ink edge always shows outside it (U37)
+local function ringEdge(part: Instance)
+	if not (part:IsA("BasePart") and string.match(part.Name, "^Ball%d+Edge$")) then
+		return
+	end
+	local gui = part:FindFirstChildWhichIsA("SurfaceGui")
+	local holder = gui and gui:FindFirstChildWhichIsA("Frame")
+	local ink = holder and holder:FindFirstChildWhichIsA("UIStroke")
+	if not (holder and ink) then
+		return
+	end
+	local existing = holder:FindFirstChild("SetRing")
+	local color = setRing
+	if not color then
+		if existing then
+			existing:Destroy()
+		end
+		return
+	end
+	if existing then
+		local stroke = existing:FindFirstChildWhichIsA("UIStroke")
+		if stroke then
+			stroke.Color = color
+		end
+		return
+	end
+	local ring = Instance.new("Frame")
+	ring.Name = "SetRing"
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.BackgroundTransparency = 1
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = ring
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+	stroke.Parent = ring
+	local function fit()
+		local thickness = ink.Thickness
+		ring.Size = UDim2.new(1, -2 * thickness, 1, -2 * thickness)
+		stroke.Thickness = thickness * looks.SetRingShare
+	end
+	fit()
+	local follow = ink:GetPropertyChangedSignal("Thickness"):Connect(fit)
+	ring.Destroying:Once(function()
+		follow:Disconnect()
+	end)
+	ring.Parent = holder
+end
+
+-- Rings every ball edge in a table's Shadows folder, now and as balls arrive
+local watchedShadows: { [Instance]: boolean } = {}
+local function watchShadows(folder: Instance)
+	for _, child in folder:GetChildren() do
+		ringEdge(child)
+	end
+	if watchedShadows[folder] then
+		return
+	end
+	watchedShadows[folder] = true
+	local added = folder.ChildAdded:Connect(ringEdge)
+	folder.Destroying:Once(function()
+		watchedShadows[folder] = nil
+		added:Disconnect()
+	end)
+end
+
 -- Your ball set, on your screen
 local function paintBalls()
 	local id = CosmeticLooks.shown(Players.LocalPlayer, "balls")
 	local look = (looks.Balls :: any)[id] or {}
-	TableView.setEdgeStyle(look.Edge, look.EdgeScale)
+	-- Always the palette's ink, only heavier for a set that asks; the set's colour is a ring inside it (U37)
+	TableView.setEdgeStyle(nil, look.EdgeScale)
+	setRing = look.Ring
 	table.clear(glowLights)
 	local tables = workspace:FindFirstChild("Tables")
 	for _, tableModel in if tables then tables:GetChildren() else {} do
+		local shadows = tableModel:FindFirstChild("Shadows")
+		if shadows then
+			watchShadows(shadows)
+		end
 		local balls = tableModel:FindFirstChild("Balls")
 		local cueBall = balls and balls:FindFirstChild("Ball0")
 		if cueBall and cueBall:IsA("BasePart") then
@@ -792,6 +870,9 @@ local function watchTable(tableModel: Model)
 			task.defer(paintTable, tableModel)
 		elseif child.Name == "Balls" then
 			task.defer(paintBalls)
+		elseif child.Name == "Shadows" and child:IsA("Folder") then
+			-- TableView's ball edges: the set's rings go inside them
+			watchShadows(child)
 		end
 	end)
 	paintTable(tableModel)

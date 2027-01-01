@@ -62,7 +62,7 @@ local function cue(frame: Frame, look: { [string]: any })
 end
 
 local function balls(frame: Frame, look: { [string]: any })
-	local edge: Color3 = look.Edge or Theme.Colors.BallInk
+	local edge: Color3 = Theme.Colors.BallInk
 	local thickness = 2 * (look.EdgeScale or 1)
 	-- Three different colours (U36: the 1 and the 9 are both yellow)
 	local spots = { { 0.3, 0.62, 1 }, { 0.7, 0.62, 3 }, { 0.5, 0.3, 8 } }
@@ -73,6 +73,17 @@ local function balls(frame: Frame, look: { [string]: any })
 		stroke.Color = edge
 		stroke.Thickness = thickness
 		stroke.Parent = ball
+		-- The set's colour as a thin ring just inside the ink edge (U37)
+		if look.Ring then
+			local ring = box(ball, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), look.Ring, true)
+			ring.Name = "SetRing"
+			ring.BackgroundTransparency = 1
+			local line = Instance.new("UIStroke")
+			line.Color = look.Ring
+			line.Thickness = thickness * Theme.Cosmetics.SetRingShare
+			line.BorderStrokePosition = Enum.BorderStrokePosition.Inner
+			line.Parent = ring
+		end
 		local number = box(ball, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.45, 0.45), colors.Cream, true)
 		number.BackgroundTransparency = 0.05
 	end
