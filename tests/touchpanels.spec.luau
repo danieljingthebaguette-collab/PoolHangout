@@ -162,7 +162,8 @@ return function(test, check)
 			check.truthy(row - (inside - menu.ScrollBar) <= 2 * menu.Padding, "never past the card's edge")
 			local endScreen = code("src/Client/EndScreen.luau")
 			check.truthy(
-				string.find(endScreen, "buttons.LayoutOrder = if phone then 0 else 13", 1, true),
+				string.find(endScreen, "local decide = if phone then -3 else 4", 1, true)
+					and string.find(endScreen, "buttons.LayoutOrder = decide", 1, true),
 				"buttons first"
 			)
 			-- Next up's rows and the welcome line are words, not buttons, and sit after the buttons

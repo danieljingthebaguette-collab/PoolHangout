@@ -24,6 +24,7 @@ local BoxModel = require(script.Parent.BoxModel)
 local CosmeticIcons = require(script.Parent.CosmeticIcons)
 local CosmeticPreview = require(script.Parent.CosmeticPreview)
 local CosmeticStore = require(script.Parent.CosmeticStore)
+local EffectLevel = require(script.Parent.EffectLevel)
 local MotionMaths = require(script.Parent.MotionMaths)
 local PhoneHud = require(script.Parent.PhoneHud)
 local RewardReveal = require(script.Parent.RewardReveal)
@@ -351,20 +352,27 @@ function BoxReveal.show(result: CosmeticStore.Result)
 		-- the item's real rarity shows
 		RewardReveal.sound(Config.Sounds.RailHit, 0.7)
 		BoxModel.setGlow(made, reveal.rarityColor)
-		local flash = piece(stage, centre, size * 0.2, colors.Cream, 5)
-		flash.BackgroundTransparency = 0.1
-		round(flash)
-		tween(flash, opening.FlashSeconds, {
-			Size = UDim2.fromOffset(size * opening.FlashSize, size * opening.FlashSize),
-			BackgroundTransparency = 1,
-		})
-		task.delay(opening.FlashSeconds, flash.Destroy, flash)
+		-- The cream flash covers most of the view: a screen flash, so only where the effects level allows them and
+		-- under the shared photosensitive limit (M25)
+		if EffectLevel.caps().screenFlashes and EffectLevel.flash() then
+			local flash = piece(stage, centre, size * 0.2, colors.Cream, 5)
+			flash.BackgroundTransparency = 0.1
+			round(flash)
+			tween(flash, opening.FlashSeconds, {
+				Size = UDim2.fromOffset(size * opening.FlashSize, size * opening.FlashSize),
+				BackgroundTransparency = 1,
+			})
+			task.delay(opening.FlashSeconds, flash.Destroy, flash)
+		end
 		for _, ring in halo do
 			tween(ring.frame, opening.HaloSeconds, { BackgroundTransparency = ring.transparency })
 		end
 		spinStart = os.clock()
-		spinners(plan.beams, opening.BeamLength, opening.BeamWidth, 0.2)
-		spinners(plan.rays, opening.RayLength, opening.RayWidth, 0.45)
+		-- The beams and rays take one of the screen's effect slots (M25)
+		if EffectLevel.begin(opening.RiseSeconds + tier.Hold) then
+			spinners(plan.beams, opening.BeamLength, opening.BeamWidth, 0.2)
+			spinners(plan.rays, opening.RayLength, opening.RayWidth, 0.45)
+		end
 		burst()
 		if tier.Bursts > 1 then
 			task.delay(opening.SecondBurstDelay, function()

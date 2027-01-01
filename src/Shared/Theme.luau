@@ -151,7 +151,7 @@ local Theme = {
 		-- scaled with the UI scale), and Leave never covers a card
 		LeaveClear = 12,
 		CardNameTwoHeight = 18, -- 2v2's two names, one over the other: each line this tall...
-		CardNameMinTextSize = 11, -- ...and names shrink to fit the card, down to this, before they're cut with "…"
+		CardNameMinTextSize = 17, -- ...and names shrink to fit the card, down to this, before they're cut with "…"
 		CardBallMinSize = 8, -- the group's ball icons shrink to fit too, down to this
 		CardAvatar = 40, -- each avatar's square on a card...
 		CardAvatarTop = 7, -- ...its top, with its item strip under it; with none showing it's centred
@@ -168,7 +168,7 @@ local Theme = {
 		ClockWarningTextSize = 40, -- the shot clock's seconds in its last stretch, a step bigger than ClockTextSize
 		ClockPulseSeconds = 5, -- in its last seconds a side-red border pulses round it, once a second...
 		ClockPulseThickness = 4, -- ...this many pixels at the start of each second, thinning and fading
-		ClockTurnTextSize = 16,
+		ClockTurnTextSize = 17,
 		ClockPlateGap = 4, -- the timer's box fills the gap between the cards but this far from each
 		ClockRule = 1, -- the tan line between the seconds and whose turn it is
 		SideSquare = 12, -- the red or blue square by each side's names on the top bar
@@ -357,7 +357,7 @@ local Theme = {
 		ToggleWidth = 69,
 		ToggleHeight = 34,
 		ToggleKnob = 26,
-		ToggleTextSize = 13, -- "ON" or "OFF", small, in the track's free end...
+		ToggleTextSize = 15, -- "ON" or "OFF", small, in the track's free end...
 		ToggleWordInset = 4, -- ...this far in from the track's end and from the knob
 		ToggleKnobEdge = 1, -- the pale mint edge round the knob while on
 		-- The kit slider: 10 square segments, mint up to the value and ink after, its value in a dark box beside it
@@ -410,7 +410,7 @@ local Theme = {
 		PlayCountSize = 20, -- "1/2" in bold ink beside the seats...
 		PlayCountWidth = 40, -- ...in this much room
 		PlayTagHeight = 22, -- the state ("OPEN", "PLAYING"): a dark tag under the table's name...
-		PlayTagTextSize = 14, -- ...in cream capitals...
+		PlayTagTextSize = 15, -- ...in cream capitals...
 		PlayTagPadding = 8, -- ...this far in from its ends
 		PlayRule = Color3.fromRGB(194, 146, 123), -- the 1 px rule under each row, kit tan
 		PlayNoteSize = 18, -- why a request was turned down, on a band-coloured box at the top...
@@ -442,7 +442,7 @@ local Theme = {
 		FilterHeight = 34, -- the rarity and category filters, small dark tabs
 		FilterWidth = 104,
 		FilterTextSize = 16,
-		RarityTagSize = 14, -- "COMMON", in the rarity's colour on a dark tag
+		RarityTagSize = 16, -- "COMMON", in the rarity's colour on a dark tag
 		RarityTag = Vector2.new(92, 22),
 		RowButton = Vector2.new(130, 38),
 		RowButtonTextSize = 17,
@@ -514,7 +514,7 @@ local Theme = {
 		ShopBuyHeight = 34, -- the price box: flat band colour, a 1 px tan edge, "Coming soon" in warm grey
 		ShopSoonSize = 16,
 		ShopWideHeight = 168, -- a bundle or pass card: the preview at its left, the words beside it...
-		ShopKindSize = 15, -- ...its kind in warm grey...
+		ShopKindSize = 16, -- ...its kind in warm grey...
 		ShopBuyWidth = 200, -- ...and its price box this wide
 		-- The featured item, across the whole card: its preview tile, its name, kind and line, its price box
 		ShopFeaturedTile = Vector2.new(300, 190),
@@ -547,9 +547,9 @@ local Theme = {
 		ShopNoteHeight = 38, -- the money note on every tab: a band...
 		ShopNoteTag = 100, -- ...a dark "COINS ONLY" tag...
 		ShopNoteTagHeight = 26,
-		ShopNoteTagSize = 15,
+		ShopNoteTagSize = 16,
 		ShopNoteSize = 20, -- ...and its line in ink, bold
-		ShopTagSize = 13, -- the kind's small cream tag on a preview
+		ShopTagSize = 16, -- the kind's small cream tag on a preview
 		ShopTagHeight = 20,
 		ShopTagPadding = 6, -- the tag's words this far in from each end
 		ShopCountdownSize = 16, -- the daily countdown at the right of its band, plain warm grey...
@@ -566,8 +566,8 @@ local Theme = {
 		InventoryPreview = 260, -- its turning 3D preview of the chosen item, this big
 		InventoryTile = 112, -- each item in its grid, a square this big...
 		InventoryColumns = 5, -- ...this many to a row
-		InventoryNameSize = 15,
-		InventoryNewSize = 13, -- the "NEW" tag on an item not seen yet
+		InventoryNameSize = 16,
+		InventoryNewSize = 16, -- the "NEW" tag on an item not seen yet
 		-- A locked item (not owned): dimmed more, a grey edge instead of its rarity's, and a cream padlock drawn over
 		-- its icon, this share of the tile (U27)
 		InventoryLockedVeil = 0.3, -- the dark cover's transparency
@@ -576,7 +576,7 @@ local Theme = {
 		EndWidth = 620,
 		EndHeader = 84, -- the header bar holds the result, the biggest words on it...
 		EndHeadlineSize = 36, -- ...wrapping to two lines if it must
-		EndColumnSize = 14, -- the stats' column names: small warm grey capitals
+		EndColumnSize = 15, -- the stats' column names: small warm grey capitals
 		EndColumnHeight = 22,
 		EndRow = 40, -- each player's line
 		EndRowSize = 21,
@@ -732,7 +732,7 @@ local Theme = {
 		KeyInset = 5, -- between the key box and the label's edges
 		Padding = 10, -- text's margin inside the label and inside the key box
 		TextSize = 18, -- the control's name (kit: 21)
-		KeyTextSize = 16, -- the key, or a short word like "Drag back"
+		KeyTextSize = 17, -- the key, or a short word like "Drag back"
 		Label = Color3.fromRGB(254, 250, 234), -- the kit's cream...
 		Text = Color3.fromRGB(21, 19, 15), -- ...with ink text
 		Key = Color3.fromRGB(23, 21, 19), -- the kit's dark box...
@@ -2828,12 +2828,13 @@ local Theme = {
 			AchievementNameSize = 21,
 			AchievementCoin = 20,
 			ButtonGap = 24, -- space above the buttons
-			TagSize = 14,
+			TagSize = 15,
 			Tag = Vector2.new(96, 22),
 			LevelUpText = "LEVEL UP!",
 			BoxText = "+1 Reward Box: open it in the Shop's Boxes tab",
 			BoxesText = "Reward Boxes: open them in the Shop's Boxes tab",
 			FindText = "Find a match",
+			ShowNextUp = false, -- no "Next up" on the end card: the lobby's level card shows it (U31)
 			CloseText = "Close",
 			LingerText = "The table has reset. Everything above is saved.",
 			FindDelay = 0.3, -- seconds after leaving the table before Quick Play asks, so the server has let them go
@@ -2858,7 +2859,7 @@ local Theme = {
 			Rule = 1, -- ...a band-coloured line between them
 			Padding = 10, -- inside the card
 			Badge = 56, -- the dark square holding the level's number...
-			BadgeLabelSize = 12, -- ..."LEVEL" in cream across its top...
+			BadgeLabelSize = 16, -- ..."LEVEL" in cream across its top...
 			BadgeNumberSize = 34, -- ...and the number in cream-white under it
 			TitleSize = 22, -- "Level 3" in ink...
 			Bar = 10, -- ...the XP bar under it: a dark track filling mint, with a pale mint edge...
@@ -2880,7 +2881,7 @@ local Theme = {
 			Title = "NEXT UP",
 			TitleSize = 16, -- warm grey capitals
 			TextSize = 20, -- each goal's line, ink: the level card's XP line's size, so it reads at the card's scale
-			MinTextSize = 15, -- a long line ("Sink 250 of your own balls · 12/250") shrinks to fit, never below this
+			MinTextSize = 16, -- a long line ("Sink 250 of your own balls · 12/250") shrinks to fit, never below this
 			LineGap = 3, -- between a line and its bar
 			Bar = 6, -- its bar under it: a dark track filling mint (gold when ready)
 			RowGap = 6,
@@ -2918,7 +2919,7 @@ local Theme = {
 			},
 			Tag = Vector2.new(70, 22), -- a tier's tag...
 			NoneWidth = 104, -- ...and "MASTERY 3/5"'s
-			TagSize = 14,
+			TagSize = 15,
 			NoneFill = KIT_BAND,
 			Gap = 8, -- at least this far from the kind
 		},
@@ -2981,9 +2982,9 @@ local Theme = {
 		CardWidth = 440, -- at most; narrower if a small window would push it onto the gear
 		BottomMargin = 12, -- from the screen's bottom edge, level with the ability squares
 		BarGap = 24, -- between the card's right edge and the ability bar's left edge
-		Padding = 12, -- inside the card: with the step row and two lines of tip, about 440 x 96 at 1080p
+		Padding = 10, -- inside the card: with the step row and two lines of tip, about 440 x 96 at 1080p
 		LineGap = 6, -- between the step row and the tip
-		StepTextSize = 15, -- "STEP 2 OF 8", warm grey capitals
+		StepTextSize = 19, -- "STEP 2 OF 8", warm grey capitals
 		TipTextSize = 22, -- the tip, ink, two lines at most
 		-- One small square per step at the step row's right: mint for those done and the current one, dark after
 		StepSquare = 10,
@@ -3055,6 +3056,10 @@ local Theme = {
 		TitleSize = 48, -- "FOUL!" in ink, shrinking for long names...
 		ReasonSize = 20, -- ...over the reason in warm grey
 		ReasonBottom = 8,
+		-- A callout ("CALL YOUR POCKET"): a compact card in the banner's slot, under the top bar, drawn whole at once
+		CalloutWidth = 400,
+		CalloutHeight = 64,
+		CalloutTitleSize = 26, -- the title over the reason, clear of it
 		Line = 5, -- the moment's color along the card's top edge
 		TagHeight = 24, -- the short tag over that edge ("GAME OVER")
 		TagTextSize = 16,
@@ -3091,13 +3096,13 @@ local Theme = {
 
 	-- The end screen's award ribbons (UI, step 6d), by Rules/Awards' ids. A reason follows the player's name ("Ann: 4 in
 	-- a row"); {sunk}, {bestRun}, {shots} and {accuracy} are that player's own numbers (Client/EndLines).
+	-- Rules/Awards' "workhorse" has no ribbon: a count of shots is not an award (U31); an id with no words shows none.
 	Awards = {
 		sharpshooter = { Title = "SHARPSHOOTER", Reason = "{accuracy} accuracy" },
 		onARoll = { Title = "ON A ROLL", Reason = "{bestRun} balls in one turn" },
 		topPotter = { Title = "TOP POTTER", Reason = "{sunk} balls sunk" },
 		cleanCue = { Title = "CLEAN CUE", Reason = "no fouls all game" },
 		trickShot = { Title = "TRICK SHOT", Reason = "most nice shots" },
-		workhorse = { Title = "WORKHORSE", Reason = "{shots} shots taken" },
 	},
 
 	-- The chevrons on the floor to the nearest open table (UI, step 7c; FloorArrows). Studs.

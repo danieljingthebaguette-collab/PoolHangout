@@ -256,8 +256,9 @@ local function awardRibbons(parent: Instance, order: number, rows: { Row })
 	local holder = Instance.new("Frame")
 	holder.Name = "Awards"
 	holder.LayoutOrder = order
-	holder.Size = UDim2.fromScale(1, 0)
-	holder.AutomaticSize = Enum.AutomaticSize.Y
+	-- Exactly as tall as its rows: an AutomaticSize grid left a tall empty gap under the ribbons (U30)
+	local lines = math.ceil(#ribbons / 2)
+	holder.Size = UDim2.new(1, 0, 0, lines * look.Height + (lines - 1) * look.Gap)
 	holder.BackgroundTransparency = 1
 	holder.Parent = parent
 	local grid = Instance.new("UIGridLayout")
@@ -292,7 +293,8 @@ local NO_COINS = {
 -- (Progress.onGoals redraws them as the record arrives). `ease` slides the bars in.
 local function showGoals(ease: boolean)
 	local screen = shown
-	if not screen or not screen.band.Visible then
+	-- Off since U31: the lobby's level card already shows what's next
+	if not screen or not screen.band.Visible or not Theme.ProgressUi.EndRewards.ShowNextUp then
 		return
 	end
 	for _, child in screen.goals:GetChildren() do
@@ -533,7 +535,7 @@ local function show(
 		return
 	end
 	-- The result is the header bar's title: the biggest words on the card, read first
-	local made = Panel.shell(screen, headline, menu.EndWidth, {
+	local made = Panel.shell(screen, EndLines.headline(headline), menu.EndWidth, {
 		headerHeight = menu.EndHeader,
 		titleSize = menu.EndHeadlineSize,
 		wrap = true,
@@ -612,15 +614,18 @@ local function show(
 	goals.Parent = content
 	local goalsLayout = Panel.stack(goals, Theme.ProgressUi.NextUp.RowGap)
 	goalsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	local status = line(content, 12)
+	-- The decision comes straight after the result (U30): the buttons, who has answered and the countdown, right under
+	-- the awards on a PC and first on a phone, so they're on screen without scrolling before the card closes. The
+	-- rewards follow them.
+	local phone = PhoneHud.get() ~= nil
+	local decide = if phone then -3 else 4
+	local status = line(content, decide + 1)
 
 	local buttons = Instance.new("Frame")
 	buttons.Name = "Buttons"
 	buttons.Size = UDim2.new(1, 0, 0, Panel.touch(menu.ButtonHeight) + 2 * Theme.Kit.HoverGlow + look.ButtonGap)
 	buttons.BackgroundTransparency = 1
-	-- First on a phone, where the card is taller than the screen: Rematch lasts 10 seconds, and shouldn't need finding
-	local phone = PhoneHud.get() ~= nil
-	buttons.LayoutOrder = if phone then 0 else 13
+	buttons.LayoutOrder = decide
 	local buttonWidth = if phone then Theme.Phone.EndButtonWidth else menu.EndButtonWidth
 	buttons.Parent = content
 	local buttonList = Panel.stack(buttons, menu.Gap * 2, true)
@@ -654,7 +659,7 @@ local function show(
 	find.holder.Visible = canRematch
 	local mode = if #rows > 2 then "2v2" else "1v1"
 
-	local countdown = line(content, 14)
+	local countdown = line(content, decide + 2)
 
 	rematch.button.Activated:Connect(function()
 		-- Pressed once: it dims, and the line above says who's still to answer

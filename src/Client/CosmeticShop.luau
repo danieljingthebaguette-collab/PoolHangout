@@ -115,7 +115,7 @@ local function itemCard(id: string, price: number, where: string, parent: Instan
 	local name = label(cosmetic.name, words, 1, menu.ShopNameSize, colors.Ink)
 	name.TextWrapped = false
 	name.TextTruncate = Enum.TextTruncate.AtEnd
-	label(string.upper(cosmetic.rarity), words, 2, menu.RarityTagSize, (menu.Rarity :: any)[cosmetic.rarity])
+	label(string.upper(cosmetic.rarity), words, 2, menu.RarityTagSize, (menu.RarityText :: any)[cosmetic.rarity])
 	local buy = buyButton(box, price, CosmeticStore.owns(id, cosmetic.source == "default"), function()
 		CosmeticStore.buy(id, where)
 	end)

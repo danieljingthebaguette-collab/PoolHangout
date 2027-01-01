@@ -18,9 +18,28 @@ local function row(shots: number, kept: number, sunk: number, bestRun: number, f
 end
 
 return function(test, check)
-	test("ribbons: every award the server can give has words in Theme, and nothing else does", function()
+	test("the end card's title says the winner's name once", function()
+		check.equal(
+			EndLines.headline("Ann wins: Ann sank the 8 in the called pocket"),
+			"Ann wins! Sank the 8 in the called pocket"
+		)
+		check.equal(EndLines.headline("Ann and Bo win: Ann and Bo sank it"), "Ann and Bo win! Sank it")
+		-- Another name in the reason, or no name at all, stays as the server said it
+		check.equal(
+			EndLines.headline("Ann wins: Bo sank the 8 in the wrong pocket"),
+			"Ann wins: Bo sank the 8 in the wrong pocket"
+		)
+		check.equal(EndLines.headline("Bo wins: Ann left"), "Bo wins: Ann left")
+		check.equal(EndLines.headline("Ann loses: sank the 8 too early"), "Ann loses: sank the 8 too early")
+	end)
+
+	test("no WORKHORSE ribbon: a count of shots is not an award", function()
+		check.equal(words.workhorse, nil)
+	end)
+
+	test("ribbons: every award the server can give has words in Theme but workhorse, and nothing else does", function()
 		for _, id in Awards.ids do
-			check.truthy(words[id], `no words for {id}`)
+			check.truthy(id == "workhorse" or words[id], `no words for {id}`)
 		end
 		for id in words do
 			check.truthy(table.find(Awards.ids, id), `{id} isn't an award`)
@@ -34,8 +53,10 @@ return function(test, check)
 		local expected = 0
 		for _, award in Awards.compute(rows) do
 			table.insert(rows[award.row].awards, award.id)
-			expected += 1
+			-- workhorse is still given by the server, but shows no ribbon
+			expected += if award.id == "workhorse" then 0 else 1
 		end
+		check.truthy(expected > 0)
 		local ribbons = EndLines.ribbons(rows, names, Awards.ids, words)
 		check.equal(#ribbons, expected)
 		for _, ribbon in ribbons do

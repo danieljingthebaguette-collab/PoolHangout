@@ -19,6 +19,17 @@ export type Ribbon = { id: string, title: string, reason: string }
 -- A ribbon for each award in `rows`, in `order`: its title, then who earned it and why. `names` has each row's player.
 -- Players tied for one share its ribbon; an award with no words yet is left out. In a reason, {sunk}, {bestRun},
 -- {shots} and {accuracy} are the row's own numbers.
+-- The end card's title from the server's result (Match: "Ann wins: Ann sank the 8 in the called pocket"), without
+-- saying the name twice: "Ann wins! Sank the 8 in the called pocket". Anything else is kept as it is.
+function EndLines.headline(text: string): string
+	local who, verb, why = string.match(text, "^(.-) (wins?): (.+)$")
+	if not (who and verb and why) or string.sub(why, 1, #who + 1) ~= who .. " " then
+		return text
+	end
+	local rest = string.sub(why, #who + 2)
+	return `{who} {verb}! {string.upper(string.sub(rest, 1, 1))}{string.sub(rest, 2)}`
+end
+
 function EndLines.ribbons(rows: { Row }, names: { string }, order: { string }, words: Words): { Ribbon }
 	local ribbons: { Ribbon } = {}
 	for _, id in order do
