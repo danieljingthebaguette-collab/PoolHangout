@@ -25,6 +25,7 @@ local function section(name: string): { [string]: number }
 end
 
 local Phone = { TOP_BAR = 58 }
+Phone.section = section
 Phone.ui, Phone.abilities, Phone.controls, Phone.look =
 	section("Ui"), section("Abilities"), section("Controls"), section("Phone")
 local ui = Phone.ui
@@ -63,5 +64,83 @@ Phone.PHONES = {
 	{ name = "Phone 844 x 390 (iPhone 14)", width = 844, height = 390, touch = true, notch = 47, home = 21 },
 	{ name = "Phone 932 x 430 (iPhone Pro Max)", width = 932, height = 430, touch = true, notch = 59, home = 21 },
 } :: { Screen }
+
+-- For the M30 specs (bannerclear, touchpull): where Client/MomentSlot puts the cards under the top bar.
+local Config = require("../src/Shared/Config")
+local MomentMaths = require("../src/Client/MomentMaths")
+local TouchDevice = require("../src/Client/TouchDevice")
+local PAD = Phone.ui.Padding
+local big, card = section("BigMoment"), section("AbilityCard")
+local abilities, controls, phoneLook = Phone.abilities, Phone.controls, Phone.look
+local SLOTS = abilities.BottomMargin + abilities.SlotSize + abilities.BarGap + abilities.BarBoxHeight
+local LIST = assert(tonumber(string.match(source, "PlayerListClearance = (%d+)")), "PlayerListClearance")
+
+-- MomentSlot.get's input on `screen` at the UI scale setting `setting`, with Roblox's player list shown on a PC
+function Phone.momentInput(screen: Phone.Screen, setting: number): MomentMaths.Input
+	local width, height = screen.width, screen.height
+	local isPhone = TouchDevice.isPhone(screen.touch, width, height, Config.Touch.PhoneShortSide)
+	local left, right, top, bottom, s, moments, barHalf, barTop, under, besideRight
+	if isPhone then
+		local phone = Phone.layout(screen, setting)
+		s, moments = phone.uiScale, phone.moments
+		left, right = phone.sideColumn + screen.notch, phone.sideColumn + screen.notch
+		-- TopBar.height() is topBand / uiScale - Padding; MomentSlot.reserves adds the padding and the scale back
+		local barHeight = phone.topBand / phone.uiScale - PAD
+		top = (barHeight + PAD) * s
+		bottom = phone.bottomBand
+		under = barHeight * s + PAD
+		local scale = s * phone.topBar
+		barHalf = ui.TopBarGap / 2 * scale + (phone.cardWidth + ui.TurnHalo) * scale
+		barTop = phoneLook.EdgePad
+		besideRight = width - (phone.sideColumn + screen.notch)
+	else
+		-- A touch tablet never draws under 1 (PhoneHud); a PC takes the whole setting
+		s, moments = if screen.touch then math.max(setting, 1) else setting, 1
+		left = (ui.MeterReserve + (if screen.touch then ui.LockButtonWidth + PAD else 0)) * s
+		right = ui.TrayReserve * s
+		top = (PAD + ui.CardHeight + PAD) * s
+		local below = SLOTS * height / 1080 * s + PAD
+		local rows = ui.HintRows * controls.Height + (ui.HintRows - 1) * controls.Gap
+		bottom = math.max((math.max(ui.ButtonHeight, rows) + 2 * PAD) * s, below) + screen.home
+		under = (PAD + ui.CardHeight) * s + PAD
+		local gapHalf = ui.TopBarGap / 2 * s
+		local room = (width / 2 - gapHalf - PAD) / s - ui.LeaveButtonWidth - ui.LeaveClear
+		barHalf = gapHalf + (math.max(math.floor(math.min(ui.CardWidth, room)), 1) + ui.TurnHalo) * s
+		barTop = PAD
+		besideRight = width - math.max(PAD + ui.LeaveButtonWidth * s + ui.LeaveClear, if screen.touch then 0 else LIST)
+	end
+	local drawn = s * moments
+	return {
+		width = width,
+		height = height,
+		left = left,
+		right = right,
+		top = top,
+		bottom = bottom,
+		tanHalf = math.tan(math.rad(Config.Camera.TopDownFieldOfView / 2)),
+		fitLength = Config.Table.Length / 2 + Config.Camera.TopDownMargin,
+		fitWidth = Config.Table.Width / 2 + Config.Camera.TopDownMargin,
+		clearLength = Config.Table.Length / 2 + big.SlotRail,
+		clearWidth = Config.Table.Width / 2 + big.SlotRail,
+		railHeight = big.SlotRailTop,
+		barTop = barTop,
+		barHalf = barHalf,
+		under = under,
+		besideLeft = math.max(phoneLook.RobloxButtons, screen.notch),
+		besideRight = besideRight,
+		banner = {
+			w = math.max(big.CalloutWidth, big.Width) * drawn,
+			h = (math.max(big.CalloutHeight, big.Height) + big.TagHeight / 2) * drawn,
+		},
+		ability = { w = card.Width * drawn, h = card.Height * drawn },
+		bannerMin = big.SlotMinText / (big.ReasonSize * drawn),
+		abilityMin = big.SlotMinText / (card.LineSize * drawn),
+		gap = big.SlotGap,
+		freeShare = big.SlotFreeShare,
+		reserveShare = big.SlotReserveShare,
+		-- For the one-line banner's check
+		line = { w = ui.BannerWidth * drawn, h = ui.BannerHeight * drawn },
+	} :: any
+end
 
 return Phone

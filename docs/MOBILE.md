@@ -274,3 +274,30 @@ The short form is a suggestion only, waiting on Daniel's OK. If he prefers other
 ## To check in Studio
 
 The steps, task by task, are in `docs/agents/MOBILE-REPORT.md`. They need the Device Simulator on a phone in landscape, plus one pass on PC to confirm the mouse is unchanged. After that, 30 shots and a full game with abilities on a real phone, at 30 fps or more (BUILD_PLAN Phase 5).
+
+## Cards under the top bar (M30)
+
+The banner's cards (FOUL!, TIME'S UP!, callouts, results, the one-line banner) and the ability card never cover the felt or its rails at rest. Client/MomentMaths chooses the placement for each screen and UI scale, never for a single card, so the table doesn't jump when a card shows. Client/MomentSlot feeds it the screen's sizes, and it also holds TopDownView's reserves. The order of preference:
+
+1. **Under the top bar**, as before. This is used when the framing already leaves room, or when moving the table down costs at most `Theme.BigMoment.SlotFreeShare` (0.5%). Tablets at UI 0.8 and 1 use it.
+2. **Beside the top bar.** The banner goes right of the cards and the ability card left of them, clear of Leave, Roblox's player list and Roblox's buttons. Each card shrinks to fit its space, but its small words never go under 11 px (`SlotMinText`). Wide PCs use this (1920x1080).
+3. **Under the top bar again**, if the table shrinks by at most 3% (`SlotReserveShare`).
+4. **Over the top bar's middle**, above the rail, for the few seconds a card shows. It covers the clock and the inner part of both cards while it's up. 1366x768, 812x623 and tablets at 1.25 use it.
+5. **The same at the smallest readable size**, with the table moved down only as far as that needs. Only phones get here.
+
+While a banner is up, the ability card takes its own slot. Under and over the top bar, that means it is drawn over the banner instead of below it, because below it would reach the table.
+
+Felt width on screen, before → after (tests/bannerclear.spec; set PRINT for every scale):
+
+- PC 1920x1080: 1250 → 1250 px (beside).
+- PC 1366x768: 843 → 843 px (over).
+- PC 812x623: 588 → 588 px (over).
+- Tablet 1024x768: 695 → 693 px (−0.3%, under).
+- Tablet 1366x1024: 989 → 989 px (under).
+- Phone 667x375: 450 → 438 pt (−2.7%).
+- Phone 568x320: 365 → 353 pt (−3.2%).
+- Phone 812x375: 429 → 406 pt (−5.3%).
+
+All phones use the last step, with 15-16 pt of extra room at the top. On phones the ability card's 15 pt lines set the smallest readable size.
+
+The shot camera's Cinematic and Reduced views keep their reserves as before. The touch specs (touchpull, touchclear, touchabilities) include the extra room at the top.

@@ -14,9 +14,11 @@ local Config = require("../src/Shared/Config")
 local Geometry = require("../src/Shared/Physics/Geometry")
 local Items = require("../src/Shared/Items")
 local Placement = require("../src/Shared/Placement")
+local MomentMaths = require("../src/Client/MomentMaths")
 local PhoneLayout = require("../src/Client/PhoneLayout")
 local TouchGesture = require("../src/Shared/TouchGesture")
 local TouchLayout = require("../src/Client/TouchLayout")
+local Phone = require("./touchphone")
 
 local T = Config.Table
 local R = T.BallRadius
@@ -60,8 +62,18 @@ local function perStud(screen: any): (number, any)
 		buttonHeight = buttonHeight,
 	})
 	local margin = Config.Camera.TopDownMargin
+	-- The room kept over the top for the cards under the top bar (M30, Client/MomentSlot)
+	local extra = MomentMaths.compute(Phone.momentInput({
+		name = "",
+		width = screen.width,
+		height = screen.height + screen.insetBottom,
+		touch = true,
+		notch = 0,
+		home = screen.insetBottom,
+	}, screen.uiScale)).extraTop
 	local across = (screen.width - 2 * layout.sideColumn) / (T.Length + 2 * margin)
-	local up = (screen.height + screen.insetBottom - layout.topBand - layout.bottomBand) / (T.Width + 2 * margin)
+	local up = (screen.height + screen.insetBottom - layout.topBand - extra - layout.bottomBand)
+		/ (T.Width + 2 * margin)
 	return math.min(across, up), layout
 end
 local SMALL = { width = 568, height = 320, insetBottom = 0, topInset = 58, uiScale = 1 }
