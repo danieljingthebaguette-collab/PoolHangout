@@ -190,6 +190,23 @@ One short session on a real phone held sideways, with a tablet if one is around:
 - **Rarity words:** the Inventory's detail and the reveal use Theme.Menu.RarityText. The Shop's tile words and the ability shop's row and odds still use the bright Theme.Menu.Rarity on a cream Band, at 1.6-2.7:1.
 - **Motion and flashes:** the foul and end-of-game edge pulses go through FeelBudget.screenFlash, which needs screenFlashes and the shared limit of 3 a second. Reduced motion skips the reveals' animation, the chest's bob included. BoxReveal's cream flash and beams don't check the effects level or the reduced-flashing switch.
 
+## Ability targets by touch (M26)
+
+Every ability with a target or a place, traced from TouchControls through Shared/TouchGesture to the remote, in tests/touchabilities.spec. By touch, a tap or a drag released is one pick where the finger lifts, and the preview follows the finger until then. The payload and the remote are the mouse's. A fingertip reaches at least Config.Touch.FingerReach (24 pt), which is about 1.05 studs at 568x320. The mouse reaches 2 ball radii for a ball and 2.5 for a pocket.
+
+| Ability | By touch | Cancel |
+|---|---|---|
+| Freeze | the nearest ball within a fingertip → UseItem(slot, id) | Cancel button (no remote) |
+| Oil Slick | the felt point nearest, a fingertip over the edge counts → UseItem(slot, {x, y}) | Cancel button |
+| Pocket Block | the nearest pocket within a fingertip → UseItem(slot, index) | Cancel button |
+| Spring Pad | the finger's point; the server snaps it to the cushion → PlaceAbility | Cancel → CancelAbility |
+| Barriers | the finger's point, turned by the Turn button (R or the wheel on PC) → PlaceAbility {x, y, turn} | Cancel → CancelAbility |
+| Vortex, Freeze Space | the finger's point → PlaceAbility | Cancel → CancelAbility |
+| Ratio | the nearest ball's centre within a fingertip, with the marker → PlaceAbility {x, y, turn = marker} | Cancel → CancelAbility |
+| Parry | no step on screen: the server answers the other side's ability | none |
+
+A turn ending or the view closing drops a finger still down, with nothing picked, and backs out of placing on the server. Buttons, such as the squares, Cancel, Turn, the meter, the clock, the tray and the top bar cards, take their taps. The hints along the bottom don't, but the view keeps 30 pt or more of rail between them and the felt, which is more than a fingertip.
+
 ## Phase 5's list against the code (audit, 2026-12-30)
 
 "Spec" is the test that proves the rule in Lune. Specs can't see Roblox's own input, so everything still needs its Studio check.
