@@ -16,7 +16,25 @@ local Device = {}
 local changedEvent = Instance.new("BindableEvent")
 Device.changed = changedEvent.Event :: RBXScriptSignal
 
+-- STUDIO ONLY, A LAYOUT AND SCREENSHOT AID: Workspace's "TestInput" attribute ("Touch" or "Desktop") holds the touch
+-- HUD (or the desktop one) while Studio's Device Simulator is driven by mouse and keyboard, since every such input puts
+-- PreferredInput back to KeyboardAndMouse. Outside Studio it's never read, so a live server can't change detection.
+-- It only changes which layout draws: a mouse click is still a mouse click, never a touch, so touch gestures (aim,
+-- pull, ball in hand, targets, the spin dot) still need a real finger (docs/MOBILE.md "Real-touch session").
+local STUDIO = RunService:IsStudio()
+local TEST_INPUT = "TestInput"
+local function testInput(): boolean?
+	if not STUDIO then
+		return nil
+	end
+	return TouchDevice.testInput(workspace:GetAttribute(TEST_INPUT))
+end
+
 function Device.isTouch(): boolean
+	local forced = testInput()
+	if forced ~= nil then
+		return forced
+	end
 	return TouchDevice.isTouch(
 		UserInputService.PreferredInput.Name,
 		UserInputService.TouchEnabled,
@@ -90,6 +108,10 @@ end
 -- Turning a phone end over end moves its notch without resizing the screen
 GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(check)
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+-- Studio only: setting or clearing TestInput relayouts the HUD at once, through `changed`
+if STUDIO then
+	workspace:GetAttributeChangedSignal(TEST_INPUT):Connect(check)
+end
 watchCamera()
 
 return Device
