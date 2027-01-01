@@ -222,6 +222,23 @@ Each is a `Config.Progress` value, off by default, reversible by setting it back
 
 Not proposed: anything with streaks, timers, daily logins or reminders, and no change to prices, rarities or odds.
 
+## Boxes and purchases under failure, and the odds audit (P22, 2027-01-01)
+
+`tests/boxedge.spec.luau` runs the real server modules on the in-memory store. Each case checks the record, the ledger, the store and what the client is told. Nothing needed fixing.
+
+- **The same open request twice:** it opens once, and the repeat is refused "Already done" with no reveal. Two different ids open two boxes, never the same item. Two ids in the same moment: the cooldown takes one and the other does nothing.
+- **Closing the Shop mid-reveal:** the result is sent before the state, and both are saved before any reveal plays, so closing keeps the item.
+- **Leaving right after the decision:** the item and the spent box are saved once, and the record is released. After rejoining, the resent request opens nothing.
+- **The save after the decision failing:** the store keeps the box and no item, with nothing half-written. The autosave then writes both, and the next load has the item once and no box.
+- **The opening's save and three autosaves failing in a row:** nothing is lost, and the next autosave writes the latest record.
+- **A shutdown mid-opening:** BindToClose writes it and releases the record.
+- **Exactly enough Coins, twice:** one buy, then "Not enough Coins". The same holds for a cosmetic.
+- **The midnight rollover:** an offer sells before midnight. After midnight, yesterday's offer is refused "That offer has ended", takes nothing, and today's offers are sent.
+- **A box with only owned items left:** it can't be bought ("You own everything in this box", no Coins taken). One already held opens for its refund, never a duplicate.
+- **Every reveal tier through the acceptance fixture:** the ledger's "open" entry names the item the client was told, at that rarity.
+- **The odds audit:** the Shop's listed chances are the server's own (`Boxes.odds`) for nothing owned, one of each rarity owned, one item left and everything owned. Owned items are always excluded, and the rest are renormalised by rarity weight and split evenly, adding up to 100%. A 20,000-step sweep of the roll lands only on listed items, as often as listed. No chance is under 0.05%, so none shows as "0.0%".
+- **Near misses:** none. The box's lead-up is the same for every result. Its inner glow is the box's own colour until the lid opens, and only then the real rarity's (Client/BoxModel `setGlow`). The ability capsule is cream until it glows in the real rarity, and there's no cycling through other items.
+
 ## Acceptance fixtures (P20, 2027-01-01)
 
 Studio-only tools for the acceptance session: they put a test record in the state a step needs, so a screen can be checked and screenshotted without hours of play. **This is fixture-based verification, not real play.** A screen checked through a fixture shows that it draws a given state correctly; it doesn't show that real games reach that state. The real path still needs its own check (ACCEPTANCE.md).
