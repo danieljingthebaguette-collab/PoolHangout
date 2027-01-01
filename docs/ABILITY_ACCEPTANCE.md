@@ -13,6 +13,35 @@ evidence, or **GAP**.
 | Barriers, Spring Pad, 200% Shot, Vortex, Freeze Space, Parry, Ratio, Bomb Ball, Infinite Spin | **No**: development only | `live = false`; `Config.Abilities.DevOnly` true and `Abilities.Dev`; never in a loadout, the shop, a roll or a reward (progress: "the catalog…", "roll odds: only what can be given…"), and `tests/release.spec` blocks any of them reaching `Items.List`. Testers only, in Studio or at a Coach-only table (`tests/prodconfig`: "Give and the development abilities do nothing in a real game"). The ability tutorial lends 200% Shot, Spring Pad and Parry for its lessons only (abilitytutorial: "lends its charges… only tutorial-safe ones") |
 | "Legacy" | none | The five launch abilities are the Phase 3 items. `Abilities.StoryboardFlowForLegacy` false keeps their own use flow: press 1 or 2, a target when needed |
 
+## All 14 abilities at a glance (checked against the source, 2027-01-01, 85a37c5)
+
+"Prod" is the build `tools/RCProd.sh` checks (PhysicsTestLive off). "Live" means seen in a Studio playtest. "2P"
+means seen in a 2-player Server & Clients session.
+
+| Ability | Built | Dev (Studio) | Prod build | Normal players | Its own effect on screen | Verified in play | Daniel |
+|---|---|---|---|---|---|---|---|
+| Power Shot | yes | yes | yes | starter | flame trail (placeholder) | live, Phase 3 onward; 2P 2026-12-27 | look (A10), numbers (A7) |
+| Freeze | yes | yes | yes | starter | icy ring and tint | live 2026-12-21; 2P Phase 3 | same |
+| Oil Slick | yes | yes | yes | starter | glossy patch | live 2027-01-01 | same |
+| Blast Ball | yes | yes | yes | Coins | burst and ring | live Phase 3 onward | same |
+| Pocket Block | yes | yes | yes | Coins | lid | live Phase 3; pocketblock.spec | same |
+| Barriers | prototype | testers only | no | no | block, crack, chips | live 2026-12-27; 2P 2026-12-21 | A11 + its numbers |
+| Spring Pad | prototype | testers only | no | no (lent in the ability tutorial only) | pad, spring, break | live vs Coach; 2P on a break 2026-12-21 | same |
+| Vortex | prototype | testers only | no | no | turning disc | placed live; the bend in specs only | same, plus its strength |
+| Freeze Space | prototype | testers only | no | no | icy disc | placed live, shot ended | same |
+| 200% Shot | prototype | testers only | no | no (lent in the ability tutorial only) | the meter's stretch only | a 2.00 shot live | same |
+| Bomb Ball | prototype | testers only | no | no | **none**: use banner only | live, no errors; 2P 2026-12-21 | same |
+| Parry | prototype | testers only | no | no (lent in the ability tutorial only) | **none**: refusal badge only | 2P 2026-12-21 | same |
+| Ratio | stand-in (a split, no real extra balls) | testers only | no | no | placeholder ring and text | live, solo | same, plus its split |
+| Infinite Spin | prototype | testers only | no | no | **none**: use banner only | live 2026-12-27 | same |
+
+**Why 5 and not 9.** GAME_SPEC's approved roster is the 5 Phase 3 items ("Items: The 5 items"). The storyboard's 9
+arrived on 2026-12-16 as proposals. GAME_SPEC "Progression and money" says they show "as 'Coming soon' until approved
+and built". They were built as tester-only prototypes on 2026-12-19 (`live = false`, `Config.Abilities.DevOnly`),
+waiting on Daniel's numbers and on the 5 → 9 plan in ABILITIES.md. The code matches the spec, so nothing needs
+correcting. Daniel's choice is DANIEL_APPROVAL A11. Switching one on is `live = true` plus leaving
+`Config.Abilities.Dev`, one ability at a time, undone the same way.
+
 ## The matrix (the five launch abilities)
 
 Specs are in `tests/`. "items" means `items.spec`, "physics" `items.physics.spec`, "touch" `touchabilities.spec`.

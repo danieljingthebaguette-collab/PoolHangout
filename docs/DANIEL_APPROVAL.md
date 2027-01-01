@@ -28,6 +28,14 @@ docs/DECISIONS.md (the number in brackets is its row there).
 10. **The look** (rows 9, 10, 11): the rooftop over the city instead of the lodge; the polished "premium" materials;
     and everything built since (opening, HUD, signs, Profile, rewards, cosmetics, box opening, effects, coin flip,
     Play panel, phone layout, ball rings). Recommended: approve all three as first looks. Yes / Not yet
+11. **Which abilities the launch has** (GAME_SPEC "Progression and money", docs/ABILITIES.md). Players get the 5
+    abilities from the spec: Power Shot, Freeze and Oil Slick to start, Blast Ball and Pocket Block for Coins. The
+    storyboard's 9 (Barriers, Spring Pad, Vortex, Freeze Space, Ratio, 200% Shot, Bomb Ball, Parry, Infinite Spin) are
+    built as test-only prototypes: only you can try them in Studio. Their numbers are placeholders. Three have no
+    effect of their own yet (Bomb Ball, Infinite Spin, Parry). Ratio is a stand-in, and none has been in a real
+    players' game since Dec 21. Recommended: the 5 for the beta and launch, then add the 9 one at a time in the weekly
+    updates, each after its own playtest. Switching one on is one line per ability, easy to undo. The 5 → 9 swap plan
+    (who gets what for free) is in ABILITIES.md. The 5 / The 9 now / Some: ____
 
 ## B. Recommended defaults: one answer for all of them
 
@@ -58,3 +66,6 @@ Answer any you care about. The rest wait.
 - Painted table rails and a calmer, darker floor under each table, so the green cloth stands out.
 - The Aurora Cue in two colours instead of a rainbow, so the rainbow keeps meaning "your ability bar is full".
 - Spin strength measured against recordings of 8 Ball Duels (needs recordings).
+- The FOUL / TIME'S UP / ability cards: beside the top bar on wide PC screens, and a shorter card on phones and
+  1366×768 screens. Shorter means the ability card has no description line, and a long foul reason is cut with "…".
+  That keeps the table full size everywhere (phones lose at most 3%).
