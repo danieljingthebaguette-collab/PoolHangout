@@ -20,6 +20,12 @@ the doc that owns it.
   to Custom, and Coach games paid 0 Coins before and after. A 2-player rematch is still BETA.md's to prove (check 2).
 - **No leak** over 5 Coach games in a row with 4 rematches: the server stayed at 62,061 instances (62,061 before), the
   client went from 107,210 to 107,207, and there were 0 server errors.
+- **Boxes, live in Studio (2027-01-01, acceptance-20270101 y_01-y_11):** one box at each tier, forced with the
+  fixture's `nextBoxRarity`: Common Maple Cue, Uncommon Gold Rim Set, Rare Neon Set, Epic Aurora Cue. Each card
+  matched its tier and the server log, and the owned count went up by one each time. The equipped Aurora Cue and
+  Neon Set showed in the next game.
+- **Abilities and the clock, live (2027-01-01):** an Oil Slick placed, then a full-power shot across it, with 0 server
+  errors. The TIME'S UP card was seen at 812 x 623 (z_01); where it sits is being reworked in M31.
 - **Specs:** remote floods (remoteflood), the production configuration (prodconfig), launch-ability pairs
   (launchcombos) and crate correctness (crates), on top of the rest of the suite. docs/ABILITY_ACCEPTANCE.md maps each
   launch ability to its proof.
