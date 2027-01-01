@@ -2640,14 +2640,18 @@ local Theme = {
 			PulseSeconds = 0.3,
 			PulseWidth = 5, -- the ring's line, thinning as it goes
 			PulseReach = 1.1, -- of the view's size, across, where it ends
-			-- How long each rarity's risen item is held up before the card. Legendary isn't used by any cosmetic yet;
-			-- its Color stands in until Theme.Menu.Rarity has one.
+			-- A tier with more than one ring (Rings below) sends each after the one before, reaching a little further,
+			-- a ripple that only starts once the lid shows the real rarity (U35); each takes an effect slot
+			PulseGap = 0.12, -- seconds between a tier's rings
+			PulseReachStep = 0.18, -- each later ring ends this much further, of the view's size
+			-- How long each rarity's risen item is held up before the card, and its rings as the lid opens. Legendary
+			-- isn't used by any cosmetic yet; its Color stands in until Theme.Menu.Rarity has one.
 			Tiers = {
-				Common = { Hold = 0.3 },
-				Uncommon = { Hold = 0.4 },
-				Rare = { Hold = 0.6 },
-				Epic = { Hold = 1.0 },
-				Legendary = { Hold = 1.3, Color = Color3.fromRGB(255, 196, 106) },
+				Common = { Hold = 0.3, Rings = 1 },
+				Uncommon = { Hold = 0.4, Rings = 1 },
+				Rare = { Hold = 0.6, Rings = 2 },
+				Epic = { Hold = 1.0, Rings = 3 },
+				Legendary = { Hold = 1.3, Rings = 3, Color = Color3.fromRGB(255, 196, 106) },
 			},
 		},
 	},

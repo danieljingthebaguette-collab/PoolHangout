@@ -11,6 +11,8 @@ local Geometry = require(ReplicatedStorage.Shared.Physics.Geometry)
 local PhysicsTestAccess = require(ReplicatedStorage.Shared.PhysicsTestAccess)
 local TableSpace = require(ReplicatedStorage.Shared.TableSpace)
 local Theme = require(ReplicatedStorage.Shared.Theme)
+local FeelBudget = require(script.Parent.FeelBudget)
+local FeelMaths = require(script.Parent.FeelMaths)
 
 local Effects = {}
 
@@ -28,6 +30,8 @@ local SINKING = 0.99
 local live = 0
 -- Which spark color comes next
 local nextColor = 0
+-- Power Shot's flames alive now, kept under the effects level's particle cap (FeelBudget)
+local flamesLive = 0
 
 -- A bare anchored part for an effect, that nothing can touch or click, parented to the felt so it goes if the table
 -- does. It destroys itself after `seconds`. Callers check look.MaxParts first.
@@ -223,10 +227,13 @@ local function show(kind: string, part: BasePart, felt: BasePart, share: number)
 end
 
 -- Blast Ball going off at (x, y) in table space: a ring that grows from the ball out to `reach` ball radii, as far as
--- the blast pushes, thinning as it fades, and a ring of the break's big sparks
+-- the blast pushes, thinning as it fades, and a ring of the break's big sparks, no more than the effects level's
+-- particles. With Reduced motion the ring is drawn at its full reach and only fades, with no sparks flying (U35).
 function Effects.burst(felt: BasePart, r: number, x: number, y: number, reach: number)
+	local still = FeelBudget.reduced()
 	if live < look.MaxParts then
-		local start, finish = 2 * r, 2 * reach * r
+		local finish = 2 * reach * r
+		local start = if still then finish else 2 * r
 		local part = newPart(
 			felt,
 			look.BurstSeconds,
@@ -236,20 +243,30 @@ function Effects.burst(felt: BasePart, r: number, x: number, y: number, reach: n
 		)
 		local stroke = ringOn(part, PULSE_PIXELS / r, look.BurstLine * PULSE_PIXELS, 0)
 		local out = TweenInfo.new(look.BurstSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		TweenService:Create(part, out, { Size = Vector3.new(finish, 0.001, finish) }):Play()
+		if not still then
+			TweenService:Create(part, out, { Size = Vector3.new(finish, 0.001, finish) }):Play()
+		end
 		TweenService:Create(stroke, TweenInfo.new(look.BurstSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Thickness = look.BurstLineEnd * PULSE_PIXELS,
+			Thickness = (if still then look.BurstLine else look.BurstLineEnd) * PULSE_PIXELS,
 			Transparency = 1,
 		}):Play()
 	end
-	sparks(felt, r, x, y, 1, 0, look.BurstSparks, true, 0, 180)
+	if not still then
+		local count = FeelMaths.pieces(look.BurstSparks, look.BurstSparks, 1, FeelBudget.caps().particles)
+		sparks(felt, r, x, y, 1, 0, count, true, 0, 180)
+	end
 end
 
--- One flame of Power Shot's trail at a ball `r` in radius: a chunky block that shrinks as it rises, colors in turn
+-- One flame of Power Shot's trail at a ball `r` in radius: a chunky block that shrinks as it rises, colors in turn.
+-- No more alive at once than the effects level's particles; with Reduced motion it only fades where it is (U35).
 function Effects.flame(felt: BasePart, r: number, x: number, y: number, scale: number?)
-	if live >= look.MaxParts then
+	if live >= look.MaxParts or flamesLive >= FeelBudget.caps().particles then
 		return
 	end
+	flamesLive += 1
+	task.delay(look.FlameSeconds, function()
+		flamesLive -= 1
+	end)
 	nextColor = nextColor + 1
 	local size = Vector3.one * look.FlameSize * r * (scale or 1)
 	local turn = CFrame.Angles(0, math.random() * math.pi, 0)
@@ -260,7 +277,12 @@ function Effects.flame(felt: BasePart, r: number, x: number, y: number, scale: n
 		size,
 		TableSpace.toWorld(felt, x, y, look.FlameHeight * r) * turn
 	)
-	TweenService:Create(part, TweenInfo.new(look.FlameSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+	local fade = TweenInfo.new(look.FlameSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	if FeelBudget.reduced() then
+		TweenService:Create(part, fade, { Transparency = 1 }):Play()
+		return
+	end
+	TweenService:Create(part, fade, {
 		Size = TINY,
 		CFrame = TableSpace.toWorld(felt, x, y, (look.FlameHeight + look.FlameRise) * r) * turn,
 	}):Play()
