@@ -62,7 +62,8 @@ The prototype is in `../PoolHangout-Validation/rojo-proto/` (Rojo 7.8.1 through 
   the root: Rojo only applies sync rules to files under the project file's own folder, so a project file elsewhere
   turns `Main.local.luau` into a ModuleScript (found while testing).
   `rojo = "rojo-rbx/rojo@7.8.1"` is pinned in `rokit.toml`.
-- `rojo build` gives exactly `src/`: 129 scripts, every path, class and source equal (`tools/StudioDiff`).
+- `rojo build` gives exactly `src/`: 129 scripts on 2026-12-30 (165 on 2027-01-01), every path, class and source
+  equal (`tools/StudioDiff`).
 - `tools/StudioDiff.luau` takes what Studio holds (a `tools/SyncStudio.luau` printout, or a place file) and sorts each
   difference from disk. **Stale** means an older commit's or a backup's copy, safe to overwrite. **New work** means
   it's in no commit or backup, and the deploy is refused; `--export` writes such scripts out of a place file. It also
@@ -77,7 +78,8 @@ The prototype is in `../PoolHangout-Validation/rojo-proto/` (Rojo 7.8.1 through 
   - on new work in Studio, or a `rojo build` that differs from `src/`.
   Then it snapshots `src/` and serves. On 2026-12-30 it refused as it should: the preflight's rollback check caught
   five stale files Script Sync had just written over disk.
-- **Dry run** against the live place, 2026-12-30: Studio and disk 129 scripts each, create 0, update 0, nothing that
+- **Dry run** against the live place, 2026-12-30: Studio and disk 129 scripts each (the Dec 30 count; `src/` has 165
+  on 2027-01-01, so the dry run must be re-run before the switch), create 0, update 0, nothing that
   isn't a script or a folder in the synced folders, so connecting would change nothing. That printout came after the
   20:45 overwrite: it shows Studio matched disk at that moment. The rollback check is what clears disk itself.
   Re-run both before switching.

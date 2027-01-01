@@ -14,7 +14,7 @@ Cosmetics.KIND_NAMES = {
 	cue = "Cues",
 	balls = "Ball sets",
 	effect = "Shot effects",
-	victory = "Victory",
+	victory = "Victories",
 	emote = "Emotes",
 } :: { [string]: string }
 Cosmetics.DEFAULTS = {
