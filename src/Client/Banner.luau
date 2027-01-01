@@ -23,7 +23,9 @@ local Banner = {}
 
 -- The banner's card and text, once it's built, and how many messages it has shown, so an older message's timer leaves
 -- a newer one up
-local banner: { box: Frame, text: TextLabel, big: BigMoment.BigMoment }? = nil
+local banner: { box: Frame, text: TextLabel, big: BigMoment.BigMoment, place: () -> () }? = nil
+-- Whether the big moment up now is a result, whose taller card has its own size in the slot (MomentSlot)
+local showingResult = false
 local bannersShown = 0
 -- One message: a plain line, or a big moment
 type Message = string | Moments.Moment
@@ -66,9 +68,10 @@ local function bannerCard(gui: ScreenGui)
 		local at = slots.banner
 		box.Position = UDim2.fromOffset(at.x, at.y)
 		big.holder.Position = box.Position
-		UiScale.setFactor(big.holder, moments * at.scale)
-		local lineWide = Theme.Ui.BannerWidth * UiScale.get() * moments
-		UiScale.setFactor(box, moments * math.min(at.scale, slots.room / lineWide))
+		-- Where the band under the bar is short, the big moments' compact form (M32)
+		big.setCompact(slots.compact)
+		UiScale.setFactor(big.holder, moments * (if showingResult then slots.scales.result else slots.scales.banner))
+		UiScale.setFactor(box, moments * slots.scales.line)
 	end
 	MomentSlot.onChanged(place)
 	box.Size = UDim2.fromOffset(Theme.Ui.BannerWidth, Theme.Ui.BannerHeight)
@@ -84,7 +87,7 @@ local function bannerCard(gui: ScreenGui)
 	local fit = Instance.new("UITextSizeConstraint")
 	fit.MaxTextSize = Theme.Ui.LargeTextSize
 	fit.Parent = text
-	banner = { box = box, text = text, big = big }
+	banner = { box = box, text = text, big = big, place = place }
 end
 
 -- Shows a message for `seconds`, replacing any message still up
@@ -116,6 +119,9 @@ local function showBanner(message: Message, seconds: number)
 		task.delay(seconds, over)
 	else
 		parts.box.Visible = false
+		-- A callout, a foul or a timeout is the compact card (BigMoment); anything else is a result's
+		showingResult = message.kind ~= "callout" and message.kind ~= "foul"
+		parts.place()
 		parts.big.play(message, seconds, over)
 	end
 	changed()

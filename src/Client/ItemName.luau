@@ -59,13 +59,15 @@ function ItemName.build(playerGui: Instance)
 	group.Parent = holder
 	-- Where MomentSlot says, clear of the table at rest (M30): in the banner's slot (over the banner while one is up;
 	-- stacked under it, as before, it reached the table), or left of the top bar's cards where there's room
+	local layout: (compact: boolean) -> () = function() end
 	local function place()
 		local phone = PhoneHud.get()
-		local at = MomentSlot.get().ability
+		local slots = MomentSlot.get()
+		local at = slots.ability
 		holder.Position = UDim2.fromOffset(at.x, at.y)
-		UiScale.setFactor(holder, (if phone then phone.moments else 1) * at.scale)
+		UiScale.setFactor(holder, (if phone then phone.moments else 1) * slots.scales.ability)
+		layout(slots.compact)
 	end
-	MomentSlot.onChanged(place)
 	local pop = Instance.new("UIScale")
 	pop.Parent = group
 	local box = Instance.new("Frame")
@@ -109,6 +111,26 @@ function ItemName.build(playerGui: Instance)
 	local line = text(lineTop, look.Height - lineTop - look.LineBottom, look.LineSize)
 	line.TextWrapped = true
 	line.TextYAlignment = Enum.TextYAlignment.Top
+	-- The full card, or where the band under the bar is short its compact form (M32): the picture, the icon and the
+	-- name, with no description
+	local nameFit = name:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+	layout = function(compact: boolean)
+		local picture = if compact then look.CompactPicture else look.Picture
+		local high = if compact then look.CompactHeight else look.Height
+		local size = if compact then look.CompactNameSize else look.NameSize
+		holder.Size = UDim2.fromOffset(if compact then look.CompactWidth else look.Width, high)
+		avatar.Size = UDim2.fromOffset(picture, picture)
+		icon.Position = UDim2.new(0, look.Padding + picture + look.Gap, 0.5, 0)
+		icon.Size = UDim2.fromOffset(picture, picture)
+		local from = look.Padding + 2 * (picture + look.Gap)
+		name.Position = UDim2.fromOffset(from, if compact then (high - size) / 2 else look.NameTop)
+		name.Size = UDim2.new(1, -from - look.Padding, 0, size)
+		nameFit.MaxTextSize = size
+		line.Position = UDim2.fromOffset(from, lineTop)
+		line.Size = UDim2.new(1, -from - look.Padding, 0, look.Height - lineTop - look.LineBottom)
+		line.Visible = not compact
+	end
+	MomentSlot.onChanged(place)
 	gui.Parent = playerGui
 	shown = { group = group, pop = pop, avatar = avatar, figure = figure, icon = icon, text = name, line = line }
 end

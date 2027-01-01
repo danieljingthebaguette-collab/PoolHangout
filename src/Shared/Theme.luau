@@ -3055,6 +3055,14 @@ local Theme = {
 		CalloutWidth = 400,
 		CalloutHeight = 64,
 		CalloutTitleSize = 26, -- the title over the reason, clear of it
+		-- Its compact form (M32), where the band under the top bar is short (phones, 1366 x 768): the title over one
+		-- short line of the reason, a result's too, with no tag
+		CompactWidth = 360,
+		CompactHeight = 30,
+		CompactTitleTop = 1,
+		CompactTitleSize = 14, -- both lines at least SlotMinText on a phone's 0.8 scale
+		CompactReasonSize = 14,
+		CompactReasonBottom = 0,
 		Line = 5, -- the moment's color along the card's top edge
 		TagHeight = 24, -- the short tag over that edge ("GAME OVER")
 		TagTextSize = 16,
@@ -3063,9 +3071,8 @@ local Theme = {
 		-- Where the cards under the top bar go in the top-down view, so none covers the table (M30, Client/MomentMaths):
 		SlotGap = 4, -- pixels between a card and the table, the top bar or an edge
 		SlotMinText = 11, -- a card may shrink until its smaller words are this size, and no further
-		SlotFreeShare = 0.005, -- the table may shrink by this share, about nothing, to keep a card under the top bar...
-		SlotReserveShare = 0.03, -- ...or by this much, when the band beside the top bar has no room either
-		SlotRail = 1.1, -- studs of rail past the felt's edge, kept clear with the felt (docs/MODELS.md)...
+		SlotRail = 0.45, -- studs past the felt's edge kept clear with it: the pockets' mouths (0.36) and a little; the whole rail
+		-- (1.1) leaves phones no room under the top bar (docs/MOBILE.md "Cards under the top bar")...
 		SlotRailTop = 0.8, -- ...and how far their tops stand over the felt at most
 		Accents = {
 			foul = Color3.fromRGB(237, 16, 93), -- the kit's red: a warning
@@ -3094,6 +3101,12 @@ local Theme = {
 		LineSize = 15,
 		LineBottom = 7,
 		PullFadeSeconds = 0.1, -- gone this fast once you start a pull
+		-- Its compact form (M32), where the band under the top bar is short: the picture, the icon and the name, no
+		-- description (the Abilities panel and the effect itself explain it)
+		CompactWidth = 300,
+		CompactHeight = 38,
+		CompactPicture = 28,
+		CompactNameSize = 20,
 	},
 
 	-- The end screen's award ribbons (UI, step 6d), by Rules/Awards' ids. A reason follows the player's name ("Ann: 4 in
