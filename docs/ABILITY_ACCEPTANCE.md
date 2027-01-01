@@ -43,7 +43,7 @@ Specs are in `tests/`. "items" means `items.spec`, "physics" `items.physics.spec
 - **Reduced motion and low effects** for Power Shot's flame trail and Blast Ball's burst: `Client/Effects.luau:225,
   249` and `Client/ItemEffects.luau:593, 616` (UI). Either gate them on `FeelBudget.reduced()` and `FeelBudget.caps()`,
   as `FeelDraw` does, or confirm with Daniel that they stay.
-- **A real phone** for every touch path (MOBILE.md, RELEASE_BLOCKERS #9).
+- **A real phone** for every touch path (MOBILE.md, RELEASE_BLOCKERS C2).
 
 ## What only a live or 2-player check can prove
 

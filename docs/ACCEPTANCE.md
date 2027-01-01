@@ -79,7 +79,7 @@ step. Rows of RELEASE.md "The launch checklist" that pass move to "Implemented a
 
 | Step | What | Time | How, and where the detailed lines are |
 |---|---|---|---|
-| 1 | **A fresh local test build** | 10 min | COLLABORATION.md "A local test place": the Baseplate template, `game.PlaceId == 0` checked first, `lune run tools/ServeSrc` and tools/StudioDeploy, BuildTable and BuildRooftop by loadstring. Both `[Build]` lines say "all N scripts present". Never the shared place (RELEASE_BLOCKERS #8). Part A below |
+| 1 | **A fresh local test build** | 10 min | COLLABORATION.md "A local test place": the Baseplate template, `game.PlaceId == 0` checked first, `lune run tools/ServeSrc` and tools/StudioDeploy, BuildTable and BuildRooftop by loadstring. Both `[Build]` lines say "all N scripts present". Never the shared place (RELEASE_BLOCKERS A4). Part A below |
 | 2 | **Release config, as it stands** | 5 min | `lune run tests/run release RELEASE` (expected to fail only on the four names RELEASE.md lists) and `lune run tests/run release`; Config.Debug.TestStore on, Coach on |
 | 3 | **Desktop: opening, lobby, panels, both tutorials** | 35 min | Part B (B1-B8), then the first tutorial, the ability course and Training → Advanced to the end; Skip in each once |
 | 4 | **Desktop: 1v1 against Coach** | 30 min | Part C game 1 (C1-C14): the coin flip, fouls, ball in hand, the 8, rematch and Back to lobby. UI screenshots (**shot** lines) at 1920 x 1080 and UI scale 80/100/125% |
@@ -87,13 +87,13 @@ step. Rows of RELEASE.md "The launch checklist" that pass move to "Implemented a
 | 6 | **Cosmetics, boxes, progression, economy** | 30 min | VISUAL_HANDOFF.md (cues, ball sets, shot effects, victories, emotes, the box and the opening): every tile previews, the animated looks move, trails follow the cue ball in a game, the victory plays on a win. Boxes: give boxes with the Dev tools and open them until each rarity's colour has shown (a box picks by its listed odds, so an Epic can take many; "reset" starts again); Skip and Reduced motion jump to the card. End-screen Coins and XP match the Profile; a level-up and an achievement show once. Production's lines in docs/agents/PRODUCTION-REPORT.md (P15, P16 below) |
 | 7 | **Two players: 1v1, rematch, disconnect, takeover** | 45 min | Server & Clients, 2 players, `Config.Debug.LightClients` on: Part E (E1-E7), plus Parry against a real ability, a disconnect mid-shot (the shot counts, 15 s for a taker, then the win), a seat taken over by a third client if memory allows (Part F), and an early forfeit paying the stayer their share with no box counted |
 | 8 | **Mobile in the Device Simulator, by touch** | 40 min | Part D (D1-D17), then MOBILE.md "Real-device acceptance" 1-10 in the simulator and docs/agents/MOBILE-REPORT.md's Studio checks (M1-M19) not already covered |
-| 9 | **Environment screenshots and performance** | 20 min | The 12 views of `PoolHangout-Validation/env-20261227` (Premium and Standard), the opening's last frame, the Christmas look; then Settings → show stats and the MicroProfiler on a break with all 12 tables idle and one playing: note fps, render ms and memory. A real phone and PC measurement stays RELEASE_BLOCKERS #11 |
+| 9 | **Environment screenshots and performance** | 20 min | The 12 views of `PoolHangout-Validation/env-20261227` (Premium and Standard), the opening's last frame, the Christmas look; then Settings → show stats and the MicroProfiler on a break with all 12 tables idle and one playing: note fps, render ms and memory. A real phone and PC measurement stays RELEASE_BLOCKERS C3 |
 | 10 | **Persistence in Studio** | 10 min | With the test store: the Dev tools' "failSaves" 3 and "storeDown", then buy and open a box; leave and rejoin the same session: nothing lost or doubled. The published-build half is Part G |
-| 11 | **Daniel's sync recovery** | 15 min, with Daniel | COLLABORATION.md "Check your build" on Daniel's computer, then "Recovery" below if his place holds the stale copy. Only after this is the shared place deployed to (RELEASE_BLOCKERS #8) |
+| 11 | **Daniel's sync recovery** | 15 min, with Daniel | COLLABORATION.md "Check your build" on Daniel's computer, then "Recovery" below if his place holds the stale copy. Only after this is the shared place deployed to (RELEASE_BLOCKERS A4) |
 | 12 | **Write it up** | 15 min | Each RELEASE.md checklist row's new status; the art director gets the **shot** screenshots (at most about 18 a review) |
 
-Left for later on purpose: the 4-player 2v2 (RELEASE_BLOCKERS #1, needs about 10 GB free), a real phone (Part G2),
-saves against a real DataStore (RELEASE_BLOCKERS #7) and everything on a published build (Part G).
+Left for later on purpose: the 4-player 2v2 (RELEASE_BLOCKERS C1, needs about 10 GB free), a real phone (Part G2),
+saves against a real DataStore (RELEASE_BLOCKERS C4) and everything on a published build (Part G).
 
 ## Checklist (run in Studio, real mouse and keyboard; record what you saw)
 
@@ -234,7 +234,7 @@ Use an iPhone 8 first, then a 2400 x 1080 Android, then a phone with a notch. Co
 
 ### E. Two players (Server & Clients, 2 players)
 
-About 5.4 GB of memory has to be free first (RELEASE_BLOCKERS.md #1).
+About 5.4 GB of memory has to be free first (RELEASE_BLOCKERS.md C1).
 
 - [ ] E1. Each sees the other's hand cue between turns, in that player's equipped colours, and none on the shooter [U6].
 - [ ] E2. Finish a game, both press Rematch, finish again: both screens show the same running score [U5].
@@ -250,7 +250,7 @@ About 5.4 GB of memory has to be free first (RELEASE_BLOCKERS.md #1).
 - [ ] F1. Three clients: two play and the third stands beside the table. The third's screen shows "... WINS!" with GAME OVER [U2].
 - [ ] F2. A 2v2 with two long names on one side: both readable, clear of the ball icons and item strips **shot** [U7]. Studio's test
   names ("Player1") are short, so this needs real accounts on the private build.
-- [ ] F3. The rest of the 4-player run is RELEASE_BLOCKERS.md #1.
+- [ ] F3. The rest of the 4-player run is RELEASE_BLOCKERS.md C1.
 
 ### G. Only on a private published build
 

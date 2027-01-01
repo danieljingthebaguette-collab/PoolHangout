@@ -22,7 +22,7 @@ Shubhan's brief of 2026-12-16 ("Persistent Ability Collection, Loadouts and Prog
 ## What a save guarantees, and what it doesn't (2026-12-26)
 
 Measured against the in-memory test store only (tests/savestore.spec: 18 cases with failures injected); a real
-DataStore has never been used for testing, and needs a separate test experience (RELEASE_BLOCKERS #7).
+DataStore has never been used for testing, and needs a separate test experience (RELEASE_BLOCKERS C4).
 
 - **Saved at once:** every purchase, box opening, unlock and a game's payment (`PlayerData.changed(player, true)`),
   each with its request or game id in the ledger, so a retry after a failure can't pay or charge twice.
@@ -365,7 +365,7 @@ the release save. A purchase still saves at once when nothing else is saving.
   failed autosaves, a failed final save). Coins and items are never written half: each change is one ledger step.
 - **The session lock** is claimed on load, renewed by every save (autosave writes every record), released on leave;
   a fresh lock held elsewhere is waited for, then the player plays unsaved; an expired one is taken over. Proven on the
-  test store only: the real-DataStore test is RELEASE_BLOCKERS #7.
+  test store only: the real-DataStore test is RELEASE_BLOCKERS C4.
 - **A reconnect mid-box:** the box is used up and the item owned in one step, saved before the reveal plays. Leaving
   mid-reveal releases with the item. A crash before that save loses both the box's use and the item together
   (savestore.spec), never one without the other.
