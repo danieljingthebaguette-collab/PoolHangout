@@ -183,6 +183,30 @@ One short session on a real phone held sideways, with a tablet if one is around:
 13. **Accidental input:** rest a palm on the screen's edge and tap the felt, then shoot while a notification slides down. Pass: no stray shot or aim change.
 14. **A full game** with abilities, then 30 shots in a row. Pass: no stuck pull, no stray shot, and 30 fps or more (show stats in Settings).
 
+## Pinned panels and text size (M25)
+
+- **Pinned panels** (U27): a panel's screen keeps Roblox's insets, so its top sits under the top bar, inside a notch and above the home bar. At 568x320 the Shop and the Inventory draw at 0.69: the card's top is 26 pt under the top bar, its header 48 pt with a 44 pt close button, the tabs 45 pt and whole on opening, and its tallest bottom 10 pt above the screen's. At 812x375 with a notch and home bar the scale is 0.75. tests/touchpanels.spec checks every lobby panel on both screens. The tab strip is inside the scrolling body, so it scrolls away with the contents and comes back when you scroll up.
+- **Text at 568x320** (tests/accessibility.spec): 17 sizes draw under 11 pt and are listed in its KNOWN_SMALL, waiting on UI's files. Among them: Shop and Inventory tile words (8.9-10.3 pt at the 0.69 scale), Settings' ON/OFF 9.8, the level card's LEVEL 8.4, a top bar name shrunk to 7.3, and the tutorial's STEP line 8.7. To reach 11 pt, a size needs at least 16 in the Shop and Inventory, 15 in the 600-640 panels, 16 on the level card, 17 on the hints and top bar, and 19 on the tutorial card.
+- **Rarity words:** the Inventory's detail and the reveal use Theme.Menu.RarityText. The Shop's tile words and the ability shop's row and odds still use the bright Theme.Menu.Rarity on a cream Band, at 1.6-2.7:1.
+- **Motion and flashes:** the foul and end-of-game edge pulses go through FeelBudget.screenFlash, which needs screenFlashes and the shared limit of 3 a second. Reduced motion skips the reveals' animation, the chest's bob included. BoxReveal's cream flash and beams don't check the effects level or the reduced-flashing switch.
+
+## Ability targets by touch (M26)
+
+Every ability with a target or a place, traced from TouchControls through Shared/TouchGesture to the remote, in tests/touchabilities.spec. By touch, a tap or a drag released is one pick where the finger lifts, and the preview follows the finger until then. The payload and the remote are the mouse's. A fingertip reaches at least Config.Touch.FingerReach (24 pt), which is about 1.05 studs at 568x320. The mouse reaches 2 ball radii for a ball and 2.5 for a pocket.
+
+| Ability | By touch | Cancel |
+|---|---|---|
+| Freeze | the nearest ball within a fingertip → UseItem(slot, id) | Cancel button (no remote) |
+| Oil Slick | the felt point nearest, a fingertip over the edge counts → UseItem(slot, {x, y}) | Cancel button |
+| Pocket Block | the nearest pocket within a fingertip → UseItem(slot, index) | Cancel button |
+| Spring Pad | the finger's point; the server snaps it to the cushion → PlaceAbility | Cancel → CancelAbility |
+| Barriers | the finger's point, turned by the Turn button (R or the wheel on PC) → PlaceAbility {x, y, turn} | Cancel → CancelAbility |
+| Vortex, Freeze Space | the finger's point → PlaceAbility | Cancel → CancelAbility |
+| Ratio | the nearest ball's centre within a fingertip, with the marker → PlaceAbility {x, y, turn = marker} | Cancel → CancelAbility |
+| Parry | no step on screen: the server answers the other side's ability | none |
+
+A turn ending or the view closing drops a finger still down, with nothing picked, and backs out of placing on the server. Buttons, such as the squares, Cancel, Turn, the meter, the clock, the tray and the top bar cards, take their taps. The hints along the bottom don't, but the view keeps 30 pt or more of rail between them and the felt, which is more than a fingertip.
+
 ## Phase 5's list against the code (audit, 2026-12-30)
 
 "Spec" is the test that proves the rule in Lune. Specs can't see Roblox's own input, so everything still needs its Studio check.
