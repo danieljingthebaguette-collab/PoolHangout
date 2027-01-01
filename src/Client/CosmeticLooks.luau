@@ -34,6 +34,7 @@ local Device = require(script.Parent.Device)
 local EffectLevel = require(script.Parent.EffectLevel)
 local Settings = require(script.Parent.Settings)
 local TableView = require(script.Parent.TableView)
+local TouchLayout = require(script.Parent.TouchLayout)
 local Ui = require(script.Parent.Ui)
 local UiScale = require(script.Parent.UiScale)
 
@@ -106,6 +107,8 @@ local trails: { [Model]: { Instance } } = {}
 
 -- Whether this screen's top-down view is open: no emotes then, so one never fights the shot pose
 local topDown = false
+-- The table this player has a seat in a game at, from TurnStarted (JoinedTable is cleared as a game starts)
+local playingAt: Model? = nil
 -- Shows or hides the touch Emote button, once it's built
 local showEmoteButton: () -> () = function() end
 
@@ -115,7 +118,7 @@ function CosmeticLooks.setTopDown(inView: boolean)
 end
 
 -- By touch there's no G: an Emote button left of the View button, at the right edge halfway down (TouchLayout), in the
--- normal view with an emote equipped
+-- normal view with an emote equipped, and only away from a table: at one it would sit over the felt (M27)
 local function buildEmoteButton()
 	local ui = Theme.Ui
 	local gui = Instance.new("ScreenGui")
@@ -138,11 +141,18 @@ local function buildEmoteButton()
 	UiScale.apply(gui)
 	showEmoteButton = function()
 		local state = CosmeticStore.get()
-		gui.Enabled = Device.isTouch() and not topDown and state ~= nil and state.equipped.emote ~= nil
+		local player = Players.LocalPlayer
+		local atTable = playingAt ~= nil
+			or player:GetAttribute("JoinedTable") ~= nil
+			or player:GetAttribute("InTutorial") == true
+		gui.Enabled =
+			TouchLayout.emoteShown(Device.isTouch(), state ~= nil and state.equipped.emote ~= nil, atTable, topDown)
 	end
 	showEmoteButton()
 	Device.changed:Connect(showEmoteButton)
 	CosmeticStore.onChanged(showEmoteButton)
+	Players.LocalPlayer:GetAttributeChangedSignal("JoinedTable"):Connect(showEmoteButton)
+	Players.LocalPlayer:GetAttributeChangedSignal("InTutorial"):Connect(showEmoteButton)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
@@ -753,6 +763,11 @@ local function forgetOnDestroy(tableModel: Model)
 		forgetting[tableModel] = nil
 		shooters[tableModel] = nil
 		clearTrail(tableModel)
+		-- A tutorial room's table goes when the room does
+		if playingAt == tableModel then
+			playingAt = nil
+			showEmoteButton()
+		end
 	end)
 end
 
@@ -781,17 +796,25 @@ function CosmeticLooks.start()
 			watchTable(child)
 		end
 	end)
-	Remotes.TurnStarted.OnClientEvent:Connect(function(tableModel: Model?, shooter: Instance?)
-		if tableModel then
-			forgetOnDestroy(tableModel)
-			if shooter then
-				shooters[tableModel] = shooter
-			else
-				shooters[tableModel] = nil
+	Remotes.TurnStarted.OnClientEvent:Connect(
+		function(tableModel: Model?, shooter: Instance?, _: unknown, seats: { Instance }?)
+			if tableModel then
+				-- In a game here, or not any more, as Client/ActiveTable reads it
+				local seated = seats ~= nil and table.find(seats, Players.LocalPlayer) ~= nil
+				if seated or tableModel == playingAt then
+					playingAt = if seated then tableModel else nil
+					showEmoteButton()
+				end
+				forgetOnDestroy(tableModel)
+				if shooter then
+					shooters[tableModel] = shooter
+				else
+					shooters[tableModel] = nil
+				end
+				paintTable(tableModel)
 			end
-			paintTable(tableModel)
 		end
-	end)
+	)
 	-- A shot starting: the shooter's trail on the cue ball until the balls stop
 	Remotes.ShotStarted.OnClientEvent:Connect(function(tableModel: Model?)
 		if not tableModel then
