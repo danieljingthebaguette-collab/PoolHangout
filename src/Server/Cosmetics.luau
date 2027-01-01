@@ -84,6 +84,19 @@ local function send(player: Player)
 	end
 end
 
+-- Studio's acceptance fixtures (Server/Fixtures) can set the next opening's `r` for one player, one use, so every
+-- reveal tier can be checked. Only settable in Studio with the in-memory test store; nil in every live server, where
+-- `open` always uses the real random number
+local studioPick: ((Player, string, SaveData.Record) -> number?)? = nil
+
+function CosmeticService.setStudioPick(pick: (Player, string, SaveData.Record) -> number?): boolean
+	if not (RunService:IsStudio() and PlayerData.testStore()) then
+		return false
+	end
+	studioPick = pick
+	return true
+end
+
 -- Takes a request if the player's record is loaded and their last request was long enough ago
 local function admit(player: Player): SaveData.Record?
 	local now = os.clock()
@@ -175,7 +188,12 @@ local function open(player: Player, boxId: unknown, requestId: unknown)
 		return
 	end
 	-- Decided and saved here, before the opening plays
-	local opened, why = Ledger.openBox(record, boxId, random:NextNumber(), tx, os.time())
+	local r = random:NextNumber()
+	local pick = studioPick
+	if pick and RunService:IsStudio() then
+		r = pick(player, boxId, record) or r
+	end
+	local opened, why = Ledger.openBox(record, boxId, r, tx, os.time())
 	if not opened then
 		refuse(player, why)
 		return
@@ -281,6 +299,9 @@ function CosmeticService.start()
 	Remotes.SeenCosmetics.OnServerEvent:Connect(seen)
 	Remotes.PlayEmote.OnServerEvent:Connect(emote)
 	Remotes.DevCosmetics.OnServerEvent:Connect(dev)
+	-- Studio's acceptance fixtures: this module has loaded, so Fixtures can require it. Does nothing outside Studio
+	-- with the in-memory test store
+	require(script.Parent.Fixtures).start({ refresh = send, setStudioPick = CosmeticService.setStudioPick })
 	-- The daily shop turns over at midnight UTC: everyone's screen gets the new offers then
 	task.spawn(function()
 		local day = today()

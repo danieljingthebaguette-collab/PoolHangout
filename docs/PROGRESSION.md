@@ -222,6 +222,32 @@ Each is a `Config.Progress` value, off by default, reversible by setting it back
 
 Not proposed: anything with streaks, timers, daily logins or reminders, and no change to prices, rarities or odds.
 
+## Acceptance fixtures (P20, 2027-01-01)
+
+Studio-only tools for the acceptance session: they put a test record in the state a step needs, so a screen can be checked and screenshotted without hours of play. **This is fixture-based verification, not real play.** A screen checked through a fixture shows that it draws a given state correctly; it doesn't show that real games reach that state. The real path still needs its own check (ACCEPTANCE.md).
+
+- **Where:** `src/Server/Fixtures.luau`, started by Server/Cosmetics as it starts. It makes `ServerStorage.AcceptanceFixture`, a BindableFunction, only when both guards hold: `RunService:IsStudio()` and the in-memory TestStore in use (`PlayerData.testStore()`, itself Studio-only behind `Config.Debug.TestStore`). It checks both again on every call. No Remote leads to it, and a BindableFunction in ServerStorage can only be called by server code, such as the Studio MCP's server `execute_luau`.
+- **Calling it:** `game.ServerStorage.AcceptanceFixture:Invoke(action, userId, value)`. It returns a short status string, and every call is printed with `[AcceptanceFixture]`.
+- **Actions:**
+
+  | Action | What it sets up |
+  |---|---|
+  | `coins` n | n more Coins, paid through the ledger (kind "fixture") |
+  | `xpToNextLevel` margin | XP set `margin` short of the next level (default 1), so the next real game levels up |
+  | `achievementNear` id | That achievement's counter one short of its goal. For a level achievement, the XP is one short of that level |
+  | `grantBox` boxId | One box, given like an earned one |
+  | `nextBoxRarity` rarity | The player's next box opening lands on an item of that rarity, once, and is logged. The box must hold one of that rarity, or the opening uses the real odds. It's kept until a box of that kind is actually opened. Odds and prices don't change: Server/Cosmetics' opening takes its random number from `setStudioPick`, which only accepts a hook behind both guards, and it checks Studio again as it opens |
+  | `grantCosmetic` id | Owned and marked new, as a buy at price 0 |
+  | `grantAbility` id | Owned, as a direct unlock whose price the fixture pays first. Only live shop abilities |
+  | `resetTutorial` | The first-join tutorial and the ability course as not done. The 50 Coins stay paid once, because the ledger has them |
+- **After each call:** the record is saved, and both screens get their states, as after a real change.
+- **Proof it's unreachable outside Studio:** `tests/fixtures.spec.luau` checks that:
+  - outside Studio, or in Studio without the test store, there's no BindableFunction, every call is refused and the box hook can't be set;
+  - Fixtures uses no Remote, and only Server/Cosmetics names it;
+  - every entry point starts with the guard;
+  - the hook is assigned in one guarded place;
+  - each action goes through the ledger, and a forced opening lands on the rarity asked for, once, in every box.
+
 ## One collection count, a refused payment, and the box goal with FirstBoxAt (P19, 2026-12-31)
 
 - `Cosmetics.collection(kind, owned)` gives (owned, of how many) for one kind, counting only live cosmetics (one that isn't live can't be got, so a goal on it could never finish) and defaults as owned. The goals use it. The box opening's card and the Profile counted every cosmetic, including any that aren't live; they agree today because all 47 are live, and are moving to the same count.
