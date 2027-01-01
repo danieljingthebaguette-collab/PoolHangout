@@ -85,6 +85,7 @@ whether games against Coach count on the Profile (Daniel; it needs a code change
    has the test tools on a published server, so finish any testing there first. Studio testing keeps working.
 3. `lune run tests/run release RELEASE` passes, and the choices it prints match the decisions. It doesn't print
    `Season.Theme`, `Environment.Look`, `SpinHits` or `StepOffInReach`: check those by eye.
+4. `lune run tests/releasegate` (P21) prints PASS, BLOCK or DANIEL for each launch item, naming its DECISIONS.md row, and lists every asset id with its file so the rights can be confirmed. It must end with 0 BLOCK and exit 0 on the frozen, freshly stamped commit before publishing.
 
 ### 3. Leave these as they are
 
