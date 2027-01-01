@@ -23,7 +23,17 @@ export type Column = {
 }
 -- A button's top left corner, from the corner of the screen it's drawn on
 export type Spot = { x: number, y: number }
-export type Layout = { width: number, height: number, view: Spot, lock: Spot, turn: Spot, viewNormal: Spot }
+export type Layout = {
+	width: number,
+	height: number,
+	view: Spot,
+	lock: Spot,
+	turn: Spot,
+	viewNormal: Spot,
+	-- On the smallest phones there's no room for Turn under Lock, and beside it is over the table: it takes View's place
+	-- while a Barrier is being placed (M27), and View hides then
+	turnOverView: boolean,
+}
 
 local TouchLayout = {}
 
@@ -46,10 +56,12 @@ function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number,
 		-- Not `top`: the column starts at the safe area's top, which is above a screen that starts under Roblox's bar
 		local first, step = safe.top - gui.top + phone.top, height + phone.gap
 		local buttonWidth = math.max(phone.width, least)
-		-- Turn goes under Lock, or on the smallest phones, where that runs off the bottom, beside it
+		-- Turn goes under Lock, or on the smallest phones, where that runs off the bottom, in View's place (beside Lock
+		-- would be over the table's rail)
 		local turn = { x = columnX, y = first + 2 * step }
-		if turn.y + height > bottom then
-			turn = { x = columnX - buttonWidth - phone.gap, y = first + step }
+		local turnOverView = turn.y + height > bottom
+		if turnOverView then
+			turn = { x = columnX, y = first }
 		end
 		return {
 			width = buttonWidth,
@@ -57,6 +69,7 @@ function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number,
 			view = { x = columnX, y = first },
 			lock = { x = columnX, y = first + step },
 			turn = turn,
+			turnOverView = turnOverView,
 			-- The squares are there in the normal view too
 			viewNormal = { x = columnX, y = math.max(lockY, first) },
 		}
@@ -67,6 +80,7 @@ function TouchLayout.compute(gui: Area, safe: Area, sizes: Sizes, scale: number,
 		view = { x = x, y = lockY - pitch },
 		lock = { x = x, y = lockY },
 		turn = { x = x, y = lockY + pitch },
+		turnOverView = false,
 		viewNormal = { x = right - sizes.gap - width, y = lockY },
 	}
 end
@@ -108,14 +122,21 @@ function TouchLayout.shown(
 	touch: boolean,
 	targeting: boolean,
 	cancels: boolean,
-	turns: boolean
+	turns: boolean,
+	turnOverView: boolean?
 ): { view: boolean, lock: boolean, cancel: boolean, turn: boolean }
 	return {
-		view = touch,
+		view = touch and not (turnOverView and targeting and turns),
 		lock = touch and not targeting,
 		cancel = touch and targeting and cancels,
 		turn = touch and targeting and turns,
 	}
+end
+
+-- Whether the touch Emote button shows: by touch, with an emote equipped, and only in the lobby. At a table (joined,
+-- in a game or in the tutorial) or in the top-down view it would sit over the felt, right of the table (M27)
+function TouchLayout.emoteShown(touch: boolean, equipped: boolean, atTable: boolean, topDown: boolean): boolean
+	return touch and equipped and not atTable and not topDown
 end
 
 return TouchLayout

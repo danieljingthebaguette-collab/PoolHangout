@@ -109,8 +109,10 @@ function TouchControls.new(host: Host): Controls
 	local lockBorder = lockButton.button:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local shownLocked = false
 	local targeting, cancels, turns, viewOn = false, false, false, false
+	-- Whether Turn takes View's place (the smallest phones), from the last layout
+	local turnOverView = false
 	local function showButtons()
-		local shown = TouchLayout.shown(Device.isTouch(), targeting, cancels, turns)
+		local shown = TouchLayout.shown(Device.isTouch(), targeting, cancels, turns, turnOverView)
 		viewButton.holder.Visible = shown.view
 		lockButton.holder.Visible = shown.lock
 		cancelButton.holder.Visible = shown.cancel
@@ -154,6 +156,10 @@ function TouchControls.new(host: Host): Controls
 			item.holder.Position = UDim2.fromOffset(spot.x, spot.y)
 			item.holder.Size = UDim2.fromOffset(layout.width, layout.height)
 			item.button.TextSize = Theme.TextSize * scale
+		end
+		if layout.turnOverView ~= turnOverView then
+			turnOverView = layout.turnOverView
+			showButtons()
 		end
 	end
 	placers[place] = true

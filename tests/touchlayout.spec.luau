@@ -99,17 +99,26 @@ return function(test, check)
 						check.truthy(layout.width >= 44 and layout.height >= 44, "a thumb's size")
 						local squaresEnd = phone.touchTop - phone.touchGap
 						local before = squaresEnd
-						local beside = layout.turn.y == layout.lock.y
-						for _, spot in { layout.view, layout.lock, if beside then nil else layout.turn } do
+						local over = layout.turnOverView
+						for _, spot in { layout.view, layout.lock, if over then nil else layout.turn } do
 							local top = gui.top + spot.y
 							check.truthy(top >= before + phone.touchGap - 1e-6, "under what's above it")
 							before = top + layout.height
 						end
 						check.truthy(before <= safe.bottom, `the column ends at {before}`)
-						if beside then
-							-- On the smallest phones Turn sits left of Lock, clear of it
-							check.truthy(layout.turn.x + layout.width <= layout.lock.x - phone.touchGap + 1e-6)
-							check.truthy(gui.top + layout.turn.y + layout.height <= safe.bottom)
+						if over then
+							-- On the smallest phones Turn takes View's place in the column (beside Lock is over the
+							-- table, tests/touchclear.spec), and View hides while it shows
+							check.equal(layout.turn.x, layout.view.x)
+							check.equal(layout.turn.y, layout.view.y)
+							local shown = TouchLayout.shown(true, true, true, true, true)
+							check.truthy(shown.turn and shown.cancel and not shown.view)
+							check.truthy(
+								TouchLayout.shown(true, true, true, false, true).view,
+								"View back for the rest"
+							)
+						else
+							check.equal(layout.turn.x, layout.lock.x, "Turn under Lock")
 						end
 						for _, spot in { layout.view, layout.viewNormal } do
 							local left = gui.left + spot.x

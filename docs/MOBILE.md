@@ -207,6 +207,14 @@ Every ability with a target or a place, traced from TouchControls through Shared
 
 A turn ending or the view closing drops a finger still down, with nothing picked, and backs out of placing on the server. Buttons, such as the squares, Cancel, Turn, the meter, the clock, the tray and the top bar cards, take their taps. The hints along the bottom don't, but the view keeps 30 pt or more of rail between them and the felt, which is more than a fingertip.
 
+## Touch buttons off the table (M27)
+
+tests/touchclear.spec models the top-down framing from TopDownView's reserves. It checks that View, Lock or Cancel, and Turn stay off the framed table and at least a fingertip (24 pt) from the felt, at 568x320, 812x375, 812x623 and 1024x768, with the UI scale at 80%, 100% and 125%.
+
+- **Turn on the smallest phones.** At 568x320 there was no room for Turn under Lock, and the spot beside Lock was over the table's right rail. Turn now takes View's place in the column while a Barrier is being placed, and View hides until then (TouchLayout.turnOverView).
+- **Tablets.** The column stays beside the meter. TopDownView keeps MeterReserve + LockButtonWidth + Padding clear for it. At 812x623 the buttons end 14 pt before the rail and 48 pt before the felt.
+- **Emote.** The touch Emote button shows only in the lobby: not while joined, in a game or in the tutorial (TouchLayout.emoteShown).
+
 ## Phase 5's list against the code (audit, 2026-12-30)
 
 "Spec" is the test that proves the rule in Lune. Specs can't see Roblox's own input, so everything still needs its Studio check.
